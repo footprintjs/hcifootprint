@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-13
+
 - HCI can share Foottrace 3.3.1 and later 3.x releases with a compatible host
   engine such as FootPrint 14.11.0. Hosts using Foottrace 2.1.0 or later 2.x
   retain support.
