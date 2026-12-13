@@ -434,9 +434,14 @@ another model turn. See [parallel semantics and the background-read example](htt
 
 The session's record is provided by `foottrace`. If you name its rows, import
 `CommitBundle` from `foottrace` instead of `hcifootprint`; trace readers such as
-`causalChain` and `sliceForKey` come from `foottrace` too. Add `foottrace ^2.1.0`
-to your application's dependencies when importing these names. This type export removal
-is a breaking change from 2.x; session methods and record bytes are unchanged.
+`causalChain` and `sliceForKey` come from `foottrace` too. Declare `foottrace`
+in your application when importing these names. The type export moved in 3.x.
+
+This source supports `foottrace ^2.1.0 || ^3.3.1`. Pick a version your host's
+engine also supports. FootPrint 14.0.0 pairs with Foottrace 2.1.0 and
+FootPrint 14.11.0 can use Foottrace 3.3.1. Run `npm ls footprintjs foottrace`
+to confirm the host and HCI resolve one copy of each package.
+
 HCI 5.0.0 requires the host's `footprintjs ^14.0.0` as a required peer and uses `foottrace ^2.1.0`. Install the engine in the application so HCI and a caller's chart share one physical engine. HCI 4.1.0 supports `footprintjs ^11.0.0 || ^12.0.0` with `foottrace ^1.11.1`.
 See the [5.0.0 migration note](CHANGELOG.md#500---2026-11-19) before updating an existing application.
 
