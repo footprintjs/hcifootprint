@@ -89,7 +89,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "foottrace": "^2.1.0"
+    "foottrace": "^2.1.0 || ^3.3.1"
   },
   "peerDependencies": {
     "@modelcontextprotocol/sdk": ">=1.32.0",
