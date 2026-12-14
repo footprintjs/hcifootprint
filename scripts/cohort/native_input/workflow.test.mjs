@@ -178,7 +178,8 @@ test('nine existing context names retain real own gates on PR and main, with ext
     { push: { branches: ['main'] }, pull_request: { branches: ['main'] } });
   assert.deepEqual(Object.keys(ci.jobs).sort(), ['docs', 'docs-links', 'native-source', 'test']);
   assert.deepEqual(ci.jobs['native-source'].strategy, { 'fail-fast': false, matrix: { node: [22, 24] } });
-  assert.deepEqual(Object.keys(cohort.jobs).sort(), ['compatibility-report', 'file-size', 'installed-cohort', 'structure-advisory']);
+  assert.deepEqual(Object.keys(cohort.jobs).sort(),
+    ['compatibility-report', 'engine-candidate', 'file-size', 'installed-cohort', 'structure-advisory']);
   assert.deepEqual(cohort.jobs['installed-cohort'].strategy, { 'fail-fast': false, matrix: { node: [22, 24] } });
   const shared = '4537c3701819ba397282fc6c22f00c6cfbc7b714';
   for (const [key, file] of [['file-size', 'file-size.yml'], ['structure-advisory', 'structure-report.yml']]) {
@@ -223,8 +224,37 @@ test('nine existing context names retain real own gates on PR and main, with ext
     'npm install --ignore-scripts --strict-peer-deps --no-audit --no-fund',
     'npm run check:identity', 'npm run check:types', 'npm run check:runtime']) assert.ok(runs(report).includes(command));
   assert.ok(runs(report).some(command => command.includes('prepareConsumer(')));
-  for (const job of [...Object.values(ci.jobs), cohort.jobs['installed-cohort']])
+  for (const job of [...Object.values(ci.jobs), cohort.jobs['installed-cohort']]) {
     assert.ok(!JSON.stringify(job.needs ?? '').includes('compatibility-report'));
+    assert.ok(!JSON.stringify(job.needs ?? '').includes('engine-candidate'));
+  }
+});
+
+test('the PR-only engine check exercises the exact candidate in a fresh packed consumer on both Nodes', () => {
+  const job = read('cohort.yml').jobs['engine-candidate'];
+  assert.deepEqual(job, {
+    if: "github.event_name == 'pull_request'",
+    'runs-on': 'ubuntu-latest',
+    strategy: { 'fail-fast': false, matrix: { node: [22, 24] } },
+    steps: [
+      { uses: 'actions/checkout@v7', with: { 'persist-credentials': false, ref: '${{ github.event.pull_request.head.sha }}' } },
+      { uses: 'actions/setup-node@v6', with: { 'node-version': '${{ matrix.node }}' } },
+      { run: INSTALL },
+      { run: 'npm run build' },
+      { name: 'Exercise the actual package with the engine candidate', run: `packed=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent)
+dest="$RUNNER_TEMP/hci-candidate"
+node scripts/cohort/prepare-consumer.mjs "$dest" "$RUNNER_TEMP/$packed"
+cd "$dest"
+npm pkg set dependencies.footprintjs=15.0.0-rc.0
+npm install --ignore-scripts --strict-peer-deps --no-audit --no-fund
+npm ls footprintjs foottrace --all
+node -p "require('./package-lock.json').packages['node_modules/footprintjs'].integrity"
+npm run check:identity
+npm run check:types
+npm run check:runtime
+` },
+    ],
+  });
 });
 
 test('committed setup order, exact source/Node bindings and sibling-effect faults refuse', () => {
