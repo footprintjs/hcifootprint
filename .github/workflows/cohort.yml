@@ -125,9 +125,9 @@ jobs:
         working-directory: ${{ runner.temp }}/hci-consumer
         run: npm run check:runtime
 
-  engine-candidate:
-    # Keep all normal locks and workspace checks on their stable versions.
-    # Exercise a host-provided candidate only in an isolated packed consumer.
+  engine-15:
+    # Keep the existing workspace lock on FootPrintJS 14.
+    # Prove the second major separately with the packed HCI library.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
@@ -144,13 +144,13 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm ci --ignore-scripts --strict-peer-deps
       - run: npm run build
-      - name: Exercise the actual package with the engine candidate
+      - name: Exercise the packed library with FootPrintJS 15
         run: |
           packed=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent)
-          dest="$RUNNER_TEMP/hci-candidate"
+          dest="$RUNNER_TEMP/hci-engine-15"
           node scripts/cohort/prepare-consumer.mjs "$dest" "$RUNNER_TEMP/$packed"
           cd "$dest"
-          npm pkg set dependencies.footprintjs=15.0.0-rc.0
+          npm pkg set dependencies.footprintjs=15.0.0
           npm install --ignore-scripts --strict-peer-deps --no-audit --no-fund
           npm ls footprintjs foottrace --all
           node -p "require('./package-lock.json').packages['node_modules/footprintjs'].integrity"

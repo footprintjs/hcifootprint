@@ -5,15 +5,15 @@ import semver from 'semver';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
-test('the host supplies one engine from the supported stable line or the exact release candidate and HCI develops against that same contract', () => {
+test('the host supplies one engine from either supported stable line and HCI develops against that same contract', () => {
   assert.equal(pkg.dependencies.footprintjs, undefined, 'HCI must not install a private engine');
-  assert.equal(pkg.peerDependencies.footprintjs, '^14.0.0 || 15.0.0-rc.0');
+  assert.equal(pkg.peerDependencies.footprintjs, '^14.0.0 || ^15.0.0');
   assert.notEqual(pkg.peerDependenciesMeta?.footprintjs?.optional, true);
   assert.equal(pkg.devDependencies.footprintjs, pkg.peerDependencies.footprintjs);
-  for (const version of ['11.0.0', '12.0.0', '13.0.0', '14.0.0-rc.0', '15.0.0-rc.1', '15.0.0', '15.0.1']) {
+  for (const version of ['11.0.0', '12.0.0', '13.0.0', '14.0.0-rc.0', '15.0.0-rc.0', '15.0.0-rc.1', '15.0.1-rc.0', '16.0.0']) {
     assert.equal(semver.satisfies(version, pkg.peerDependencies.footprintjs), false, version);
   }
-  for (const version of ['14.0.0', '14.1.0', '15.0.0-rc.0']) {
+  for (const version of ['14.0.0', '14.1.0', '14.11.0', '15.0.0', '15.0.1']) {
     assert.equal(semver.satisfies(version, pkg.peerDependencies.footprintjs), true, version);
   }
 });
