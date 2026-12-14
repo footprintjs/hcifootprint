@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-14
+
+- The host can now supply FootPrintJS 15 with Foottrace 3.3.1 or a newer
+  compatible 3.x version. FootPrintJS 14 hosts retain their existing choices.
+  Check `npm ls footprintjs foottrace --all` before sharing saved records.
+
 ## [5.1.0] - 2026-12-13
 
 - HCI can share Foottrace 3.3.1 and later 3.x releases with a compatible host
