@@ -1,0 +1,10 @@
+{
+  "agentfootprint": {
+    "version": "22.0.0-rc.0",
+    "integrity": "sha512-CcIAMSk35Crtus8TRR6qOlD6dvDolFqD4Lqh2VTdZmNUnq+i8BW6FqBbV7VG8nr+63BeVoMUu4bgvoUgbNM1Fg=="
+  },
+  "foottrace": {
+    "version": "3.4.0",
+    "integrity": "sha512-HUUTXCnESWKVMQxYGnYEqWeHVU74+yRiSqdo9ql3e2S3VLhjufxNommS8FrdzK7KZnCt68Pr/Hbn/cucXAxtlg=="
+  }
+}

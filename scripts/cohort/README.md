@@ -133,3 +133,17 @@ Migration locks retain the existing graph and update only the named packages
 and their required dependencies; final source checks use the committed bytes.
 No invented lock entries, sibling archives, live sibling CI lookup or unpinned
 package-tool fallback supplies required acceptance.
+
+## AgentFootprint candidate report
+
+The separate PR workflow runs `node scripts/cohort/agent-candidate.mjs` on
+Node 22 and 24. Run it from a checkout of the commit under test. It exports
+HEAD into a temporary directory and checks the exact public registry metadata
+and archive bytes against the independently reviewed digests in
+`agent-candidate.json`. Only the two private demo declarations and their
+workspace lock entries, the agent and its shared reader change in that export.
+
+The report uses a strict install, builds HCI, checks physical engine and reader
+identity, and verifies both scripted demos. It removes the temporary export
+on exit. The committed stable graph and its prerelease refusal stay in force.
+A candidate result cannot qualify the eventual stable archive.
