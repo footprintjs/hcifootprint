@@ -30,7 +30,7 @@ test('only the isolated demo pins and two hoisted package rows change', () => {
 
 test('refuse an unreviewed package, a stale workspace, a public demo and a second reader', () => {
   for (const mutate of [
-    x => { x.rows.agentfootprint.version = '22.0.0-rc.1'; },
+    x => { x.rows.agentfootprint.version = '22.0.0-rc.0'; },
     x => { x.rows.foottrace.integrity = 'wrong'; },
     x => { x.lock.packages['demos/live-desk'].dependencies.agentfootprint = '*'; },
     x => { x.demos['demos/onboarding-wizard'].private = false; },

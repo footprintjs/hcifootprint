@@ -1,7 +1,7 @@
 {
   "agentfootprint": {
-    "version": "22.0.0-rc.0",
-    "integrity": "sha512-CcIAMSk35Crtus8TRR6qOlD6dvDolFqD4Lqh2VTdZmNUnq+i8BW6FqBbV7VG8nr+63BeVoMUu4bgvoUgbNM1Fg=="
+    "version": "22.0.0-rc.1",
+    "integrity": "sha512-SmCAwFY8d5ZtCl1x5mhEvTBBSaXc2qmhUWG2/kKyRnKxTKmRFoife4JWv/KwAmhNj5XLhdAzjQg1tBF0pNBWZg=="
   },
   "foottrace": {
     "version": "3.4.0",
