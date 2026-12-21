@@ -18,13 +18,13 @@ test('the host supplies one engine from either supported stable line and HCI dev
   }
 });
 
-test('the record writer supports both stable lines and excludes unqualified releases', () => {
+test('the record writer supports three stable lines and excludes unqualified releases', () => {
   const range = pkg.dependencies.foottrace;
-  assert.equal(range, '^2.1.0 || ^3.3.1');
-  for (const version of ['1.11.1', '2.1.0-rc.0', '3.0.0', '3.3.0', '3.3.1-rc.0', '4.0.0']) {
+  assert.equal(range, '^2.1.0 || ^3.3.1 || ^4.0.0');
+  for (const version of ['1.11.1', '2.1.0-rc.0', '3.0.0', '3.3.0', '3.3.1-rc.0', '4.0.0-rc.0', '5.0.0']) {
     assert.equal(semver.satisfies(version, range), false, version);
   }
-  for (const version of ['2.1.0', '2.3.2', '3.3.1']) {
+  for (const version of ['2.1.0', '2.3.2', '3.3.1', '3.5.0', '4.0.0', '4.2.0']) {
     assert.equal(semver.satisfies(version, range), true, version);
   }
 });

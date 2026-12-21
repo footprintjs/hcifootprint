@@ -230,7 +230,7 @@ test('nine existing context names retain real own gates on PR and main, with ext
   }
 });
 
-test('the PR-only engine check exercises FootPrintJS 15 in a fresh packed consumer on both Nodes', () => {
+test('the PR-only packed check exercises each supported reader line on both Nodes', () => {
   const job = read('cohort.yml').jobs['engine-15'];
   assert.deepEqual(job, {
     if: "github.event_name == 'pull_request'",
@@ -241,17 +241,22 @@ test('the PR-only engine check exercises FootPrintJS 15 in a fresh packed consum
       { uses: 'actions/setup-node@v6', with: { 'node-version': '${{ matrix.node }}' } },
       { run: INSTALL },
       { run: 'npm run build' },
-      { name: 'Exercise the packed library with FootPrintJS 15', run: `packed=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent)
-dest="$RUNNER_TEMP/hci-engine-15"
-node scripts/cohort/prepare-consumer.mjs "$dest" "$RUNNER_TEMP/$packed"
-cd "$dest"
-npm pkg set dependencies.footprintjs=15.0.0
-npm install --ignore-scripts --strict-peer-deps --no-audit --no-fund
-npm ls footprintjs foottrace --all
-node -p "require('./package-lock.json').packages['node_modules/footprintjs'].integrity"
-npm run check:identity
-npm run check:types
-npm run check:runtime
+      { name: 'Exercise the packed library with compatible engine and reader pairs', run: `packed=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent)
+for pair in '14.0.0 2.1.0' '14.11.0 3.3.1' '15.0.0 3.3.1' '15.2.0 4.0.0' '15.3.0 4.2.0'; do
+  read -r engine reader <<< "$pair"
+  dest="$RUNNER_TEMP/hci-engine-$engine"
+  node scripts/cohort/prepare-consumer.mjs "$dest" "$RUNNER_TEMP/$packed"
+  (
+    cd "$dest"
+    npm pkg set "dependencies.footprintjs=$engine" "dependencies.foottrace=$reader"
+    npm install --ignore-scripts --strict-peer-deps --no-audit --no-fund
+    npm ls footprintjs foottrace --all
+    node -p "require('./package-lock.json').packages['node_modules/footprintjs'].integrity"
+    npm run check:identity
+    npm run check:types
+    npm run check:runtime
+  )
+done
 ` },
     ],
   });

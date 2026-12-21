@@ -437,11 +437,13 @@ The session's record is provided by `foottrace`. If you name its rows, import
 `causalChain` and `sliceForKey` come from `foottrace` too. Declare `foottrace`
 in your application when importing these names. The type export moved in 3.x.
 
-HCI 5.2.0 supports a host-supplied `footprintjs ^14.0.0 || ^15.0.0` and
-`foottrace ^2.1.0 || ^3.3.1`. Choose a reader the host engine also supports.
+HCI 5.3.0 supports a host-supplied `footprintjs ^14.0.0 || ^15.0.0` and
+`foottrace ^2.1.0 || ^3.3.1 || ^4.0.0`. Choose a reader the host engine also supports.
 
 | Host engine | Compatible reader example |
 | --- | --- |
+| FootPrintJS 15.3.0 | Foottrace 4.2.0 |
+| FootPrintJS 15.2.0 | Foottrace 4.0.0 |
 | FootPrintJS 15.0.0 | Foottrace 3.3.1 |
 | FootPrintJS 14.11.0 | Foottrace 3.3.1 |
 | FootPrintJS 14.0.0 | Foottrace 2.1.0 |
@@ -450,6 +452,7 @@ Install the engine in your application. Run `npm ls footprintjs foottrace --all`
 to confirm the host and HCI resolve one copy of each package. If your host
 still needs Foottrace 2, keep a compatible 14.x engine until you can upgrade.
 
+HCI 5.2.0 supports FootPrintJS 14 and 15 with a compatible Foottrace 2 or 3 reader.
 HCI 5.0.0 and 5.1.0 require `footprintjs ^14.0.0`. Version 5.0.0 uses `foottrace ^2.1.0`.
 HCI 4.1.0 supports `footprintjs ^11.0.0 || ^12.0.0` with `foottrace ^1.11.1`.
 See the [5.0.0 migration note](CHANGELOG.md#500---2026-11-19) before updating an existing application.
