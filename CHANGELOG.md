@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-21
+
+- Hosts can share Foottrace 4 with FootPrintJS 15.2 or later in the 15.x line.
+  HCI still accepts compatible Foottrace 2 and 3 installations. Both demos
+  use AgentFootprint 22 with the same record reader as the host.
+
 ## [5.2.0] - 2026-12-14
 
 - The host can now supply FootPrintJS 15 with Foottrace 3.3.1 or a newer
