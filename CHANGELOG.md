@@ -2,6 +2,61 @@
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-23
+
+### Added
+
+- **A lost reply is no longer reported as a failure.** A session handler can
+  return `{ ok: 'unknown', error? }` when it sent the work and never heard back.
+  The fire settles as `effectStatus: 'unobservable'` with `outcome: 'pending'`,
+  and `did_it_work` adds `outcomeUnknown: true` with a sentence telling the
+  model not to perform it again and not to call it failed.
+  Before this, the handler could only throw. That settled the fire as `refused`,
+  the same answer a declined card gets, and it reopened `concurrency: { mode:
+  'once' }`, so a second press placed a second order. `once` now stays closed
+  after `{ ok: 'unknown' }`.
+- `session.unknownOutcomes()` lists the fires still open. The app answers one by
+  its id with `updateState(delta, { transitionId })`, `observeEffect` or
+  `reject`; the receipt stands and the answer is served as `outcomeNow`. A
+  report that names no fire never answers one. Until it is answered, such a
+  report on the keys it writes closes no other action either.
+- `priorOutcomeUnknown` on a `whats_here` row, `stepsWithUnknownOutcome` in a
+  journey result, `outcomeUnknown` on the transition record and in a confirm
+  card's `recentSteps`, "MAY have happened" in the facts block, and a standing
+  "Outcome unknown" line in the facts and the brief until it is answered.
+- When `once` refuses a second press because the first outcome is unknown, the
+  model is told so in a sentence, with `priorTransitionId`.
+
+`{ ok: 'unknown' }` overrules what was guessed while the handler ran. A loading
+flag or a snapshot may have closed the fire as `performed`, or, with a `verify`,
+as `refused` with `once` open again. The outcome is unknown all the same, and
+`once` is closed again. Only an explicit answer stands, whether it came before
+contact was lost or after: `reject`, or an `observeEffect` that nothing contradicts.
+While it is unknown, outside sources that have said both yes and no are no answer,
+and the app settles it by id with `reject` or `updateState`.
+
+An app gets the new outcome only where it returns the new value, and nothing else
+changes for it. Until now a handler that returned `{ ok: 'unknown' }` had it kept
+as ordinary data on a successful fire. Live action bindings do not read it.
+
+### Check when you upgrade
+
+- **If a handler throws when the reply is lost, return `{ ok: 'unknown' }` there.**
+  A throw means that nothing ran, so it still reopens `mode: 'once'`.
+
+### Known limits
+
+- As in 5.3.0, the first report made while a handler runs can close its fire, even
+  a loading flag. With a `verify`, that can still read `refused` and reopen `once`
+  while the work is under way. Report such a flag with an explicit stimulus.
+- As in 5.3.0, `observeEffect(..., { status: 'performed' })` on an open fire is
+  checked against the action's `verify` at once. If your state is a moment behind,
+  the fire reads `refused` and `once` opens again, although the outside source said
+  yes. Bring the state up to date first, then report.
+- As in 5.3.0, an outside `refused` that nothing has contradicted counts at once and
+  opens `once` again. A `performed` that arrives for the same fire after that is
+  kept in `observations` and changes nothing.
+
 ## [5.3.1] - 2026-12-23
 
 - Hosts can supply FootPrintJS 16. The packed HCI checks exercise 16.0.0 with

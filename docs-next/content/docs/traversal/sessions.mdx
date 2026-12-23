@@ -42,6 +42,8 @@ if (fired.ok) {
   outcome flips to rejected/rolled-back, a claimed navigation walks home, and the failure
   becomes the settlement's reason. The test is deliberately narrow (own property, strict
   `=== false`), so a `fetch` Response stays data.
+- A handler that **lost the reply** returns `{ok: 'unknown'}`, because neither word above is true:
+  [when the reply is lost](doc:waiting-for-the-app#when-the-reply-is-lost).
 
 ### effectStatus is INVOCATION, not acceptance
 
@@ -58,6 +60,7 @@ is how you read a settlement:
 | `refused` | `true` | the handler failed **after** the app's real report landed — the commit stands, the refusal stands |
 | `refused` | `'unobservable'` | it failed before anything could be observed; a claims-only commit rolls back |
 | `unobservable` | `'unobservable'` | nothing was bound to run, or tracking stopped (`superseded`) |
+| `unobservable` | absent or `'unobservable'` | the app lost contact and said so: `transition.outcomeUnknown` is `true`, and [it may have happened](doc:waiting-for-the-app#when-the-reply-is-lost) |
 | `pending` | — | only ever on the synchronous `FireResult`: the handler is deferred, so this is the honest answer at return time |
 
 Those are the pairings you will actually meet, not a closed enumeration: the two are answers to
@@ -146,7 +149,9 @@ session.settlementIfKnown(transitionId);   // …or without waiting: undefined w
 session.awaitingSettlement();              // every id an answer is still coming for
 ```
 
-Same laws as `whenSettled`: one answer, first settlement wins, never rejects. And three more
+Same laws as `whenSettled`: one answer, first settlement wins, never rejects. The one exception is a
+[lost reply](doc:waiting-for-the-app#when-the-reply-is-lost), which replaces a receipt that a report
+closed too early. And three more
 doors on the same truth — [`port.whenSettled(id)`](doc:modes) for a caller holding only the
 Mode B port, the [`did_it_work`](doc:modes) tool for a model, and
 [`mcpServer`](doc:mcp)'s fold, which usually settles it before the result even leaves.

@@ -4,7 +4,7 @@ title: JourneyToolsOptions
 
 # Interface: JourneyToolsOptions
 
-Defined in: [src/serve/modes.ts:58](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L58)
+Defined in: [src/serve/modes.ts:78](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L78)
 
 ## Extended by
 
@@ -16,7 +16,7 @@ Defined in: [src/serve/modes.ts:58](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **actionProjection?**: `object`
 
-Defined in: [src/serve/modes.ts:114](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L114)
+Defined in: [src/serve/modes.ts:134](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L134)
 
 Opt in to complete action rows in bounded pages on `whats_here`.
 `maxBytes` bounds ONLY UTF-8 `JSON.stringify(actions)` (including brackets
@@ -38,7 +38,7 @@ Absent: existing schemas and results stay byte-identical.
 
 > `optional` **confirmHighEffect?**: `boolean`
 
-Defined in: [src/serve/modes.ts:60](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L60)
+Defined in: [src/serve/modes.ts:80](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L80)
 
 Require confirm:true before firing high-effect steps/actions. Default true.
 
@@ -48,7 +48,7 @@ Require confirm:true before firing high-effect steps/actions. Default true.
 
 > `optional` **journeyTools?**: `"per-journey"` \| `"single"`
 
-Defined in: [src/serve/modes.ts:102](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L102)
+Defined in: [src/serve/modes.ts:122](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L122)
 
 How journeys are offered in the TOOL channel. Default `'per-journey'` —
 today's behaviour, byte for byte.
@@ -86,7 +86,7 @@ tool names sees one tool instead. Names that no longer exist are answered
 
 > `optional` **source?**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/serve/modes.ts:70](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L70)
+Defined in: [src/serve/modes.ts:90](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L90)
 
 Principal stamped on fires made through this port. Default 'agent'.
 

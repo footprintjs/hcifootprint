@@ -4,7 +4,7 @@ title: GapRecord
 
 # Interface: GapRecord
 
-Defined in: [src/atom/types.ts:2669](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2669)
+Defined in: [src/atom/types.ts:2556](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2556)
 
 One row of unmet demand. Four kinds:
 - 'fire-rejected'      — an attempted action the session refused (unknown id,
@@ -63,7 +63,7 @@ export via onGap and drain, like the transition log.
 
 > `optional` **actionsMayBeStale?**: `boolean`
 
-Defined in: [src/atom/types.ts:2774](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2774)
+Defined in: [src/atom/types.ts:2661](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2661)
 
 See [ReportGapOptions.actionsMayBeStale](/api/index/interfaces/ReportGapOptions#actionsmaybestale) — copied from the report.
 
@@ -73,7 +73,7 @@ See [ReportGapOptions.actionsMayBeStale](/api/index/interfaces/ReportGapOptions#
 
 > `optional` **affordanceId?**: `string`
 
-Defined in: [src/atom/types.ts:2694](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2694)
+Defined in: [src/atom/types.ts:2581](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2581)
 
 The id the caller ASKED for — kept even when unknown (that is the signal).
 
@@ -83,7 +83,7 @@ The id the caller ASKED for — kept even when unknown (that is the signal).
 
 > **availableActions**: `string`[]
 
-Defined in: [src/atom/types.ts:2679](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2679)
+Defined in: [src/atom/types.ts:2566](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2566)
 
 Names only — what existed at that moment (token-lean, injection-safe).
 On a 'dead-end' row this is the whole payload and the whole point: these
@@ -95,7 +95,7 @@ are the actions the page OFFERS while none of them can act.
 
 > **availableJourneys**: `string`[]
 
-Defined in: [src/atom/types.ts:2680](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2680)
+Defined in: [src/atom/types.ts:2567](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2567)
 
 ***
 
@@ -103,7 +103,7 @@ Defined in: [src/atom/types.ts:2680](https://github.com/footprintjs/hcifootprint
 
 > `optional` **does?**: `string`
 
-Defined in: [src/atom/types.ts:2705](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2705)
+Defined in: [src/atom/types.ts:2592](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2592)
 
 What the app said that action does, frozen when the refusal was recorded —
 see [Cause.does](/api/index/interfaces/Cause#does). PRESENT ONLY FOR AN ACTION THE GRAPH REALLY HAD at
@@ -120,7 +120,7 @@ sentence: with no capture, every render falls back to the constant.
 
 > `optional` **evidence?**: `FilterCondition`[]
 
-Defined in: [src/atom/types.ts:2754](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2754)
+Defined in: [src/atom/types.ts:2641](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2641)
 
 ***
 
@@ -128,7 +128,7 @@ Defined in: [src/atom/types.ts:2754](https://github.com/footprintjs/hcifootprint
 
 > `optional` **gestureKind?**: `"element"` \| `"keychord"` \| `"programmatic"` \| `"url"` \| `"tab"`
 
-Defined in: [src/atom/types.ts:2761](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2761)
+Defined in: [src/atom/types.ts:2648](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2648)
 
 The refused edge's declared gesture KIND ('fire-rejected' and
 'unmaterialized-fire' rows) — the demand backlog now says WHICH wiring is
@@ -141,7 +141,7 @@ string only, never the binding object.
 
 > `optional` **journeyId?**: `string`
 
-Defined in: [src/atom/types.ts:2767](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2767)
+Defined in: [src/atom/types.ts:2654](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2654)
 
 The journey whose commit was refused (ENTRY_NOT_MATERIALIZED rows) —
 `affordanceId` on those rows is the entry STEP; this names the journey the
@@ -153,7 +153,7 @@ planner actually asked for.
 
 > **kind**: `"fire-rejected"` \| `"reported"` \| `"unmaterialized-fire"` \| `"dead-end"`
 
-Defined in: [src/atom/types.ts:2670](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2670)
+Defined in: [src/atom/types.ts:2557](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2557)
 
 ***
 
@@ -161,7 +161,7 @@ Defined in: [src/atom/types.ts:2670](https://github.com/footprintjs/hcifootprint
 
 > **node**: `string`
 
-Defined in: [src/atom/types.ts:2672](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2672)
+Defined in: [src/atom/types.ts:2559](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2559)
 
 ***
 
@@ -169,7 +169,7 @@ Defined in: [src/atom/types.ts:2672](https://github.com/footprintjs/hcifootprint
 
 > `optional` **note?**: `string`
 
-Defined in: [src/atom/types.ts:2772](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2772)
+Defined in: [src/atom/types.ts:2659](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2659)
 
 ***
 
@@ -177,7 +177,7 @@ Defined in: [src/atom/types.ts:2772](https://github.com/footprintjs/hcifootprint
 
 > `optional` **offGraph?**: `true`
 
-Defined in: [src/atom/types.ts:2691](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2691)
+Defined in: [src/atom/types.ts:2578](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2578)
 
 The cursor is resting on a node the graph has never heard of — the same
 fact [SyncResult](/api/index/type-aliases/SyncResult).offGraph reports, kept on the row so triage can
@@ -193,7 +193,7 @@ sync() the id the graph actually uses for that screen.
 
 > `optional` **principal?**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:2753](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2753)
+Defined in: [src/atom/types.ts:2640](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2640)
 
 ***
 
@@ -201,7 +201,7 @@ Defined in: [src/atom/types.ts:2753](https://github.com/footprintjs/hcifootprint
 
 > `optional` **reason?**: [`GapReason`](/api/index/type-aliases/GapReason)
 
-Defined in: [src/atom/types.ts:2771](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2771)
+Defined in: [src/atom/types.ts:2658](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2658)
 
 ***
 
@@ -209,7 +209,7 @@ Defined in: [src/atom/types.ts:2771](https://github.com/footprintjs/hcifootprint
 
 > `optional` **rejectionReason?**: `"UNKNOWN_AFFORDANCE"` \| `"STALE_CURSOR"` \| `"NOT_ON_NODE"` \| `"GUARD_FAILED"` \| `"PAYLOAD_INVALID"` \| `"BLOCKED_BY_OVERLAY"` \| `"NODE_NOT_VISIBLE"` \| `"STILL_MOUNTING"` \| `"INSTANCE_REQUIRED"` \| `"INSTANCE_UNKNOWN"` \| `"TOOL_DISABLED"` \| `"NOT_MATERIALIZED"` \| `"APPROVAL_REQUIRED"` \| `"APPROVAL_SPENT"` \| `"APPROVAL_MISMATCH"` \| `"APPROVAL_STALE"` \| `"APPROVAL_DECLINED"` \| `"APPROVAL_REVOKED"` \| `"OFFER_REQUIRED"` \| `"OFFER_NOT_ON_RECORD"` \| `"WORLD_MOVED"` \| `"ACKNOWLEDGEMENT_REQUIRED"` \| `"ACKNOWLEDGEMENT_STALE"` \| `"PRIOR_FIRE_PENDING"` \| `"DUPLICATE_EXECUTION"` \| `"PRINCIPAL_NOT_ALLOWED"` \| `"EFFECT_NOT_VERIFIABLE"` \| `"ENTRY_NOT_MATERIALIZED"`
 
-Defined in: [src/atom/types.ts:2715](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2715)
+Defined in: [src/atom/types.ts:2602](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2602)
 
 WHY the fire was refused — the same word [FireResult](/api/index/type-aliases/FireResult) returned.
 
@@ -225,7 +225,7 @@ rather than missing capability.
 
 > `optional` **request?**: `string`
 
-Defined in: [src/atom/types.ts:2770](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2770)
+Defined in: [src/atom/types.ts:2657](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2657)
 
 The user's ask (runtime data; length-capped).
 
@@ -235,7 +235,7 @@ The user's ask (runtime data; length-capped).
 
 > **timestamp**: `number`
 
-Defined in: [src/atom/types.ts:2671](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2671)
+Defined in: [src/atom/types.ts:2558](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2558)
 
 ***
 
@@ -243,4 +243,4 @@ Defined in: [src/atom/types.ts:2671](https://github.com/footprintjs/hcifootprint
 
 > **version**: `number`
 
-Defined in: [src/atom/types.ts:2673](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2673)
+Defined in: [src/atom/types.ts:2560](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2560)

@@ -852,7 +852,7 @@ describe('ATTACK — the pause arms grow a work word', () => {
 
 describe('the leak is documented as the honest failure, not fixed by a timer', () => {
   it('WorkHandle states the try/finally pairing and the forever-visible leak', () => {
-    const types = readFileSync(path.join(REPO, 'src', 'atom', 'types.ts'), 'utf8');
+    const types = readFileSync(path.join(REPO, 'src', 'atom', 'work.ts'), 'utf8');
     const declaration = types.indexOf('export interface WorkHandle');
     // Compared as PROSE: comment markers and wrapping are formatting, not meaning.
     const doc = types

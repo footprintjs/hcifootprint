@@ -4,7 +4,7 @@ title: RegisterHandlersOptions
 
 # Interface: RegisterHandlersOptions
 
-Defined in: [src/traverse/session.ts:478](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L478)
+Defined in: [src/traverse/session.ts:501](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L501)
 
 registerHandlers() input: one group per component/section, existing handlers by reference.
 
@@ -14,7 +14,7 @@ registerHandlers() input: one group per component/section, existing handlers by 
 
 > **group**: `string`
 
-Defined in: [src/traverse/session.ts:479](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L479)
+Defined in: [src/traverse/session.ts:502](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L502)
 
 ***
 
@@ -22,4 +22,4 @@ Defined in: [src/traverse/session.ts:479](https://github.com/footprintjs/hcifoot
 
 > **handlers**: `Record`\<`string`, [`ActionHandler`](/api/index/type-aliases/ActionHandler)\>
 
-Defined in: [src/traverse/session.ts:480](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L480)
+Defined in: [src/traverse/session.ts:503](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L503)

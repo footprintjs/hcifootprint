@@ -24,9 +24,7 @@
  * write at the root address (a namespaced address would break slice
  * matching), runtimeStageId uniqueness via a monotonic counter.
  */
-import { evaluateFilter } from "footprintjs/advanced";
 import type { FilterCondition } from "footprintjs/advanced";
-import { detectSchema } from "footprintjs";
 import type { MCPToolDescription, WhereFilter } from "footprintjs";
 import {
   buildRuntimeStageId,
@@ -38,7 +36,7 @@ import {
 import type { CommitBundle, ExecutionCounter } from "foottrace";
 import { EventLog, RecordFrame, SharedMemory } from "foottrace/write";
 import type { RecordEncoding, WriteScrub } from "foottrace/write";
-import { isParam, matchRoute, segmentsOf } from "../graph/route-match.js";
+import { matchRoute } from "../graph/route-match.js";
 import type {
   ActorKind,
   Affordance,
@@ -104,6 +102,7 @@ import type {
   WorkRow,
 } from "../atom/types.js";
 import { edgesToMCPTools, leaveJourneyTool } from "../serve/mcp.js";
+import { errorText } from "../serve/error-text.js";
 import { sanitizeProduced } from "./data-channel.js";
 import { failureOf, guardReads, projectInput } from "../contextful/capture.js";
 import { readContextful } from "../contextful/contextful.js";
@@ -113,7 +112,6 @@ import type { AnchorWatch } from "../contextful/anchor.js";
 import { resolveAnchor } from "../contextful/anchor-port.js";
 import type { AnchorElement } from "../contextful/anchor-port.js";
 import type {
-  ActionCapture,
   ContextfulOptions,
   SenseDeclaration,
   SensedEvent,
@@ -147,17 +145,45 @@ import {
   scopeOf,
 } from "./single-flight.js";
 import type { Flight } from "./single-flight.js";
-import { HOW_TO_REPEAT, OnceLedger, personActedSince } from "./once.js";
-import { failureReason, isReturnedFailure } from "./handler-result.js";
+import {
+  HOW_TO_REPEAT,
+  HOW_TO_REPEAT_UNKNOWN,
+  OnceLedger,
+  personActedSince,
+} from "./once.js";
+import { attemptVerdict } from "./attempt-verdict.js";
+import {
+  failureReason,
+  isReturnedFailure,
+  isUnknownOutcome,
+} from "./handler-result.js";
+import {
+  UnknownOutcomes,
+  inLog,
+  lostContactReason,
+  outsideAnswer,
+  wasAnswered,
+} from "./unknown-outcomes.js";
+import type { UnknownOutcome } from "./unknown-outcomes.js";
+import { actionLabel, briefLine, nodeLabel } from "./brief-line.js";
+import { evaluateGuard } from "./guard-eval.js";
+import type { GuardEvaluation } from "./guard-eval.js";
+import { cloneSafe, copyRecord } from "./record-copy.js";
 import { redactFields } from "./redact-fields.js";
-import { checkJsonShape, checkNoInput } from "./payload-shape.js";
+import { checkNoInput } from "./payload-shape.js";
+import { validatePayload } from "./validate-payload.js";
+import { gestureHref } from "./gesture-href.js";
 import { NO_INPUT, expectsOf } from "./expects.js";
 import { checkVerify, filterVerdict } from "./verify.js";
+import type { VerifyCheck } from "./verify.js";
 import { alreadyTrueNow } from "./already-true.js";
 import {
+  CERTAINTY_OF,
   CERTAINTY_RANK,
   attributionOf,
+  mayHaveWritten,
   soleSignatureMatch,
+  writesObserved,
 } from "./attribution.js";
 import {
   actorKindOf,
@@ -238,9 +264,6 @@ const NO_DECLARED_CAUSE =
   "was switched off with nothing declared about why — no enabledWhen and no blockedBecause — so a " +
   "caller that reaches for it is refused with the state and no evidence at all: told no, and taught " +
   "nothing. Declare enabledWhen for derived evidence, or blockedBecause for your own sentence.";
-
-/** An id the graph does not have — caller-supplied text, kept out of the authored channel. */
-const UNKNOWN_ACTION = "(an action this app does not have)";
 
 /**
  * The facts-block line for work the app opened without tying it to any action
@@ -616,6 +639,8 @@ export class Session {
    * entry stays (the honest mirror of a record that is still 'pending').
    */
   readonly #effectLatches = new Map<string, SettlementLatch>();
+  /** Fires the app lost contact with ({@link Session.unknownOutcomes}). */
+  readonly #unknown = new UnknownOutcomes();
   /**
    * Every settlement this session has DELIVERED, by record id — the answer
    * kept after the question closed, so `settlementOf()` can still be asked long
@@ -1177,46 +1202,8 @@ export class Session {
     }
   }
 
-  /**
-   * Copy a live record so a 'transition' listener (or a transitions() caller)
-   * can never mutate the log — INCLUDING the object-valued data channels
-   * (payload, produced), which are cloned defensively (fall back to the ref if
-   * a payload is not structured-cloneable).
-   */
-  #copyRecord(t: TransitionRecord): TransitionRecord {
-    return {
-      ...t,
-      cause: { ...t.cause },
-      // The stamp is three scalars, but it is an OBJECT: shared by reference, a
-      // listener could rewrite what filed this row — which is the one field on
-      // the record whose whole job is saying how much to trust the rest.
-      attribution: { ...t.attribution },
-      // Append-only in the log, and a fresh array per copy so a reader that
-      // sorts or splices its own list cannot rewrite the trail. The rows inside
-      // are plain scalars.
-      ...(t.observations
-        ? { observations: t.observations.map((row) => ({ ...row })) }
-        : {}),
-      evidence: t.evidence ? t.evidence.map((c) => ({ ...c })) : undefined,
-      ...(t.guardUnevaluated
-        ? { guardUnevaluated: [...t.guardUnevaluated] }
-        : {}),
-      ...(t.askId !== undefined ? { askId: t.askId } : {}),
-      ...(t.offerId !== undefined ? { offerId: t.offerId } : {}),
-      ...(t.payload !== undefined ? { payload: cloneSafe(t.payload) } : {}),
-      ...(t.produced !== undefined ? { produced: cloneSafe(t.produced) } : {}),
-      // The capture envelope is plain data by construction (names, types, and
-      // whatever the app's own allowlist let through the data-channel bound), so
-      // it clones — and it MUST, or a 'transition' listener holds the live
-      // record's own event trail and can rewrite the evidence.
-      ...(t.captured !== undefined
-        ? { captured: cloneSafe(t.captured) as ActionCapture }
-        : {}),
-    };
-  }
-
   #emitTransition(record: TransitionRecord): void {
-    this.#emit("transition", this.#copyRecord(record));
+    this.#emit("transition", copyRecord(record));
   }
 
   /**
@@ -2407,8 +2394,10 @@ export class Session {
       if (!row) continue;
       completed.delete(step);
       const settlement = this.#settlements.get(row.id);
-      if (fired.has(step) && row.outcome === "committed" &&
-          settlement?.outcome === "committed" && settlement.effectStatus !== "refused") {
+      // An unknown receipt never says 'committed'; the row does once the app knows.
+      if (fired.has(step) && row.outcome === "committed" && settlement !== undefined &&
+          (settlement.outcome === "committed" || settlement.transition.outcomeUnknown) &&
+          settlement.effectStatus !== "refused") {
         completed.set(step, "done");
       }
     }
@@ -3014,7 +3003,9 @@ export class Session {
             affordanceId,
             priorTransitionId: receipt.transitionId,
             scope: onceScope,
-            howToRepeat: HOW_TO_REPEAT,
+            howToRepeat: this.#unknown.get(receipt.transitionId)
+              ? HOW_TO_REPEAT_UNKNOWN
+              : HOW_TO_REPEAT,
           };
         }
         repeatMark = {
@@ -3415,7 +3406,7 @@ export class Session {
       // The app owns the real handler; the delta arrives via updateState().
       this.#pending.push({ record, affordance: aff });
       const latch = this.#openEffectLatch(record, flight);
-      this.#invokeHandler(record, affordanceId, opts, invocation);
+      this.#invokeHandler(record, aff, opts, invocation);
       return {
         ok: true,
         transition: record,
@@ -3441,7 +3432,7 @@ export class Session {
           settleOnCompletion: true,
         });
         const latch = this.#openEffectLatch(record, flight);
-        this.#invokeHandler(record, affordanceId, opts, invocation);
+        this.#invokeHandler(record, aff, opts, invocation);
         return {
           ok: true,
           transition: record,
@@ -3455,7 +3446,7 @@ export class Session {
         };
       }
       this.#settle(record, aff, {}, { forceUnobservable: true });
-      this.#invokeHandler(record, affordanceId, opts, invocation); // structurally a no-op: nothing is bound
+      this.#invokeHandler(record, aff, opts, invocation); // structurally a no-op: nothing is bound
       return {
         ok: true,
         transition: record,
@@ -3478,7 +3469,7 @@ export class Session {
     const latch = handlerWillRun
       ? this.#openEffectLatch(record, flight)
       : this.#settledEffect(record, "unobservable");
-    this.#invokeHandler(record, affordanceId, opts, invocation);
+    this.#invokeHandler(record, aff, opts, invocation);
     return {
       ok: true,
       transition: record,
@@ -3755,20 +3746,19 @@ export class Session {
    */
   #invokeHandler(
     record: TransitionRecord,
-    affordanceId: string,
+    declared: Affordance,
     opts: FireOptions,
     invocation: ResolvedInvocation | undefined,
   ): void {
     if (opts.invoke === false) return; // record-only (the DOM sensor's mode)
     const handler = invocation?.handler;
     if (handler === undefined) return;
-    const aff = this.spec.affordances[affordanceId];
     const pendingEntry = this.#pending.find((p) => p.record.id === record.id);
     if (pendingEntry) pendingEntry.handlerInFlight = true;
     void Promise.resolve()
       .then(() => {
         this.#invokingRecordId = record.id;
-        this.#invokingActionId = affordanceId;
+        this.#invokingActionId = declared.id;
         try {
           return handler(opts.payload);
         } finally {
@@ -3777,9 +3767,9 @@ export class Session {
         }
       })
       .then((returnValue) =>
-        this.#invocationSucceeded(record, affordanceId, returnValue),
+        this.#invocationSucceeded(record, declared, returnValue),
       )
-      .catch((error) => this.#invocationFailed(record, affordanceId, error));
+      .catch((error) => this.#invocationFailed(record, declared.id, error));
   }
 
   /**
@@ -3793,7 +3783,8 @@ export class Session {
    */
   #invocationSucceeded(
     record: TransitionRecord,
-    affordanceId: string,
+    /** The action as declared when it fired: a component can take it away meanwhile. */
+    declared: Affordance,
     returnValue: unknown,
     /**
      * The APP called its own function, so the value came back to the app's own
@@ -3805,6 +3796,7 @@ export class Session {
      */
     returnedToTheApp = false,
   ): void {
+    const affordanceId = declared.id;
     const aff = this.spec.affordances[affordanceId];
     // A handler that FAILED BY RETURNING takes the throw's path, exactly —
     // checked BEFORE the produced capture, because a refusal is the
@@ -3819,6 +3811,10 @@ export class Session {
       this.#warn(
         `hcifootprint: handler for '${affordanceId}' returned failure: ${String(reason)}`,
       );
+      return;
+    }
+    if (isUnknownOutcome(returnValue)) {
+      this.#invocationOutcomeUnknown(record, declared, lostContactReason(returnValue));
       return;
     }
     // Act → get data back: whatever the handler returned (search results, a
@@ -3878,6 +3874,12 @@ export class Session {
     entry.handlerInFlight = false; // async app: the tap's later report may FIFO-settle it
   }
 
+  /** Out of the queue, if it is still in it. */
+  #takePending(transitionId: string): PendingTransition | undefined {
+    const index = this.#pending.findIndex((p) => p.record.id === transitionId);
+    return index < 0 ? undefined : this.#pending.splice(index, 1)[0];
+  }
+
   /** The other half of the same pair: an action that threw, whichever side ran it. */
   #invocationFailed(
     record: TransitionRecord,
@@ -3888,6 +3890,144 @@ export class Session {
     this.#warn(
       `hcifootprint: handler for '${affordanceId}' threw: ${String(error)}`,
     );
+  }
+
+  /**
+   * NEITHER HALF: the app lost contact with its own work, so nobody can say whether
+   * it happened. The fire comes to rest as 'unobservable', so `once` keeps its
+   * receipt, and the row opens again for whatever the app learns later
+   * (traverse/unknown-outcomes.ts).
+   *
+   * THIS WORD OVERRULES AN EARLIER GUESS. A state report made while the handler ran
+   * may have closed the fire already, and a loading flag is enough for that: the
+   * receipt then says 'performed', or 'refused' with `once` open again. The app knew
+   * less then than it knows now, so the unknown takes that receipt's place. Only an
+   * explicit answer stands (see `wasAnswered`). It is the one case where a receipt is
+   * replaced; a `whenSettled` that already resolved keeps the earlier word.
+   */
+  #invocationOutcomeUnknown(
+    record: TransitionRecord,
+    declared: Affordance,
+    error: unknown,
+  ): void {
+    const guess = this.#settlements.get(record.id);
+    const answered = guess !== undefined && wasAnswered(guess, record);
+    if (error !== undefined) this.#captureFailure(record, error);
+    if (!answered) {
+      this.#takePending(record.id);
+      this.#onceReceipts.restore(record.id);
+      this.#unknown.hold({ record, affordance: declared });
+      const reason = error === undefined ? undefined : { error };
+      if (guess === undefined) this.#resolveEffect(record, "unobservable", reason);
+      else this.#settlements.set(record.id, this.#effectSnapshot(record, "unobservable", reason));
+      this.#version++;
+    }
+    // ONLY NOW THE APP'S OWN CODE (a listener, a predicate, `onWarn`). What it throws
+    // goes to the app as an unhandled rejection. Thrown on from here it would be taken
+    // for the handler failing, and that settles the fire as refused.
+    try {
+      if (!answered) this.#announceUnknown(record);
+      this.#warn(
+        `hcifootprint: handler for '${declared.id}' lost contact, ` +
+          `${answered ? "after the app had answered for it" : "so its outcome is unknown"}: ${errorText(error)}`,
+      );
+    } catch (thrown) {
+      void Promise.reject(thrown);
+    }
+  }
+
+  /** Tell the listeners, with the outside answer that came before contact was lost, if any. */
+  #announceUnknown(record: TransitionRecord): void {
+    this.#answerFromOutside(record);
+    // Unless the app reported arriving there: that move is an observation.
+    if (record.arrival !== "observed") this.#withdrawClaimedHop(record);
+  }
+
+  /** Apply what outside sources say of a fire whose outcome is unknown, if that is an answer. */
+  #answerFromOutside(record: TransitionRecord): void {
+    const { affordance } = this.#unknown.get(record.id)!;
+    const said = outsideAnswer(record);
+    // Sources that contradict each other are no answer. Nor is a yes that the app's own
+    // check contradicts: contact was lost, so this state may be stale, and calling it a
+    // no would reopen `once`.
+    if (
+      said === undefined ||
+      (said === "performed" && this.#checkVerify(affordance).verdict === "failed")
+    ) {
+      this.#emitTransition(record);
+      return;
+    }
+    this.#unknown.take(record.id);
+    this.#foldAttribution(record, "external-report");
+    if (said === "refused" || inLog(record))
+      this.#answerUnknown(record, said === "refused" ? "rejected" : "committed");
+    else
+      this.#settle(record, affordance, {}, { forceUnobservable: true, late: true });
+  }
+
+  /**
+   * A state report NAMING a fire whose outcome is unknown: the app's yes, unless
+   * its own check of that state says otherwise, or it carries nothing the action
+   * writes. "Still processing" is not a no, so then the state is kept as a row of
+   * its own and the fire stays unknown. A fire in the log already gets such a row
+   * too, because one fire is one entry.
+   */
+  #reportOnUnknown(
+    { record, affordance }: UnknownOutcome,
+    delta: Record<string, unknown>,
+  ): UpdateResult {
+    const { verdict } = this.#checkVerify(affordance, { ...this.#stateView(), ...delta });
+    // One of its writes is enough when it declares several: the rest can follow. None
+    // is a report about something else, and a check that holds may have held all along.
+    const written = writesObserved(affordance, delta);
+    const yes =
+      verdict !== "failed" && (written !== false || mayHaveWritten(affordance, Object.keys(delta)));
+    if (yes) {
+      this.#unknown.take(record.id);
+      this.#foldAttribution(record, "named-by-report");
+    }
+    if (inLog(record) || !yes) {
+      const kept = this.#recordMotion(delta, { stimulus: "push" });
+      if (yes) {
+        record.effectVerified = written;
+        this.#answerUnknown(record, "committed");
+      }
+      return kept;
+    }
+    this.#noteDecisionDelta(delta, this.#decisionPrincipalOf(record));
+    this.#settle(record, affordance, delta, { late: true });
+    return { ok: true, attributed: true, transition: record, version: this.#version };
+  }
+
+  /**
+   * The app now knows what became of a fire it had lost contact with. The receipt
+   * stands and only the record moves, which `did_it_work` serves as `outcomeNow`.
+   */
+  #answerUnknown(
+    record: TransitionRecord,
+    outcome: Exclude<TransitionRecord["outcome"], "pending">,
+  ): TransitionRecord {
+    record.outcome = outcome;
+    // The latch closed long ago, so the erasure #resolveEffect makes is made here.
+    if (outcome !== "committed" && refusalStatus(outcome) === "refused")
+      this.#onceReceipts.erase(record.id);
+    this.#version++;
+    this.#emitTransition(record);
+    return record;
+  }
+
+  /** Walk the cursor back off a page only this fire's CLAIM had moved it to. */
+  #withdrawClaimedHop(record: TransitionRecord): void {
+    if (
+      record.toNodeClaimed &&
+      record.toNode === this.#node &&
+      record.fromNode !== this.#node
+    ) {
+      this.sync(record.fromNode, {
+        stimulus: "navigation",
+        principal: "system",
+      });
+    }
   }
 
   /**
@@ -3910,11 +4050,9 @@ export class Session {
     // settlement receipt is never rewritten; the live record still gains the
     // class of what went wrong.
     this.#captureFailure(record, reason);
-    const index = this.#pending.findIndex((p) => p.record.id === record.id);
-    if (index >= 0) {
-      // Effect never landed: reject the pending so later deltas are not mis-attributed.
-      this.#pending.splice(index, 1);
-      record.outcome = "rejected";
+    // Out of the queue, so later deltas are not mis-attributed.
+    if (this.#takePending(record.id) !== undefined) {
+      record.outcome = "rejected"; // effect never landed
       this.#version++;
       this.#emitTransition(record); // observers see the settled (rejected) occurrence
     } else if (
@@ -3930,16 +4068,7 @@ export class Session {
       record.outcome = "rolled-back";
       this.#version++;
       this.#emitTransition(record); // observers see the rolled-back occurrence
-      if (
-        record.toNodeClaimed &&
-        record.toNode === this.#node &&
-        record.fromNode !== this.#node
-      ) {
-        this.sync(record.fromNode, {
-          stimulus: "navigation",
-          principal: "system",
-        });
-      }
+      this.#withdrawClaimedHop(record);
     }
     // 'refused' is the INVOCATION truth and stands even when the commit does
     // (the evidence-backed case above): the handler failed AND the effect
@@ -3974,12 +4103,7 @@ export class Session {
    */
   #comeToRest(record: TransitionRecord, aff: Affordance | undefined): void {
     if (!this.#effectLatches.has(record.id)) return; // already at rest — nothing to answer
-    const check = checkVerify(
-      aff?.verify,
-      (filter) => this.#evalGuard(filter),
-      () => this.state(), // DETACHED: a predicate must never hold live state
-      (message) => this.#warn(message),
-    );
+    const check = this.#checkVerify(aff);
     if (check.verdict === "failed") {
       this.#handleHandlerFailure(record, check.failure, false);
       return;
@@ -3990,6 +4114,19 @@ export class Session {
       check.verdict === "none"
         ? undefined
         : { verifyHeld: check.verdict === "held" ? true : "unevaluable" },
+    );
+  }
+
+  /** The app's own check, asked of the state as it stands unless another one is given. */
+  #checkVerify(
+    aff: Affordance | undefined,
+    state: Record<string, unknown> = this.#stateView(),
+  ): VerifyCheck {
+    return checkVerify(
+      aff?.verify,
+      (filter) => this.#evalGuard(filter, state),
+      () => structuredClone(state), // DETACHED: a predicate must never hold live state
+      (message) => this.#warn(message),
     );
   }
 
@@ -4201,8 +4338,11 @@ export class Session {
   ): void {
     const entry = this.#captures.get(record.id);
     if (entry === undefined || record.captured === undefined) return;
-    /* v8 ignore next -- unreachable today: #effectSnapshot is reached only through the two latch doors, and both are guarded by first-settlement-wins before they get here. The guard states that law for the CAPTURE too, so a future third door cannot quietly re-time an action that already came to rest. */
-    if (record.captured.after !== undefined) return; // first settlement wins here too
+    if (record.captured.after !== undefined) {
+      // Only an overruled guess comes to rest twice: its timing stands, its word goes.
+      Object.assign(record.captured.after, { effectStatus, outcome: record.outcome });
+      return;
+    }
     const at = Date.now();
     record.captured.after = {
       at,
@@ -4364,6 +4504,7 @@ export class Session {
     payload: unknown,
     run: () => unknown,
   ): unknown {
+    const declared = this.spec.affordances[actionId];
     const result = this.#fireAssisted(
       actionId,
       {
@@ -4407,12 +4548,12 @@ export class Session {
       // The ORIGINAL promise is what the app gets back; this is a second reader
       // of it, so nothing is swallowed and no unhandled rejection is invented.
       void returned.then(
-        (value) => this.#invocationSucceeded(record, actionId, value, true),
+        (value) => this.#invocationSucceeded(record, declared, value, true),
         (error: unknown) => this.#invocationFailed(record, actionId, error),
       );
       return returned;
     }
-    this.#invocationSucceeded(record, actionId, returned, true);
+    this.#invocationSucceeded(record, declared, returned, true);
     return returned;
   }
 
@@ -4492,7 +4633,7 @@ export class Session {
     extra?: SettlementExtra,
   ): FireSettlement {
     // D21 — THE ONE PLACE A FIRE COMES TO REST, whichever arm brought it here,
-    // so the capture's `after` block is stamped exactly once and BEFORE the copy
+    // so the capture's `after` block is timed exactly once and BEFORE the copy
     // below: a receipt carries how the action came to rest, and the sensing that
     // lands a turn later rides the live record alone (the `arrival: 'observed'`
     // precedent — a receipt taken at rest is never rewritten).
@@ -4500,7 +4641,7 @@ export class Session {
     return {
       effectStatus,
       outcome: record.outcome,
-      transition: this.#copyRecord(record),
+      transition: copyRecord(record),
       // Only handler-failure paths pass one: reject() refuses without an error
       // object, and inventing one would be a guess. Membership, not truthiness:
       // a handler can genuinely fail with `undefined` as its reason, and the
@@ -4697,11 +4838,16 @@ export class Session {
     // that caused it already on the row — a listener never sees an effect come
     // to rest for a reason the record does not yet carry.
     (record.observations ??= []).push(observation);
+    const refused = report.status === "refused";
+    if (this.#unknown.get(transitionId) !== undefined) {
+      this.#answerFromOutside(record);
+      return { ok: true, transition: copyRecord(record), settled: false };
+    }
     if (!this.#effectLatches.has(transitionId)) {
       // Already at rest. The receipt stands; this is a new fact beside it, and
       // the event is the corroboration channel `arrival: 'observed'` already uses.
       this.#emitTransition(record);
-      return { ok: true, transition: this.#copyRecord(record), settled: false };
+      return { ok: true, transition: copyRecord(record), settled: false };
     }
     // THIS REPORT IS WHAT CLOSED THE FIRE, so it is what the row's basis should
     // say — rule 3 of #foldAttribution (among equals, the settlement's rung is
@@ -4712,7 +4858,7 @@ export class Session {
     // arm above is deliberately NOT folded, because a report landing on a record
     // already at rest closed nothing and must not describe itself as having.
     this.#foldAttribution(record, "external-report");
-    if (report.status === "refused") {
+    if (refused) {
       // The ordinary failure spine, so the rollback rules are the ones already
       // written and tested — including the honest cursor walk-back a claimed
       // navigation earned. The reason is a structured sentence, so `errorText`
@@ -4722,28 +4868,21 @@ export class Session {
         explanation: EXTERNAL_REFUSAL_EXPLANATION,
         source: observation.source,
       });
-      return { ok: true, transition: this.#copyRecord(record), settled: true };
+      return { ok: true, transition: copyRecord(record), settled: true };
     }
-    const index = this.#pending.findIndex((p) => p.record.id === transitionId);
-    if (index >= 0) {
-      // It was waiting on a state report that is never coming — this source is
-      // what answered instead. Out of the queue first (the law every arm of
-      // updateState keeps), and settled with NO delta: 'unobservable' is the
-      // whole truth about writes nobody reported.
-      const [pending] = this.#pending.splice(index, 1);
-      this.#settle(
-        pending.record,
-        pending.affordance,
-        {},
-        { forceUnobservable: true },
-      );
-    }
+    // It was waiting on a state report that is never coming — this source is
+    // what answered instead. Out of the queue first (the law every arm of
+    // updateState keeps), and settled with NO delta: 'unobservable' is the
+    // whole truth about writes nobody reported.
+    const pending = this.#takePending(transitionId);
+    if (pending !== undefined)
+      this.#settle(record, pending.affordance, {}, { forceUnobservable: true });
     // The same last question every other success arm asks: the app's own verify
     // contract, if it declared one. An `'external'` action usually declares
     // none — and where it does, the app's condition still governs, because a
     // report from outside is not a licence to skip the app's own check.
     this.#comeToRest(record, this.spec.affordances[affordanceId]);
-    return { ok: true, transition: this.#copyRecord(record), settled: true };
+    return { ok: true, transition: copyRecord(record), settled: true };
   }
 
   /**
@@ -4799,7 +4938,7 @@ export class Session {
   #detachSettlement(settlement: FireSettlement): FireSettlement {
     return {
       ...settlement,
-      transition: this.#copyRecord(settlement.transition),
+      transition: copyRecord(settlement.transition),
       ...(settlement.produced !== undefined
         ? { produced: sanitizeProduced(settlement.produced) }
         : {}),
@@ -4861,24 +5000,17 @@ export class Session {
         (p) => p.record.id === opts.transitionId,
       );
       if (index < 0) {
+        const unknown = this.#unknown.get(opts.transitionId);
+        if (unknown !== undefined) return this.#reportOnUnknown(unknown, delta);
         return {
           ok: false,
           reason: "UNKNOWN_TRANSITION",
           pending: this.#pending.map((p) => p.record.id),
         };
       }
-      const [pending] = this.#pending.splice(index, 1);
       // RUNG 1 — the report NAMES the fire, so the book takes that fire's own
       // recorded principal.
-      this.#noteDecisionDelta(delta, this.#decisionPrincipalOf(pending.record));
-      this.#foldAttribution(pending.record, "named-by-report");
-      this.#settleAttributed(pending, delta);
-      return {
-        ok: true,
-        attributed: true,
-        transition: pending.record,
-        version: this.#version,
-      };
+      return this.#credit(this.#pending[index], delta, "named-by-report");
     }
 
     const explicitStimulus =
@@ -4890,35 +5022,23 @@ export class Session {
       const index = this.#pending.findIndex(
         (p) => p.record.id === this.#invokingRecordId,
       );
-      if (index >= 0) {
-        const [pending] = this.#pending.splice(index, 1);
-        // RUNG 2 — the report IS that fire's, by construction: nothing is
-        // matched, so nothing can be mismatched.
-        this.#noteDecisionDelta(
-          delta,
-          this.#decisionPrincipalOf(pending.record),
-        );
-        this.#foldAttribution(pending.record, "handler-window");
-        this.#settleAttributed(pending, delta);
-        return {
-          ok: true,
-          attributed: true,
-          transition: pending.record,
-          version: this.#version,
-        };
-      }
+      // RUNG 2 — the report IS that fire's, by construction: nothing is
+      // matched, so nothing can be mismatched.
+      if (index >= 0) return this.#credit(this.#pending[index], delta, "handler-window");
     }
 
-    if (!explicitStimulus && this.#pending.length > 0) {
+    // EVERY RUNG BELOW IS A MATCH, and a match needs the right fire to be among
+    // the candidates. While the outcome of one is unknown its late report may be
+    // this one, and key names cannot say whose it is: the state is kept, and
+    // nothing is credited with it.
+    const deltaKeys = Object.keys(delta);
+    const matchable =
+      !explicitStimulus &&
+      !this.#unknown.list().some(({ affordance }) => mayHaveWritten(affordance, deltaKeys));
+
+    if (matchable && this.#pending.length > 0) {
       // Bare FIFO skips records whose handler is still in flight — the handler
       // has first claim on its own record (see #invokeHandler).
-      //
-      // OUT OF THE QUEUE FIRST, on every arm below as well as the two above: a
-      // settlement now asks the verify contract, and a refusal there re-enters
-      // the failure spine, which reads this very queue to decide whether the
-      // effect ever landed. A record still sitting in it would be read as one
-      // that never settled — and the later splice would find it gone and cut
-      // an innocent neighbour out at index -1.
       //
       // NOT UNDER STRICT. Arrival order is not evidence, and this is the rung
       // that says otherwise — so `attributionPolicy: 'strict'` skips it entirely
@@ -4927,20 +5047,7 @@ export class Session {
       // recorded, and no fire is closed by a guess.
       if (!this.#attributionStrict) {
         const index = this.#pending.findIndex((p) => !p.handlerInFlight);
-        if (index >= 0) {
-          const [pending] = this.#pending.splice(index, 1);
-          // A MATCHING RUNG — FIFO computes a join and can mis-attribute
-          // predictably, so any decision this delta touches loses its maker.
-          this.#noteDecisionDelta(delta, null);
-          this.#foldAttribution(pending.record, "queue-order");
-          this.#settleAttributed(pending, delta);
-          return {
-            ok: true,
-            attributed: true,
-            transition: pending.record,
-            version: this.#version,
-          };
-        }
+        if (index >= 0) return this.#credit(this.#pending[index], delta, "queue-order");
       }
       // THE SIGNATURE RUNG. Under the default policy this is reached only when
       // every pending is handler-in-flight (the arm above returned otherwise),
@@ -4952,7 +5059,6 @@ export class Session {
       // is judged by tightens: nothing else pending may even partly explain the
       // delta (traverse/attribution.ts, THE SIGNATURE RULE). Same call, one
       // boolean — so the two modes cannot drift into two different matchers.
-      const deltaKeys = Object.keys(delta);
       const match = soleSignatureMatch(
         this.#pending.map((p) => ({
           candidate: p,
@@ -4962,19 +5068,7 @@ export class Session {
         deltaKeys,
         this.#attributionStrict,
       );
-      if (match !== undefined) {
-        this.#pending.splice(this.#pending.indexOf(match), 1);
-        // A MATCHING RUNG — a signature match, not an identity. Cleared.
-        this.#noteDecisionDelta(delta, null);
-        this.#foldAttribution(match.record, "signature-match");
-        this.#settleAttributed(match, delta);
-        return {
-          ok: true,
-          attributed: true,
-          transition: match.record,
-          version: this.#version,
-        };
-      }
+      if (match !== undefined) return this.#credit(match, delta, "signature-match");
       // Ambiguous or non-matching: fall through to stimulus (never inference —
       // guessing while fires are in flight fabricates duplicates).
     }
@@ -4985,8 +5079,8 @@ export class Session {
     // and fabricate a duplicate inferred transition while the real pending
     // starves. In-flight world = wait for the pending machinery; guessing is
     // for quiet moments only.
-    if (!explicitStimulus && this.#pending.length === 0) {
-      const inferred = this.#inferAffordanceForDelta(Object.keys(delta));
+    if (matchable && this.#pending.length === 0) {
+      const inferred = this.#inferAffordanceForDelta(deltaKeys);
       if (inferred) {
         // A MATCHING RUNG, and the one the record itself flags as a guess
         // (`Cause.inferred`). A guess never names who decided something.
@@ -5068,6 +5162,13 @@ export class Session {
       }
     }
 
+    return this.#recordMotion(delta, opts);
+  }
+
+  /** State that moved and closes no fire: a row of its own, never a silent change. */
+  #recordMotion(delta: Record<string, unknown>, opts?: UpdateOptions): UpdateResult {
+    const explicitStimulus =
+      opts?.stimulus !== undefined || opts?.principal !== undefined;
     const stimulus = opts?.stimulus ?? "unknown";
     // RUNG 3 AND THE FLOOR, in one arm because the code has one. A caller that
     // STATED a principal is naming it outright, and it rides the book verbatim.
@@ -5281,15 +5382,16 @@ export class Session {
 
   /** Fired transitions still awaiting their state report (oldest first). */
   pending(): PendingInfo[] {
-    return this.#pending.map((p) => ({
-      id: p.record.id,
-      affordanceId: p.affordance.id,
-      // Off the fire's own row, not off the spec: a fire can still be waiting
-      // for its report long after the component that declared it unmounted, and
-      // that is precisely the row a reader most needs named.
-      ...carriedDoes(p.record.cause.does),
-      firedAt: p.record.timestamp,
-    }));
+    return this.#pending.map((entry) => firedInfo(entry.record));
+  }
+
+  /**
+   * Fires the app lost contact with, so nobody knows whether they happened
+   * (oldest first): the list to reconcile. Answer one with `observeEffect(...)`,
+   * `reject(transitionId)` or `updateState(delta, { transitionId })`.
+   */
+  unknownOutcomes(): PendingInfo[] {
+    return this.#unknown.list().map((entry) => firedInfo(entry.record));
   }
 
   // -------------------------------------------------------------------------
@@ -5561,15 +5663,21 @@ export class Session {
     transitionId: string,
     opts?: { outcome?: "rejected" | "rolled-back" | "superseded" },
   ): TransitionRecord {
-    const index = this.#pending.findIndex((p) => p.record.id === transitionId);
-    if (index >= 0) {
-      const [pending] = this.#pending.splice(index, 1);
+    const pending = this.#takePending(transitionId);
+    if (pending !== undefined) {
       const outcome = opts?.outcome ?? "rejected";
       pending.record.outcome = outcome;
       this.#version++;
       this.#emitTransition(pending.record);
       this.#resolveEffect(pending.record, refusalStatus(outcome));
       return pending.record;
+    }
+    const unknown = this.#unknown.get(transitionId);
+    if (unknown !== undefined) {
+      const outcome = opts?.outcome ?? "rejected";
+      // 'superseded' ends the tracking, not the not-knowing: the row keeps its mark.
+      if (outcome !== "superseded") this.#unknown.take(transitionId);
+      return this.#answerUnknown(unknown.record, outcome);
     }
     const settled = this.#transitions.find(
       (t) => t.id === transitionId && t.outcome === "committed",
@@ -5698,7 +5806,7 @@ export class Session {
    * live records are the ones returned by fire()/updateState()/reject().
    */
   transitions(): readonly TransitionRecord[] {
-    return this.#transitions.map((t) => this.#copyRecord(t));
+    return this.#transitions.map((t) => copyRecord(t));
   }
 
   /** "Why does this state key hold its value?" — footprint backward slice, formatted. */
@@ -7125,6 +7233,7 @@ export class Session {
           : `stimulus:${t.cause.stimulus ?? "unknown"}`,
       principal: t.cause.principal,
       outcome: t.outcome,
+      ...(t.outcomeUnknown ? { outcomeUnknown: true as const } : {}),
     }));
   }
 
@@ -7563,10 +7672,10 @@ export class Session {
     );
     if (shown.length === 0) lines.push("  (no actions)");
     if (omitted > 0) lines.push(`  … ${omitted} earlier action(s) omitted.`);
-    for (const t of shown)
-      lines.push(`  • ${this.#briefLine(t, changedKeysById)}`);
-
     const pend = this.pending();
+    for (const t of shown)
+      lines.push(`  • ${briefLine(this.spec, t, changedKeysById)}`);
+
     lines.push(
       pend.length
         ? // THROUGH THE GUARD, like every other name in this text. It printed the
@@ -7575,6 +7684,7 @@ export class Session {
           // it keep saying the real one after the mount that declared it is gone.
           `Pending (awaiting app state): ${pend.map((p) => this.#actionLabel(p.affordanceId, p.does)).join(", ")}.`
         : "Pending: none.",
+      ...this.#unknownLine(),
     );
     const served = this.#servedEdges();
     const names = served.edges.map(
@@ -7743,6 +7853,7 @@ export class Session {
         `Awaiting the app's report: ${pend.map((p) => this.#actionLabel(p.affordanceId, p.does)).join(", ")}.`,
       );
     }
+    lines.push(...this.#unknownLine());
     // WORK THE APP SAYS IT IS STILL DOING — the same shape as the line above,
     // and for a reason the line above cannot cover: a fire settles when the app
     // reports its delta, and the app may keep working long after that. Before
@@ -7863,6 +7974,14 @@ export class Session {
     return `did NOT happen — ${who}'s fire of ${what} was refused: ${gap.rejectionReason}`;
   }
 
+  /** The standing line that outlives the turn a fire was lost in, or nothing. */
+  #unknownLine(): string[] {
+    const names = this.unknownOutcomes().map((row) => this.#actionLabel(row.affordanceId, row.does));
+    return names.length === 0
+      ? []
+      : [`Outcome unknown (may have happened, do not repeat): ${[...new Set(names)].join(", ")}.`];
+  }
+
   /**
    * One recorded fire, in plain words. The leads are graded and never rounded
    * up: only a committed fire whose DECLARED effect was observed earns "DID
@@ -7870,62 +7989,12 @@ export class Session {
    * stronger word. That grading is what makes the block worth trusting.
    */
   #firedLine(t: TransitionRecord): string {
-    const { lead, note } = this.#attemptVerdict(t);
+    const { lead, note } = attemptVerdict(t, this.#settlements.get(t.id)?.verifyHeld);
     const notes = [
       note,
       ...(t.cause.inferred ? ["attributed by inference, not observed"] : []),
     ];
     return `${lead} — ${t.cause.principal} fired ${this.#actionLabel(t.cause.affordanceId, t.cause.does)} (${notes.join("; ")})`;
-  }
-
-  #attemptVerdict(t: TransitionRecord): { lead: string; note: string } {
-    if (t.materialized === false) {
-      return {
-        lead: "did NOT happen",
-        note: "nothing in this app is wired to perform it, so nothing ran",
-      };
-    }
-    if (t.outcome === "pending") {
-      return {
-        lead: "not yet known",
-        note: "the app has not reported back yet",
-      };
-    }
-    // The app's OWN check said no. It reads over the record's outcome because
-    // it can disagree with it: a commit backed by a real state report STANDS
-    // while the settlement refuses, and without this the facts block would say
-    // "DID happen" about an action the app itself had just denied.
-    if (this.#settlements.get(t.id)?.verifyHeld === false) {
-      return {
-        lead: "did NOT happen",
-        note: "the app's own verify contract did not hold afterwards",
-      };
-    }
-    if (t.outcome === "rejected")
-      return { lead: "did NOT happen", note: "the app refused it" };
-    if (t.outcome === "rolled-back")
-      return { lead: "did NOT happen", note: "it was rolled back" };
-    if (t.outcome === "superseded") {
-      return {
-        lead: "ran, but the outcome was never observed",
-        note: "tracking of it stopped (superseded)",
-      };
-    }
-    if (t.effectVerified === true)
-      return {
-        lead: "DID happen",
-        note: "committed; declared effect observed",
-      };
-    if (t.effectVerified === false) {
-      return {
-        lead: "ran, but the declared effect was NOT observed",
-        note: "committed",
-      };
-    }
-    return {
-      lead: "ran, but the effect was unobservable",
-      note: "committed; nothing reported an effect to check it against",
-    };
   }
 
   // -------------------------------------------------------------------------
@@ -8087,87 +8156,58 @@ export class Session {
       .join("|");
   }
 
-  /**
-   * Guard evaluation with the D18 honesty split: conditions over keys the
-   * state view has never contained are UNEVALUABLE, not false. Evaluable
-   * conditions decide matched; unevaluable keys are returned as a marker so
-   * edges are served-with-honesty instead of silently hidden — the rung-killer
-   * fix that lets one authored graph work at every rung of the ladder.
-   */
-  #evalGuard(guard: WhereFilter | undefined): {
-    matched: boolean;
-    conditions: FilterCondition[];
-    unevaluable: string[];
-  } {
-    if (!guard) return { matched: true, conditions: [], unevaluable: [] };
-    const state = this.#stateView();
-    // A key holding undefined is as unevaluable as an absent one: operators
-    // like `ne ''` would MATCH undefined, so a guard authored to mean "a
-    // value is set" would pass exactly when it is not. Honesty over guessing:
-    // serve the edge with the guardUnevaluated marker instead. (updateState
-    // drops undefined from reports; this also covers undefined handed in via
-    // the initial state.)
-    const evaluableKey = (key: string) => state[key] !== undefined;
-    const unevaluable = Object.keys(guard).filter((key) => !evaluableKey(key));
-    if (unevaluable.length === 0) {
-      const { matched, conditions } = evaluateFilter(
-        (key) => state[key],
-        (key) => this.#redacted.has(key),
-        guard,
-      );
-      return { matched, conditions, unevaluable };
-    }
-    const evaluable = Object.fromEntries(
-      Object.entries(guard).filter(([key]) => evaluableKey(key)),
-    ) as WhereFilter;
-    // evaluateFilter deliberately never matches {} — an all-unevaluable guard
-    // must not fall into that anti-vacuous-truth rule, so short-circuit.
-    if (Object.keys(evaluable).length === 0)
-      return { matched: true, conditions: [], unevaluable };
-    const { matched, conditions } = evaluateFilter(
-      (key) => state[key],
-      (key) => this.#redacted.has(key),
-      evaluable,
-    );
-    return { matched, conditions, unevaluable };
+  #evalGuard(guard: WhereFilter | undefined, state = this.#stateView()): GuardEvaluation {
+    return evaluateGuard(guard, state, (key) => this.#redacted.has(key));
   }
 
   /**
-   * A state report the ladder attributed to a pending fire: settle the record,
-   * then close its settlement latch as 'performed'.
+   * A state report the ladder credited to a pending fire, by the rung that matched
+   * it: commit it, then close the fire if this shows how it ended.
    *
    * The latch is answered HERE and not inside #settle, because #settle is also
    * how a fire with no declared writes commits synchronously — before its
    * handler has run. Resolving there would re-tell the exact lie this fixes
-   * ("committed" read as "the app did it"). Only these attributed paths, plus
-   * a handler running to completion, are evidence that anyone performed it.
+   * ("committed" read as "the app did it"). Only a credited report, plus a
+   * handler running to completion, is evidence that anyone performed it.
    */
-  #settleAttributed(
+  #credit(
     pending: PendingTransition,
     delta: Record<string, unknown>,
-  ): void {
-    this.#settle(pending.record, pending.affordance, delta);
+    basis: AttributionBasis,
+  ): UpdateResult {
+    const { record, affordance } = pending;
+    // OUT OF THE QUEUE FIRST: coming to rest asks the verify contract, and a
+    // refusal there re-enters the failure spine, which reads this very queue.
+    this.#takePending(record.id);
+    // Only a rung that OBSERVED whose report this is may say who decided. A match
+    // can be wrong, so any decision this delta touches then loses its maker.
+    const observed = CERTAINTY_OF[basis] === "observed";
+    this.#noteDecisionDelta(delta, observed ? this.#decisionPrincipalOf(record) : null);
+    this.#foldAttribution(record, basis);
+    this.#settle(record, affordance, delta);
     // AFTER the delta has landed, never before: a verify contract asks about
     // the world the report just created.
-    this.#comeToRest(pending.record, pending.affordance);
+    this.#comeToRest(record, affordance);
+    return { ok: true, attributed: true, transition: record, version: this.#version };
   }
 
   #settle(
     record: TransitionRecord,
     aff: Affordance,
     delta: Record<string, unknown>,
-    settleOpts?: { forceUnobservable?: boolean },
+    settleOpts?: {
+      forceUnobservable?: boolean;
+      /** An answer that came long after the fire: the person may have walked on. */
+      late?: boolean;
+    },
   ): void {
     // Read provenance = the guard keys this transition's availability rested on.
     this.#commitDelta(aff.id, record.id, Object.keys(aff.guard ?? {}), delta);
 
     const deltaKeys = Object.keys(delta);
-    const declared = aff.effect?.writes;
     record.effectVerified = settleOpts?.forceUnobservable
       ? "unobservable" // tapless settlement: no report will ever exist to check against
-      : declared && declared.length > 0
-        ? declared.every((key) => deltaKeys.includes(key))
-        : "unobservable";
+      : writesObserved(aff, delta);
     let cursorHopped = false;
     if (aff.effect?.navigatesTo) {
       // Declared target = expectation, flagged as a CLAIM; sync() records reality.
@@ -8188,6 +8228,7 @@ export class Session {
       // this transition fired — a weaker claim must never clobber a newer
       // sync() observation that interleaved while the fire was pending.
       if (
+        !settleOpts?.late &&
         this.#node === record.fromNode &&
         this.#node !== aff.effect.navigatesTo
       ) {
@@ -8267,16 +8308,12 @@ export class Session {
       : null;
   }
 
-  /**
-   * The brief's TEXT channel only carries authored strings. A page id is
-   * authored; an OFF-GRAPH observed node name is runtime router text (an
-   * attacker-influencable URL segment) — it renders as a constant label here
-   * and stays available verbatim only in structured data fields.
-   */
   #nodeLabel(name: string): string {
-    return Object.hasOwn(this.spec.pages, name)
-      ? name
-      : "(an unmapped location, off the authored graph)";
+    return nodeLabel(this.spec, name);
+  }
+
+  #actionLabel(id: string | undefined, captured?: string): string {
+    return actionLabel(this.spec, id, captured);
   }
 
   /**
@@ -8293,111 +8330,12 @@ export class Session {
    * every render below falls through to the UNKNOWN_ACTION constant.
    *
    * `hasOwn`, because 'constructor' is truthy on any plain object and would sail
-   * straight through a lookup — the same reason `#actionLabel` below uses it.
+   * straight through a lookup — the same reason `actionLabel` uses it.
    */
   #captureDoes(id: string): { does?: string } {
     return Object.hasOwn(this.spec.affordances, id)
       ? { does: this.spec.affordances[id].description }
       : {};
-  }
-
-  /**
-   * The same discipline for an ACTION id. A refused fire's id is whatever the
-   * caller sent — a model's guess, a relay's string — so an id this graph does
-   * not have renders as a constant instead of entering the authored channel.
-   * `hasOwn`, because 'constructor' is truthy on any plain object and would sail
-   * straight through a lookup.
-   *
-   * THE ROW'S OWN EVIDENCE OUTRANKS THE SPEC, and that ordering is the fix this
-   * guard needed: `hasOwn` asks whether the app has the action WHEN YOU READ,
-   * and history is a question about when it HAPPENED. A component that
-   * mount-declared an action and unmounted took the id out of the merged spec,
-   * and a genuinely-fired action then rendered as *(an action this app does not
-   * have)* — the library calling the app a liar about the app's own record. A
-   * row carrying a captured `does` was declared at its moment; that is proof
-   * enough to print the name, and no fresh lookup can take it back.
-   *
-   * The spec lookup stays for a row that captured nothing, so an id that was
-   * never authored reads exactly as it always has.
-   */
-  #actionLabel(id: string | undefined, captured?: string): string {
-    return id !== undefined &&
-      (captured !== undefined || Object.hasOwn(this.spec.affordances, id))
-      ? id
-      : UNKNOWN_ACTION;
-  }
-
-  /** One authored-strings-only line per transition for contextBrief(). */
-  #briefLine(
-    t: TransitionRecord,
-    changedKeysById: Map<string, string[]>,
-  ): string {
-    if (t.cause.kind === "fired") {
-      // THIS LINE USED TO BYPASS THE GUARD ENTIRELY — it printed the raw id and
-      // looked the description up in the spec as it stands right now, so after
-      // an unmount it rendered a real action's sentence as ''. Both halves come
-      // off the ROW now: the name through #actionLabel, the sentence from the
-      // capture beside it.
-      const what = this.#actionLabel(t.cause.affordanceId, t.cause.does);
-      // Still a live read, and deliberately: the flags below are facts about the
-      // action AS IT STANDS, not about the moment. An action nothing declares
-      // any more contributes none of them, which is the honest floor.
-      const aff = Object.hasOwn(this.spec.affordances, what)
-        ? this.spec.affordances[what]
-        : undefined;
-      const moved =
-        t.toNode && t.toNode !== t.fromNode
-          ? ` (${this.#nodeLabel(t.fromNode)} → ${this.#nodeLabel(t.toNode)})`
-          : "";
-      const flags: string[] = [];
-      if (t.cause.inferred) flags.push("inferred, not observed");
-      if (aff?.highEffect) flags.push("high-effect");
-      if (t.materialized === false)
-        flags.push("not materialized — nothing executed");
-      if (t.toNodeClaimed) flags.push("navigation claimed, unconfirmed");
-      if (t.outcome === "pending") flags.push("awaiting app state");
-      if (
-        t.outcome === "rejected" ||
-        t.outcome === "rolled-back" ||
-        t.outcome === "superseded"
-      ) {
-        flags.push(t.outcome);
-      }
-      if (t.effectVerified === false)
-        flags.push("declared effect not observed");
-      const suffix = flags.length > 0 ? ` [${flags.join("; ")}]` : "";
-      /* v8 ignore next -- both fallbacks are unreachable: every fired row captures its `does` at fire time, and there is no door that mints one for an id the spec did not have (an unknown id is refused into the gap ledger instead). They keep this line printable, in today's bytes, if a future mint path forgets to capture. */
-      const does = t.cause.does ?? aff?.description ?? "";
-      return `${t.cause.principal} fired ${what} — ${does}${moved}${suffix}`;
-    }
-    if (t.toNode && t.toNode !== t.fromNode) {
-      return `${t.cause.principal} ${t.cause.stimulus}: cursor moved ${this.#nodeLabel(t.fromNode)} → ${this.#nodeLabel(t.toNode)} (unverified edge)`;
-    }
-    if (t.cause.stimulus === "structure-swap") {
-      return "the served tool surface changed (something mounted, unmounted, or changed visibility)";
-    }
-    // Key NAMES are the designed disclosure (values never enter text) — but a
-    // tap could relay hostile keys, so they are hardened before rendering.
-    /* v8 ignore next -- the `?? []` arm is unreachable: every stimulus row that reaches this line committed a bundle under its own id (an empty one still counts — that is the cursor stop the sentence below is about). */
-    const keys = (changedKeysById.get(t.id) ?? []).map(
-      // eslint-disable-next-line no-control-regex
-      (key) => key.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 60),
-    );
-    // An empty key list is not a lost report, and '(nothing)' read like one —
-    // a reader (human or model) sees a row that changed nothing and goes
-    // looking for the bug. There isn't one: footprint commits NET changes, so a
-    // report whose values the state already holds commits no keys, and so does
-    // a report of undefined-valued keys, which this session reads as absent.
-    //
-    // The wording names no dial. `commitValues` looked like the culprit and is
-    // not: 'full' and 'delta' both produce an empty bundle here (they encode a
-    // commit, they do not decide what nets out), so blaming one of them would
-    // send the reader to the wrong knob — this brief is read to be believed.
-    const changed =
-      keys.length > 0
-        ? keys.join(", ")
-        : "(no observable change — same-value writes and undefined-valued keys net out before the commit)";
-    return `${t.cause.principal} ${t.cause.stimulus} changed: ${changed}`;
   }
 
   /**
@@ -8439,41 +8377,6 @@ export class Session {
 
 /** The scrub a `redactedKeys` write carries: the log shows the placeholder for the whole value. */
 const REDACT_WHOLE: WriteScrub = Object.freeze({ whole: true });
-
-/**
- * The literal address an edge's GESTURE yields, or undefined when it yields
- * none. Two ways to an address, one law:
- * - a declared `url` binding IS the address (build already refused ':param'
- *   segments, but the check re-runs here so a hand-built spec cannot smuggle
- *   one past materialisation);
- * - an edge with NO binding that claims `navigatesTo` a page whose route is
- *   fully literal — pure navigation's natural gesture is the url, which is how
- *   a fromRoutes page is reached without any hand-written tool.
- * A declared click/tab/programmatic gesture yields NO address by definition:
- * the author said HOW this edge is performed, and it is not by url — deriving
- * one anyway would replace their gesture with a guess.
- * Literal-ness is judged by the matcher's own segment law (segmentsOf/isParam)
- * so routing, matching and materialisation can never disagree.
- */
-function gestureHref(
-  aff: Affordance,
-  pages: NavigationGraphSpec["pages"],
-): string | undefined {
-  if (aff.binding) {
-    if (aff.binding.kind !== "url") return undefined;
-    return fullyLiteral(aff.binding.href) ? aff.binding.href : undefined;
-  }
-  const target = aff.effect?.navigatesTo;
-  if (!target) return undefined;
-  const route = pages[target]?.route;
-  if (typeof route !== "string") return undefined;
-  return fullyLiteral(route) ? route : undefined;
-}
-
-/** No segment is a ':param' — the address exists as bytes, nothing to guess. */
-function fullyLiteral(routeOrHref: string): boolean {
-  return !segmentsOf(routeOrHref).some(isParam);
-}
 
 /**
  * The ACTION behind a registry key — `'orders.cancel[o-57]'` → `'orders.cancel'`.
@@ -8541,6 +8444,20 @@ export function busyMark(busy: string | undefined): string {
   return busy === undefined ? "" : `:busy=${encodeURIComponent(busy)}`;
 }
 
+/**
+ * One fire, named. Off the fire's own row, not off the spec: it can still be
+ * waiting long after the component that declared it unmounted, and that is
+ * precisely the row a reader most needs named.
+ */
+function firedInfo(record: TransitionRecord): PendingInfo {
+  return {
+    id: record.id,
+    affordanceId: record.cause.affordanceId as string, // a fire always names its action
+    ...carriedDoes(record.cause.does),
+    firedAt: record.timestamp,
+  };
+}
+
 /** What kind of thing the app handed back, for the warning only — never served. */
 function describeKind(raw: unknown): string {
   const name: unknown = (raw as { constructor?: { name?: unknown } })
@@ -8559,55 +8476,3 @@ function refusalStatus(
   return outcome === "superseded" ? "unobservable" : "refused";
 }
 
-/** Detach a value defensively — structuredClone, or the ref if it can't be cloned. */
-function cloneSafe<T>(value: T): T {
-  try {
-    return structuredClone(value);
-  } catch {
-    return value; // non-cloneable payload (function/DOM node): best-effort, keep the ref
-  }
-}
-
-/**
- * The one gate a declared input schema gets. `checkShape` is passed in rather
- * than read off the session because this stays module-private — the decision
- * belongs to the session that owns the option, not to a free function.
- */
-function validatePayload(
-  schema: unknown,
-  payload: unknown,
-  checkShape: boolean,
-): { ok: true } | { ok: false; issues: string } {
-  const validator = schema as {
-    safeParse?: (value: unknown) => { success: boolean; error?: unknown };
-    parse?: (value: unknown) => unknown;
-  };
-  if (typeof validator.safeParse === "function") {
-    try {
-      const result = validator.safeParse(payload);
-      return result.success
-        ? { ok: true }
-        : { ok: false, issues: String(result.error) };
-    } catch (error) {
-      return { ok: false, issues: String(error) };
-    }
-  }
-  if (typeof validator.parse === "function") {
-    try {
-      validator.parse(payload);
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, issues: String(error) };
-    }
-  }
-  // Plain JSON Schema carries no validator of its own, so until now it only
-  // DESCRIBED the payload to the model and nothing checked the answer — a
-  // guessed key reached the handler as undefined. checkJsonShape judges the
-  // structural subset a planner actually gets wrong and passes the rest;
-  // detectSchema gates the branch so the duck-typing above stays the only path
-  // a zod/parseable validator ever takes.
-  if (checkShape && detectSchema(schema) === "json-schema") {
-    return checkJsonShape(schema, payload);
-  }
-  return { ok: true };
-}

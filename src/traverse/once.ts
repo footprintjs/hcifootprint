@@ -64,6 +64,14 @@ export const HOW_TO_REPEAT =
   "`repeated` report instead of being refused. No timeout reopens it, and no caller's word does: " +
   'ask session.settlementOf(priorTransitionId) for what the first occurrence did.';
 
+/** The same refusal while nobody knows whether the first occurrence happened. */
+export const HOW_TO_REPEAT_UNKNOWN =
+  "This action declares concurrency mode 'once', and an earlier attempt may or may not have " +
+  'happened: the app lost contact before it heard back. It stays closed because a second attempt ' +
+  'could do it twice. It reopens when the app learns that it did not happen ' +
+  '(session.reject(priorTransitionId), or observeEffect with status refused), or when a person ' +
+  'acts on the screen.';
+
 /**
  * The settled occurrences of every `mode: 'once'` action in one session.
  * Scanned, not keyed, for single-flight.ts's stated reason: the matcher stays
@@ -73,6 +81,8 @@ export const HOW_TO_REPEAT =
  */
 export class OnceLedger {
   readonly #receipts = new Map<string, PerformedReceipt>();
+  /** Ids of receipts a refusal erased. Kept, because that refusal can prove wrong. */
+  readonly #erased = new Set<string>();
 
   /** File the occurrence. Minted at fire time; a refusal erases it later. */
   note(receipt: PerformedReceipt): void {
@@ -81,7 +91,12 @@ export class OnceLedger {
 
   /** A REFUSED settlement provably did not execute — the only erasing fact. */
   erase(transitionId: string): void {
-    this.#receipts.delete(transitionId);
+    this.#erased.add(transitionId);
+  }
+
+  /** It may have executed after all: the refusal was a guess the app took back. */
+  restore(transitionId: string): void {
+    this.#erased.delete(transitionId);
   }
 
   /**
@@ -94,7 +109,7 @@ export class OnceLedger {
   prior(q: FlightQuestion): PerformedReceipt | undefined {
     let latest: PerformedReceipt | undefined;
     for (const receipt of this.#receipts.values()) {
-      if (sameFire(receipt, q)) latest = receipt;
+      if (!this.#erased.has(receipt.transitionId) && sameFire(receipt, q)) latest = receipt;
     }
     return latest;
   }

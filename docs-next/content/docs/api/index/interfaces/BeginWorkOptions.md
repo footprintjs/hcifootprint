@@ -4,7 +4,7 @@ title: BeginWorkOptions
 
 # Interface: BeginWorkOptions
 
-Defined in: [src/atom/types.ts:2536](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2536)
+Defined in: [src/atom/work.ts:61](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/work.ts#L61)
 
 Where a [Session.beginWork](/api/index/classes/Session#beginwork) call made OUTSIDE a handler belongs.
 
@@ -21,7 +21,7 @@ with nothing to bind to lands UNBOUND rather than guessing.
 
 > `optional` **transitionId?**: `string`
 
-Defined in: [src/atom/types.ts:2547](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2547)
+Defined in: [src/atom/work.ts:72](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/work.ts#L72)
 
 The fire this work belongs to — a `transitionId` from a [FireResult](/api/index/type-aliases/FireResult).
 

@@ -52,7 +52,9 @@ promise. Everything downstream would otherwise be answering honestly about a cal
 early.
 
 Failure is your app's word too: **throw**, or return `{ ok: false }`. Both take the same path, the
-outcome flips to rejected, and the reason becomes the settlement's.
+outcome flips to rejected, and the reason becomes the settlement's. And when the reply was lost and
+you cannot tell, return `{ ok: 'unknown' }`: see
+[when the reply is lost](doc:waiting-for-the-app#when-the-reply-is-lost).
 
 ### 2. Name the fire — one property, on the state rail
 

@@ -42,3 +42,29 @@ export function isReturnedFailure(value: unknown): value is ReturnedFailure {
 export function failureReason(failure: ReturnedFailure): unknown {
   return ('error' in failure ? failure.error : undefined) ?? failure;
 }
+
+/**
+ * A handler return that says NEITHER: the app sent the work and lost contact
+ * before it heard back, so it may or may not have happened.
+ *
+ * The third word exists because the other two are both false here. `{ ok: false }`
+ * and a throw settle the fire as refused, which is the one settlement that proves
+ * nothing ran, so it reopens `mode: 'once'` and invites a second payment.
+ *
+ * ONLY THE APP CAN SAY IT. Nothing here reads an error to guess: a `TypeError`
+ * from `fetch` can mean the request never left or that only the reply was lost.
+ */
+export interface UnknownOutcomeReturn {
+  ok: 'unknown';
+  error?: unknown;
+}
+
+/** As narrow as {@link isReturnedFailure}: an own `ok`, strictly `'unknown'`. */
+export function isUnknownOutcome(value: unknown): value is UnknownOutcomeReturn {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.prototype.hasOwnProperty.call(value, 'ok') &&
+    (value as { ok: unknown }).ok === 'unknown'
+  );
+}

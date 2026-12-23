@@ -52,7 +52,7 @@ session.registerActions('compose', {
 });
 ```
 
-Three rules, and they are the whole contract:
+Four rules, and they are the whole contract:
 
 - **Return the promise.** A handler that kicks off async work and returns `undefined` has told this
   library it finished. React Query's `mutate` is that shape; `mutateAsync` is the one to hand over.
@@ -63,6 +63,9 @@ Three rules, and they are the whole contract:
   back, a claimed navigation walks home) and the failure becomes the settlement's reason. The test
   for the returned form is deliberately narrow — own property, strict `=== false` — so a `fetch`
   `Response` stays data.
+- **Say so when you do not know: return `{ ok: 'unknown' }`.** You sent the order and the reply was
+  lost. Throwing would report a failure nobody can prove, and invite a second order. See
+  [when the reply is lost](#when-the-reply-is-lost).
 - **`fire()` stays synchronous, and the handler is always deferred.** `effectStatus` at return time
   is therefore never `'performed'`; the final truth arrives on
   [`whenSettled` / `settlementOf`](doc:sessions#asking-later--settlementof).
@@ -72,6 +75,79 @@ case), your app's report is the settlement and the handler completing merely han
 to the tap. In a **tapless** session (`stateTap: false`) the handler completing *is* the settlement
 signal — `effectStatus: 'performed'`, with `effectVerified: 'unobservable'`, because no report
 exists to check the declared writes against.
+
+### When the reply is lost
+
+A request can reach your server while its answer never reaches you. Nobody can tell from the app
+whether the order was placed, so the handler has a third thing to say:
+
+```ts
+'place-order': async (order) => {
+  const sent = await fetch('/orders', { method: 'POST', body: JSON.stringify(order) })
+    .catch((error) => ({ lost: error }));
+  if ('lost' in sent) return { ok: 'unknown', error: sent.lost };   // it may have gone through
+  if (sent.status >= 500 || sent.status === 408)
+    return { ok: 'unknown', error: `status ${sent.status}` };       // so may this
+  if (!sent.ok) return { ok: false, error: await sent.text() };     // the server said no
+}
+```
+
+A gateway timeout belongs with the lost replies. A 502, 503 or 504 often comes from a proxy that did
+not hear back either, and a 500 can follow a write that went through. If your server promises that
+one of them means nothing was written, return `{ ok: false }` for it.
+
+Only your app can say this. The library never reads an error to guess, because the same
+`fetch failed` can mean the request never left. What follows:
+
+- The fire settles as `effectStatus: 'unobservable'` with `outcome: 'pending'`. `did_it_work` adds
+  `outcomeUnknown: true` and tells the model not to perform it again and not to call it failed.
+- [`mode: 'once'`](doc:freshness-and-single-flight) stays closed. A refused fire reopens it, because
+  a refusal proves nothing ran. A lost reply proves nothing. The other rule of `once` still applies:
+  when a person acts anywhere on the screen, the action is open again, and a second press goes
+  through. Without `once` a second press is always allowed, exactly as before.
+- The control's row carries [`priorOutcomeUnknown`](doc:reading-an-action-row), and a journey lists
+  the step under `stepsWithUnknownOutcome` instead of offering it as ready.
+
+When your app finds out, name the fire. `session.unknownOutcomes()` lists the ones still open:
+
+| what you learned | call |
+|---|---|
+| it happened, and here is the new state | `session.updateState(delta, { transitionId })`, with a key the action writes |
+| it happened | `session.observeEffect(transitionId, { source, status: 'performed' })` |
+| it did not happen | `session.reject(transitionId)`, which also reopens `once` |
+| nobody will ever find out | `session.reject(transitionId, { outcome: 'superseded' })`: the tracking stops, the row keeps saying unknown, and `once` stays closed |
+
+The receipt is not rewritten. The answer arrives beside it as `outcomeNow`, and it never moves the
+page: the person may have walked on. A state report that names no fire never answers one, even when
+it touches the same keys: it could be a refetch, a reset, or a person ordering by hand.
+
+Nor is it credited to a neighbour. While the outcome is unknown, a report on the keys that action
+writes may be its late answer, so the state is kept and no other action is closed by it. If your app
+reports state without ids, another action on those keys stays "not yet known" until you name it, or
+until you answer the first one. A report made inside a handler's own call is always its own.
+
+If the action declares a [`verify` contract](doc:sessions#verify-proving-the-click-did-something), it
+still counts. A state report or an `observeEffect` that says `performed` while the check fails answers
+nothing. The state is kept, your screen may be out of date, and "still processing" is not a no. So the
+fire stays unknown and `once` stays closed until you report it again with the check holding, or you
+`reject` it.
+
+`{ ok: 'unknown' }` is your app's latest word, so it overrules what was guessed while the handler ran.
+A loading flag, a progress step or a snapshot of the store may have closed the fire already, as done
+or as refused. The outcome is unknown all the same, `once` is closed again, and that early receipt is
+replaced (a `whenSettled` that already resolved keeps the earlier word). Only an answer about
+this very fire stands, given before or after: a `reject`, or an `observeEffect` that nothing contradicts.
+Outside sources that have said both yes and no by then are no answer, and `once` stays closed until
+you `reject` the fire or a state report names it. A no that nothing has contradicted counts at once, so
+`once` opens again, and a yes that arrives after it is only kept in the row's `observations`.
+
+**This works only if the handler returns it.** A handler that throws when the reply is lost still says
+that nothing ran, and `once` opens again. A loading flag still closes a fire the moment it is reported,
+and a `verify` is asked at that same moment, so report the flag with an explicit stimulus,
+`updateState({ submitting: true }, { stimulus: 'push' })`, to keep it apart from the result.
+
+This is a handler registered on a **session**. [Live action bindings](doc:live-bindings) have their
+own settlement and keep a returned `{ ok: 'unknown' }` as ordinary data.
 
 ## Thread the id on the state rail
 
