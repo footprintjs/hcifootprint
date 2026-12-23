@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [5.3.1] - 2026-12-23
+
+- Hosts can supply FootPrintJS 16. The packed HCI checks exercise 16.0.0 with
+  Foottrace 4.6.2 alongside the existing 14.x and 15.x combinations.
+
 ## [5.3.0] - 2026-12-21
 
 - Hosts can share Foottrace 4 with FootPrintJS 15.2 or later in the 15.x line.

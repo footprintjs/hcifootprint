@@ -242,7 +242,7 @@ test('the PR-only packed check exercises each supported reader line on both Node
       { run: INSTALL },
       { run: 'npm run build' },
       { name: 'Exercise the packed library with compatible engine and reader pairs', run: `packed=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent)
-for pair in '14.0.0 2.1.0' '14.11.0 3.3.1' '15.0.0 3.3.1' '15.2.0 4.0.0' '15.3.0 4.2.0'; do
+for pair in '14.0.0 2.1.0' '14.11.0 3.3.1' '15.0.0 3.3.1' '15.2.0 4.0.0' '15.3.0 4.2.0' '16.0.0 4.6.2'; do
   read -r engine reader <<< "$pair"
   dest="$RUNNER_TEMP/hci-engine-$engine"
   node scripts/cohort/prepare-consumer.mjs "$dest" "$RUNNER_TEMP/$packed"

@@ -437,11 +437,12 @@ The session's record is provided by `foottrace`. If you name its rows, import
 `causalChain` and `sliceForKey` come from `foottrace` too. Declare `foottrace`
 in your application when importing these names. The type export moved in 3.x.
 
-HCI 5.3.0 supports a host-supplied `footprintjs ^14.0.0 || ^15.0.0` and
+HCI 5.3.1 supports a host-supplied `footprintjs ^14.0.0 || ^15.0.0 || ^16.0.0` and
 `foottrace ^2.1.0 || ^3.3.1 || ^4.0.0`. Choose a reader the host engine also supports.
 
 | Host engine | Compatible reader example |
 | --- | --- |
+| FootPrintJS 16.0.0 | Foottrace 4.6.2 |
 | FootPrintJS 15.3.0 | Foottrace 4.2.0 |
 | FootPrintJS 15.2.0 | Foottrace 4.0.0 |
 | FootPrintJS 15.0.0 | Foottrace 3.3.1 |
