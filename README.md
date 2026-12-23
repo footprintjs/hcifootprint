@@ -19,7 +19,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/npm/v/hcifootprint?style=flat&color=e0a400" alt="npm version">
-  <img src="https://img.shields.io/badge/tests-3676%20passing-f5b301?style=flat" alt="3676 tests passing">
+  <img src="https://img.shields.io/badge/tests-3702%20passing-f5b301?style=flat" alt="3702 tests passing">
   <img src="https://img.shields.io/badge/core-zero--dependency-f5b301?style=flat" alt="zero-dependency core">
   <img src="https://img.shields.io/badge/serves-a%20real%20MCP%20server-f5b301?style=flat" alt="serves a real MCP server">
   <a href="https://github.com/footprintjs/hcifootprint/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
@@ -437,11 +437,12 @@ The session's record is provided by `foottrace`. If you name its rows, import
 `causalChain` and `sliceForKey` come from `foottrace` too. Declare `foottrace`
 in your application when importing these names. The type export moved in 3.x.
 
-HCI 5.4.0 supports a host-supplied `footprintjs ^14.0.0 || ^15.0.0` and
+HCI 5.4.0 supports a host-supplied `footprintjs ^14.0.0 || ^15.0.0 || ^16.0.0` and
 `foottrace ^2.1.0 || ^3.3.1 || ^4.0.0`. Choose a reader the host engine also supports.
 
 | Host engine | Compatible reader example |
 | --- | --- |
+| FootPrintJS 16.0.0 | Foottrace 4.6.2 |
 | FootPrintJS 15.3.0 | Foottrace 4.2.0 |
 | FootPrintJS 15.2.0 | Foottrace 4.0.0 |
 | FootPrintJS 15.0.0 | Foottrace 3.3.1 |

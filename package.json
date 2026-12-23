@@ -94,7 +94,7 @@
   "peerDependencies": {
     "@modelcontextprotocol/sdk": ">=1.32.0",
     "react": "*",
-    "footprintjs": "^14.0.0 || ^15.0.0"
+    "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0"
   },
   "peerDependenciesMeta": {
     "@modelcontextprotocol/sdk": {
@@ -127,7 +127,7 @@
     "vitest": "^4.1.12",
     "yaml": "2.9.0",
     "zod": "^4.6.6",
-    "footprintjs": "^14.0.0 || ^15.0.0",
+    "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0",
     "publint": "0.3.25",
     "@arethetypeswrong/cli": "0.18.5"
   },
