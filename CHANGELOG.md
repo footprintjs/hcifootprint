@@ -32,6 +32,8 @@ flag or a snapshot may have closed the fire as `performed`, or, with a `verify`,
 as `refused` with `once` open again. The outcome is unknown all the same, and
 `once` is closed again. Only an explicit answer stands, whether it came before
 contact was lost or after: `reject`, or an `observeEffect` that nothing contradicts.
+While it is unknown, outside sources that have said both yes and no are no answer,
+and the app settles it by id with `reject` or `updateState`.
 
 An app gets the new outcome only where it returns the new value, and nothing else
 changes for it. Until now a handler that returned `{ ok: 'unknown' }` had it kept
@@ -51,6 +53,9 @@ as ordinary data on a successful fire. Live action bindings do not read it.
   checked against the action's `verify` at once. If your state is a moment behind,
   the fire reads `refused` and `once` opens again, although the outside source said
   yes. Bring the state up to date first, then report.
+- As in 5.3.0, an outside `refused` that nothing has contradicted counts at once and
+  opens `once` again. A `performed` that arrives for the same fire after that is
+  kept in `observations` and changes nothing.
 
 ## [5.3.1] - 2026-12-23
 

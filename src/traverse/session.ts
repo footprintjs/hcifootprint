@@ -3938,26 +3938,29 @@ export class Session {
 
   /** Tell the listeners, with the outside answer that came before contact was lost, if any. */
   #announceUnknown(record: TransitionRecord): void {
-    const said = outsideAnswer(record);
-    if (said === undefined) this.#emitTransition(record);
-    else this.#answerFromOutside(record, said === "refused");
+    this.#answerFromOutside(record);
     // Unless the app reported arriving there: that move is an observation.
     if (record.arrival !== "observed") this.#withdrawClaimedHop(record);
   }
 
-  /** What an outside source says of a fire whose outcome is unknown. */
-  #answerFromOutside(record: TransitionRecord, refused: boolean): void {
+  /** Apply what outside sources say of a fire whose outcome is unknown, if that is an answer. */
+  #answerFromOutside(record: TransitionRecord): void {
     const { affordance } = this.#unknown.get(record.id)!;
-    // A yes the app's own check contradicts answers nothing: contact was lost, so
-    // this state may be stale, and calling it a no would reopen `once`.
-    if (!refused && this.#checkVerify(affordance).verdict === "failed") {
+    const said = outsideAnswer(record);
+    // Sources that contradict each other are no answer. Nor is a yes that the app's own
+    // check contradicts: contact was lost, so this state may be stale, and calling it a
+    // no would reopen `once`.
+    if (
+      said === undefined ||
+      (said === "performed" && this.#checkVerify(affordance).verdict === "failed")
+    ) {
       this.#emitTransition(record);
       return;
     }
     this.#unknown.take(record.id);
     this.#foldAttribution(record, "external-report");
-    if (refused || inLog(record))
-      this.#answerUnknown(record, refused ? "rejected" : "committed");
+    if (said === "refused" || inLog(record))
+      this.#answerUnknown(record, said === "refused" ? "rejected" : "committed");
     else
       this.#settle(record, affordance, {}, { forceUnobservable: true, late: true });
   }
@@ -4837,7 +4840,7 @@ export class Session {
     (record.observations ??= []).push(observation);
     const refused = report.status === "refused";
     if (this.#unknown.get(transitionId) !== undefined) {
-      this.#answerFromOutside(record, refused);
+      this.#answerFromOutside(record);
       return { ok: true, transition: copyRecord(record), settled: false };
     }
     if (!this.#effectLatches.has(transitionId)) {

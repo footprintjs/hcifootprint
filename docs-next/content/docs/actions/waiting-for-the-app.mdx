@@ -129,14 +129,17 @@ until you answer the first one. A report made inside a handler's own call is alw
 If the action declares a [`verify` contract](doc:sessions#verify-proving-the-click-did-something), it
 still counts. A state report or an `observeEffect` that says `performed` while the check fails answers
 nothing. The state is kept, your screen may be out of date, and "still processing" is not a no. So the
-fire stays unknown and `once` stays closed until the check holds, or you `reject` it.
+fire stays unknown and `once` stays closed until you report it again with the check holding, or you
+`reject` it.
 
 `{ ok: 'unknown' }` is your app's latest word, so it overrules what was guessed while the handler ran.
 A loading flag, a progress step or a snapshot of the store may have closed the fire already, as done
 or as refused. The outcome is unknown all the same, `once` is closed again, and that early receipt is
 replaced (a `whenSettled` that already resolved keeps the earlier word). Only an answer about
 this very fire stands, given before or after: a `reject`, or an `observeEffect` that nothing contradicts.
-Outside sources that say both yes and no are no answer.
+Outside sources that have said both yes and no by then are no answer, and `once` stays closed until
+you `reject` the fire or a state report names it. A no that nothing has contradicted counts at once, so
+`once` opens again, and a yes that arrives after it is only kept in the row's `observations`.
 
 **This works only if the handler returns it.** A handler that throws when the reply is lost still says
 that nothing ran, and `once` opens again. A loading flag still closes a fire the moment it is reported,

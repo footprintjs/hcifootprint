@@ -360,7 +360,7 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   `outcome: 'pending'`, `transition.outcomeUnknown: true`, and `once` stays closed. The library
   never infers this from an error. It overrules an earlier guess (a loading flag, a snapshot or a
   failed `verify` that closed the fire meanwhile) and replaces its receipt; only `reject` or an uncontradicted
-  `observeEffect` stands against it, given before or after. A 5xx or 408 is a lost reply too, unless the server promises that
+  `observeEffect` stands against it, given before or after. The first answer that counts settles it. A 5xx or 408 is a lost reply too, unless the server promises that
   nothing was written. `session.unknownOutcomes()` lists the open ones; answer each BY ID with
   `updateState(delta, { transitionId })`, `observeEffect(id, { source, status })` or `reject(id)`. A
   report naming no fire never answers one, and neither does one that fails the action's `verify` or

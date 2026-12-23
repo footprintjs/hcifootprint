@@ -413,7 +413,7 @@ describe("an answer the app gave before contact was lost counts as if it came af
     await tick();
     const [row] = session.transitions();
     const told = port.call('shop.did_it_work', { transitionId: fired.transition.id });
-    return { row, told, seen, again: press().ok };
+    return { row, told, seen, session, press, again: press().ok };
   }
 
   // The flag closes the fire first in every one of these, as done or (with a check) as refused.
@@ -463,6 +463,31 @@ describe("an answer the app gave before contact was lost counts as if it came af
     const { row, again } = await lostAfter(undefined, steps);
     expect(row).toMatchObject({ outcome: 'pending', outcomeUnknown: true });
     expect(again).toBe(false);
+  });
+
+  it.each([
+    ['yes, then no, both after contact was lost', check, [], ['performed', 'refused']],
+    ['yes and no before, and the same no again after', undefined, [flag, outside('performed'), outside('refused')], ['refused']],
+    ['yes and no before, and the same yes again after', undefined, [flag, outside('refused'), outside('performed')], ['performed']],
+  ] as const)('nor when the last word comes later: %s', async (_, verify, before, after) => {
+    const { session, press } = await lostAfter(verify, [...before]);
+    const { id } = session.transitions()[0];
+    for (const status of after) outside(status)({ session, id });
+    expect(session.transitions()[0]).toMatchObject({ outcome: 'pending', outcomeUnknown: true });
+    expect(press().ok).toBe(false);
+    session.reject(id); // the app's own no still settles it
+    expect(press().ok).toBe(true);
+  });
+
+  it('a no that nothing had contradicted counts at once; a yes after it is kept beside it', async () => {
+    const { session } = await lostAfter(undefined, []);
+    const { id } = session.transitions()[0];
+    outside('refused')({ session, id });
+    outside('performed')({ session, id });
+    expect(session.transitions()[0]).toMatchObject({
+      outcome: 'rejected',
+      observations: [{ status: 'refused' }, { status: 'performed' }],
+    });
   });
 
   it('a reject() stands whatever outside sources say after it', async () => {
