@@ -102,8 +102,9 @@ Only your app can say this. The library never reads an error to guess, because t
 - The fire settles as `effectStatus: 'unobservable'` with `outcome: 'pending'`. `did_it_work` adds
   `outcomeUnknown: true` and tells the model not to perform it again and not to call it failed.
 - [`mode: 'once'`](doc:freshness-and-single-flight) stays closed. A refused fire reopens it, because
-  a refusal proves nothing ran. A lost reply proves nothing. Without `once` a second press is still
-  allowed, exactly as before.
+  a refusal proves nothing ran. A lost reply proves nothing. The other rule of `once` still applies:
+  when a person acts anywhere on the screen, the action is open again, and a second press goes
+  through. Without `once` a second press is always allowed, exactly as before.
 - The control's row carries [`priorOutcomeUnknown`](doc:reading-an-action-row), and a journey lists
   the step under `stepsWithUnknownOutcome` instead of offering it as ready.
 
@@ -111,7 +112,7 @@ When your app finds out, name the fire. `session.unknownOutcomes()` lists the on
 
 | what you learned | call |
 |---|---|
-| it happened, and here is the new state | `session.updateState(delta, { transitionId })` |
+| it happened, and here is the new state | `session.updateState(delta, { transitionId })`, with a key the action writes |
 | it happened | `session.observeEffect(transitionId, { source, status: 'performed' })` |
 | it did not happen | `session.reject(transitionId)`, which also reopens `once` |
 | nobody will ever find out | `session.reject(transitionId, { outcome: 'superseded' })`: the tracking stops, the row keeps saying unknown, and `once` stays closed |
@@ -120,13 +121,18 @@ The receipt is not rewritten. The answer arrives beside it as `outcomeNow`, and 
 page: the person may have walked on. A state report that names no fire never answers one, even when
 it touches the same keys: it could be a refetch, a reset, or a person ordering by hand.
 
+Nor is it credited to a neighbour. While the outcome is unknown, a report on the keys that action
+writes may be its late answer, so the state is kept and no other action is closed by it. If your app
+reports state without ids, another action on those keys stays "not yet known" until you name it, or
+until you answer the first one. A report made inside a handler's own call is always its own.
+
 If the action declares a [`verify` contract](doc:sessions#verify-proving-the-click-did-something), it
 still counts. A state report or an `observeEffect` that says `performed` while the check fails answers
 nothing. The state is kept, your screen may be out of date, and "still processing" is not a no. So the
 fire stays unknown and `once` stays closed until the check holds, or you `reject` it.
 
 An answer the app already gave also outlives a lost reply: a report that named the fire, an
-`observeEffect`, or a `verify` that held. A report that was only matched to it by its key names does
+`observeEffect`, or a `verify` that held and did not hold before the action ran. A report that was only matched to it by its key names does
 not, because it may have been a snapshot of the store from before the reply was lost.
 
 This is a handler registered on a **session**. [Live action bindings](doc:live-bindings) have their

@@ -18,8 +18,8 @@
 - `session.unknownOutcomes()` lists the fires still open. The app answers one by
   its id with `updateState(delta, { transitionId })`, `observeEffect` or
   `reject`; the receipt stands and the answer is served as `outcomeNow`. A
-  report that names no fire never answers one, and is not credited to another
-  action that writes the same keys.
+  report that names no fire never answers one. Until it is answered, such a
+  report on the keys it writes closes no other action either.
 - `priorOutcomeUnknown` on a `whats_here` row, `stepsWithUnknownOutcome` in a
   journey result, `outcomeUnknown` on the transition record and in a confirm
   card's `recentSteps`, "MAY have happened" in the facts block, and a standing
@@ -39,19 +39,36 @@ successful fire. Live action bindings do not read it.
   later still read as done. Where the action declared `verify`, the check was
   asked at that same early moment, answered no, and settled the fire as `refused`.
   That reopened `mode: 'once'` while the first order was on its way. Now a report
-  that shows the declared writes, or a `verify` that holds, still closes the fire
-  at once. Anything less waits for the handler, and a later report that names the
-  fire is taken instead of being refused with its state dropped.
+  that shows the declared writes, or a `verify` that holds and did not hold before
+  the action ran, still closes the fire at once. Anything less leaves the fire in
+  its place, waiting: the next report, named or not, can still bring the result,
+  and so can a render just after the handler has finished.
 - **`observeEffect(..., { status: 'performed' })` no longer turns into a refusal
   when the app's `verify` does not hold yet.** A payment processor had confirmed
   the charge, the screen was a moment behind, and the fire settled as `refused`
   with `once` open again. The report is now recorded, `settled` is `false`, and
   the fire stays open until the state or a refusal arrives. If the handler then
-  fails, or finishes with the check still failing, the outcome is unknown.
+  fails, or the next state still fails the check, the outcome is unknown.
 - A failed handler rolls back a commit whose report never showed the declared
   writes. It used to stay `committed`.
 - The facts block says "not yet known" for a fire whose handler is still running,
-  where it could say that the action ran.
+  where it could say that the action ran. The brief lists it as pending.
+
+### Check when you upgrade
+
+- **If a handler throws when the reply is lost, return `{ ok: 'unknown' }` there.**
+  A throw means that nothing ran, so it reopens `mode: 'once'`. With a loading flag
+  and no `verify`, 5.3.0 had closed the fire as `performed` before the throw, and a
+  second press happened to be refused. That fire is now `refused`, and a second
+  press goes through, as it always did without the flag.
+- An action with `writes` and `verify` whose handler finishes before either shows
+  now waits for the app's next state report. It used to settle as `refused` at once.
+  An app that never reports again leaves it open: `did_it_work` answers "not yet
+  known", and `once` refuses a second press as `PRIOR_FIRE_PENDING`.
+- `verify` is asked even if the component that declared the action has unmounted
+  while its handler ran. It used to be skipped there, and the fire read `performed`.
+- A snapshot of the whole store still counts as showing the declared writes, because
+  only key names are compared. Report what changed, or declare a `verify`.
 
 ## [5.3.0] - 2026-12-21
 

@@ -19,12 +19,6 @@ import type { Affordance, FireSettlement, TransitionRecord } from '../atom/types
 /** One such fire. */
 export interface UnknownOutcome {
   record: TransitionRecord;
-  /**
-   * The commit log holds it already: it committed on its own claim, or on a report
-   * that did not show its effect. One fire is one entry, so its answer moves the
-   * row and commits nothing.
-   */
-  logged: boolean;
   /** The action as declared when it fired, whatever is mounted by now. */
   affordance: Affordance;
 }
@@ -32,24 +26,39 @@ export interface UnknownOutcome {
 /**
  * Whether a receipt some report closed already ANSWERS the fire, so that its own
  * handler losing contact afterwards changes nothing. The app saying no does, and
- * so does its check holding, or a report that named the fire. A report that was
- * only matched to it by its key names does not: it may be a snapshot of the store.
+ * so does its check holding where it did not hold before, or a report that named
+ * the fire. A report that was only matched to it by its key names does not: it may
+ * be a snapshot of the store. Nor does 'superseded', which only ends the tracking.
  */
-export function wasAnswered(receipt: FireSettlement, record: TransitionRecord): boolean {
+export function wasAnswered(
+  receipt: FireSettlement,
+  record: TransitionRecord,
+  /** Its check held before anything ran. */
+  alreadyHeld: boolean,
+): boolean {
   return (
-    receipt.effectStatus !== 'performed' ||
-    receipt.verifyHeld === true ||
+    receipt.effectStatus === 'refused' ||
+    (receipt.verifyHeld === true && !alreadyHeld) ||
     record.attribution.basis === 'named-by-report' ||
     record.observations?.some(({ status }) => status === 'performed') === true
   );
 }
 
+/**
+ * Whether the commit log holds this fire already: it committed on its own claim, or
+ * on a report. One fire is one entry, so whatever is learned later moves the row and
+ * commits nothing. (The field is written by the commit, and by nothing before it.)
+ */
+export function inLog(record: TransitionRecord): boolean {
+  return record.effectVerified !== undefined;
+}
+
 export class UnknownOutcomes {
   readonly #entries = new Map<string, UnknownOutcome>();
 
-  /** File the fire and mark its row. The row is open again: nothing is known. */
+  /** File the fire and mark its row. The row is open again, unless it was superseded. */
   hold(entry: UnknownOutcome): void {
-    entry.record.outcome = 'pending';
+    if (entry.record.outcome !== 'superseded') entry.record.outcome = 'pending';
     entry.record.outcomeUnknown = true;
     this.#entries.set(entry.record.id, entry);
   }

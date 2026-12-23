@@ -54,6 +54,8 @@ export function briefLine(
   spec: NavigationGraphSpec,
   t: TransitionRecord,
   changedKeysById: ReadonlyMap<string, string[]>,
+  /** Whether it still waits for the app's state, whatever its row says so far. */
+  awaitingState: boolean,
 ): string {
   if (t.cause.kind === "fired") {
     // THIS LINE USED TO BYPASS THE GUARD ENTIRELY — it printed the raw id and
@@ -79,7 +81,7 @@ export function briefLine(
       flags.push("not materialized — nothing executed");
     if (t.toNodeClaimed) flags.push("navigation claimed, unconfirmed");
     if (t.outcomeUnknown) flags.push("outcome unknown");
-    else if (t.outcome === "pending") flags.push("awaiting app state");
+    else if (awaitingState) flags.push("awaiting app state");
     if (
       t.outcome === "rejected" ||
       t.outcome === "rolled-back" ||
@@ -87,7 +89,7 @@ export function briefLine(
     ) {
       flags.push(t.outcome);
     }
-    if (t.effectVerified === false)
+    if (t.effectVerified === false && !awaitingState)
       flags.push("declared effect not observed");
     const suffix = flags.length > 0 ? ` [${flags.join("; ")}]` : "";
     /* v8 ignore next -- both fallbacks are unreachable: every fired row captures its `does` at fire time, and there is no door that mints one for an id the spec did not have (an unknown id is refused into the gap ledger instead). They keep this line printable, in today's bytes, if a future mint path forgets to capture. */

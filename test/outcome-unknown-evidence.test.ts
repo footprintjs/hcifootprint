@@ -14,6 +14,8 @@
  * 3. A fire whose outcome is unknown stays that way until something NAMES it, and
  *    its late answer is never credited to a neighbour.
  * 4. Every surface a model or a person decides from keeps saying so.
+ * 5. A report that shows nothing does not use up the fire's wait for the one that
+ *    does, whoever sends it and however late.
  */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -279,16 +281,14 @@ describe("a yes the app's own check contradicts closes nothing", () => {
   // is a moment behind, or the call to our server failed. The two disagree, and a
   // disagreement read as a no would send a second charge.
   it.each([
-    ['the handler finishes and the check still fails', ORDERED, { submitting: true }, undefined],
-    ['the handler throws', undefined, undefined, new Error('fetch failed')],
-    ['the handler throws and the check still fails', ORDERED, undefined, new Error('fetch failed')],
-  ])('nor is it turned into a refusal later: %s', async (_label, verify, flag, failure) => {
+    ['the handler throws', undefined, new Error('fetch failed')],
+    ['the handler throws and the check still fails', ORDERED, new Error('fetch failed')],
+  ])('nor is it turned into a refusal later: %s', async (_label, verify, failure) => {
     let finish = (): void => {};
     const { session, server, press, pay, row, port } = checkout(
-      async (live) => {
-        if (flag) live.updateState(flag);
+      async () => {
         await new Promise<void>((resolve) => (finish = resolve));
-        if (failure) throw failure;
+        throw failure;
       },
       { verify },
     );
@@ -324,6 +324,22 @@ describe("a yes the app's own check contradicts closes nothing", () => {
 
     expect(row(id)).toMatchObject({ outcome });
     expect(session.unknownOutcomes()).toEqual([]);
+  });
+
+  it.each([
+    ['shows the order: it happened', { 'order.id': 'A1' }, { effectStatus: 'performed' }],
+    ['still does not: nobody knows', { submitting: false }, { effectStatus: 'unobservable' }],
+  ])('if the handler finishes first, the next state decides, and when it %s', async (_label, next, receipt) => {
+    const { session, server, press, pay } = checkout((live) => void live.updateState({ submitting: true }), {
+      verify: ORDERED,
+    });
+    const id = await pay();
+    session.observeEffect(id, { source: 'processor', status: 'performed' });
+    expect(press()).toMatchObject({ ok: false, reason: 'PRIOR_FIRE_PENDING' });
+    session.updateState(next);
+    expect(await session.settlementOf(id)).toMatchObject(receipt);
+    expect(press()).toMatchObject({ ok: false, reason: 'DUPLICATE_EXECUTION' });
+    expect(server.orders).toBe(1);
   });
 
   it('an outright no after that yes is still a no', async () => {
@@ -530,5 +546,321 @@ describe('every surface keeps saying it', () => {
     expect(sms['stepsWithUnknownOutcome']).toEqual(
       expect.arrayContaining([expect.objectContaining({ step: 'checkout.pay' })]),
     );
+  });
+});
+
+describe('a report that shows nothing leaves the fire waiting for the one that does', () => {
+  const flag = (session: Session) => session.updateState({ submitting: true });
+  const order = (session: Session, id = 'A1') => session.updateState({ 'order.id': id, submitting: false });
+  const verifies: Array<[string, VerifyContract | undefined]> = [
+    ['no verify', undefined],
+    ['a verify', ORDERED],
+  ];
+
+  describe.each(verifies)('%s', (_name, verify) => {
+    it.each([
+      ['in the same breath', false],
+      ['after an await', true],
+    ])('a flag, then the order %s, then a later step throws: it happened, once', async (_when, wait) => {
+      const { press, pay, server, port, row } = checkout(
+        async (session) => {
+          flag(session);
+          if (wait) await tick();
+          order(session);
+          await tick();
+          throw new Error('receipt email failed');
+        },
+        { verify },
+      );
+      const id = await pay();
+      await tick();
+      await tick();
+      expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({
+        effectStatus: 'performed',
+        writesObserved: true,
+      });
+      expect(row(id)).toMatchObject({ outcome: 'committed', effectVerified: true });
+      expect(press()).toMatchObject({ ok: false, reason: 'DUPLICATE_EXECUTION' });
+      expect(server.orders).toBe(1);
+    });
+
+    it('a flag, then the order, and all goes well: the facts say that it happened, once', async () => {
+      const { session, pay } = checkout(
+        async () => {
+          flag(session);
+          await tick();
+          order(session);
+        },
+        { verify },
+      );
+      await pay();
+      await tick();
+      const facts = session.groundTruth().text;
+      expect(facts).toContain('DID happen — agent fired checkout.pay');
+      expect(facts.match(/fired checkout\.pay/g)).toHaveLength(1);
+    });
+  });
+
+  it('the state may land after the handler is done, as a render does', async () => {
+    const { session, press, pay, server } = checkout(() => void flag(session), { verify: ORDERED });
+    const id = await pay();
+    expect(session.awaitingSettlement()).toEqual([id]);
+    expect(press()).toMatchObject({ ok: false, reason: 'PRIOR_FIRE_PENDING' });
+    order(session);
+    expect(await session.settlementOf(id)).toMatchObject({ effectStatus: 'performed', verifyHeld: true });
+    expect(press()).toMatchObject({ ok: false, reason: 'DUPLICATE_EXECUTION' });
+    expect(server.orders).toBe(1);
+  });
+
+  it('and if what lands says no, it is a no', async () => {
+    const { session, pay } = checkout(() => void flag(session), { verify: ORDERED });
+    const id = await pay();
+    session.updateState({ error: 'declined', submitting: false });
+    expect(await session.settlementOf(id)).toMatchObject({ effectStatus: 'refused', verifyHeld: false });
+  });
+
+  it('with no state tap there is nothing to wait for: the check decides when the handler is done', async () => {
+    const { session, pay } = checkout(() => void flag(session), {
+      verify: ORDERED,
+      session: { node: 'checkout', stateTap: false } as SessionOptions,
+    });
+    expect(await session.settlementOf(await pay())).toMatchObject({ effectStatus: 'refused' });
+  });
+
+  it('it keeps its place in the queue, ahead of what was fired later', async () => {
+    let finish = (): void => {};
+    const { session, pay } = checkout(() => new Promise<void>((resolve) => (finish = resolve)), { verify: ORDERED });
+    session.registerActions('checkout', {
+      actions: { note: { does: 'Leave a note', writes: ['note'], handler: () => undefined } },
+    });
+    const id = await pay();
+    session.fire('checkout.note', { source: 'agent' });
+    await tick();
+    session.updateState({ submitting: true }, { transitionId: id });
+    expect(session.pending().map((row) => row.affordanceId)).toEqual(['checkout.pay', 'checkout.note']);
+    finish();
+    await tick();
+    order(session);
+    expect(session.pending().map((row) => row.affordanceId)).toEqual(['checkout.note']);
+  });
+
+  it('every standing line keeps saying that it is still open', async () => {
+    const { session, pay, port } = checkout(() => {
+      flag(session);
+      return new Promise(() => undefined);
+    });
+    const id = await pay();
+    const later = { sinceVersion: session.version };
+    expect(session.contextBrief().text).toContain('Pending (awaiting app state): checkout.pay.');
+    expect(session.contextBrief().text).toContain('fired checkout.pay — Pay for the order [awaiting app state]');
+    expect(session.groundTruth(later).text).toContain("Awaiting the app's report: checkout.pay.");
+    expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({ settled: false });
+  });
+
+  it('a further report gets a row of its own, which says only what the app said about it', async () => {
+    let unnamed: unknown;
+    const { session, pay } = checkout(() => {
+      flag(session);
+      unnamed = session.updateState({ progress: 1 });
+      return new Promise(() => undefined);
+    });
+    const id = await pay();
+    const named = session.updateState({ progress: 2 }, { transitionId: id });
+    expect(unnamed).toMatchObject({ transition: { cause: { stimulus: 'unknown' } } });
+    expect(named).toMatchObject({ transition: { cause: { stimulus: 'push' } } });
+  });
+
+  it('a listener that takes it back during that report is obeyed: it waits for nothing more', async () => {
+    const { session, pay, row } = checkout(() => {
+      flag(session);
+      return new Promise(() => undefined);
+    });
+    session.on('transition', (t) => {
+      if (t.outcome === 'committed') session.reject(t.id);
+    });
+    const id = await pay();
+    expect(row(id)?.outcome).toBe('rolled-back');
+    expect(session.pending()).toEqual([]);
+  });
+
+  it('the app can still take it back by name', async () => {
+    const { session, press, pay, row } = checkout(() => {
+      flag(session);
+      return new Promise(() => undefined);
+    });
+    const id = await pay();
+    session.reject(id);
+    expect(row(id)?.outcome).toBe('rolled-back');
+    expect(session.pending()).toEqual([]);
+    expect(press().ok).toBe(true);
+  });
+
+  it('an outside yes closes it, with one entry in the log', async () => {
+    const { session, pay, row } = checkout(() => {
+      flag(session);
+      return new Promise(() => undefined);
+    });
+    const id = await pay();
+    const entries = session.commitLog().length;
+    expect(session.observeEffect(id, { source: 'webhook', status: 'performed' })).toMatchObject({ settled: true });
+    expect(session.commitLog()).toHaveLength(entries);
+    expect(row(id)?.outcome).toBe('committed');
+    expect(session.pending()).toEqual([]);
+  });
+});
+
+describe('a check that held before the fire proves nothing about it', () => {
+  const placed: VerifyContract = (state) => state['order.id'] !== '';
+  const reports = {
+    'a loading flag': () => ({ submitting: true }),
+    'a snapshot of the store': (session: Session) => ({ ...session.state(), submitting: true }),
+  };
+  for (const [what, report] of Object.entries(reports)) {
+    it.each([
+      ['a filter', ORDERED],
+      ['a function', placed],
+    ])(`the second order of a session, ${what}, reply lost: nobody knows (%s)`, async (_kind, verify) => {
+      const { session, pay, port } = checkout(
+        async () => {
+          session.updateState(report(session));
+          await tick();
+          return LOST;
+        },
+        { verify, session: { node: 'checkout', state: { 'order.id': 'FIRST', submitting: false } } },
+      );
+      const id = await pay();
+      await tick();
+      expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({ outcomeUnknown: true });
+      expect(session.unknownOutcomes().map((row) => row.id)).toEqual([id]);
+      expect(session.groundTruth().text).toContain('MAY have happened — agent fired checkout.pay');
+    });
+  }
+
+  it('a function that cannot read the state from before is not complained about, and still counts', async () => {
+    const { session, pay, warnings } = checkout(
+      (live) => {
+        live.updateState({ receipt: { total: 5 } });
+        return new Promise(() => undefined);
+      },
+      { verify: (state) => (state.receipt as { total: number }).total > 0 },
+    );
+    expect(await session.settlementOf(await pay())).toMatchObject({ effectStatus: 'performed', verifyHeld: true });
+    expect(warnings.filter((message) => message.includes('verify predicate'))).toEqual([]);
+  });
+});
+
+describe('while an outcome is unknown, a report it may have written closes nothing by guess', () => {
+  function counter(refund: () => unknown, session?: SessionOptions) {
+    const s = buildNavigationGraph('shop', {
+      pages: {
+        checkout: {
+          actions: {
+            pay: { does: 'Pay', writes: ['order.status'] },
+            refund: { does: 'Refund', writes: ['order.status'] },
+          },
+        },
+      },
+    }).createSession({ node: 'checkout', state: { 'order.status': '' }, onWarn: () => undefined, ...session });
+    s.registerActions('checkout', { handlers: { pay: () => LOST, refund } });
+    const fire = async (id: 'checkout.pay' | 'checkout.refund') => {
+      const fired = s.fire(id, { source: 'agent' });
+      if (!fired.ok) throw new Error(fired.reason);
+      await tick();
+      return fired.transition.id;
+    };
+    return { s, fire };
+  }
+
+  it.each([
+    ['waits for its report', () => undefined],
+    ['is still at work', () => new Promise(() => undefined)],
+  ])('not even for a neighbour that %s', async (_state, handler) => {
+    const { s, fire } = counter(handler);
+    await fire('checkout.pay');
+    const refund = await fire('checkout.refund');
+    s.updateState({ 'order.status': 'paid' });
+    expect(s.state()['order.status']).toBe('paid');
+    expect(s.awaitingSettlement()).toEqual([refund]);
+    expect(s.groundTruth().text).not.toContain('DID happen');
+    // Naming it settles it, and so does the app's answer for the first one.
+    s.updateState({ 'order.status': 'refunded' }, { transitionId: refund });
+    expect(await s.settlementOf(refund)).toMatchObject({ effectStatus: 'performed' });
+  });
+
+  it('a report from inside its own handler is still its own', async () => {
+    const { s, fire } = counter(() => void s.updateState({ 'order.status': 'refunded' }));
+    await fire('checkout.pay');
+    expect(await s.settlementOf(await fire('checkout.refund'))).toMatchObject({ effectStatus: 'performed' });
+  });
+
+  it('a named report with none of its declared writes is not an answer', async () => {
+    const { session, pay } = checkout(() => LOST);
+    const id = await pay();
+    session.updateState({ submitting: false }, { transitionId: id });
+    expect(session.unknownOutcomes().map((row) => row.id)).toEqual([id]);
+    session.updateState({ 'order.id': 'A1' }, { transitionId: id });
+    expect(session.unknownOutcomes()).toEqual([]);
+  });
+
+  it('not even while the check holds, because it may have held all along', async () => {
+    const { session, pay } = checkout(() => LOST, {
+      verify: ORDERED,
+      session: { node: 'checkout', state: { 'order.id': 'FIRST', submitting: true } },
+    });
+    const id = await pay();
+    session.updateState({ submitting: false }, { transitionId: id });
+    expect(session.unknownOutcomes().map((row) => row.id)).toEqual([id]);
+  });
+
+  it('one of several declared writes is an answer: the rest can follow', async () => {
+    const { session } = world(
+      { pages: { home: { actions: { order: { does: 'Order', writes: ['order.id', 'order.total'] } } } } },
+      ['order'],
+      'home',
+    );
+    const fired = session.fire('home.order', { source: 'agent' });
+    if (!fired.ok) throw new Error(fired.reason);
+    await tick();
+    session.updateState({ 'order.id': 'A1' }, { transitionId: fired.transition.id });
+    expect(session.unknownOutcomes()).toEqual([]);
+    expect(session.transitions().find((t) => t.id === fired.transition.id)).toMatchObject({ outcome: 'committed' });
+  });
+
+  it('superseded first and lost after is held the same way as lost first', async () => {
+    const { session, press, pay, port, row } = checkout(async () => {
+      await tick();
+      return LOST;
+    });
+    const fired = press();
+    if (!fired.ok) throw new Error(fired.reason);
+    const { id } = fired.transition;
+    session.reject(id, { outcome: 'superseded' });
+    await tick();
+    await tick();
+    expect(session.unknownOutcomes().map((entry) => entry.id)).toEqual([id]);
+    expect(row(id)?.outcome).toBe('superseded');
+    expect(port.call('shop.do_action', { action: 'checkout.pay' })).toMatchObject({
+      reason: 'DUPLICATE_EXECUTION',
+      why: expect.stringContaining('may or may not'),
+    });
+    const entries = session.commitLog().length;
+    session.updateState({ 'order.id': 'A1' }, { transitionId: id });
+    expect(row(id)).toMatchObject({ outcome: 'committed', effectVerified: true });
+    expect(session.commitLog()).toHaveLength(entries + 1);
+    void pay;
+  });
+
+  it('and an outside no reopens it', async () => {
+    const { session, press } = checkout(async () => {
+      await tick();
+      return LOST;
+    });
+    const fired = press();
+    if (!fired.ok) throw new Error(fired.reason);
+    session.reject(fired.transition.id, { outcome: 'superseded' });
+    await tick();
+    await tick();
+    session.observeEffect(fired.transition.id, { source: 'webhook', status: 'refused' });
+    expect(press().ok).toBe(true);
   });
 });

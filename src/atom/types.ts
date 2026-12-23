@@ -269,7 +269,7 @@ export interface Effect {
  *   ever claims more of it, and {@link EffectPolicy} refuses it as a
  *   verification for precisely that reason.
  * - `'postcondition'` — the app declared a {@link VerifyContract}: a real check,
- *   asked once, at settlement.
+ *   asked at settlement, and of each report that arrives while the handler runs.
  * - `'navigation'`    — the effect IS page motion, to the destination the action
  *   declares. Corroborated by a later `sync()` ({@link TransitionRecord.arrival}),
  *   which is corroboration and never causal proof.
@@ -1265,10 +1265,10 @@ export interface TransitionRecord {
    * Present (true) while the app does not know whether this fire happened. Its
    * handler returned `{ ok: 'unknown' }` because it lost contact after sending
    * the work, or a source reported it done ({@link TransitionRecord.observations})
-   * and then the handler failed or the `verify` did not hold. `outcome` reads `'pending'` for as long (`'superseded'` once the app
-   * stops tracking it). It goes away when the app answers, naming the fire, through
-   * `updateState`, `reject` or `observeEffect`. It is not a failure, and never a
-   * reason to fire again.
+   * and then the handler failed or the `verify` did not hold. `outcome` reads
+   * `'pending'` for as long (`'superseded'` once the app stops tracking it). It goes
+   * away when the app answers, naming the fire, through `updateState`, `reject` or
+   * `observeEffect`. It is not a failure, and never a reason to fire again.
    */
   outcomeUnknown?: true;
   /**

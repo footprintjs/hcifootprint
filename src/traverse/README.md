@@ -53,7 +53,9 @@ settlement wins. `handler-result.ts` holds the one narrow test that decides
 whether a handler's return value is a REFUSAL (`{ok:false}` — routed exactly
 like a throw), an UNKNOWN (`{ok:'unknown'}` — the app lost contact) or DATA
 (kept as `produced`). While a handler runs, only evidence closes its fire: the
-declared writes, or a `verify` that holds. `unknown-outcomes.ts` holds the
+declared writes, or a `verify` that holds and did not before. Until then the fire
+keeps its place in the pending queue, in the log already or not, so a loading flag
+never uses up the wait for the result. `unknown-outcomes.ts` holds the
 unknown ones until the app names each with an answer; they never sit in the
 pending queue, where they could take a neighbour's report. `attempt-verdict.ts`
 is the one place an attempt's fate becomes the words `groundTruth()` prints.

@@ -362,7 +362,9 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   never infers this from an error. A 5xx or 408 is a lost reply too, unless the server promises that
   nothing was written. `session.unknownOutcomes()` lists the open ones; answer each BY ID with
   `updateState(delta, { transitionId })`, `observeEffect(id, { source, status })` or `reject(id)`. A
-  report naming no fire never answers one, and neither does one that fails the action's `verify`.
+  report naming no fire never answers one, and neither does one that fails the action's `verify` or
+  carries none of its writes. Until it is answered, an unnamed report on the keys it writes closes no
+  other action either, so name those too. A person acting on the screen reopens `once`, as always.
   Session handlers only: live action bindings keep the value as data.
 - `settlementOf(transitionId)` → `Promise<FireSettlement>` — the same final truth for anyone holding
   the id (a relay, a poll, a later tool call), long after the fire came to rest. Same laws as
