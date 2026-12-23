@@ -179,6 +179,21 @@ describe('while the handler is at work, only evidence closes its fire', () => {
     expect(server.orders).toBe(1);
   });
 
+  it('a named report that does not satisfy the check yet waits for one that does', async () => {
+    const { session, pay, row } = checkout(() => new Promise(() => {}), {
+      verify: { status: { eq: 'paid' } },
+      session: { node: 'checkout', state: { 'order.id': '', status: 'none' } },
+    });
+    const id = await pay();
+    session.updateState({ 'order.id': 'A1', status: 'processing' }, { transitionId: id });
+    expect(session.settlementIfKnown(id)).toBeUndefined();
+
+    session.updateState({ status: 'paid' }, { transitionId: id });
+    expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'performed', verifyHeld: true });
+    // The first report showed the declared write, and the second does not unsay it.
+    expect(row(id)).toMatchObject({ effectVerified: true });
+  });
+
   it('says "not yet known" while the handler is at work, whatever was reported so far', async () => {
     const { session, pay } = checkout((live) => {
       live.updateState({ submitting: true });
@@ -390,6 +405,17 @@ describe('every surface keeps saying it', () => {
       priorTransitionId: id,
       why: expect.stringMatching(/may or may not have happened/),
     });
+  });
+
+  it('and the reason for one that worked does not say that nobody knows', async () => {
+    const { pay, port } = checkout((live) => {
+      live.updateState({ 'order.id': 'A1' });
+    });
+    const id = await pay();
+    const again = port.call('shop.do_action', { action: 'checkout.pay' });
+    expect(again).toMatchObject({ reason: 'DUPLICATE_EXECUTION', priorTransitionId: id });
+    expect(again.why).toMatch(/already/i);
+    expect(again.why).not.toMatch(/unknown|may have/i);
   });
 
   it('over MCP, a step that worked is not marked unknown because a neighbour is', async () => {
