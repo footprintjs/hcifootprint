@@ -4,7 +4,7 @@ title: ReportGapOptions
 
 # Interface: ReportGapOptions
 
-Defined in: [src/atom/types.ts:2666](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2666)
+Defined in: [src/atom/types.ts:2664](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2664)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:2666](https://github.com/footprintjs/hcifootprint
 
 > `optional` **actionsMayBeStale?**: `boolean`
 
-Defined in: [src/atom/types.ts:2688](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2688)
+Defined in: [src/atom/types.ts:2686](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2686)
 
 This row also says the ACTIONS ON OFFER may be out of date — the source they
 come from could not be re-read, so what is being served is from before that.
@@ -35,7 +35,7 @@ library keeps for saying the room may have moved.
 
 > `optional` **note?**: `string`
 
-Defined in: [src/atom/types.ts:2670](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2670)
+Defined in: [src/atom/types.ts:2668](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2668)
 
 ***
 
@@ -43,7 +43,7 @@ Defined in: [src/atom/types.ts:2670](https://github.com/footprintjs/hcifootprint
 
 > `optional` **principal?**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:2671](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2671)
+Defined in: [src/atom/types.ts:2669](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2669)
 
 ***
 
@@ -51,7 +51,7 @@ Defined in: [src/atom/types.ts:2671](https://github.com/footprintjs/hcifootprint
 
 > `optional` **reason?**: [`GapReason`](/api/index/type-aliases/GapReason)
 
-Defined in: [src/atom/types.ts:2669](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2669)
+Defined in: [src/atom/types.ts:2667](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2667)
 
 ***
 
@@ -59,6 +59,6 @@ Defined in: [src/atom/types.ts:2669](https://github.com/footprintjs/hcifootprint
 
 > **request**: `string`
 
-Defined in: [src/atom/types.ts:2668](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2668)
+Defined in: [src/atom/types.ts:2666](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2666)
 
 The ask that could not be served (length-capped to stay token-lean).

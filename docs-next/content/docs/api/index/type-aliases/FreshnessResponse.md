@@ -6,7 +6,7 @@ title: FreshnessResponse
 
 > **FreshnessResponse** = `"disclose"` \| `"require-ack"` \| `"refuse"`
 
-Defined in: [src/atom/types.ts:384](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L384)
+Defined in: [src/atom/types.ts:383](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L383)
 
 WHAT THIS CONTROL DOES WHEN SOMETHING IT WAS OFFERED UNDER HAS SINCE MOVED.
 

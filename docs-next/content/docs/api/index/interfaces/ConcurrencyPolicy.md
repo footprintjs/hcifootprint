@@ -4,7 +4,7 @@ title: ConcurrencyPolicy
 
 # Interface: ConcurrencyPolicy
 
-Defined in: [src/atom/types.ts:449](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L449)
+Defined in: [src/atom/types.ts:448](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L448)
 
 ONE OCCURRENCE AT A TIME, OR AS MANY AS THE CALLER MAKES — the declaration
 behind the `PRIOR_FIRE_PENDING` refusal.
@@ -30,7 +30,7 @@ the first one is finished is not the first one finishing.
 
 > **mode**: `"parallel"` \| `"single-flight"` \| `"once"`
 
-Defined in: [src/atom/types.ts:461](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L461)
+Defined in: [src/atom/types.ts:460](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L460)
 
 `'once'` extends `'single-flight'` past settlement: one EXECUTED occurrence
 per scope for the life of the session, reopened only by a person acting on
@@ -48,7 +48,7 @@ See `traverse/once.ts` for the whole of the law.
 
 > `optional` **scope?**: `"action"` \| `"instance"` \| `"payload"`
 
-Defined in: [src/atom/types.ts:475](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L475)
+Defined in: [src/atom/types.ts:474](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L474)
 
 WHAT COUNTS AS "THE SAME FIRE AGAIN". Default `'action'`.
 

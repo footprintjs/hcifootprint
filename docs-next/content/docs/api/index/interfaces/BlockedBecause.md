@@ -4,7 +4,7 @@ title: BlockedBecause
 
 # Interface: BlockedBecause
 
-Defined in: [src/atom/types.ts:584](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L584)
+Defined in: [src/atom/types.ts:583](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L583)
 
 THE APP'S OWN REASON A CONTROL IS OFF — and WHO can clear it.
 
@@ -36,7 +36,7 @@ are unchanged — this rides BESIDE them.
 
 > **clearedBy**: `"user"` \| `"app"` \| `"invalid"`
 
-Defined in: [src/atom/types.ts:588](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L588)
+Defined in: [src/atom/types.ts:587](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L587)
 
 Who clears it: 'app' → the agent waits; 'user' → interrupt the person; 'invalid' → report a validation problem.
 
@@ -46,6 +46,6 @@ Who clears it: 'app' → the agent waits; 'user' → interrupt the person; 'inva
 
 > **says**: `string`
 
-Defined in: [src/atom/types.ts:586](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L586)
+Defined in: [src/atom/types.ts:585](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L585)
 
 Registration-site app text — the same string class, and the same trust tier, as `does`.

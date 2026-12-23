@@ -4,7 +4,7 @@ title: SessionEvents
 
 # Interface: SessionEvents
 
-Defined in: [src/atom/types.ts:1159](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1159)
+Defined in: [src/atom/types.ts:1158](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1158)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:1159](https://github.com/footprintjs/hcifootprint
 
 > **confirm**: [`ConfirmRecord`](/api/index/interfaces/ConfirmRecord)
 
-Defined in: [src/atom/types.ts:1175](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1175)
+Defined in: [src/atom/types.ts:1174](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1174)
 
 A confirm-journal row landed — an ask, an approval, or a decline (a deep copy).
 
@@ -22,7 +22,7 @@ A confirm-journal row landed — an ask, an approval, or a decline (a deep copy)
 
 > **gap**: [`GapRecord`](/api/index/interfaces/GapRecord)
 
-Defined in: [src/atom/types.ts:1173](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1173)
+Defined in: [src/atom/types.ts:1172](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1172)
 
 A new unmet-demand row was recorded (a deep copy).
 
@@ -32,7 +32,7 @@ A new unmet-demand row was recorded (a deep copy).
 
 > **state**: `object`
 
-Defined in: [src/atom/types.ts:1169](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1169)
+Defined in: [src/atom/types.ts:1168](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1168)
 
 A committed state delta landed (the `state` version moved).
 
@@ -50,7 +50,7 @@ A committed state delta landed (the `state` version moved).
 
 > **structure**: `object`
 
-Defined in: [src/atom/types.ts:1171](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1171)
+Defined in: [src/atom/types.ts:1170](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1170)
 
 The served tool-surface changed — frame open/close, or a mount/enable flip.
 
@@ -68,7 +68,7 @@ The served tool-surface changed — frame open/close, or a mount/enable flip.
 
 > **transition**: [`TransitionRecord`](/api/index/interfaces/TransitionRecord)
 
-Defined in: [src/atom/types.ts:1167](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1167)
+Defined in: [src/atom/types.ts:1166](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1166)
 
 A new, newly-settled, or newly-corroborated occurrence (a snapshot of the
 record). The third case is [TransitionRecord.arrival](/api/index/interfaces/TransitionRecord#arrival) turning

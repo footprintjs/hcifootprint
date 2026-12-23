@@ -4,7 +4,7 @@ title: JourneyToolsPort
 
 # Interface: JourneyToolsPort
 
-Defined in: [src/serve/modes.ts:186](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L186)
+Defined in: [src/serve/modes.ts:185](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L185)
 
 ## Extended by
 
@@ -16,7 +16,7 @@ Defined in: [src/serve/modes.ts:186](https://github.com/footprintjs/hcifootprint
 
 > **call**(`name`, `args?`): [`ServeResult`](/api/index/type-aliases/ServeResult)
 
-Defined in: [src/serve/modes.ts:190](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L190)
+Defined in: [src/serve/modes.ts:189](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L189)
 
 Route a tool_use by name. Unknown names return a structured error result.
 
@@ -40,7 +40,7 @@ Route a tool_use by name. Unknown names return a structured error result.
 
 > `optional` **settledAnswer**(`transitionId`): [`ServeResult`](/api/index/type-aliases/ServeResult) \| `undefined`
 
-Defined in: [src/serve/modes.ts:248](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L248)
+Defined in: [src/serve/modes.ts:247](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L247)
 
 What `did_it_work` would ANSWER about a fire that has come to rest — the
 same facts, in the same words, minus that tool's own envelope. For the
@@ -91,7 +91,7 @@ written against an earlier release must keep compiling.
 
 > **tools**(): [`MCPToolDescription`](/api/index/interfaces/MCPToolDescription)[]
 
-Defined in: [src/serve/modes.ts:188](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L188)
+Defined in: [src/serve/modes.ts:187](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L187)
 
 The STATIC tool array — identical bytes for the life of the conversation.
 
@@ -105,7 +105,7 @@ The STATIC tool array — identical bytes for the life of the conversation.
 
 > `optional` **whenSettled**(`transitionId`): `Promise`\<[`FireSettlement`](/api/index/interfaces/FireSettlement)\>
 
-Defined in: [src/serve/modes.ts:213](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L213)
+Defined in: [src/serve/modes.ts:212](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L212)
 
 How a fire came to rest — the ASYNC door, for the caller that holds this
 port and nothing else (a relay, a transport wrapper). `call()` is

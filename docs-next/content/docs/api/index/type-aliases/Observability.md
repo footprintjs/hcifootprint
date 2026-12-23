@@ -18,7 +18,7 @@ Five words, and the split that matters runs between the first two:
   ever claims more of it, and [EffectPolicy](/api/index/interfaces/EffectPolicy) refuses it as a
   verification for precisely that reason.
 - `'postcondition'` — the app declared a [VerifyContract](/api/index/type-aliases/VerifyContract): a real check,
-  asked at settlement, and of each report that arrives while the handler runs.
+  asked once, at settlement.
 - `'navigation'`    — the effect IS page motion, to the destination the action
   declares. Corroborated by a later `sync()` ([TransitionRecord.arrival](/api/index/interfaces/TransitionRecord#arrival)),
   which is corroboration and never causal proof.
