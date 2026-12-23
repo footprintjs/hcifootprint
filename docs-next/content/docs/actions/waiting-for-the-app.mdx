@@ -135,7 +135,8 @@ fire stays unknown and `once` stays closed until the check holds, or you `reject
 A loading flag, a progress step or a snapshot of the store may have closed the fire already, as done
 or as refused. The outcome is unknown all the same, `once` is closed again, and that early receipt is
 replaced (a `whenSettled` that already resolved keeps the earlier word). Only an answer about
-this very fire stands: a `reject`, or an `observeEffect` that nothing contradicts.
+this very fire stands, given before or after: a `reject`, or an `observeEffect` that nothing contradicts.
+Outside sources that say both yes and no are no answer.
 
 **This works only if the handler returns it.** A handler that throws when the reply is lost still says
 that nothing ran, and `once` opens again. A loading flag still closes a fire the moment it is reported,

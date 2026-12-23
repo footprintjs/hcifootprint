@@ -30,8 +30,8 @@
 `{ ok: 'unknown' }` overrules what was guessed while the handler ran. A loading
 flag or a snapshot may have closed the fire as `performed`, or, with a `verify`,
 as `refused` with `once` open again. The outcome is unknown all the same, and
-`once` is closed again. Only an explicit answer stands: `reject`, or an
-`observeEffect` that nothing contradicts.
+`once` is closed again. Only an explicit answer stands, whether it came before
+contact was lost or after: `reject`, or an `observeEffect` that nothing contradicts.
 
 An app gets the new outcome only where it returns the new value, and nothing else
 changes for it. Until now a handler that returned `{ ok: 'unknown' }` had it kept

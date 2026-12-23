@@ -157,7 +157,13 @@ import {
   isReturnedFailure,
   isUnknownOutcome,
 } from "./handler-result.js";
-import { UnknownOutcomes, inLog, wasAnswered } from "./unknown-outcomes.js";
+import {
+  UnknownOutcomes,
+  inLog,
+  lostContactReason,
+  outsideAnswer,
+  wasAnswered,
+} from "./unknown-outcomes.js";
 import type { UnknownOutcome } from "./unknown-outcomes.js";
 import { actionLabel, briefLine, nodeLabel } from "./brief-line.js";
 import { evaluateGuard } from "./guard-eval.js";
@@ -3808,7 +3814,7 @@ export class Session {
       return;
     }
     if (isUnknownOutcome(returnValue)) {
-      this.#invocationOutcomeUnknown(record, declared, returnValue.error);
+      this.#invocationOutcomeUnknown(record, declared, lostContactReason(returnValue));
       return;
     }
     // Act → get data back: whatever the handler returned (search results, a
@@ -3906,23 +3912,54 @@ export class Session {
   ): void {
     const guess = this.#settlements.get(record.id);
     const answered = guess !== undefined && wasAnswered(guess, record);
-    this.#warn(
-      `hcifootprint: handler for '${declared.id}' lost contact, ` +
-        `${answered ? "after the app had answered for it" : "so its outcome is unknown"}: ${errorText(error)}`,
-    );
     if (error !== undefined) this.#captureFailure(record, error);
-    if (answered) return;
-    this.#takePending(record.id);
-    this.#onceReceipts.restore(record.id);
-    this.#unknown.hold({ record, affordance: declared });
-    const reason = error === undefined ? undefined : { error };
-    if (guess !== undefined)
-      this.#settlements.set(record.id, this.#effectSnapshot(record, "unobservable", reason));
-    this.#version++;
-    this.#emitTransition(record);
+    if (!answered) {
+      this.#takePending(record.id);
+      this.#onceReceipts.restore(record.id);
+      this.#unknown.hold({ record, affordance: declared });
+      const reason = error === undefined ? undefined : { error };
+      if (guess === undefined) this.#resolveEffect(record, "unobservable", reason);
+      else this.#settlements.set(record.id, this.#effectSnapshot(record, "unobservable", reason));
+      this.#version++;
+    }
+    // ONLY NOW THE APP'S OWN CODE (a listener, a predicate, `onWarn`). What it throws
+    // goes to the app as an unhandled rejection. Thrown on from here it would be taken
+    // for the handler failing, and that settles the fire as refused.
+    try {
+      if (!answered) this.#announceUnknown(record);
+      this.#warn(
+        `hcifootprint: handler for '${declared.id}' lost contact, ` +
+          `${answered ? "after the app had answered for it" : "so its outcome is unknown"}: ${errorText(error)}`,
+      );
+    } catch (thrown) {
+      void Promise.reject(thrown);
+    }
+  }
+
+  /** Tell the listeners, with the outside answer that came before contact was lost, if any. */
+  #announceUnknown(record: TransitionRecord): void {
+    const said = outsideAnswer(record);
+    if (said === undefined) this.#emitTransition(record);
+    else this.#answerFromOutside(record, said === "refused");
     // Unless the app reported arriving there: that move is an observation.
     if (record.arrival !== "observed") this.#withdrawClaimedHop(record);
-    this.#resolveEffect(record, "unobservable", reason); // no latch left where a guess closed it
+  }
+
+  /** What an outside source says of a fire whose outcome is unknown. */
+  #answerFromOutside(record: TransitionRecord, refused: boolean): void {
+    const { affordance } = this.#unknown.get(record.id)!;
+    // A yes the app's own check contradicts answers nothing: contact was lost, so
+    // this state may be stale, and calling it a no would reopen `once`.
+    if (!refused && this.#checkVerify(affordance).verdict === "failed") {
+      this.#emitTransition(record);
+      return;
+    }
+    this.#unknown.take(record.id);
+    this.#foldAttribution(record, "external-report");
+    if (refused || inLog(record))
+      this.#answerUnknown(record, refused ? "rejected" : "committed");
+    else
+      this.#settle(record, affordance, {}, { forceUnobservable: true, late: true });
   }
 
   /**
@@ -4799,20 +4836,8 @@ export class Session {
     // to rest for a reason the record does not yet carry.
     (record.observations ??= []).push(observation);
     const refused = report.status === "refused";
-    const unknown = this.#unknown.get(transitionId);
-    if (unknown !== undefined) {
-      // A yes the app's own check contradicts answers nothing: contact was lost, so
-      // this state may be stale, and calling it a no would reopen `once`.
-      if (!refused && this.#checkVerify(unknown.affordance).verdict === "failed") {
-        this.#emitTransition(record);
-      } else {
-        this.#unknown.take(transitionId);
-        this.#foldAttribution(record, "external-report");
-        if (refused || inLog(record))
-          this.#answerUnknown(record, refused ? "rejected" : "committed");
-        else
-          this.#settle(record, unknown.affordance, {}, { forceUnobservable: true, late: true });
-      }
+    if (this.#unknown.get(transitionId) !== undefined) {
+      this.#answerFromOutside(record, refused);
       return { ok: true, transition: copyRecord(record), settled: false };
     }
     if (!this.#effectLatches.has(transitionId)) {

@@ -14,6 +14,9 @@
  * avoid. Never a clock either, and never another attempt at the same action.
  */
 import type { Affordance, FireSettlement, TransitionRecord } from '../atom/types.js';
+import { failureOf } from '../contextful/capture.js';
+import { errorText } from '../serve/error-text.js';
+import type { UnknownOutcomeReturn } from './handler-result.js';
 
 /** One such fire. */
 export interface UnknownOutcome {
@@ -23,20 +26,47 @@ export interface UnknownOutcome {
 }
 
 /**
- * Whether the app had already ANSWERED for this fire, so that its handler losing
- * contact afterwards changes nothing: it said no (`reject`, or an outside refusal),
- * or an outside source reported it done and nothing contradicted that. A state
- * report is no such answer, named or not: it can be a loading flag, a progress
- * step or a snapshot of the store. Nor is the app's own `verify`, which is asked
- * of that same state.
+ * What outside sources (`observeEffect`) say of this fire, when they agree. Sources
+ * that contradict each other are no answer.
+ */
+export function outsideAnswer(record: TransitionRecord): 'performed' | 'refused' | undefined {
+  const [first, ...rest] = record.observations ?? [];
+  return rest.every(({ status }) => status === first.status) ? first?.status : undefined;
+}
+
+/**
+ * Whether the row already SAYS what the app answered for this fire, so that its
+ * handler losing contact afterwards changes nothing: the app rejected it, or the
+ * outside sources agree with where it stands. A state report is no such answer, named
+ * or not: it can be a loading flag, a progress step or a snapshot of the store. Nor is
+ * the app's own `verify`, which is asked of that same state.
+ *
+ * An outside answer can also come too late to move a row that a guess had closed. The
+ * session then applies it as if it came after contact was lost.
  */
 export function wasAnswered(receipt: FireSettlement, record: TransitionRecord): boolean {
-  if (receipt.verifyHeld === false) return false; // refused by the check, not by the app
-  return (
-    record.outcome === 'rejected' ||
-    record.outcome === 'rolled-back' ||
-    record.observations?.at(-1)?.status === 'performed'
-  );
+  const said = outsideAnswer(record);
+  if (record.outcome === 'rejected' || record.outcome === 'rolled-back')
+    // `reject` gives no error. A receipt with one was closed by the check or from
+    // outside, and then only a row that moved since says that the app rejected it.
+    return said === 'refused' || !('error' in receipt) || record.outcome !== receipt.outcome;
+  return said === 'performed' && receipt.verifyHeld !== false;
+}
+
+/**
+ * Why contact was lost, as the handler gave it. An error whose own getters throw is
+ * replaced by a sentence, HERE, where it comes in: everything downstream reads it,
+ * and a throw there would be taken for the action failing.
+ */
+export function lostContactReason(returned: UnknownOutcomeReturn): unknown {
+  try {
+    const { error } = returned;
+    errorText(error);
+    failureOf(error, { include: ['error.message'] });
+    return error;
+  } catch {
+    return '(an error that cannot be read)';
+  }
 }
 
 /**
