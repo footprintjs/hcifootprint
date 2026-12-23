@@ -12,9 +12,9 @@
   and `did_it_work` adds `outcomeUnknown: true` with a sentence telling the
   model not to perform it again and not to call it failed.
   Before this, the handler could only throw. That settled the fire as `refused`,
-  the same answer a declined card gets, and it reopened `concurrency: { mode:
-  'once' }`, so a second press placed a second order. `once` now stays closed
-  after `{ ok: 'unknown' }`.
+  the same answer as work the server turned down, and it reopened `concurrency: {
+  mode: 'once' }`, so a second press could do the same work twice. `once` now stays
+  closed after `{ ok: 'unknown' }`.
 - `session.unknownOutcomes()` lists the fires still open. The app answers one by
   its id with `updateState(delta, { transitionId })`, `observeEffect` or
   `reject`; the receipt stands and the answer is served as `outcomeNow`. A
@@ -53,9 +53,11 @@ as ordinary data on a successful fire. Live action bindings do not read it.
   checked against the action's `verify` at once. If your state is a moment behind,
   the fire reads `refused` and `once` opens again, although the outside source said
   yes. Bring the state up to date first, then report.
-- As in 5.3.0, an outside `refused` that nothing has contradicted counts at once and
-  opens `once` again. A `performed` that arrives for the same fire after that is
-  kept in `observations` and changes nothing.
+- As in 5.3.0, an outside `refused` on a fire that is still open counts at once and
+  opens `once` again, and so does one on a fire whose outcome is unknown, if nothing
+  has contradicted it. A `performed` that arrives after that is only kept in
+  `observations`, unless the reply is lost later still: then the two contradict each
+  other, the outcome is unknown and `once` is closed.
 
 ## [5.3.1] - 2026-12-23
 

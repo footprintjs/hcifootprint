@@ -49,7 +49,7 @@ export function failureReason(failure: ReturnedFailure): unknown {
  *
  * The third word exists because the other two are both false here. `{ ok: false }`
  * and a throw settle the fire as refused, which is the one settlement that proves
- * nothing ran, so it reopens `mode: 'once'` and invites a second payment.
+ * nothing ran, so it reopens `mode: 'once'` and invites a second run.
  *
  * ONLY THE APP CAN SAY IT. Nothing here reads an error to guess: a `TypeError`
  * from `fetch` can mean the request never left or that only the reply was lost.

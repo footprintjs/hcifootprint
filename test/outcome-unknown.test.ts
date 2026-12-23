@@ -3,10 +3,10 @@
  *
  * The measured failure: a handler placed an order, the server took it, and the
  * reply was lost. The handler had two words for that, "it worked" and "it
- * failed", so it threw, and the fire settled as 'refused' — the same answer a
- * declined card gets. A 'refused' settlement also erases the `mode: 'once'`
- * receipt, so the one declaration that exists to stop a second payment let the
- * second payment through.
+ * failed", so it threw, and the fire settled as 'refused' — the same answer as
+ * work the server turned down. A 'refused' settlement also erases the `mode:
+ * 'once'` receipt, so the one declaration that exists to stop a second run let
+ * the second run through.
  *
  * WHAT THIS FILE PINS:
  *
