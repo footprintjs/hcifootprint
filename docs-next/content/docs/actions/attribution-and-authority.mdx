@@ -202,6 +202,8 @@ session.observeEffect(fired.transition.id, {
 - **It still asks your own `verify` contract.** A report from outside is not a licence to skip your
   own check. If the check does not hold, the report is recorded, `settled` is `false`, and the fire
   stays open: your state may be a moment behind, so it is not called done and it is not called refused.
+  If your handler then fails, or finishes with the check still failing, the outcome is
+  [unknown](doc:waiting-for-the-app#when-the-reply-is-lost) until you name the fire with an answer.
 - **It is a fourth settling door.** A [single-flight](doc:freshness-and-single-flight) hold clears on
   it, and `howToSettle` names it.
 

@@ -115,7 +115,7 @@ export const DUPLICATE_WHY =
   'acting on the screen opens it again.';
 
 export const DUPLICATE_OF_UNKNOWN_WHY =
-  'An earlier attempt may or may not have happened: the app lost contact before it heard back. ' +
+  'An earlier attempt may or may not have happened: the app could not confirm it either way. ' +
   'Nothing was sent this time, because a second attempt could do it twice. Do not try again: ask ' +
   'did_it_work about priorTransitionId later, and tell the human that nobody knows yet.';
 

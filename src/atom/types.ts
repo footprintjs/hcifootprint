@@ -1262,9 +1262,10 @@ export interface TransitionRecord {
   instance?: string;
   outcome: Settlement;
   /**
-   * Present (true) while the app does not know whether this fire happened: its
+   * Present (true) while the app does not know whether this fire happened. Its
    * handler returned `{ ok: 'unknown' }` because it lost contact after sending
-   * the work. `outcome` reads `'pending'` for as long (`'superseded'` once the app
+   * the work, or a source reported it done ({@link TransitionRecord.observations})
+   * and then the handler failed or the `verify` did not hold. `outcome` reads `'pending'` for as long (`'superseded'` once the app
    * stops tracking it). It goes away when the app answers, naming the fire, through
    * `updateState`, `reject` or `observeEffect`. It is not a failure, and never a
    * reason to fire again.
@@ -2026,8 +2027,8 @@ export interface FireOptions {
  *                    that nothing happened. Four routes, one word: to a caller
  *                    they all mean "the app did not do the thing".
  * - `unobservable` — nothing was bound to run, tracking stopped
- *                    ('superseded'), or the app lost contact with its own work
- *                    and said so ({@link TransitionRecord.outcomeUnknown}). The
+ *                    ('superseded'), or the outcome is unknown
+ *                    ({@link TransitionRecord.outcomeUnknown}). The
  *                    library cannot know, so it says so rather than guessing.
  */
 export type EffectStatus = "pending" | "performed" | "refused" | "unobservable";

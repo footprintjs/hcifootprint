@@ -24,7 +24,7 @@ export function attemptVerdict(
   if (t.outcomeUnknown) {
     return {
       lead: 'MAY have happened',
-      note: 'the app lost contact before it heard back, so nobody knows yet',
+      note: 'the app could not confirm it either way, so nobody knows yet',
     };
   }
   if (t.outcome === 'pending' || (t.outcome === 'committed' && receipt === undefined)) {

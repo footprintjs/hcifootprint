@@ -344,12 +344,12 @@ const OUTCOME_MOVED_HOWTO =
   'outcomeNow). Do NOT act on outcome alone: call whats_here to see where things actually stand.';
 
 const OUTCOME_UNKNOWN_HOWTO =
-  'The app lost contact before it heard back, so this may or may not have happened. That is not a ' +
+  'The app could not confirm this either way, so it may or may not have happened. That is not a ' +
   'failure. Do NOT perform it again: a second attempt could do it twice. Look for its effect ' +
   '(whats_here), ask this tool again later, and otherwise tell the human that nobody knows yet.';
 
 const STEP_OUTCOME_UNKNOWN_HOWTO =
-  'Steps in stepsWithUnknownOutcome may or may not have happened: the app lost contact before it heard back. ' +
+  'Steps in stepsWithUnknownOutcome may or may not have happened: the app could not confirm them either way. ' +
   'Do NOT perform them again, a second attempt could do it twice. Look for their effect ' +
   '(whats_here), and otherwise tell the human that nobody knows yet.';
 

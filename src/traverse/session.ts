@@ -626,7 +626,7 @@ export class Session {
    * entry stays (the honest mirror of a record that is still 'pending').
    */
   readonly #effectLatches = new Map<string, SettlementLatch>();
-  /** Fires the app lost contact with ({@link Session.unknownOutcomes}). */
+  /** Fires nobody can answer for yet ({@link Session.unknownOutcomes}). */
   readonly #unknown = new UnknownOutcomes();
   /**
    * Fires whose handler has not finished, each with its action AS DECLARED when
@@ -3795,7 +3795,7 @@ export class Session {
     // COMMITTED transition as `produced`: the failure read as a success.
     if (isReturnedFailure(returnValue)) {
       const reason = failureReason(returnValue);
-      this.#handleHandlerFailure(record, reason);
+      this.#invocationRefused(record, aff, reason);
       // Distinct wording from "threw:" so a log reader can tell a protocol
       // refusal from an exception.
       this.#warn(
@@ -3869,18 +3869,17 @@ export class Session {
     affordanceId: string,
     error: unknown,
   ): void {
+    const affordance = this.#running.get(record.id) as Affordance; // set by both callers
     this.#running.delete(record.id);
-    this.#handleHandlerFailure(record, error);
+    this.#invocationRefused(record, affordance, error);
     this.#warn(
       `hcifootprint: handler for '${affordanceId}' threw: ${String(error)}`,
     );
   }
 
   /**
-   * NEITHER HALF: the app lost contact with its own work. The fire comes to rest
-   * as 'unobservable', so `once` keeps its receipt, and the row opens again for
-   * whatever the app learns later (traverse/unknown-outcomes.ts). A receipt some
-   * report already closed stands as it is, and the row says it beside it.
+   * NEITHER HALF: the app lost contact with its own work. A receipt some report
+   * already closed stands as it is, and the row says it beside it.
    */
   #invocationOutcomeUnknown(
     record: TransitionRecord,
@@ -3894,7 +3893,15 @@ export class Session {
         `${answered ? "after the app had answered for it" : "so its outcome is unknown"}: ${errorText(error)}`,
     );
     if (error !== undefined) this.#captureFailure(record, error);
-    if (answered) return;
+    if (!answered) this.#holdUnknown(record, affordance, error);
+  }
+
+  /**
+   * Nobody can say whether this fire happened. It comes to rest as 'unobservable',
+   * so `once` keeps its receipt, and the row opens again for whatever the app
+   * learns later (traverse/unknown-outcomes.ts).
+   */
+  #holdUnknown(record: TransitionRecord, affordance: Affordance, error: unknown): void {
     const index = this.#pending.findIndex((p) => p.record.id === record.id);
     if (index >= 0) this.#pending.splice(index, 1);
     this.#unknown.hold({ record, logged: index < 0, affordance });
@@ -3907,6 +3914,29 @@ export class Session {
       "unobservable",
       error === undefined ? undefined : { error },
     );
+  }
+
+  /**
+   * The app's own side says no: its handler failed, or its check does not hold.
+   * Where a source has already reported the work DONE, the two disagree, and that
+   * is "nobody knows". Read as a no it would reopen `once` on a payment its
+   * processor had confirmed. Only the app can break the tie, by naming the fire.
+   */
+  #invocationRefused(
+    record: TransitionRecord,
+    affordance: Affordance,
+    reason: unknown,
+    /** Stamped only by the verify route — the third axis, carried, never averaged in. */
+    verifyHeld?: false,
+  ): void {
+    const reportedDone = record.observations?.some(({ status }) => status === "performed");
+    const undecided =
+      this.#effectLatches.has(record.id) ||
+      (record.outcome === "committed" && record.effectVerified !== true);
+    if (reportedDone && undecided) {
+      this.#captureFailure(record, reason);
+      this.#holdUnknown(record, affordance, reason);
+    } else this.#handleHandlerFailure(record, reason, verifyHeld);
   }
 
   /** The actions of fires still owed an answer: at work with an open question, or unknown. */
@@ -3965,7 +3995,7 @@ export class Session {
   }
 
   /**
-   * The app now knows what became of a fire it had lost contact with. The receipt
+   * The app now knows what became of a fire whose outcome was unknown. The receipt
    * stands and only the record moves, which `did_it_work` serves as `outcomeNow`.
    */
   #answerUnknown(
@@ -4006,7 +4036,6 @@ export class Session {
   #handleHandlerFailure(
     record: TransitionRecord,
     reason: unknown,
-    /** Stamped only by the verify route — the third axis, carried, never averaged in. */
     verifyHeld?: false,
   ): void {
     // D21 — stamped HERE rather than at settlement, because a failure can land
@@ -4075,7 +4104,7 @@ export class Session {
   ): void {
     if (!this.#effectLatches.has(record.id)) return; // already at rest — nothing to answer
     if (check.verdict === "failed") {
-      this.#handleHandlerFailure(record, check.failure, false);
+      this.#invocationRefused(record, aff as Affordance, check.failure, false); // only a declared check fails
       return;
     }
     this.#resolveEffect(
@@ -5120,7 +5149,7 @@ export class Session {
       // cannot say whose report this is.
       if (
         inferred &&
-        !this.#unanswered().some((aff) => mayHaveWritten(aff, inferred.id, keys))
+        !this.#unanswered().some((aff) => mayHaveWritten(aff, keys))
       ) {
         // A MATCHING RUNG, and the one the record itself flags as a guess
         // (`Cause.inferred`). A guess never names who decided something.
@@ -5419,8 +5448,8 @@ export class Session {
   }
 
   /**
-   * Fires the app lost contact with, so nobody knows whether they happened
-   * (oldest first): the list to reconcile. Answer one with `observeEffect(...)`,
+   * Fires whose outcome nobody knows, because the app lost contact or its own
+   * sources disagree (oldest first): the list to reconcile. Answer one with `observeEffect(...)`,
    * `reject(transitionId)` or `updateState(delta, { transitionId })`.
    */
   unknownOutcomes(): PendingInfo[] {

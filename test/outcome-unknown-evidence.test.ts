@@ -194,6 +194,27 @@ describe('while the handler is at work, only evidence closes its fire', () => {
     expect(row(id)).toMatchObject({ effectVerified: true });
   });
 
+  it("the app's own check is enough, whether or not the declared write was in the report", async () => {
+    const { session, pay } = checkout(() => new Promise(() => {}), {
+      verify: { status: { eq: 'paid' } },
+      session: { node: 'checkout', state: { 'order.id': '', status: 'none' } },
+    });
+    const id = await pay();
+    session.updateState({ status: 'paid' }, { transitionId: id });
+    expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'performed', verifyHeld: true });
+  });
+
+  it('a fire that is already answered takes no second report, though its handler is still at work', async () => {
+    const { session, pay } = checkout(() => new Promise(() => {}));
+    const id = await pay();
+    session.updateState({ 'order.id': 'A1' }, { transitionId: id });
+    expect(session.updateState({ 'order.id': 'A2' }, { transitionId: id })).toMatchObject({
+      ok: false,
+      reason: 'UNKNOWN_TRANSITION',
+    });
+    expect(session.state()).toMatchObject({ 'order.id': 'A1' });
+  });
+
   it('says "not yet known" while the handler is at work, whatever was reported so far', async () => {
     const { session, pay } = checkout((live) => {
       live.updateState({ submitting: true });
@@ -252,6 +273,66 @@ describe("a yes the app's own check contradicts closes nothing", () => {
 
     session.updateState({ 'order.id': 'A1' }, { transitionId: id });
     expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'performed', verifyHeld: true });
+  });
+
+  // A processor has confirmed the charge, and then our own side says no: the screen
+  // is a moment behind, or the call to our server failed. The two disagree, and a
+  // disagreement read as a no would send a second charge.
+  it.each([
+    ['the handler finishes and the check still fails', ORDERED, { submitting: true }, undefined],
+    ['the handler throws', undefined, undefined, new Error('fetch failed')],
+    ['the handler throws and the check still fails', ORDERED, undefined, new Error('fetch failed')],
+  ])('nor is it turned into a refusal later: %s', async (_label, verify, flag, failure) => {
+    let finish = (): void => {};
+    const { session, server, press, pay, row, port } = checkout(
+      async (live) => {
+        if (flag) live.updateState(flag);
+        await new Promise<void>((resolve) => (finish = resolve));
+        if (failure) throw failure;
+      },
+      { verify },
+    );
+    const id = await pay();
+    session.observeEffect(id, { source: 'processor', status: 'performed' });
+    finish();
+    await tick();
+
+    expect(row(id)).toMatchObject({ outcome: 'pending', outcomeUnknown: true });
+    expect(port.call('shop.did_it_work', { transitionId: id }).effectStatus).not.toBe('refused');
+    expect(session.groundTruth().text).toMatch(/MAY have happened/);
+    expect(press()).toMatchObject({ ok: false, reason: 'DUPLICATE_EXECUTION' });
+    expect(server.orders).toBe(1);
+
+    // And it still takes a real answer, either way.
+    session.reject(id);
+    expect(row(id)).toMatchObject({ outcome: 'rejected' });
+    expect(press().ok).toBe(true);
+  });
+
+  it.each([
+    ['the app already took it back', 'rolled-back'],
+    ['the state showed the effect too', 'committed'],
+  ] as const)('a handler that fails afterwards changes nothing when %s', async (_label, outcome) => {
+    let fail = (_error: Error): void => {};
+    const { session, pay, row } = checkout(() => new Promise((_, reject) => (fail = reject)));
+    const id = await pay();
+    if (outcome === 'committed') session.updateState({ 'order.id': 'A1' }, { transitionId: id });
+    session.observeEffect(id, { source: 'processor', status: 'performed' });
+    if (outcome === 'rolled-back') session.reject(id, { outcome });
+    fail(new Error('fetch failed'));
+    await tick();
+
+    expect(row(id)).toMatchObject({ outcome });
+    expect(session.unknownOutcomes()).toEqual([]);
+  });
+
+  it('an outright no after that yes is still a no', async () => {
+    const { session, press, pay } = checkout(() => new Promise(() => {}), { verify: ORDERED });
+    const id = await pay();
+    session.observeEffect(id, { source: 'processor', status: 'performed' });
+    session.observeEffect(id, { source: 'processor', status: 'refused' });
+    expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'refused' });
+    expect(press().ok).toBe(true);
   });
 
   it('a progress report naming an unknown fire keeps the state and answers nothing', async () => {
@@ -361,7 +442,11 @@ describe('every surface keeps saying it', () => {
     const later = port.call('shop.whats_here', { sinceVersion: session.version });
 
     expect(JSON.stringify(later)).toMatch(/Outcome unknown[^.]*checkout\.pay/);
-    expect(session.contextBrief({ sinceVersion: session.version }).text).toMatch(/Outcome unknown[^.]*checkout\.pay/);
+    for (const text of [
+      session.contextBrief({ sinceVersion: session.version }).text,
+      session.groundTruth({ sinceVersion: session.version }).text,
+    ])
+      expect(text).toMatch(/Outcome unknown[^.]*checkout\.pay/);
   });
 
   it("the person's confirm card says the earlier attempt may have happened", async () => {

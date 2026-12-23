@@ -215,7 +215,8 @@ no sentence anywhere in this library says it is.
   fire's `effectVerified` stays honestly `'unobservable'`.
 - **It still asks the app's own `verify` contract.** A report from outside is not a licence to skip
   the app's own check. Two sources that disagree settle nothing: the report is recorded and the
-  question stays open. Reading the disagreement as a refusal reopened `mode: 'once'` on a payment its
+  question stays open; if the app's own side then says no, the outcome is unknown. Reading the
+  disagreement as a refusal reopened `mode: 'once'` on a payment its
   processor had just confirmed.
 - **It is a fourth door onto settlement.** A single-flight hold clears on it, and
   `PRIOR_FIRE_PENDING.howToSettle` names it — a sentence that listed three doors would send an

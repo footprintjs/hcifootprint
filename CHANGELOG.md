@@ -46,7 +46,8 @@ successful fire. Live action bindings do not read it.
   when the app's `verify` does not hold yet.** A payment processor had confirmed
   the charge, the screen was a moment behind, and the fire settled as `refused`
   with `once` open again. The report is now recorded, `settled` is `false`, and
-  the fire stays open until the state or a refusal arrives.
+  the fire stays open until the state or a refusal arrives. If the handler then
+  fails, or finishes with the check still failing, the outcome is unknown.
 - A failed handler rolls back a commit whose report never showed the declared
   writes. It used to stay `committed`.
 - The facts block says "not yet known" for a fire whose handler is still running,

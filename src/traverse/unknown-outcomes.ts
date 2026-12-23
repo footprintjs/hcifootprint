@@ -1,6 +1,7 @@
 /**
  * THE FIRES NOBODY CAN ANSWER FOR YET — the app sent the work and lost contact
- * before it heard back, so it may or may not have happened.
+ * before it heard back, or a source said it was done and the app's own side said
+ * it was not. Either way it may or may not have happened.
  *
  * WHY THEY LEAVE THE PENDING QUEUE. A pending fire is owed the next state
  * report, and arrival order may hand it one. A fire in here is owed nothing: the
