@@ -1,7 +1,6 @@
 /**
  * THE FIRES NOBODY CAN ANSWER FOR YET — the app sent the work and lost contact
- * before it heard back, or a source said it was done and the app's own side said
- * it was not. Either way it may or may not have happened.
+ * before it heard back, so it may or may not have happened.
  *
  * WHY THEY LEAVE THE PENDING QUEUE. A pending fire is owed the next state
  * report, and arrival order may hand it one. A fire in here is owed nothing: the
@@ -24,23 +23,19 @@ export interface UnknownOutcome {
 }
 
 /**
- * Whether a receipt some report closed already ANSWERS the fire, so that its own
- * handler losing contact afterwards changes nothing. The app saying no does, and
- * so does its check holding where it did not hold before, or a report that named
- * the fire. A report that was only matched to it by its key names does not: it may
- * be a snapshot of the store. Nor does 'superseded', which only ends the tracking.
+ * Whether the app had already ANSWERED for this fire, so that its handler losing
+ * contact afterwards changes nothing: it said no (`reject`, or an outside refusal),
+ * or an outside source reported it done and nothing contradicted that. A state
+ * report is no such answer, named or not: it can be a loading flag, a progress
+ * step or a snapshot of the store. Nor is the app's own `verify`, which is asked
+ * of that same state.
  */
-export function wasAnswered(
-  receipt: FireSettlement,
-  record: TransitionRecord,
-  /** Its check held before anything ran. */
-  alreadyHeld: boolean,
-): boolean {
+export function wasAnswered(receipt: FireSettlement, record: TransitionRecord): boolean {
+  if (receipt.verifyHeld === false) return false; // refused by the check, not by the app
   return (
-    receipt.effectStatus === 'refused' ||
-    (receipt.verifyHeld === true && !alreadyHeld) ||
-    record.attribution.basis === 'named-by-report' ||
-    record.observations?.some(({ status }) => status === 'performed') === true
+    record.outcome === 'rejected' ||
+    record.outcome === 'rolled-back' ||
+    record.observations?.at(-1)?.status === 'performed'
   );
 }
 
@@ -73,8 +68,11 @@ export class UnknownOutcomes {
     return this.#entries.get(transitionId);
   }
 
-  /** Oldest first. */
+  /**
+   * Oldest first. Not one whose tracking the app has ended: it no longer waits for
+   * an answer or holds up a neighbour's report, though naming it still answers it.
+   */
   list(): UnknownOutcome[] {
-    return [...this.#entries.values()];
+    return [...this.#entries.values()].filter(({ record }) => record.outcome !== 'superseded');
   }
 }

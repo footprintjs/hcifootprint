@@ -76,7 +76,7 @@ Every attempt is graded, and the grades are deliberately unglamorous:
 | ran, but the declared effect was NOT observed | committed; the delta did not carry the keys it claimed |
 | ran, but the effect was unobservable | committed; nothing reported an effect to check it against |
 | **did NOT happen** | refused at the gate (with the typed reason), rejected, rolled back, a tour no-op — or the app's own [`verify` contract](doc:sessions#verify-proving-the-click-did-something) did not hold |
-| **MAY have happened** | the app could not confirm it either way: it said [`{ ok: 'unknown' }`](doc:waiting-for-the-app#when-the-reply-is-lost), or an outside source said it was done and the app's own side said it was not |
+| **MAY have happened** | the app lost the reply and said so, with [`{ ok: 'unknown' }`](doc:waiting-for-the-app#when-the-reply-is-lost) |
 | not yet known | the app has not reported back yet |
 
 A fire nobody could check says so rather than borrowing the stronger word — that grading is

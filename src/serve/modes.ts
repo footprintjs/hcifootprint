@@ -71,7 +71,6 @@ import {
   PRINCIPAL_HUMAN_ONLY_WHY,
   PRINCIPAL_NOT_ALLOWED_WHY,
   PRIOR_FIRE_PENDING_WHY,
-  DUPLICATE_WHY,
   DUPLICATE_OF_UNKNOWN_WHY,
   WORLD_MOVED_WHY,
 } from './refusal-sentences.js';
@@ -2232,7 +2231,8 @@ export function serveToAgent(
   }
 
   function unknownByAction(): ReadonlyMap<string, string> {
-    return new Map(session.unknownOutcomes().map((row) => [row.affordanceId, row.id]));
+    const rows = session.transitions().filter((row) => row.outcomeUnknown);
+    return new Map(rows.map((row) => [row.cause.affordanceId as string, row.id])); // only a fire can be unknown
   }
 
   /** The open latches, by the action that opened them (see {@link TurnFacts.unsettled}). */
@@ -2434,12 +2434,9 @@ export function serveToAgent(
       case 'PRIOR_FIRE_PENDING':
         return { why: PRIOR_FIRE_PENDING_WHY };
       case 'DUPLICATE_EXECUTION':
-        return {
-          priorTransitionId: fired.priorTransitionId,
-          why: session.unknownOutcomes().some((open) => open.id === fired.priorTransitionId)
-            ? DUPLICATE_OF_UNKNOWN_WHY
-            : DUPLICATE_WHY,
-        };
+        return session.transitions().find((row) => row.id === fired.priorTransitionId)?.outcomeUnknown
+          ? { priorTransitionId: fired.priorTransitionId, why: DUPLICATE_OF_UNKNOWN_WHY }
+          : {};
       default:
         return {};
     }

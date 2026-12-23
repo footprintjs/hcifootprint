@@ -269,7 +269,7 @@ export interface Effect {
  *   ever claims more of it, and {@link EffectPolicy} refuses it as a
  *   verification for precisely that reason.
  * - `'postcondition'` — the app declared a {@link VerifyContract}: a real check,
- *   asked at settlement, and of each report that arrives while the handler runs.
+ *   asked once, at settlement.
  * - `'navigation'`    — the effect IS page motion, to the destination the action
  *   declares. Corroborated by a later `sync()` ({@link TransitionRecord.arrival}),
  *   which is corroboration and never causal proof.
@@ -343,9 +343,8 @@ export interface ObserveEffectOptions {
 /**
  * What became of one external observation.
  *
- * `settled: false` is not a failure. The report was recorded and closed nothing:
- * the fire had already come to rest (its receipt is never rewritten), or the
- * app's own `verify` does not hold yet and the question stays open.
+ * `settled: false` is not a failure — it means the fire had already come to rest
+ * (its receipt stands, never rewritten) and this report was recorded beside it.
  */
 export type ObserveEffectResult =
   | { ok: true; transition: TransitionRecord; settled: boolean }
@@ -1262,11 +1261,10 @@ export interface TransitionRecord {
   instance?: string;
   outcome: Settlement;
   /**
-   * Present (true) while the app does not know whether this fire happened. Its
+   * Present (true) while the app does not know whether this fire happened: its
    * handler returned `{ ok: 'unknown' }` because it lost contact after sending
-   * the work, or a source reported it done ({@link TransitionRecord.observations})
-   * and then the handler failed or the `verify` did not hold. `outcome` reads
-   * `'pending'` for as long (`'superseded'` once the app stops tracking it). It goes
+   * the work. `outcome` reads `'pending'` for as long (`'superseded'` once the app
+   * stops tracking it), and the fire's receipt reads `'unobservable'`. It goes
    * away when the app answers, naming the fire, through `updateState`, `reject` or
    * `observeEffect`. It is not a failure, and never a reason to fire again.
    */
@@ -2027,8 +2025,8 @@ export interface FireOptions {
  *                    that nothing happened. Four routes, one word: to a caller
  *                    they all mean "the app did not do the thing".
  * - `unobservable` — nothing was bound to run, tracking stopped
- *                    ('superseded'), or the outcome is unknown
- *                    ({@link TransitionRecord.outcomeUnknown}). The
+ *                    ('superseded'), or the app lost contact with its own work
+ *                    and said so ({@link TransitionRecord.outcomeUnknown}). The
  *                    library cannot know, so it says so rather than guessing.
  */
 export type EffectStatus = "pending" | "performed" | "refused" | "unobservable";

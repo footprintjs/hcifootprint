@@ -5,12 +5,12 @@
     "src/action/contracts.ts": 990,
     "src/action/definition.ts": 1159,
     "src/action/types.ts": 992,
-    "src/atom/types.ts": 3339,
-    "src/serve/modes.ts": 2748,
+    "src/atom/types.ts": 3337,
+    "src/serve/modes.ts": 2745,
     "src/testing/conform.ts": 835,
     "src/testing/harness.ts": 630,
     "src/traverse/nav-session.ts": 1451,
-    "src/traverse/session.ts": 8524
+    "src/traverse/session.ts": 8450
   },
   "exclude": []
 }

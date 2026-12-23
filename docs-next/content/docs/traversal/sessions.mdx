@@ -100,15 +100,6 @@ come to rest as a success:
    writes, which is precisely the fire that used to earn `'performed'` on the strength of a
    handler returning while nothing on screen moved.
 
-**A handler that is still running is waited for.** A report that arrives before it finishes closes the
-fire only if the contract holds, or if there is no contract and the report shows the declared writes. A
-contract that already held before the action ran proves nothing by still holding.
-
-**A loading flag does not use up the wait.** It shows neither, so the fire keeps its place and the next
-report can still bring the evidence, named or not. That includes a report just after the handler has
-finished, as a render sends it: while the declared writes are missing and the contract does not hold,
-the fire waits for your state. Without a contract, a handler that finishes well closes it.
-
 Nowhere else, because nowhere else did anything run: a fire with nothing bound already settles
 `'unobservable'`, and re-asking there would invent a verdict about an action nobody performed.
 
@@ -158,7 +149,9 @@ session.settlementIfKnown(transitionId);   // …or without waiting: undefined w
 session.awaitingSettlement();              // every id an answer is still coming for
 ```
 
-Same laws as `whenSettled`: one answer, first settlement wins, never rejects. And three more
+Same laws as `whenSettled`: one answer, first settlement wins, never rejects. The one exception is a
+[lost reply](doc:waiting-for-the-app#when-the-reply-is-lost), which replaces a receipt that a report
+closed too early. And three more
 doors on the same truth — [`port.whenSettled(id)`](doc:modes) for a caller holding only the
 Mode B port, the [`did_it_work`](doc:modes) tool for a model, and
 [`mcpServer`](doc:mcp)'s fold, which usually settles it before the result even leaves.

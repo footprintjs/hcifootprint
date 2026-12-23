@@ -15,7 +15,9 @@
  *    compensating delta, a later reject()); those remain visible through
  *    transitions() and the 'transition' event. This promise answers exactly
  *    one question — "how did this fire come to rest?" — and a second answer
- *    would rewrite history a caller has already consumed.
+ *    would rewrite history a caller has already consumed. (A handler that then
+ *    reports the outcome unknown replaces the receipt the session serves from
+ *    then on. A promise that has resolved keeps its word.)
  *
  * 2. IT NEVER REJECTS. Fire-and-forget is the dominant call pattern (Mode B's
  *    fireData reads named fields off the FireResult and drops it), so a

@@ -24,51 +24,29 @@
   journey result, `outcomeUnknown` on the transition record and in a confirm
   card's `recentSteps`, "MAY have happened" in the facts block, and a standing
   "Outcome unknown" line in the facts and the brief until it is answered.
-- A `DUPLICATE_EXECUTION` refusal now reaches the model with a sentence and
-  `priorTransitionId`. It used to arrive as a bare word.
+- When `once` refuses a second press because the first outcome is unknown, the
+  model is told so in a sentence, with `priorTransitionId`.
 
-An app gets the new outcome only where it returns the new value. Until now a
-handler that returned `{ ok: 'unknown' }` had it kept as ordinary data on a
-successful fire. Live action bindings do not read it.
+`{ ok: 'unknown' }` overrules what was guessed while the handler ran. A loading
+flag or a snapshot may have closed the fire as `performed`, or, with a `verify`,
+as `refused` with `once` open again. The outcome is unknown all the same, and
+`once` is closed again. Only an explicit answer stands: `reject`, or an
+`observeEffect` that nothing contradicts.
 
-### Fixed
-
-- **A fire is no longer closed by the first thing reported while its handler is
-  still running.** A loading flag (`updateState({ submitting: true })`) closed it
-  as `performed` before the server had answered, so a card declined a moment
-  later still read as done. Where the action declared `verify`, the check was
-  asked at that same early moment, answered no, and settled the fire as `refused`.
-  That reopened `mode: 'once'` while the first order was on its way. Now a report
-  that shows the declared writes, or a `verify` that holds and did not hold before
-  the action ran, still closes the fire at once. Anything less leaves the fire in
-  its place, waiting: the next report, named or not, can still bring the result,
-  and so can a render just after the handler has finished.
-- **`observeEffect(..., { status: 'performed' })` no longer turns into a refusal
-  when the app's `verify` does not hold yet.** A payment processor had confirmed
-  the charge, the screen was a moment behind, and the fire settled as `refused`
-  with `once` open again. The report is now recorded, `settled` is `false`, and
-  the fire stays open until the state or a refusal arrives. If the handler then
-  fails, or the next state still fails the check, the outcome is unknown.
-- A failed handler rolls back a commit whose report never showed the declared
-  writes. It used to stay `committed`.
-- The facts block says "not yet known" for a fire whose handler is still running,
-  where it could say that the action ran. The brief lists it as pending.
+An app gets the new outcome only where it returns the new value, and nothing else
+changes for it. Until now a handler that returned `{ ok: 'unknown' }` had it kept
+as ordinary data on a successful fire. Live action bindings do not read it.
 
 ### Check when you upgrade
 
 - **If a handler throws when the reply is lost, return `{ ok: 'unknown' }` there.**
-  A throw means that nothing ran, so it reopens `mode: 'once'`. With a loading flag
-  and no `verify`, 5.3.0 had closed the fire as `performed` before the throw, and a
-  second press happened to be refused. That fire is now `refused`, and a second
-  press goes through, as it always did without the flag.
-- An action with `writes` and `verify` whose handler finishes before either shows
-  now waits for the app's next state report. It used to settle as `refused` at once.
-  An app that never reports again leaves it open: `did_it_work` answers "not yet
-  known", and `once` refuses a second press as `PRIOR_FIRE_PENDING`.
-- `verify` is asked even if the component that declared the action has unmounted
-  while its handler ran. It used to be skipped there, and the fire read `performed`.
-- A snapshot of the whole store still counts as showing the declared writes, because
-  only key names are compared. Report what changed, or declare a `verify`.
+  A throw means that nothing ran, so it still reopens `mode: 'once'`.
+
+### Known limit
+
+- As in 5.3.0, the first report made while a handler runs can close its fire, even
+  a loading flag. With a `verify`, that can still read `refused` and reopen `once`
+  while the work is under way. Report such a flag with an explicit stimulus.
 
 ## [5.3.0] - 2026-12-21
 

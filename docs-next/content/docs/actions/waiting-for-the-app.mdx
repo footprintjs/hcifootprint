@@ -131,9 +131,16 @@ still counts. A state report or an `observeEffect` that says `performed` while t
 nothing. The state is kept, your screen may be out of date, and "still processing" is not a no. So the
 fire stays unknown and `once` stays closed until the check holds, or you `reject` it.
 
-An answer the app already gave also outlives a lost reply: a report that named the fire, an
-`observeEffect`, or a `verify` that held and did not hold before the action ran. A report that was only matched to it by its key names does
-not, because it may have been a snapshot of the store from before the reply was lost.
+`{ ok: 'unknown' }` is your app's latest word, so it overrules what was guessed while the handler ran.
+A loading flag, a progress step or a snapshot of the store may have closed the fire already, as done
+or as refused. The outcome is unknown all the same, `once` is closed again, and that early receipt is
+replaced (a `whenSettled` that already resolved keeps the earlier word). Only an answer about
+this very fire stands: a `reject`, or an `observeEffect` that nothing contradicts.
+
+**This works only if the handler returns it.** A handler that throws when the reply is lost still says
+that nothing ran, and `once` opens again. A loading flag still closes a fire the moment it is reported,
+and a `verify` is asked at that same moment, so report the flag with an explicit stimulus,
+`updateState({ submitting: true }, { stimulus: 'push' })`, to keep it apart from the result.
 
 This is a handler registered on a **session**. [Live action bindings](doc:live-bindings) have their
 own settlement and keep a returned `{ ok: 'unknown' }` as ordinary data.

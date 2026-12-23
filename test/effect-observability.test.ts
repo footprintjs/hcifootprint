@@ -438,18 +438,12 @@ describe('observeEffect — the app hands in what only it can see', () => {
     const fired = live.fire('shop.pay', { source: 'agent' });
     if (!fired.ok) throw new Error('the fire was refused');
 
-    const { id } = fired.transition;
-    live.observeEffect(id, { source: 'stripe-webhook', status: 'performed' });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    live.observeEffect(fired.transition.id, { source: 'stripe-webhook', status: 'performed' });
+    const settlement = await fired.whenSettled;
 
-    // The app said its own condition must hold, and it does not, so this is not a
-    // yes. Nor is it a no: calling it 'refused' reopened `mode: 'once'` on a
-    // payment the processor had just confirmed.
-    expect(live.settlementIfKnown(id)).toBeUndefined();
-
-    // The state the check asks about decides it, either way.
-    live.updateState({ paid: true }, { transitionId: id });
-    expect(live.settlementIfKnown(id)).toMatchObject({ effectStatus: 'performed', verifyHeld: true });
+    // The app said its own condition must hold, and it does not.
+    expect(settlement.effectStatus).toBe('refused');
+    expect(settlement.verifyHeld).toBe(false);
   });
 
   it('refuses an id it does not know, and names what it can still answer for', () => {

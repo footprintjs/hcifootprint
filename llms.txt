@@ -165,8 +165,7 @@ Authoring vocabulary (all optional except where noted):
     a WhereFilter over projected state (`{ 'wizard.recipe': { ne: '' } }`) or a SYNCHRONOUS predicate
     `(state) => boolean` handed a DETACHED snapshot (its closure may read the app's own DOM). If it
     does not hold, the settlement is `effectStatus: 'refused'` — an existing word — instead of the
-    'performed' a handler earns merely by returning. While the handler is still running, a check that
-    does not hold yet closes nothing. What it cannot evaluate (an unknown key, a
+    'performed' a handler earns merely by returning. What it cannot evaluate (an unknown key, a
     predicate that threw) is `verifyHeld: 'unevaluable'`, never a refusal.
   - `goTo` — page id this action claims to navigate to. It is also THE EDGE: pages declare no edges
     to one another, so `session.howToReach(pageId)` (§2) is walked from these claims.
@@ -359,7 +358,9 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   **`{ok: 'unknown', error?}`**: the work may have gone through. Do not throw for this; a throw says
   nothing ran and reopens `mode: 'once'`. The fire settles `effectStatus: 'unobservable'`,
   `outcome: 'pending'`, `transition.outcomeUnknown: true`, and `once` stays closed. The library
-  never infers this from an error. A 5xx or 408 is a lost reply too, unless the server promises that
+  never infers this from an error. It overrules an earlier guess (a loading flag, a snapshot or a
+  failed `verify` that closed the fire meanwhile) and replaces its receipt; only `reject` or an uncontradicted
+  `observeEffect` stands against it. A 5xx or 408 is a lost reply too, unless the server promises that
   nothing was written. `session.unknownOutcomes()` lists the open ones; answer each BY ID with
   `updateState(delta, { transitionId })`, `observeEffect(id, { source, status })` or `reject(id)`. A
   report naming no fire never answers one, and neither does one that fails the action's `verify` or

@@ -376,7 +376,7 @@ describe('fires that commit before the handler runs', () => {
     expect(await ok(press()).whenSettled).toMatchObject({ effectStatus: 'unobservable', outcome: 'pending' });
   });
 
-  it('a state report that already landed is stronger, and stands', async () => {
+  it('a state report that already landed is overruled, even one naming the fire', async () => {
     const world = shop({
       handler: () => ({ ok: 'unknown' }),
     });
@@ -384,7 +384,6 @@ describe('fires that commit before the handler runs', () => {
     world.session.updateState({ 'order.id': 'A1' }, { transitionId: fired.transition.id });
     await tick();
     const row = world.session.transitions().find((entry) => entry.id === fired.transition.id);
-    expect(row).toMatchObject({ outcome: 'committed', effectVerified: true });
-    expect(row).not.toHaveProperty('outcomeUnknown');
+    expect(row).toMatchObject({ outcome: 'pending', outcomeUnknown: true });
   });
 });
