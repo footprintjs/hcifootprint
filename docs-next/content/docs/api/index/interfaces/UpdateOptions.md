@@ -4,7 +4,7 @@ title: UpdateOptions
 
 # Interface: UpdateOptions
 
-Defined in: [src/atom/types.ts:2443](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2443)
+Defined in: [src/atom/types.ts:2444](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2444)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:2443](https://github.com/footprintjs/hcifootprint
 
 > `optional` **principal?**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:2451](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2451)
+Defined in: [src/atom/types.ts:2452](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2452)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/atom/types.ts:2451](https://github.com/footprintjs/hcifootprint
 
 > `optional` **stimulus?**: [`StimulusKind`](/api/index/type-aliases/StimulusKind)
 
-Defined in: [src/atom/types.ts:2450](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2450)
+Defined in: [src/atom/types.ts:2451](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2451)
 
 Mark the delta as world-initiated. When set, the delta is NEVER
 attributed to a pending fired transition — explicit attribution wins.
@@ -31,6 +31,6 @@ attributed to a pending fired transition — explicit attribution wins.
 
 > `optional` **transitionId?**: `string`
 
-Defined in: [src/atom/types.ts:2445](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2445)
+Defined in: [src/atom/types.ts:2446](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2446)
 
 Settle THIS pending transition (precise attribution — preferred over FIFO).

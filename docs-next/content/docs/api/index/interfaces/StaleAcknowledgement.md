@@ -4,7 +4,7 @@ title: StaleAcknowledgement
 
 # Interface: StaleAcknowledgement
 
-Defined in: [src/atom/types.ts:1516](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1516)
+Defined in: [src/atom/types.ts:1517](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1517)
 
 A PROTOCOL STEP THE CALLER PERFORMED — the append-only row
 `session.acknowledgeStale()` writes, and the only thing a `'require-ack'`
@@ -32,7 +32,7 @@ same comparison.)
 
 > **acknowledgedAtStateVersion**: `number`
 
-Defined in: [src/atom/types.ts:1538](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1538)
+Defined in: [src/atom/types.ts:1539](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1539)
 
 The state version this was made at. Moves past it and this row stops authorizing.
 
@@ -42,7 +42,7 @@ The state version this was made at. Moves past it and this row stops authorizing
 
 > **acknowledgementId**: `string`
 
-Defined in: [src/atom/types.ts:1518](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1518)
+Defined in: [src/atom/types.ts:1519](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1519)
 
 This row's id. Cite it as [FireOptions.acknowledgementId](/api/index/interfaces/FireOptions#acknowledgementid).
 
@@ -52,7 +52,7 @@ This row's id. Cite it as [FireOptions.acknowledgementId](/api/index/interfaces/
 
 > **actionId**: `string`
 
-Defined in: [src/atom/types.ts:1520](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1520)
+Defined in: [src/atom/types.ts:1521](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1521)
 
 The action it is about.
 
@@ -62,7 +62,7 @@ The action it is about.
 
 > **keys**: `string`[]
 
-Defined in: [src/atom/types.ts:1536](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1536)
+Defined in: [src/atom/types.ts:1537](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1537)
 
 The keys the caller NAMED. Empty means they named none, which this door
 reads as "everything outstanding for this control" — so an empty list covers
@@ -76,7 +76,7 @@ own names. What the caller said, not what happened to be on the ledger:
 
 > `optional` **offerId?**: `string`
 
-Defined in: [src/atom/types.ts:1522](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1522)
+Defined in: [src/atom/types.ts:1523](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1523)
 
 The offer it answers, when the caller named one — a join, never a requirement.
 
@@ -86,7 +86,7 @@ The offer it answers, when the caller named one — a join, never a requirement.
 
 > **principal**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:1528](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1528)
+Defined in: [src/atom/types.ts:1529](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1529)
 
 Who performed the step. Defaults to `'agent'`, never `'user'` — the same law
 [FireOptions.source](/api/index/interfaces/FireOptions#source) keeps, because filing a machine's act under a
@@ -98,6 +98,6 @@ person is the one mistake a ledger must not make on its own.
 
 > **timestamp**: `number`
 
-Defined in: [src/atom/types.ts:1540](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1540)
+Defined in: [src/atom/types.ts:1541](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1541)
 
 Epoch ms.

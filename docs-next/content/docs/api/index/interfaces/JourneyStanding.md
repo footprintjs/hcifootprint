@@ -4,7 +4,7 @@ title: JourneyStanding
 
 # Interface: JourneyStanding
 
-Defined in: [src/atom/types.ts:3065](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3065)
+Defined in: [src/atom/types.ts:3066](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3066)
 
 WHERE ONE JOURNEY STANDS — [Session.journeyStanding](/api/index/classes/Session#journeystanding)'s answer, folded
 fresh from the plan, the ask book, the decisions book, retained settlements
@@ -21,7 +21,7 @@ no existing union grows for it. `EffectStatus`, `Settlement`, `StepStatus`,
 
 > **evidence**: `object`
 
-Defined in: [src/atom/types.ts:3092](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3092)
+Defined in: [src/atom/types.ts:3093](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3093)
 
 Why that word, in facts — POINTERS and structural evidence, never a receipts pack.
 
@@ -87,7 +87,7 @@ The governing step (the first not-done step in chain order), where one exists.
 
 > **journeyId**: `string`
 
-Defined in: [src/atom/types.ts:3066](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3066)
+Defined in: [src/atom/types.ts:3067](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3067)
 
 ***
 
@@ -95,7 +95,7 @@ Defined in: [src/atom/types.ts:3066](https://github.com/footprintjs/hcifootprint
 
 > **standing**: `"failed"` \| `"done"` \| `"declined"` \| `"blocked"` \| `"in-progress"` \| `"awaiting-human"` \| `"with-the-human"`
 
-Defined in: [src/atom/types.ts:3083](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3083)
+Defined in: [src/atom/types.ts:3084](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3084)
 
 - `'done'` — every step is done, or a completed frame closed it.
 - `'in-progress'` — open, and nothing is holding it (including a journey

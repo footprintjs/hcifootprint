@@ -4,7 +4,7 @@ title: OfferRef
 
 # Interface: OfferRef
 
-Defined in: [src/atom/types.ts:1444](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1444)
+Defined in: [src/atom/types.ts:1445](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1445)
 
 THE NAME OF ONE SERVED ROW — stamped on every edge `available()` hands over,
 so a fire can say which row it was planned against.
@@ -32,7 +32,7 @@ are what makes two rows the same offer or different ones.
 
 > **actionId**: `string`
 
-Defined in: [src/atom/types.ts:1448](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1448)
+Defined in: [src/atom/types.ts:1449](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1449)
 
 The action this row was for.
 
@@ -42,7 +42,7 @@ The action this row was for.
 
 > **node**: `string`
 
-Defined in: [src/atom/types.ts:1450](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1450)
+Defined in: [src/atom/types.ts:1451](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1451)
 
 The page the cursor was on when it was served.
 
@@ -52,7 +52,7 @@ The page the cursor was on when it was served.
 
 > **offerId**: `string`
 
-Defined in: [src/atom/types.ts:1446](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1446)
+Defined in: [src/atom/types.ts:1447](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1447)
 
 This offer's id, unique within the session. Cite it as [FireOptions.offerId](/api/index/interfaces/FireOptions#offerid).
 
@@ -62,7 +62,7 @@ This offer's id, unique within the session. Cite it as [FireOptions.offerId](/ap
 
 > **stateVersion**: `number`
 
-Defined in: [src/atom/types.ts:1452](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1452)
+Defined in: [src/atom/types.ts:1453](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1453)
 
 The app's state version at serve time — the anchor "what has moved since?" is asked from.
 
@@ -72,6 +72,6 @@ The app's state version at serve time — the anchor "what has moved since?" is 
 
 > **structureVersion**: `number`
 
-Defined in: [src/atom/types.ts:1454](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1454)
+Defined in: [src/atom/types.ts:1455](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1455)
 
 The served-surface version at serve time (mounts, frames, enablement flips).

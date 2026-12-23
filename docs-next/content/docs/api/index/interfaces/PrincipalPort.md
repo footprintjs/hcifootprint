@@ -4,7 +4,7 @@ title: PrincipalPort
 
 # Interface: PrincipalPort
 
-Defined in: [src/atom/types.ts:2417](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2417)
+Defined in: [src/atom/types.ts:2418](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2418)
 
 A SESSION DOOR WITH THE PRINCIPAL ALREADY ON IT — `session.asAgent()`,
 `asHuman()`, `asSystem()`.
@@ -33,7 +33,7 @@ refuses on principle. The port binds ACT doors only.
 
 > `readonly` **as**: [`ActorKind`](/api/index/type-aliases/ActorKind)
 
-Defined in: [src/atom/types.ts:2419](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2419)
+Defined in: [src/atom/types.ts:2420](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2420)
 
 The actor kind this port speaks as. Read-only — a port never changes principals.
 
@@ -43,7 +43,7 @@ The actor kind this port speaks as. Read-only — a port never changes principal
 
 > `readonly` **principal**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:2421](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2421)
+Defined in: [src/atom/types.ts:2422](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2422)
 
 The principal its acts are FILED under ('human' files as 'user').
 
@@ -53,7 +53,7 @@ The principal its acts are FILED under ('human' files as 'user').
 
 > `optional` **updateState?**: `undefined`
 
-Defined in: [src/atom/types.ts:2440](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2440)
+Defined in: [src/atom/types.ts:2441](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2441)
 
 NO `updateState` HERE, and the absence is the design.
 
@@ -72,7 +72,7 @@ meanings stay apart.
 
 > **fire**(`affordanceId`, `opts?`): [`FireResult`](/api/index/type-aliases/FireResult)
 
-Defined in: [src/atom/types.ts:2423](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2423)
+Defined in: [src/atom/types.ts:2424](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2424)
 
 Fire, as this principal. Every other [FireOptions](/api/index/interfaces/FireOptions) field still applies.
 
@@ -96,7 +96,7 @@ Fire, as this principal. Every other [FireOptions](/api/index/interfaces/FireOpt
 
 > **reportGap**(`opts`): [`GapRecord`](/api/index/interfaces/GapRecord)
 
-Defined in: [src/atom/types.ts:2427](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2427)
+Defined in: [src/atom/types.ts:2428](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2428)
 
 Record unmet demand, as this principal.
 
@@ -116,7 +116,7 @@ Record unmet demand, as this principal.
 
 > **sync**(`observedNode`, `opts?`): [`SyncResult`](/api/index/type-aliases/SyncResult)
 
-Defined in: [src/atom/types.ts:2425](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2425)
+Defined in: [src/atom/types.ts:2426](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2426)
 
 Report where the app now is, as this principal.
 

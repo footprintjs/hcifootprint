@@ -6,7 +6,7 @@ title: EffectStatus
 
 > **EffectStatus** = `"pending"` \| `"performed"` \| `"refused"` \| `"unobservable"`
 
-Defined in: [src/atom/types.ts:2033](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2033)
+Defined in: [src/atom/types.ts:2034](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2034)
 
 What became of a fire's effect — the INVOCATION axis, deliberately separate
 from `TransitionRecord.effectVerified` (the STATE axis: were the declared
@@ -26,6 +26,6 @@ truths are carried; neither is averaged into the other.
                    that nothing happened. Four routes, one word: to a caller
                    they all mean "the app did not do the thing".
 - `unobservable` — nothing was bound to run, tracking stopped
-                   ('superseded'), or the app lost contact with its own work
-                   and said so ([TransitionRecord.outcomeUnknown](/api/index/interfaces/TransitionRecord#outcomeunknown)). The
+                   ('superseded'), or the outcome is unknown
+                   ([TransitionRecord.outcomeUnknown](/api/index/interfaces/TransitionRecord#outcomeunknown)). The
                    library cannot know, so it says so rather than guessing.
