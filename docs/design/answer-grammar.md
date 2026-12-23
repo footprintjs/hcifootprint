@@ -17,6 +17,7 @@ how a model learns that two payloads mean two things when they mean the same thi
 | `awaiting-human` | Nothing was fired. A human is holding the ask, so no outcome exists AT ALL. | `ok: true`, `settled: false`, `judgment: 'awaiting-human'` |
 | the settlement receipt | How the fire came to rest. First settlement wins, and it is never rewritten. | `ok: true`, `settled: true`, plus `effectStatus` / `outcome` / `verifyHeld` |
 | `outcomeNow` | The RECORD moved after the receipt was written (a server took the order back). | rides *beside* `outcome`, never over it |
+| `outcomeUnknown: true` | It was fired and the app lost contact, so it may or may not have happened. Said only by the app (`{ ok: 'unknown' }`), never inferred from an error. The receipt reads `unobservable` / `pending`, and the marker leaves when the app names the fire with an answer. | rides *beside* the receipt, read live |
 | `arrival` | A navigation CLAIM, and whether an observation has corroborated it. Two values, ever: `'claimed'` and `'observed'`. | rides *beside* the receipt, never over it |
 | `materialized: false` | Nothing in the app executed this fire, so every effect on it is a declaration. | rides *beside* the receipt, with the fire-time result's own word |
 | `with-the-human` | A decision belongs to a person and is not known to be made. Nothing was fired, no card exists — the human answers through the app's own control. | `journeyStanding`'s standing; the `withTheHuman` list in frame results. Never a `judgment` of `did_it_work` — there is no id to ask it about. |

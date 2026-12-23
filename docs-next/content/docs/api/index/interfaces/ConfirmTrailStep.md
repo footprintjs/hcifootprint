@@ -4,7 +4,7 @@ title: ConfirmTrailStep
 
 # Interface: ConfirmTrailStep
 
-Defined in: [src/atom/types.ts:2879](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2879)
+Defined in: [src/atom/types.ts:2766](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2766)
 
 One compact row of the run-so-far trail — authored/structural facts only.
 
@@ -14,7 +14,7 @@ One compact row of the run-so-far trail — authored/structural facts only.
 
 > **outcome**: [`Settlement`](/api/index/type-aliases/Settlement)
 
-Defined in: [src/atom/types.ts:2885](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2885)
+Defined in: [src/atom/types.ts:2772](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2772)
 
 Its settlement outcome.
 
@@ -24,7 +24,7 @@ Its settlement outcome.
 
 > **principal**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:2883](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2883)
+Defined in: [src/atom/types.ts:2770](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2770)
 
 Who did it.
 
@@ -34,6 +34,6 @@ Who did it.
 
 > **what**: `string`
 
-Defined in: [src/atom/types.ts:2881](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2881)
+Defined in: [src/atom/types.ts:2768](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2768)
 
 The affordance id (fired rows) or a `stimulus:<kind>` label — never runtime text.

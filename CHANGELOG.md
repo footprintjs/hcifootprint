@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-23
+
+### Added
+
+- **A lost reply is no longer reported as a failure.** A session handler can
+  return `{ ok: 'unknown', error? }` when it sent the work and never heard back.
+  The fire settles as `effectStatus: 'unobservable'` with `outcome: 'pending'`,
+  and `did_it_work` adds `outcomeUnknown: true` with a sentence telling the
+  model not to perform it again and not to call it failed.
+  Before this, the handler could only throw. That settled the fire as `refused`,
+  the same answer a declined card gets, and it reopened `concurrency: { mode:
+  'once' }`, so a second press placed a second order. `once` now stays closed
+  after `{ ok: 'unknown' }`.
+- `session.unknownOutcomes()` lists the fires still open. The app answers one by
+  its id with `updateState(delta, { transitionId })`, `observeEffect` or
+  `reject`; the receipt stands and the answer is served as `outcomeNow`. A
+  report that names no fire never answers one.
+- `priorOutcomeUnknown` on a `whats_here` row, `outcomeUnknown` steps in a
+  journey result, `outcomeUnknown` on the transition record, and "MAY have
+  happened" in the facts block.
+
+A handler that throws or returns `{ ok: false }` behaves exactly as before, so an
+app gets this only where it returns the new value. Until now a handler that
+returned `{ ok: 'unknown' }` had it kept as ordinary data on a successful fire.
+Live action bindings do not read it.
+
 ## [5.3.0] - 2026-12-21
 
 - Hosts can share Foottrace 4 with FootPrintJS 15.2 or later in the 15.x line.

@@ -4,7 +4,7 @@ title: DoActionArgs
 
 # Interface: DoActionArgs
 
-Defined in: [src/serve/modes.ts:135](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L135)
+Defined in: [src/serve/modes.ts:154](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L154)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/serve/modes.ts:135](https://github.com/footprintjs/hcifootprint
 
 > `optional` **acknowledgementId?**: `string`
 
-Defined in: [src/serve/modes.ts:159](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L159)
+Defined in: [src/serve/modes.ts:178](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L178)
 
 The acknowledgement this call performs, for a `'require-ack'` axis — the id
 `session.acknowledgeStale()` handed back. It proves the protocol step was
@@ -24,7 +24,7 @@ PERFORMED and says nothing about anything being understood.
 
 > **action**: `string`
 
-Defined in: [src/serve/modes.ts:136](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L136)
+Defined in: [src/serve/modes.ts:155](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L155)
 
 ***
 
@@ -32,7 +32,7 @@ Defined in: [src/serve/modes.ts:136](https://github.com/footprintjs/hcifootprint
 
 > `optional` **confirm?**: `boolean`
 
-Defined in: [src/serve/modes.ts:138](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L138)
+Defined in: [src/serve/modes.ts:157](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L157)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: [src/serve/modes.ts:138](https://github.com/footprintjs/hcifootprint
 
 > `optional` **decline?**: `boolean`
 
-Defined in: [src/serve/modes.ts:144](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L144)
+Defined in: [src/serve/modes.ts:163](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L163)
 
 Record the human's refusal of a high-effect action (they said no) — closes
 the ask, does not fire. Under `requireHumanApproval` it is recorded as the
@@ -52,7 +52,7 @@ caller's REPORT and closes nothing, so the person's card stays live.
 
 > `optional` **input?**: `unknown`
 
-Defined in: [src/serve/modes.ts:137](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L137)
+Defined in: [src/serve/modes.ts:156](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L156)
 
 ***
 
@@ -60,7 +60,7 @@ Defined in: [src/serve/modes.ts:137](https://github.com/footprintjs/hcifootprint
 
 > `optional` **instance?**: `string`
 
-Defined in: [src/serve/modes.ts:145](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L145)
+Defined in: [src/serve/modes.ts:164](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L164)
 
 ***
 
@@ -68,7 +68,7 @@ Defined in: [src/serve/modes.ts:145](https://github.com/footprintjs/hcifootprint
 
 > `optional` **offerId?**: `string`
 
-Defined in: [src/serve/modes.ts:153](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L153)
+Defined in: [src/serve/modes.ts:172](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L172)
 
 The served row this call was planned against — the `offerId` a `whats_here`
 row carried. A CITATION to a session record, never a secret and never a

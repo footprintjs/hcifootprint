@@ -4,7 +4,7 @@ title: JourneyCallArgs
 
 # Interface: JourneyCallArgs
 
-Defined in: [src/serve/modes.ts:117](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L117)
+Defined in: [src/serve/modes.ts:136](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L136)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/serve/modes.ts:117](https://github.com/footprintjs/hcifootprint
 
 > `optional` **acknowledgementId?**: `string`
 
-Defined in: [src/serve/modes.ts:132](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L132)
+Defined in: [src/serve/modes.ts:151](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L151)
 
 The acknowledgement this step performs — see [DoActionArgs.acknowledgementId](/api/index/interfaces/DoActionArgs#acknowledgementid).
 
@@ -22,7 +22,7 @@ The acknowledgement this step performs — see [DoActionArgs.acknowledgementId](
 
 > `optional` **confirm?**: `boolean`
 
-Defined in: [src/serve/modes.ts:120](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L120)
+Defined in: [src/serve/modes.ts:139](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L139)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/serve/modes.ts:120](https://github.com/footprintjs/hcifootprint
 
 > `optional` **decline?**: `boolean`
 
-Defined in: [src/serve/modes.ts:126](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L126)
+Defined in: [src/serve/modes.ts:145](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L145)
 
 Record the human's refusal of a high-effect step (they said no) — closes the
 ask, does not fire. Under `requireHumanApproval` it is recorded as the
@@ -42,7 +42,7 @@ caller's REPORT and closes nothing, so the person's card stays live.
 
 > `optional` **input?**: `unknown`
 
-Defined in: [src/serve/modes.ts:119](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L119)
+Defined in: [src/serve/modes.ts:138](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L138)
 
 ***
 
@@ -50,7 +50,7 @@ Defined in: [src/serve/modes.ts:119](https://github.com/footprintjs/hcifootprint
 
 > `optional` **instance?**: `string`
 
-Defined in: [src/serve/modes.ts:128](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L128)
+Defined in: [src/serve/modes.ts:147](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L147)
 
 Instance key for steps on repeats containers (from `instances` in results).
 
@@ -60,7 +60,7 @@ Instance key for steps on repeats containers (from `instances` in results).
 
 > `optional` **offerId?**: `string`
 
-Defined in: [src/serve/modes.ts:130](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L130)
+Defined in: [src/serve/modes.ts:149](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L149)
 
 The served row this step was planned against — see [DoActionArgs.offerId](/api/index/interfaces/DoActionArgs#offerid).
 
@@ -70,4 +70,4 @@ The served row this step was planned against — see [DoActionArgs.offerId](/api
 
 > `optional` **step?**: `string`
 
-Defined in: [src/serve/modes.ts:118](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L118)
+Defined in: [src/serve/modes.ts:137](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L137)

@@ -52,7 +52,7 @@ session.registerActions('compose', {
 });
 ```
 
-Three rules, and they are the whole contract:
+Four rules, and they are the whole contract:
 
 - **Return the promise.** A handler that kicks off async work and returns `undefined` has told this
   library it finished. React Query's `mutate` is that shape; `mutateAsync` is the one to hand over.
@@ -63,6 +63,9 @@ Three rules, and they are the whole contract:
   back, a claimed navigation walks home) and the failure becomes the settlement's reason. The test
   for the returned form is deliberately narrow — own property, strict `=== false` — so a `fetch`
   `Response` stays data.
+- **Say so when you do not know: return `{ ok: 'unknown' }`.** You sent the order and the reply was
+  lost. Throwing would report a failure nobody can prove, and invite a second order. See
+  [when the reply is lost](#when-the-reply-is-lost).
 - **`fire()` stays synchronous, and the handler is always deferred.** `effectStatus` at return time
   is therefore never `'performed'`; the final truth arrives on
   [`whenSettled` / `settlementOf`](doc:sessions#asking-later--settlementof).
@@ -72,6 +75,51 @@ case), your app's report is the settlement and the handler completing merely han
 to the tap. In a **tapless** session (`stateTap: false`) the handler completing *is* the settlement
 signal — `effectStatus: 'performed'`, with `effectVerified: 'unobservable'`, because no report
 exists to check the declared writes against.
+
+### When the reply is lost
+
+A request can reach your server while its answer never reaches you. Nobody can tell from the app
+whether the order was placed, so the handler has a third thing to say:
+
+```ts
+'place-order': async (order) => {
+  const sent = await fetch('/orders', { method: 'POST', body: JSON.stringify(order) })
+    .catch((error) => ({ lost: error }));
+  if ('lost' in sent) return { ok: 'unknown', error: sent.lost };   // it may have gone through
+  if (!sent.ok) return { ok: false, error: await sent.text() };     // the server said no
+}
+```
+
+Only your app can say this. The library never reads an error to guess, because the same
+`fetch failed` can mean the request never left. What follows:
+
+- The fire settles as `effectStatus: 'unobservable'` with `outcome: 'pending'`. `did_it_work` adds
+  `outcomeUnknown: true` and tells the model not to perform it again and not to call it failed.
+- [`mode: 'once'`](doc:freshness-and-single-flight) stays closed. A refused fire reopens it, because
+  a refusal proves nothing ran. A lost reply proves nothing. Without `once` a second press is still
+  allowed, exactly as before.
+- The control's row carries [`priorOutcomeUnknown`](doc:reading-an-action-row), and a journey lists
+  the step under `outcomeUnknown` instead of offering it as ready.
+
+When your app finds out, name the fire. `session.unknownOutcomes()` lists the ones still open:
+
+| what you learned | call |
+|---|---|
+| it happened, and here is the new state | `session.updateState(delta, { transitionId })`, for an action that declares `writes` |
+| it happened | `session.observeEffect(transitionId, { source, status: 'performed' })` |
+| it did not happen | `session.reject(transitionId)`, which also reopens `once` |
+
+The receipt is not rewritten. The answer arrives beside it as `outcomeNow`. A state report that names
+no fire never answers one, even when it touches the same keys: it could be a refetch, a reset, or a
+person ordering by hand.
+
+If the action declares a [`verify` contract](doc:sessions#verify-proving-the-click-did-something), it
+still counts. A named state report that fails it is a no. An `observeEffect` that says `performed`
+while the check fails settles nothing: your screen may be out of date, so the fire stays unknown and
+`once` stays closed until the two agree.
+
+This is a handler registered on a **session**. [Live action bindings](doc:live-bindings) have their
+own settlement and keep a returned `{ ok: 'unknown' }` as ordinary data.
 
 ## Thread the id on the state rail
 

@@ -4,7 +4,7 @@ title: PrincipalPolicy
 
 # Interface: PrincipalPolicy
 
-Defined in: [src/atom/types.ts:714](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L714)
+Defined in: [src/atom/types.ts:715](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L715)
 
 WHO MAY PERFORM THIS ACTION, WHOSE CHOICE IT IS, AND WHETHER A RECORDED YES IS
 NEEDED — three separate facts that this library refuses to fold into one word.
@@ -37,7 +37,7 @@ an integrator owns it.
 
 > `optional` **decisionOwner?**: `"human"` \| `"agent"` \| `"either"`
 
-Defined in: [src/atom/types.ts:734](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L734)
+Defined in: [src/atom/types.ts:735](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L735)
 
 DECISION OWNERSHIP — whose call the choice is. DISCLOSURE, and enforcement
 never reads it: an owner is not a permission, and making "this is the
@@ -53,7 +53,7 @@ and means it.
 
 > `optional` **mayInvoke?**: [`ActorKind`](/api/index/type-aliases/ActorKind)[]
 
-Defined in: [src/atom/types.ts:724](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L724)
+Defined in: [src/atom/types.ts:725](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L725)
 
 ACTOR IDENTITY — the kinds that may invoke this action. The ONE half
 enforcement gates: a fire from any other principal is refused
@@ -69,7 +69,7 @@ action nobody may ever perform is an action not to declare.
 
 > `optional` **requiresHumanApproval?**: `boolean`
 
-Defined in: [src/atom/types.ts:741](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L741)
+Defined in: [src/atom/types.ts:742](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L742)
 
 CONSENT STATUS — this action needs a recorded human approval, whether or not
 it is marked `confirm`. Under enforcement it is held to the SAME gate

@@ -54,6 +54,25 @@ import type {
 import type { Session } from '../traverse/session.js';
 import { errorText } from './error-text.js';
 import { createActionProjection } from './action-projection.js';
+import {
+  ACKNOWLEDGEMENT_EVICTED_WHY,
+  ACKNOWLEDGEMENT_REQUIRED_WHY,
+  ACKNOWLEDGEMENT_STALE_WHY,
+  APPROVAL_DECLINED_WHY,
+  APPROVAL_MISMATCH_WHY,
+  APPROVAL_REQUIRED_WHY,
+  APPROVAL_REVOKED_WHY,
+  APPROVAL_SPENT_WHY,
+  APPROVAL_STALE_WHY,
+  APPROVAL_UNCOMPARABLE_WHY,
+  EFFECT_NOT_VERIFIABLE_WHY,
+  OFFER_NOT_ON_RECORD_WHY,
+  OFFER_REQUIRED_WHY,
+  PRINCIPAL_HUMAN_ONLY_WHY,
+  PRINCIPAL_NOT_ALLOWED_WHY,
+  PRIOR_FIRE_PENDING_WHY,
+  WORLD_MOVED_WHY,
+} from './refusal-sentences.js';
 
 export interface JourneyToolsOptions {
   /** Require confirm:true before firing high-effect steps/actions. Default true. */
@@ -321,6 +340,16 @@ const STILL_PENDING_HOWTO =
 const OUTCOME_MOVED_HOWTO =
   'This is the receipt from when the action came to rest — the app has moved it since (see ' +
   'outcomeNow). Do NOT act on outcome alone: call whats_here to see where things actually stand.';
+
+const OUTCOME_UNKNOWN_HOWTO =
+  'The app lost contact before it heard back, so this may or may not have happened. That is not a ' +
+  'failure. Do NOT perform it again: a second attempt could do it twice. Look for its effect ' +
+  '(whats_here), ask this tool again later, and otherwise tell the human that nobody knows yet.';
+
+const STEP_OUTCOME_UNKNOWN_HOWTO =
+  'Steps in outcomeUnknown may or may not have happened: the app lost contact before it heard back. ' +
+  'Do NOT perform them again, a second attempt could do it twice. Look for their effect ' +
+  '(whats_here), and otherwise tell the human that nobody knows yet.';
 
 // The journey frame's next move, in the two shapes it has. They are two
 // sentences and not one with a clause, because grammar rule 4 forbids an
@@ -609,138 +638,6 @@ const WITH_THE_HUMAN_MEANS =
   'is being held here — there is no card to approve and no question of yours outstanding. A row with ' +
   'made: true means they have answered; act on it as a normal step, and know that nothing fires by ' +
   'itself. Nothing here will time any of this out.';
-
-// The requireHumanApproval refusals, in the NOT_MATERIALIZED_WHY shape: name
-// what happened, name the next move, name the option. Every one is a fixed
-// authored sentence (the two-string-class invariant above) — a refusal that
-// interpolated the payload it rejected would leak the value it was protecting.
-const APPROVAL_REQUIRED_WHY =
-  'No human has approved this action. confirm: true is your request to proceed, not the human’s ' +
-  'answer — this session was created with requireHumanApproval, so only an approval the app ' +
-  'recorded from a person can cross this gate. Show the human the receipts and wait; if you were ' +
-  'never given a way to collect a yes, tell the human that and stop.';
-
-const APPROVAL_SPENT_WHY =
-  'That approval was already used by an earlier action. One yes authorizes one action, on purpose. ' +
-  'Ask again if this needs to happen a second time — and tell the human it is the second time.';
-
-const APPROVAL_MISMATCH_WHY =
-  'The human approved something different from what you just sent (see differs). An approval covers ' +
-  'what was on the card and nothing else. Ask again for THIS input; do not reuse the earlier approval.';
-
-const APPROVAL_UNCOMPARABLE_WHY =
-  ' This input also contains a value the library cannot compare faithfully, so it will not guess ' +
-  'that they match.';
-
-const APPROVAL_STALE_WHY =
-  'The human’s approval is too old for this session’s rules, or the app’s state changed after they ' +
-  'said yes. Show them the current receipts and ask again.';
-
-const APPROVAL_DECLINED_WHY =
-  'The human said no to this. Do not ask again about the same thing — tell them it was not done, and ' +
-  'move on or ask about something different.';
-
-// The freshness + single-flight refusals, in the same shape and under the same
-// two-string-class invariant: a fixed authored sentence, naming what happened and
-// the next move. Every one of them is about a MECHANISM the app switched on —
-// none of them second-guesses the caller's judgement, and none carries a value.
-const OFFER_REQUIRED_WHY =
-  'This app checks that an action is fired against the row you actually planned from, and this call ' +
-  'named no row. Look again (whats_here) and send the offerId that came with the action you pick. It ' +
-  'is a reference to what you were shown, not a password — it grants nothing on its own.';
-
-const OFFER_UNKNOWN_WHY =
-  'That offerId is not one this session handed out. Look again and use the offerId printed on the ' +
-  'row you are firing — an offer belongs to one action, and one row.';
-
-const OFFER_EVICTED_WHY =
-  'That offerId was real and this session no longer holds it: it keeps a bounded number of rows and ' +
-  'the oldest have been dropped. Nothing is wrong with what you did — look again and fire against a ' +
-  'fresh row.';
-
-const OFFER_OTHER_ACTION_WHY =
-  'That offerId is on this session’s record, and it names a DIFFERENT action (see offeredFor). An ' +
-  'offer answers only the row it was minted for, so it says nothing about this one. Look at the row ' +
-  'for the action you are firing and send ITS offerId.';
-
-/**
- * The three answers to "this offer cannot settle this fire", by the word the
- * refusal carries. A `Record` over the union, so a fourth `why` added to the type
- * stops the build rather than silently falling back to the sentence that blames
- * the caller.
- */
-const OFFER_NOT_ON_RECORD_WHY: Record<
-  Extract<FireResult, { reason: 'OFFER_NOT_ON_RECORD' }>['why'],
-  string
-> = {
-  unknown: OFFER_UNKNOWN_WHY,
-  evicted: OFFER_EVICTED_WHY,
-  'other-action': OFFER_OTHER_ACTION_WHY,
-};
-
-const WORLD_MOVED_WHY =
-  'Something this action was offered under has changed since you were shown that row (see moved — ' +
-  'those are key names, not values). The app asks you to plan again rather than fire on an old ' +
-  'reading: look again, and fire against the new row.';
-
-const ACKNOWLEDGEMENT_REQUIRED_WHY =
-  'Something this action was offered under has changed since that row (see moved). The app requires ' +
-  'that you record having dealt with it before firing. Do it through the app’s own acknowledgement ' +
-  'door and send the id it returns. Recording it means you performed that step — this library makes ' +
-  'no claim that anything was understood, and neither should you.';
-
-// THE SAME REFUSAL, WITH THE BLAME PUT WHERE IT BELONGS. The step WAS performed
-// and this session's own cap dropped the receipt, so the sentence above — which
-// reads as "you have not done this yet" — would be the library charging a caller
-// for its own bound. Same split, same reason, as OFFER_EVICTED_WHY.
-const ACKNOWLEDGEMENT_EVICTED_WHY =
-  'You did record that step, and this session no longer holds the receipt: it keeps a bounded number ' +
-  'of them and the oldest have been dropped. Nothing is wrong with what you did — record it again ' +
-  'through the app’s own acknowledgement door and send the new id. Recording it means you performed ' +
-  'that step; this library makes no claim that anything was understood, and neither should you.';
-
-const ACKNOWLEDGEMENT_STALE_WHY =
-  'That acknowledgement was recorded before the app’s state moved again, so it does not cover the ' +
-  'world you are firing into. Look at what has changed and acknowledge again.';
-
-// The fourth settling door (observeEffect) is the APP's, not the caller's, so
-// this sentence names its CONSEQUENCE rather than its API: the wait may depend on
-// something no move of yours can hurry. Saying only "ask did_it_work" invites a
-// model to read a long wait as a failure and try again somewhere else.
-const PRIOR_FIRE_PENDING_WHY =
-  'An earlier attempt at this action has not finished, and this app allows one at a time. It is not ' +
-  'stuck because time passed — nothing here expires. It clears when that earlier fire settles, which ' +
-  'may be waiting on something outside this app (a payment processor, a queue) and is not something ' +
-  'you can do from here. Ask did_it_work about the id in pendingTransitionId; when it has an answer, ' +
-  'decide whether this still needs doing.';
-
-// The principal-policy refusals, in the same shape: name what happened, name
-// the next move, and never suggest a retry — nothing about the world changes
-// who this caller is. Two sentences because the useful next move differs: when
-// the app says a PERSON must do it, the move is to hand it to them.
-const PRINCIPAL_NOT_ALLOWED_WHY =
-  'This app declares who may perform this action, and you are not one of them (see required). This is ' +
-  'not a timing problem and not a permission you can be granted here — trying again will be refused ' +
-  'the same way. Tell the human what you were asked to do and that this app does not let you do it.';
-
-const PRINCIPAL_HUMAN_ONLY_WHY =
-  'This app declares that a PERSON performs this action, not you. Do not try again: show them what ' +
-  'needs doing and let them do it in the app — the flow moves because they acted, and you will see ' +
-  'the result like any other change in the world.';
-
-// The effect-policy refusal. The audience is the DEVELOPER, and the sentence
-// says so plainly rather than sending a model looking for a workaround it does
-// not have.
-const EFFECT_NOT_VERIFIABLE_WHY =
-  'This app requires a high-effect action to say how anyone could check that it happened, and this ' +
-  'one does not (see needs). Nothing you send can satisfy that — it is a missing declaration in the ' +
-  'app itself. Tell the human the action is not available and that their developer needs to declare ' +
-  'how its effect is observable.';
-
-const APPROVAL_REVOKED_WHY =
-  'The human approved this and then withdrew that approval before anything acted on it. A withdrawn ' +
-  'yes authorizes nothing. Tell them it was not done; if it still needs doing, show them the ' +
-  'receipts again and wait for a fresh answer.';
 
 // The `confirm` and `decline` descriptions, in the two modes each can honestly
 // have. The enforced pair is served only by a port whose OWN fires the gate holds
@@ -1572,6 +1469,8 @@ export function serveToAgent(
       // because a settled arm that points nowhere is how a model acts on a
       // receipt for an action the app has taken back.
       ...(moved ? { outcomeNow, howToAct: OUTCOME_MOVED_HOWTO } : {}),
+      // Read LIVE, so it leaves the answer the moment the app has a real one.
+      ...(live?.outcomeUnknown ? { outcomeUnknown: true, howToAct: OUTCOME_UNKNOWN_HOWTO } : {}),
       ...(writes !== undefined ? { effectVerified: writes } : {}),
       // The BOOLEAN form of the STATE axis, present only when the answer is
       // knowable — a model testing truthiness would read the string
@@ -1834,6 +1733,13 @@ export function serveToAgent(
     const journeyStepIds = new Set(plan.steps.map((step) => step.affordanceId));
     const unsettled = new Map([...unsettledByAction()].filter(([action]) => journeyStepIds.has(action)));
     const awaiting = new Set([...awaitingState, ...unsettled.keys()]);
+    // Nor is a step that may already have happened. Listing it as ready would
+    // instruct the model to do it twice.
+    const unknown = unknownByAction();
+    const outcomeUnknown = plan.steps
+      .filter((step) => step.status === 'ready' && !awaiting.has(step.affordanceId) && unknown.has(step.affordanceId))
+      .map((step) => ({ step: step.affordanceId, transitionId: unknown.get(step.affordanceId) }));
+    for (const { step } of outcomeUnknown) awaiting.add(step);
     // NOR IS A STEP WHOSE CONTROL THE APP HAS SWITCHED OFF. `journeyPlan` calls
     // it 'ready' because the DECLARED graph is satisfied — its guard holds and
     // the cursor is on its page — and that is a true and useful fact. It is not
@@ -1902,6 +1808,7 @@ export function serveToAgent(
       judgment: ready.length === 0 ? 'navigate-or-wait' : ready.length === 1 ? 'one-ready-step' : 'needs-choice',
       ...(awaitingState.size > 0 ? { awaitingState: [...awaitingState] } : {}),
       ...(unsettled.size > 0 ? { awaitingSettlement: [...unsettled.values()], ...settleWithData() } : {}),
+      ...(outcomeUnknown.length > 0 ? { outcomeUnknown } : {}),
       ...(awaitingHuman.length > 0 ? { awaitingHuman } : {}),
       ...(withTheHuman.length > 0 ? { withTheHuman, withTheHumanMeans: WITH_THE_HUMAN_MEANS } : {}),
       readySteps: ready.map((step) => {
@@ -1966,7 +1873,7 @@ export function serveToAgent(
       howToAct: ready.length > 0 ? PICK_A_READY_STEP_HOWTO
         : unsettled.size > 0
           ? `Actions in awaitingSettlement have not finished. Do not perform them again. Call ${didItWorkName} with one of those transitionId values to learn how it came to rest; laterSteps describes any other unavailable steps.`
-          : NO_READY_STEP_HOWTO,
+          : outcomeUnknown.length > 0 ? STEP_OUTCOME_UNKNOWN_HOWTO : NO_READY_STEP_HOWTO,
     };
   }
 
@@ -2318,6 +2225,12 @@ export function serveToAgent(
      * the one that has just been made, not the oldest one still outstanding.
      */
     unsettled: ReadonlyMap<string, string>;
+    /** affordanceId → its most recent fire whose outcome the app does not know. */
+    unknown: ReadonlyMap<string, string>;
+  }
+
+  function unknownByAction(): ReadonlyMap<string, string> {
+    return new Map(session.unknownOutcomes().map((row) => [row.affordanceId, row.id]));
   }
 
   /** The open latches, by the action that opened them (see {@link TurnFacts.unsettled}). */
@@ -2338,6 +2251,7 @@ export function serveToAgent(
       running: runningNow(rows),
       changed: new Set(session.keysChangedSince(sinceVersion, { for: source })),
       unsettled: unsettledByAction(),
+      unknown: unknownByAction(),
     };
   }
 
@@ -2603,6 +2517,11 @@ export function serveToAgent(
       // only the session knows; none of them refuses anything.
       ...staleData(edge, turn.changed, recordStale),
       ...priorFireData(edge, turn.unsettled),
+      // …or came to rest with nobody knowing whether it happened. The same stance:
+      // the fact and the id, and the decision stays with the caller.
+      ...(turn.unknown.has(edge.affordanceId)
+        ? { priorOutcomeUnknown: turn.unknown.get(edge.affordanceId) }
+        : {}),
       // THE NAME OF THIS ROW, and only where a fire will be asked for it. An
       // offer is minted for every row (it is identity, not enforcement), but a
       // model that can never be asked to cite one should not pay tokens to carry

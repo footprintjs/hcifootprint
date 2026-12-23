@@ -64,6 +64,14 @@ export const HOW_TO_REPEAT =
   "`repeated` report instead of being refused. No timeout reopens it, and no caller's word does: " +
   'ask session.settlementOf(priorTransitionId) for what the first occurrence did.';
 
+/** The same refusal while nobody knows whether the first occurrence happened. */
+export const HOW_TO_REPEAT_UNKNOWN =
+  "This action declares concurrency mode 'once', and an earlier attempt may or may not have " +
+  'happened: the app lost contact before it heard back. It stays closed because a second attempt ' +
+  'could do it twice. It reopens when the app learns that it did not happen ' +
+  '(session.reject(priorTransitionId), or observeEffect with status refused), or when a person ' +
+  'acts on the screen.';
+
 /**
  * The settled occurrences of every `mode: 'once'` action in one session.
  * Scanned, not keyed, for single-flight.ts's stated reason: the matcher stays

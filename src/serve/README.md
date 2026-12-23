@@ -11,6 +11,10 @@ Rules this layer enforces:
 - **Never cached, never by reference.** Descriptors are regenerated per call (the action space changes every turn) and schemas are cloned on the way out (an MCP host mutating `inputSchema` must not corrupt the graph).
 - **No silent garbage.** A non-Zod `parseable` validator can't serialize to JSON Schema — emission fails loudly unless `lossySchemas: true` opts into a permissive schema.
 
+## refusal-sentences.ts
+
+The authored sentences beside a policy, approval, freshness or repeat refusal. Text only.
+
 ## modes.ts — Mode B: journeys as fixed tools (D18, the default serving mode)
 
 `serveToAgent(session)` serves ONE tool per journey (static `{step, input,

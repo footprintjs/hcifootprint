@@ -218,6 +218,8 @@ describe('LAW 2 — the two-string firewall: nothing captured becomes agent-faci
     const proseRegion = source.slice(source.indexOf('contextBrief(opts?: ContextBriefOptions)'));
     expect(proseRegion).not.toContain('.captured');
     expect(proseRegion).not.toContain('captured?.');
+    // The verdict words those builders print live in their own file.
+    expect(readFileSync('src/traverse/attempt-verdict.ts', 'utf8')).not.toContain('captured');
   });
 });
 

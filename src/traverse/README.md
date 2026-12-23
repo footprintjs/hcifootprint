@@ -51,7 +51,11 @@ ONCE with the final truth, which never rejects; refusals arrive as data).
 `settlement.ts` is that promise's machinery — one latch per fired record, first
 settlement wins. `handler-result.ts` holds the one narrow test that decides
 whether a handler's return value is a REFUSAL (`{ok:false}` — routed exactly
-like a throw) or DATA (kept as `produced`).
+like a throw), an UNKNOWN (`{ok:'unknown'}` — the app lost contact) or DATA
+(kept as `produced`). `unknown-outcomes.ts` holds the unknown ones until the app
+names each with an answer; they never sit in the pending queue, where they could
+take a neighbour's report. `attempt-verdict.ts` is the one place an attempt's
+fate becomes the words `groundTruth()` prints.
 
 Kept deliberately apart: `effectStatus` is the INVOCATION axis (did our side
 run?) while `TransitionRecord.effectVerified` is the STATE axis (were the

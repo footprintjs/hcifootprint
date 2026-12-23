@@ -4,7 +4,7 @@ title: JourneyPlanStep
 
 # Interface: JourneyPlanStep
 
-Defined in: [src/atom/types.ts:3280](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3280)
+Defined in: [src/atom/types.ts:3167](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3167)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:3280](https://github.com/footprintjs/hcifootprint
 
 > **affordanceId**: `string`
 
-Defined in: [src/atom/types.ts:3281](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3281)
+Defined in: [src/atom/types.ts:3168](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3168)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/atom/types.ts:3281](https://github.com/footprintjs/hcifootprint
 
 > `optional` **blockedOn?**: `FilterCondition`[]
 
-Defined in: [src/atom/types.ts:3292](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3292)
+Defined in: [src/atom/types.ts:3179](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3179)
 
 ***
 
@@ -28,7 +28,7 @@ Defined in: [src/atom/types.ts:3292](https://github.com/footprintjs/hcifootprint
 
 > **dependsOn**: [`DependencyEdge`](/api/index/interfaces/DependencyEdge)[]
 
-Defined in: [src/atom/types.ts:3290](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3290)
+Defined in: [src/atom/types.ts:3177](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3177)
 
 ***
 
@@ -36,7 +36,7 @@ Defined in: [src/atom/types.ts:3290](https://github.com/footprintjs/hcifootprint
 
 > **description**: `string`
 
-Defined in: [src/atom/types.ts:3282](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3282)
+Defined in: [src/atom/types.ts:3169](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3169)
 
 ***
 
@@ -44,7 +44,7 @@ Defined in: [src/atom/types.ts:3282](https://github.com/footprintjs/hcifootprint
 
 > `optional` **guardUnevaluated?**: `string`[]
 
-Defined in: [src/atom/types.ts:3294](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3294)
+Defined in: [src/atom/types.ts:3181](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3181)
 
 Guard keys absent from the state view — the step shows 'ready', taken on faith.
 
@@ -54,7 +54,7 @@ Guard keys absent from the state view — the step shows 'ready', taken on faith
 
 > `optional` **humanDecides?**: `true`
 
-Defined in: [src/atom/types.ts:3305](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3305)
+Defined in: [src/atom/types.ts:3192](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3192)
 
 THE DECISION AT THIS STEP IS A PERSON'S — the presence stamp
 [AvailableEdge.humanDecides](/api/index/interfaces/AvailableEdge#humandecides) carries, on the plan row, so a serving
@@ -71,7 +71,7 @@ list membership in a frame result, not a status word.
 
 > **onNodes**: `string`[]
 
-Defined in: [src/atom/types.ts:3291](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3291)
+Defined in: [src/atom/types.ts:3178](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3178)
 
 ***
 
@@ -79,7 +79,7 @@ Defined in: [src/atom/types.ts:3291](https://github.com/footprintjs/hcifootprint
 
 > **status**: [`StepStatus`](/api/index/type-aliases/StepStatus)
 
-Defined in: [src/atom/types.ts:3289](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3289)
+Defined in: [src/atom/types.ts:3176](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3176)
 
 'done' = a fire in the current frame has a successful retained settlement
 and its live record is still committed; 'blocked' = guard

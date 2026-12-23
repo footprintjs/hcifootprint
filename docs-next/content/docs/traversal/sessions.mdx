@@ -42,6 +42,8 @@ if (fired.ok) {
   outcome flips to rejected/rolled-back, a claimed navigation walks home, and the failure
   becomes the settlement's reason. The test is deliberately narrow (own property, strict
   `=== false`), so a `fetch` Response stays data.
+- A handler that **lost the reply** returns `{ok: 'unknown'}`, because neither word above is true:
+  [when the reply is lost](doc:waiting-for-the-app#when-the-reply-is-lost).
 
 ### effectStatus is INVOCATION, not acceptance
 
@@ -58,6 +60,7 @@ is how you read a settlement:
 | `refused` | `true` | the handler failed **after** the app's real report landed — the commit stands, the refusal stands |
 | `refused` | `'unobservable'` | it failed before anything could be observed; a claims-only commit rolls back |
 | `unobservable` | `'unobservable'` | nothing was bound to run, or tracking stopped (`superseded`) |
+| `unobservable` | absent or `'unobservable'` | the app lost contact and said so: `transition.outcomeUnknown` is `true`, and [it may have happened](doc:waiting-for-the-app#when-the-reply-is-lost) |
 | `pending` | — | only ever on the synchronous `FireResult`: the handler is deferred, so this is the honest answer at return time |
 
 Those are the pairings you will actually meet, not a closed enumeration: the two are answers to

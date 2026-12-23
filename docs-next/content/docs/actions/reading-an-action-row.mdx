@@ -62,6 +62,7 @@ prove or disprove it.*
 | **`staleReads`** | `reads: ['<key>', …]` | a key this action's outcome depends on **was written by somebody else since you last looked** | the key names, and only the ones that moved — `session.keysChangedSince(sinceVersion, { for })` is the same fact as data, and the brief narrates it as prose |
 | **`staleWrites`** | `writes: ['<key>', …]` | a key this action **would overwrite** was written by somebody else since you last looked | the key names, and only the ones that moved — the same `session.keysChangedSince(sinceVersion, { for })` fact, intersected with the other half of the declaration |
 | **`priorFireUnsettled`** | *nothing* — a fire of this control that this session is still holding a latch for | your own earlier fire of this control has not come to rest | the transitionId itself: hand it to `did_it_work` |
+| **`priorOutcomeUnknown`** | *nothing* — a handler that returned [`{ ok: 'unknown' }`](doc:waiting-for-the-app#when-the-reply-is-lost) | an earlier fire of this control may or may not have happened, and the app does not know yet | the transitionId itself: hand it to `did_it_work`. Look for the effect before firing again |
 
 ### `staleReads` — what this control depends on that has moved
 

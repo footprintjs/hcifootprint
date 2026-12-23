@@ -6,4 +6,4 @@ title: FrameStatus
 
 > **FrameStatus** = `"open"` \| `"completed"` \| `"cancelled"` \| `"demoted"`
 
-Defined in: [src/atom/types.ts:3316](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3316)
+Defined in: [src/atom/types.ts:3203](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3203)

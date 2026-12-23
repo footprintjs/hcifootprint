@@ -89,6 +89,10 @@ repeating the action. For callable invocations, distinguish `whenInvoked` from
 For Session results, `alreadyTrue` records declared verify conditions that held before firing.
 It is not completion, proof of no change, or proof that a requested input was applied; the handler
 may still write or fail. Read `effectStatus`, `outcome`, `outcomeNow` when present, and any error.
+`outcomeUnknown` is neither success nor failure: the app lost the reply. Do not repeat the action.
+In a Session handler, return `{ ok: 'unknown', error }` when the request was sent and no reply came
+back. Throwing says that nothing ran, and it lets a `mode: 'once'` action run a second time. Later,
+answer each row of `session.unknownOutcomes()` by its id.
 Keep typed refusals and unknown evidence visible. Browser observations may supply authoritative
 adapter evidence when the app defines that contract; a click or visible change alone is not
 automatically proof of business success.

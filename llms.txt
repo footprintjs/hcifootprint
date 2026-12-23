@@ -5,7 +5,7 @@
 
 <!-- hcifootprint:metadata:start -->
 <!-- Generated from package.json by npm run docs:agents:sync. -->
-> Package: `hcifootprint` 5.3.0.
+> Package: `hcifootprint` 5.4.0.
 > Node.js: `>=22`.
 > Public imports (7): `hcifootprint`, `hcifootprint/mcp`, `hcifootprint/webmcp`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`.
 <!-- hcifootprint:metadata:end -->
@@ -354,6 +354,14 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   also carries `effectStatus` (the INVOCATION axis at return time — never `'performed'` there,
   because the handler is always deferred) and `whenSettled` (a promise resolving ONCE with the final
   truth; it NEVER rejects — a refusal arrives as data).
+- A handler that failed throws or returns `{ok: false, error?}`. One that LOST THE REPLY returns
+  **`{ok: 'unknown', error?}`**: the work may have gone through. Do not throw for this; a throw says
+  nothing ran and reopens `mode: 'once'`. The fire settles `effectStatus: 'unobservable'`,
+  `outcome: 'pending'`, `transition.outcomeUnknown: true`, and `once` stays closed. The library
+  never infers this from an error. `session.unknownOutcomes()` lists the open ones; answer each BY
+  ID with `updateState(delta, { transitionId })` (actions that declare `writes`),
+  `observeEffect(id, { source, status })` or `reject(id)`. A report naming no fire never answers
+  one. Session handlers only: live action bindings keep the value as data.
 - `settlementOf(transitionId)` → `Promise<FireSettlement>` — the same final truth for anyone holding
   the id (a relay, a poll, a later tool call), long after the fire came to rest. Same laws as
   `whenSettled`: one answer, first settlement wins, never rejects, and a fire the app never reports
@@ -994,7 +1002,9 @@ POLL, so it answers immediately, one of these ways:
   truthy). A settlement is a RECEIPT and first settlement wins, so the record
   can move afterwards (a server rejecting an already-reported order flips it to `'rolled-back'`); when the
   live record no longer agrees, `outcomeNow` rides ALONGSIDE `outcome` — never over it — with `howToAct`
-  saying to check `whats_here` before acting on the receipt. `arrival` rides the same way and appears
+  saying to check `whats_here` before acting on the receipt. `outcomeUnknown: true` means the app lost
+  contact and the action may or may not have happened: do NOT perform it again and do not report it
+  as failed; look for its effect, or tell the human nobody knows yet. `arrival` rides the same way and appears
   only on an action that declared a navigation: `'claimed'` (the app said it navigates and nothing has
   observed it arrive — including a fire nothing executed, beside `materialized: false`) or `'observed'`
   (a later `sync()` landed on the page it claimed). `arrivalMeans`

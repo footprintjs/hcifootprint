@@ -6,7 +6,7 @@ title: TryJourneyPlanResult
 
 > **TryJourneyPlanResult** = \{ `ok`: `true`; `plan`: [`JourneyPlan`](/api/index/interfaces/JourneyPlan); \} \| \{ `known`: `string`[]; `ok`: `false`; `reason`: `"UNKNOWN_JOURNEY"`; \}
 
-Defined in: [src/atom/types.ts:3345](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3345)
+Defined in: [src/atom/types.ts:3232](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3232)
 
 tryJourneyPlan()'s answer: the plan, or the unknown-id refusal as a VALUE.
 
