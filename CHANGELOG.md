@@ -42,11 +42,15 @@ as ordinary data on a successful fire. Live action bindings do not read it.
 - **If a handler throws when the reply is lost, return `{ ok: 'unknown' }` there.**
   A throw means that nothing ran, so it still reopens `mode: 'once'`.
 
-### Known limit
+### Known limits
 
 - As in 5.3.0, the first report made while a handler runs can close its fire, even
   a loading flag. With a `verify`, that can still read `refused` and reopen `once`
   while the work is under way. Report such a flag with an explicit stimulus.
+- As in 5.3.0, `observeEffect(..., { status: 'performed' })` on an open fire is
+  checked against the action's `verify` at once. If your state is a moment behind,
+  the fire reads `refused` and `once` opens again, although the outside source said
+  yes. Bring the state up to date first, then report.
 
 ## [5.3.0] - 2026-12-21
 
