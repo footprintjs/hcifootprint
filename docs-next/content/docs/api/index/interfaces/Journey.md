@@ -4,7 +4,7 @@ title: Journey
 
 # Interface: Journey
 
-Defined in: [src/atom/types.ts:846](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L846)
+Defined in: [src/atom/types.ts:847](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L847)
 
 One compiled journey: [JourneySpec](/api/index/interfaces/JourneySpec) with the id it is filed under.
 
@@ -18,7 +18,7 @@ One compiled journey: [JourneySpec](/api/index/interfaces/JourneySpec) with the 
 
 > **description**: `string`
 
-Defined in: [src/atom/types.ts:544](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L544)
+Defined in: [src/atom/types.ts:545](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L545)
 
 AUTHORED planner-facing text (same string class as affordance descriptions).
 
@@ -32,7 +32,7 @@ AUTHORED planner-facing text (same string class as affordance descriptions).
 
 > **id**: `string`
 
-Defined in: [src/atom/types.ts:847](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L847)
+Defined in: [src/atom/types.ts:848](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L848)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: [src/atom/types.ts:847](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **precondition?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/atom/types.ts:547](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L547)
+Defined in: [src/atom/types.ts:548](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L548)
 
 #### Inherited from
 
@@ -52,7 +52,7 @@ Defined in: [src/atom/types.ts:547](https://github.com/footprintjs/hcifootprint/
 
 > **steps**: `string`[]
 
-Defined in: [src/atom/types.ts:546](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L546)
+Defined in: [src/atom/types.ts:547](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L547)
 
 Affordance ids, in canonical order. v0: linear; step-DAG is roadmap.
 

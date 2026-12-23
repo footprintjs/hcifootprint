@@ -4,7 +4,7 @@ title: ConfirmWillUse
 
 # Interface: ConfirmWillUse
 
-Defined in: [src/atom/types.ts:2758](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2758)
+Defined in: [src/atom/types.ts:2759](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2759)
 
 WHAT THIS FIRE WILL SEND — the input on the ask card, so the human approves an
 object and not just a verb.
@@ -43,7 +43,7 @@ refuses to judge a match against it rather than comparing two truncations.
 
 > `optional` **input?**: `unknown`
 
-Defined in: [src/atom/types.ts:2760](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2760)
+Defined in: [src/atom/types.ts:2761](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2761)
 
 The payload the confirmed fire will carry. Absent for an input-less action.
 
@@ -53,6 +53,6 @@ The payload the confirmed fire will carry. Absent for an input-less action.
 
 > `optional` **instance?**: `string`
 
-Defined in: [src/atom/types.ts:2762](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2762)
+Defined in: [src/atom/types.ts:2763](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2763)
 
 The row/instance the card is about (an order id), when the action takes one.

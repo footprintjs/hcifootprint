@@ -4,7 +4,7 @@ title: FreshnessMovement
 
 # Interface: FreshnessMovement
 
-Defined in: [src/atom/types.ts:1551](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1551)
+Defined in: [src/atom/types.ts:1552](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1552)
 
 ONE THING THAT MOVED UNDER A SERVED ROW — what a freshness refusal names, so a
 reader is told the FIELD rather than a conclusion (the shape `GUARD_FAILED`'s
@@ -20,7 +20,7 @@ wrong.
 
 > **axis**: `"guard"` \| `"writes"` \| `"reads"` \| `"position"`
 
-Defined in: [src/atom/types.ts:1553](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1553)
+Defined in: [src/atom/types.ts:1554](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1554)
 
 Which declaration this movement is about.
 
@@ -30,7 +30,7 @@ Which declaration this movement is about.
 
 > `optional` **from?**: `string`
 
-Defined in: [src/atom/types.ts:1559](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1559)
+Defined in: [src/atom/types.ts:1560](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1560)
 
 `'position'` only: the page the row was served on.
 
@@ -40,7 +40,7 @@ Defined in: [src/atom/types.ts:1559](https://github.com/footprintjs/hcifootprint
 
 > `optional` **keys?**: `string`[]
 
-Defined in: [src/atom/types.ts:1557](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1557)
+Defined in: [src/atom/types.ts:1558](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1558)
 
 The state keys that moved, by name. Absent on the `'position'` axis, which has none.
 
@@ -50,7 +50,7 @@ The state keys that moved, by name. Absent on the `'position'` axis, which has n
 
 > **response**: `"require-ack"` \| `"refuse"`
 
-Defined in: [src/atom/types.ts:1555](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1555)
+Defined in: [src/atom/types.ts:1556](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1556)
 
 What this session's policy does about it — the reason the fire was refused.
 
@@ -60,6 +60,6 @@ What this session's policy does about it — the reason the fire was refused.
 
 > `optional` **to?**: `string`
 
-Defined in: [src/atom/types.ts:1561](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1561)
+Defined in: [src/atom/types.ts:1562](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1562)
 
 `'position'` only: the page the cursor is on now.

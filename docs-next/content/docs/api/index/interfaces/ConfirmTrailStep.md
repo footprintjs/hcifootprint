@@ -4,7 +4,7 @@ title: ConfirmTrailStep
 
 # Interface: ConfirmTrailStep
 
-Defined in: [src/atom/types.ts:2766](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2766)
+Defined in: [src/atom/types.ts:2767](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2767)
 
 One compact row of the run-so-far trail — authored/structural facts only.
 
@@ -14,9 +14,19 @@ One compact row of the run-so-far trail — authored/structural facts only.
 
 > **outcome**: [`Settlement`](/api/index/type-aliases/Settlement)
 
-Defined in: [src/atom/types.ts:2772](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2772)
+Defined in: [src/atom/types.ts:2773](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2773)
 
 Its settlement outcome.
+
+***
+
+### outcomeUnknown?
+
+> `optional` **outcomeUnknown?**: `true`
+
+Defined in: [src/atom/types.ts:2775](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2775)
+
+The app does not know whether it happened — see [TransitionRecord.outcomeUnknown](/api/index/interfaces/TransitionRecord#outcomeunknown).
 
 ***
 
@@ -24,7 +34,7 @@ Its settlement outcome.
 
 > **principal**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:2770](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2770)
+Defined in: [src/atom/types.ts:2771](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2771)
 
 Who did it.
 
@@ -34,6 +44,6 @@ Who did it.
 
 > **what**: `string`
 
-Defined in: [src/atom/types.ts:2768](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2768)
+Defined in: [src/atom/types.ts:2769](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2769)
 
 The affordance id (fired rows) or a `stimulus:<kind>` label — never runtime text.

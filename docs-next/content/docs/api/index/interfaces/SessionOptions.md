@@ -4,7 +4,7 @@ title: SessionOptions
 
 # Interface: SessionOptions
 
-Defined in: [src/atom/types.ts:917](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L917)
+Defined in: [src/atom/types.ts:918](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L918)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:917](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **allowUnmaterializedFires?**: `boolean`
 
-Defined in: [src/atom/types.ts:958](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L958)
+Defined in: [src/atom/types.ts:959](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L959)
 
 Let AGENT fires of declared-but-unbound tools proceed as honest no-ops
 (executed: false, materialized: false on the result) instead of the
@@ -27,7 +27,7 @@ trusting position. Default false (fail-closed).
 
 > `optional` **attributionPolicy?**: [`AttributionPolicy`](/api/index/type-aliases/AttributionPolicy)
 
-Defined in: [src/atom/types.ts:1090](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1090)
+Defined in: [src/atom/types.ts:1091](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1091)
 
 HOW HARD THIS SESSION IS ALLOWED TO GUESS when a state report does not say
 which fire it is about. Default `'default'` — today's ladder, byte for byte.
@@ -53,7 +53,7 @@ The STAMP is not affected by this option: every transition carries its
 
 > `optional` **captureProduced?**: `boolean`
 
-Defined in: [src/atom/types.ts:949](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L949)
+Defined in: [src/atom/types.ts:950](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L950)
 
 Capture each handler's RETURN value onto its transition (sanitized+capped)
 as the "act → get data back" channel — TransitionRecord.produced. Default
@@ -66,7 +66,7 @@ internal and should never reach the agent).
 
 > `optional` **checkPayloadShape?**: `boolean`
 
-Defined in: [src/atom/types.ts:973](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L973)
+Defined in: [src/atom/types.ts:974](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L974)
 
 Check a plain JSON-Schema declaration against the payload at fire time.
 STRUCTURAL only — required keys, declared primitive types, closed objects —
@@ -87,7 +87,7 @@ either way; this flag governs only the plain-JSON-Schema branch.
 
 > `optional` **commitValues?**: `"full"` \| `"delta"`
 
-Defined in: [src/atom/types.ts:940](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L940)
+Defined in: [src/atom/types.ts:941](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L941)
 
 Commit-log value encoding (footprintjs dial). Default 'delta'.
 
@@ -97,7 +97,7 @@ Commit-log value encoding (footprintjs dial). Default 'delta'.
 
 > `optional` **effectPolicy?**: [`EffectPolicy`](/api/index/interfaces/EffectPolicy)
 
-Defined in: [src/atom/types.ts:1111](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1111)
+Defined in: [src/atom/types.ts:1112](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1112)
 
 REQUIRE THAT A HIGH-EFFECT ACTION CAN BE CHECKED. Off by default. See
 [EffectPolicy](/api/index/interfaces/EffectPolicy) — and note the thing it deliberately does not do:
@@ -110,7 +110,7 @@ correctness.
 
 > `optional` **enforcePrincipalPolicy?**: `boolean`
 
-Defined in: [src/atom/types.ts:1104](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1104)
+Defined in: [src/atom/types.ts:1105](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1105)
 
 ENFORCE what actions declare in [PrincipalPolicy](/api/index/interfaces/PrincipalPolicy). Off by default, and
 with it off every such declaration is disclosure exactly as `humanDecides`
@@ -130,7 +130,7 @@ permission; an app that wants the agent kept out says `mayInvoke: ['human']`.
 
 > `optional` **freshness?**: [`FreshnessPolicy`](/api/index/interfaces/FreshnessPolicy)
 
-Defined in: [src/atom/types.ts:1028](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1028)
+Defined in: [src/atom/types.ts:1029](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1029)
 
 THE SESSION'S DEFAULT ANSWER on each freshness axis, for every action that
 does not answer for itself. Off by default in the only way that matters: an
@@ -155,7 +155,7 @@ an enforcing axis requires the fire to cite an offer
 
 > `optional` **maxAcknowledgements?**: `number`
 
-Defined in: [src/atom/types.ts:1070](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1070)
+Defined in: [src/atom/types.ts:1071](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1071)
 
 HOW MANY ACKNOWLEDGEMENT RECEIPTS a session keeps before dropping the
 oldest. Default 500.
@@ -182,7 +182,7 @@ and nothing else; the rows hold action ids, key NAMES and numbers.
 
 > `optional` **maxOffers?**: `number`
 
-Defined in: [src/atom/types.ts:1049](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1049)
+Defined in: [src/atom/types.ts:1050](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1050)
 
 How many [OfferRecord](/api/index/interfaces/OfferRecord)s this session retains before dropping the
 oldest. Default 500.
@@ -209,7 +209,7 @@ numbers, never a value.
 
 > `optional` **navigate?**: (`href`) => `void` \| `Promise`\<`void`\>
 
-Defined in: [src/atom/types.ts:985](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L985)
+Defined in: [src/atom/types.ts:986](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L986)
 
 The caller's OWN router navigation (e.g. `(href) => router.push(href)`).
 PRESENCE of this option is the opt-in: with it, an edge whose gesture
@@ -237,7 +237,7 @@ Without this option nothing changes — fail-closed, byte-identical.
 
 > **node**: `string`
 
-Defined in: [src/atom/types.ts:919](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L919)
+Defined in: [src/atom/types.ts:920](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L920)
 
 Starting page id.
 
@@ -247,7 +247,7 @@ Starting page id.
 
 > `optional` **now?**: () => `number`
 
-Defined in: [src/atom/types.ts:1118](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1118)
+Defined in: [src/atom/types.ts:1119](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1119)
 
 The clock the confirm chain reads (epoch ms). Defaults to `Date.now`. Inject
 a controllable clock to test an expiring approval without real waits — the
@@ -264,7 +264,7 @@ timers (traverse/nav-session.ts), so the two never disagree.
 
 > `optional` **onWarn?**: (`message`) => `void`
 
-Defined in: [src/atom/types.ts:942](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L942)
+Defined in: [src/atom/types.ts:943](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L943)
 
 Dev-warning sink (StrictMode re-registrations, handler errors). Default console.warn.
 
@@ -284,7 +284,7 @@ Dev-warning sink (StrictMode re-registrations, handler errors). Default console.
 
 > `optional` **redactedFields?**: [`RedactedFields`](/api/index/interfaces/RedactedFields)
 
-Defined in: [src/atom/types.ts:938](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L938)
+Defined in: [src/atom/types.ts:939](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L939)
 
 Fields to hide INSIDE the data a transition carries — a fire's payload, a
 handler's return. The sibling of `redactedKeys` (which governs state keys and
@@ -297,7 +297,7 @@ changes. See [RedactedFields](/api/index/interfaces/RedactedFields).
 
 > `optional` **redactedKeys?**: `string`[]
 
-Defined in: [src/atom/types.ts:931](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L931)
+Defined in: [src/atom/types.ts:932](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L932)
 
 Keys stored as 'REDACTED' in the commit log while live state keeps raw values.
 
@@ -307,7 +307,7 @@ Keys stored as 'REDACTED' in the commit log while live state keeps raw values.
 
 > `optional` **requireHumanApproval?**: `boolean` \| [`HumanApprovalPolicy`](/api/index/interfaces/HumanApprovalPolicy)
 
-Defined in: [src/atom/types.ts:1009](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1009)
+Defined in: [src/atom/types.ts:1010](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1010)
 
 REQUIRE A RECORDED HUMAN APPROVAL before an agent may fire a high-effect
 action. Off by default; with it on, a high-effect agent fire is refused
@@ -337,7 +337,7 @@ fail-closed, byte-identical.
 
 > `optional` **state?**: `Record`\<`string`, `unknown`\>
 
-Defined in: [src/atom/types.ts:921](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L921)
+Defined in: [src/atom/types.ts:922](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L922)
 
 Initial projected state (the lean snapshot guards read — not the whole app).
 
@@ -347,7 +347,7 @@ Initial projected state (the lean snapshot guards read — not the whole app).
 
 > `optional` **stateTap?**: `boolean`
 
-Defined in: [src/atom/types.ts:929](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L929)
+Defined in: [src/atom/types.ts:930](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L930)
 
 Whether this session receives updateState() reports (a router/store tap).
 Default: true when `state` was provided, false otherwise. Without a tap,

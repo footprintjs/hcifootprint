@@ -4,7 +4,7 @@ title: AvailableJourney
 
 # Interface: AvailableJourney
 
-Defined in: [src/atom/types.ts:1913](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1913)
+Defined in: [src/atom/types.ts:1914](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1914)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:1913](https://github.com/footprintjs/hcifootprint
 
 > **description**: `string`
 
-Defined in: [src/atom/types.ts:1915](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1915)
+Defined in: [src/atom/types.ts:1916](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1916)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/atom/types.ts:1915](https://github.com/footprintjs/hcifootprint
 
 > **entryAvailable**: `boolean`
 
-Defined in: [src/atom/types.ts:1922](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1922)
+Defined in: [src/atom/types.ts:1923](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1923)
 
 Whether the journey's first step is available right now (on-node + guard).
 
@@ -30,7 +30,7 @@ Whether the journey's first step is available right now (on-node + guard).
 
 > **evidence**: `FilterCondition`[]
 
-Defined in: [src/atom/types.ts:1918](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1918)
+Defined in: [src/atom/types.ts:1919](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1919)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [src/atom/types.ts:1918](https://github.com/footprintjs/hcifootprint
 
 > **id**: `string`
 
-Defined in: [src/atom/types.ts:1914](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1914)
+Defined in: [src/atom/types.ts:1915](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1915)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: [src/atom/types.ts:1914](https://github.com/footprintjs/hcifootprint
 
 > **preconditionPassed**: `boolean`
 
-Defined in: [src/atom/types.ts:1917](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1917)
+Defined in: [src/atom/types.ts:1918](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1918)
 
 ***
 
@@ -54,7 +54,7 @@ Defined in: [src/atom/types.ts:1917](https://github.com/footprintjs/hcifootprint
 
 > `optional` **preconditionUnevaluable?**: `string`[]
 
-Defined in: [src/atom/types.ts:1920](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1920)
+Defined in: [src/atom/types.ts:1921](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1921)
 
 Precondition keys absent from the state view — feasibility unknown, said so.
 
@@ -64,4 +64,4 @@ Precondition keys absent from the state view — feasibility unknown, said so.
 
 > **steps**: `string`[]
 
-Defined in: [src/atom/types.ts:1916](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1916)
+Defined in: [src/atom/types.ts:1917](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1917)

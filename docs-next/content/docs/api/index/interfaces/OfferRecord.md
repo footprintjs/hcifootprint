@@ -4,7 +4,7 @@ title: OfferRecord
 
 # Interface: OfferRecord
 
-Defined in: [src/atom/types.ts:1474](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1474)
+Defined in: [src/atom/types.ts:1475](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1475)
 
 WHAT WAS TRUE WHEN THAT ROW WAS SERVED — the session-local record an
 [OfferRef](/api/index/interfaces/OfferRef) points at, read back with `session.offerFor(offerId)`.
@@ -33,7 +33,7 @@ never minted (`why: 'unknown'`).
 
 > **actionId**: `string`
 
-Defined in: [src/atom/types.ts:1447](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1447)
+Defined in: [src/atom/types.ts:1448](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1448)
 
 The action this row was for.
 
@@ -47,7 +47,7 @@ The action this row was for.
 
 > **guardEvaluated**: `string`[]
 
-Defined in: [src/atom/types.ts:1485](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1485)
+Defined in: [src/atom/types.ts:1486](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1486)
 
 Guard keys the session could evaluate when it served the row.
 
@@ -57,7 +57,7 @@ Guard keys the session could evaluate when it served the row.
 
 > **guardUnevaluated**: `string`[]
 
-Defined in: [src/atom/types.ts:1487](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1487)
+Defined in: [src/atom/types.ts:1488](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1488)
 
 Guard keys it could NOT — served anyway, with the marker, and recorded as such.
 
@@ -67,7 +67,7 @@ Guard keys it could NOT — served anyway, with the marker, and recorded as such
 
 > **node**: `string`
 
-Defined in: [src/atom/types.ts:1449](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1449)
+Defined in: [src/atom/types.ts:1450](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1450)
 
 The page the cursor was on when it was served.
 
@@ -81,7 +81,7 @@ The page the cursor was on when it was served.
 
 > **offerId**: `string`
 
-Defined in: [src/atom/types.ts:1445](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1445)
+Defined in: [src/atom/types.ts:1446](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1446)
 
 This offer's id, unique within the session. Cite it as [FireOptions.offerId](/api/index/interfaces/FireOptions#offerid).
 
@@ -95,7 +95,7 @@ This offer's id, unique within the session. Cite it as [FireOptions.offerId](/ap
 
 > **servedAt**: `number`
 
-Defined in: [src/atom/types.ts:1476](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1476)
+Defined in: [src/atom/types.ts:1477](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1477)
 
 When this offer was FIRST served (epoch ms). Never rewritten by a later serve.
 
@@ -105,7 +105,7 @@ When this offer was FIRST served (epoch ms). Never rewritten by a later serve.
 
 > **staleReads**: `string`[]
 
-Defined in: [src/atom/types.ts:1489](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1489)
+Defined in: [src/atom/types.ts:1490](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1490)
 
 Declared reads this session was already carrying an unanswered staleness for.
 
@@ -115,7 +115,7 @@ Declared reads this session was already carrying an unanswered staleness for.
 
 > **staleWrites**: `string`[]
 
-Defined in: [src/atom/types.ts:1491](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1491)
+Defined in: [src/atom/types.ts:1492](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1492)
 
 Declared writes this session was already carrying an unanswered staleness for.
 
@@ -125,7 +125,7 @@ Declared writes this session was already carrying an unanswered staleness for.
 
 > **stateVersion**: `number`
 
-Defined in: [src/atom/types.ts:1451](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1451)
+Defined in: [src/atom/types.ts:1452](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1452)
 
 The app's state version at serve time — the anchor "what has moved since?" is asked from.
 
@@ -139,7 +139,7 @@ The app's state version at serve time — the anchor "what has moved since?" is 
 
 > **structureVersion**: `number`
 
-Defined in: [src/atom/types.ts:1453](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1453)
+Defined in: [src/atom/types.ts:1454](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1454)
 
 The served-surface version at serve time (mounts, frames, enablement flips).
 
@@ -153,7 +153,7 @@ The served-surface version at serve time (mounts, frames, enablement flips).
 
 > **version**: `number`
 
-Defined in: [src/atom/types.ts:1483](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1483)
+Defined in: [src/atom/types.ts:1484](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1484)
 
 The cursor version at first serve — what `keysChangedSince` is asked with
 when a fire cites this offer. Older than a re-serve's cursor by design: no

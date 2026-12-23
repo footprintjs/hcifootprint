@@ -4,7 +4,7 @@ title: GroundTruthOptions
 
 # Interface: GroundTruthOptions
 
-Defined in: [src/atom/types.ts:3285](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3285)
+Defined in: [src/atom/types.ts:3288](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3288)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:3285](https://github.com/footprintjs/hcifootprint
 
 > `optional` **maxAttempts?**: `number`
 
-Defined in: [src/atom/types.ts:3294](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3294)
+Defined in: [src/atom/types.ts:3297](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3297)
 
 Cap on rendered attempts (default 20); older ones collapse into an omitted
 count. The same number bounds the "awaiting the human" cards listed below
@@ -25,6 +25,6 @@ this block may get.
 
 > `optional` **sinceVersion?**: `number`
 
-Defined in: [src/atom/types.ts:3287](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3287)
+Defined in: [src/atom/types.ts:3290](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3290)
 
 Only include attempts made at or after this cursor version ("since your last turn").

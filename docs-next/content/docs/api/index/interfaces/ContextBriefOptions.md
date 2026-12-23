@@ -4,7 +4,7 @@ title: ContextBriefOptions
 
 # Interface: ContextBriefOptions
 
-Defined in: [src/atom/types.ts:3262](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3262)
+Defined in: [src/atom/types.ts:3265](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3265)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:3262](https://github.com/footprintjs/hcifootprint
 
 > `optional` **maxTransitions?**: `number`
 
-Defined in: [src/atom/types.ts:3266](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3266)
+Defined in: [src/atom/types.ts:3269](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3269)
 
 Cap on rendered transitions (default 20); older ones collapse into an omitted count.
 
@@ -22,6 +22,6 @@ Cap on rendered transitions (default 20); older ones collapse into an omitted co
 
 > `optional` **sinceVersion?**: `number`
 
-Defined in: [src/atom/types.ts:3264](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3264)
+Defined in: [src/atom/types.ts:3267](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3267)
 
 Only include transitions created at or after this cursor version (the "since your last turn" cursor).

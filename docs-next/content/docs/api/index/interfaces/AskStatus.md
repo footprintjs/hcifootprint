@@ -4,7 +4,7 @@ title: AskStatus
 
 # Interface: AskStatus
 
-Defined in: [src/atom/types.ts:2954](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2954)
+Defined in: [src/atom/types.ts:2957](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2957)
 
 One high-effect ask and what became of it — the rows [Session.asks](/api/index/classes/Session#asks)
 serves, read at the moment you ask.
@@ -25,7 +25,7 @@ Structural facts only: no receipts, no input, no `by`. This is the answer to
 
 > **affordanceId**: `string`
 
-Defined in: [src/atom/types.ts:2957](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2957)
+Defined in: [src/atom/types.ts:2960](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2960)
 
 The action the card is about.
 
@@ -35,7 +35,7 @@ The action the card is about.
 
 > `optional` **answer?**: `"approved"` \| `"declined"`
 
-Defined in: [src/atom/types.ts:2973](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2973)
+Defined in: [src/atom/types.ts:2976](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2976)
 
 Absent means STILL OPEN — nobody has answered. An agent's relayed decline
 under [SessionOptions.requireHumanApproval](/api/index/interfaces/SessionOptions#requirehumanapproval) leaves it absent, because
@@ -47,7 +47,7 @@ that report closes nothing.
 
 > **askId**: `string`
 
-Defined in: [src/atom/types.ts:2955](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2955)
+Defined in: [src/atom/types.ts:2958](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2958)
 
 ***
 
@@ -55,7 +55,7 @@ Defined in: [src/atom/types.ts:2955](https://github.com/footprintjs/hcifootprint
 
 > `optional` **does?**: `string`
 
-Defined in: [src/atom/types.ts:2965](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2965)
+Defined in: [src/atom/types.ts:2968](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2968)
 
 What the app said that action does, frozen when the card was assembled —
 see [Cause.does](/api/index/interfaces/Cause#does). A card outlives the render that raised it (a person
@@ -69,7 +69,7 @@ id the graph did not have.
 
 > `optional` **instance?**: `string`
 
-Defined in: [src/atom/types.ts:2967](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2967)
+Defined in: [src/atom/types.ts:2970](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2970)
 
 Which row/instance the card is about, when the action takes one.
 
@@ -79,7 +79,7 @@ Which row/instance the card is about, when the action takes one.
 
 > `optional` **revoked?**: `true`
 
-Defined in: [src/atom/types.ts:2996](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2996)
+Defined in: [src/atom/types.ts:2999](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2999)
 
 THE ASK BOOK'S THIRD WORD: the human gave this yes and took it back before
 anything spent it ([Session.revokeAsk](/api/index/classes/Session#revokeask)). `answer` stays `'approved'`
@@ -95,7 +95,7 @@ the past.
 
 > `optional` **spent?**: `boolean`
 
-Defined in: [src/atom/types.ts:2975](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2975)
+Defined in: [src/atom/types.ts:2978](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2978)
 
 True once a fire has spent this approval. One yes authorizes one fire.
 
@@ -105,7 +105,7 @@ True once a fire has spent this approval. One yes authorizes one fire.
 
 > `optional` **stale?**: `true`
 
-Defined in: [src/atom/types.ts:2986](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2986)
+Defined in: [src/atom/types.ts:2989](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2989)
 
 The human's yes is recorded and unspent, and the app's own
 [HumanApprovalPolicy](/api/index/interfaces/HumanApprovalPolicy) will no longer let a fire cross on it — it ran

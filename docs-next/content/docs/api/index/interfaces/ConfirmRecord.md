@@ -4,7 +4,7 @@ title: ConfirmRecord
 
 # Interface: ConfirmRecord
 
-Defined in: [src/atom/types.ts:2848](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2848)
+Defined in: [src/atom/types.ts:2851](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2851)
 
 One row of the confirm journal: the auditable trail of high-effect asks and
 how they were answered. A needs-confirm ask lands an `'ask'` row (carrying
@@ -41,7 +41,7 @@ compiling.
 
 > **affordanceId**: `string`
 
-Defined in: [src/atom/types.ts:2879](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2879)
+Defined in: [src/atom/types.ts:2882](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2882)
 
 ***
 
@@ -49,7 +49,7 @@ Defined in: [src/atom/types.ts:2879](https://github.com/footprintjs/hcifootprint
 
 > **askId**: `string`
 
-Defined in: [src/atom/types.ts:2878](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2878)
+Defined in: [src/atom/types.ts:2881](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2881)
 
 Links the ask → decision → fire rows of one high-effect gate. On an
 `'always-approved'` row it is that policy's own id ('grant#1'), carried by
@@ -62,7 +62,7 @@ a standing yes was exercised.
 
 > `optional` **by?**: `string`
 
-Defined in: [src/atom/types.ts:2899](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2899)
+Defined in: [src/atom/types.ts:2902](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2902)
 
 Who answered — an operator id, an email, your host's label. Optional.
 
@@ -72,7 +72,7 @@ Who answered — an operator id, an email, your host's label. Optional.
 
 > `optional` **enforced?**: `true`
 
-Defined in: [src/atom/types.ts:2908](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2908)
+Defined in: [src/atom/types.ts:2911](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2911)
 
 Present (true) on every row the enforcement path wrote — so an auditor can
 separate rows the gate will honour from the pre-enforcement journal's rows,
@@ -84,7 +84,7 @@ without inferring it from a kind.
 
 > `optional` **expiresAt?**: `number`
 
-Defined in: [src/atom/types.ts:2923](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2923)
+Defined in: [src/atom/types.ts:2926](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2926)
 
 When a standing grant stops authorizing (epoch ms). Absent = no time limit.
 
@@ -94,7 +94,7 @@ When a standing grant stops authorizing (epoch ms). Absent = no time limit.
 
 > **kind**: `"refused"` \| `"approved"` \| `"declined"` \| `"always-approved"` \| `"ask"` \| `"used"` \| `"revoked"`
 
-Defined in: [src/atom/types.ts:2864](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2864)
+Defined in: [src/atom/types.ts:2867](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2867)
 
 - `'ask'`              — a high-effect gate opened; carries the receipts.
 - `'approved'`         — a human's ALLOW. Single-use: one yes, one fire.
@@ -116,7 +116,7 @@ Defined in: [src/atom/types.ts:2864](https://github.com/footprintjs/hcifootprint
 
 > **node**: `string`
 
-Defined in: [src/atom/types.ts:2882](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2882)
+Defined in: [src/atom/types.ts:2885](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2885)
 
 ***
 
@@ -124,7 +124,7 @@ Defined in: [src/atom/types.ts:2882](https://github.com/footprintjs/hcifootprint
 
 > `optional` **note?**: `string`
 
-Defined in: [src/atom/types.ts:2901](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2901)
+Defined in: [src/atom/types.ts:2904](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2904)
 
 Free-text note (length-capped). On a decline, typically why.
 
@@ -134,7 +134,7 @@ Free-text note (length-capped). On a decline, typically why.
 
 > **principal**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:2885](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2885)
+Defined in: [src/atom/types.ts:2888](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2888)
 
 Who asked ('ask'), or the principal that recorded the decision.
 
@@ -144,7 +144,7 @@ Who asked ('ask'), or the principal that recorded the decision.
 
 > `optional` **receipts?**: [`ConfirmReceipts`](/api/index/interfaces/ConfirmReceipts)
 
-Defined in: [src/atom/types.ts:2888](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2888)
+Defined in: [src/atom/types.ts:2891](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2891)
 
 The receipts that rode this ask (present on 'ask' rows).
 
@@ -154,7 +154,7 @@ The receipts that rode this ask (present on 'ask' rows).
 
 > `optional` **rejectionReason?**: `"APPROVAL_REQUIRED"` \| `"APPROVAL_SPENT"` \| `"APPROVAL_MISMATCH"` \| `"APPROVAL_STALE"` \| `"APPROVAL_DECLINED"` \| `"APPROVAL_REVOKED"`
 
-Defined in: [src/atom/types.ts:2931](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2931)
+Defined in: [src/atom/types.ts:2934](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2934)
 
 Why a crossing attempt was refused (`'refused'` rows) — joins the gap ledger.
 
@@ -164,7 +164,7 @@ Why a crossing attempt was refused (`'refused'` rows) — joins the gap ledger.
 
 > `optional` **relayed?**: `true`
 
-Defined in: [src/atom/types.ts:2919](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2919)
+Defined in: [src/atom/types.ts:2922](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2922)
 
 Present (true) on a `'declined'` row that RELAYS a refusal instead of
 recording the human's own decision — an agent's report, or any
@@ -181,7 +181,7 @@ fabricated yes. A human's no (`declineAsk`) never carries this.
 
 > `optional` **scopeInstance?**: `string`
 
-Defined in: [src/atom/types.ts:2921](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2921)
+Defined in: [src/atom/types.ts:2924](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2924)
 
 An ALWAYS ALLOW scoped to one row of a list (an order id). Absent = any instance.
 
@@ -191,7 +191,7 @@ An ALWAYS ALLOW scoped to one row of a list (an order id). Absent = any instance
 
 > `optional` **stateVersion?**: `number`
 
-Defined in: [src/atom/types.ts:2929](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2929)
+Defined in: [src/atom/types.ts:2932](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2932)
 
 The STATE version when the decision was recorded — the anchor for
 [HumanApprovalPolicy.refuseWhenWorldMoved](/api/index/interfaces/HumanApprovalPolicy#refusewhenworldmoved). Stamped always; enforced
@@ -203,7 +203,7 @@ only when asked.
 
 > **timestamp**: `number`
 
-Defined in: [src/atom/types.ts:2881](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2881)
+Defined in: [src/atom/types.ts:2884](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2884)
 
 Epoch milliseconds when the row was recorded.
 
@@ -213,7 +213,7 @@ Epoch milliseconds when the row was recorded.
 
 > `optional` **transitionId?**: `string`
 
-Defined in: [src/atom/types.ts:2896](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2896)
+Defined in: [src/atom/types.ts:2899](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2899)
 
 The TransitionRecord.id of the fire this row is about. Present on `'used'`
 rows, and on a `'approved'` row written by the pre-enforcement default path
@@ -226,4 +226,4 @@ rows, and on a `'approved'` row written by the pre-enforcement default path
 
 > **version**: `number`
 
-Defined in: [src/atom/types.ts:2883](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2883)
+Defined in: [src/atom/types.ts:2886](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2886)

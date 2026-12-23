@@ -16,7 +16,7 @@ Defined in: [src/serve/mcp-server.ts:34](https://github.com/footprintjs/hcifootp
 
 > `optional` **actionProjection?**: `object`
 
-Defined in: [src/serve/modes.ts:133](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L133)
+Defined in: [src/serve/modes.ts:135](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L135)
 
 Opt in to complete action rows in bounded pages on `whats_here`.
 `maxBytes` bounds ONLY UTF-8 `JSON.stringify(actions)` (including brackets
@@ -42,7 +42,7 @@ Absent: existing schemas and results stay byte-identical.
 
 > `optional` **confirmHighEffect?**: `boolean`
 
-Defined in: [src/serve/modes.ts:79](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L79)
+Defined in: [src/serve/modes.ts:81](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L81)
 
 Require confirm:true before firing high-effect steps/actions. Default true.
 
@@ -56,7 +56,7 @@ Require confirm:true before firing high-effect steps/actions. Default true.
 
 > `optional` **journeyTools?**: `"per-journey"` \| `"single"`
 
-Defined in: [src/serve/modes.ts:121](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L121)
+Defined in: [src/serve/modes.ts:123](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L123)
 
 How journeys are offered in the TOOL channel. Default `'per-journey'` —
 today's behaviour, byte for byte.
@@ -134,7 +134,7 @@ is already holding would be the only thing dishonest here.
 
 > `optional` **source?**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/serve/modes.ts:89](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L89)
+Defined in: [src/serve/modes.ts:91](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L91)
 
 Principal stamped on fires made through this port. Default 'agent'.
 

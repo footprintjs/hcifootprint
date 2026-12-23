@@ -6,7 +6,7 @@ title: serveToAgent
 
 > **serveToAgent**(`session`, `opts?`): [`JourneyToolsPortWithSettlement`](/api/index/interfaces/JourneyToolsPortWithSettlement)
 
-Defined in: [src/serve/modes.ts:703](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L703)
+Defined in: [src/serve/modes.ts:705](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/modes.ts#L705)
 
 ## Parameters
 

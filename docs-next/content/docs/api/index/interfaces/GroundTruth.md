@@ -4,7 +4,7 @@ title: GroundTruth
 
 # Interface: GroundTruth
 
-Defined in: [src/atom/types.ts:3317](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3317)
+Defined in: [src/atom/types.ts:3320](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3320)
 
 The authoritative record of what this session ACTUALLY did — position plus
 every attempt and how it came to rest, in words a model is told outrank the
@@ -31,7 +31,7 @@ lean), no runtime free text, and no interpretation — one line per occurrence.
 
 > **node**: `string`
 
-Defined in: [src/atom/types.ts:3318](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3318)
+Defined in: [src/atom/types.ts:3321](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3321)
 
 ***
 
@@ -39,7 +39,7 @@ Defined in: [src/atom/types.ts:3318](https://github.com/footprintjs/hcifootprint
 
 > **text**: `string`
 
-Defined in: [src/atom/types.ts:3320](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3320)
+Defined in: [src/atom/types.ts:3323](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3323)
 
 ***
 
@@ -47,4 +47,4 @@ Defined in: [src/atom/types.ts:3320](https://github.com/footprintjs/hcifootprint
 
 > **version**: `number`
 
-Defined in: [src/atom/types.ts:3319](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3319)
+Defined in: [src/atom/types.ts:3322](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3322)

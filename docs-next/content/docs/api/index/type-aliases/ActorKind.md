@@ -6,7 +6,7 @@ title: ActorKind
 
 > **ActorKind** = `"human"` \| `"agent"` \| `"system"`
 
-Defined in: [src/atom/types.ts:687](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L687)
+Defined in: [src/atom/types.ts:688](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L688)
 
 A KIND OF ACTOR a policy may name — deliberately NOT [Principal](/api/index/type-aliases/Principal).
 

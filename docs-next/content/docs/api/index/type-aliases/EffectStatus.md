@@ -6,7 +6,7 @@ title: EffectStatus
 
 > **EffectStatus** = `"pending"` \| `"performed"` \| `"refused"` \| `"unobservable"`
 
-Defined in: [src/atom/types.ts:2032](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2032)
+Defined in: [src/atom/types.ts:2033](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2033)
 
 What became of a fire's effect — the INVOCATION axis, deliberately separate
 from `TransitionRecord.effectVerified` (the STATE axis: were the declared
