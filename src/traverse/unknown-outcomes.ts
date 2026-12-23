@@ -13,20 +13,35 @@
  * thing by hand, and reading it as "it happened" is the guess this file exists to
  * avoid. Never a clock either, and never another attempt at the same action.
  */
-import type { Affordance, TransitionRecord } from '../atom/types.js';
+import type { Affordance, FireSettlement, TransitionRecord } from '../atom/types.js';
+
+/** One such fire. */
+export interface UnknownOutcome {
+  record: TransitionRecord;
+  /**
+   * The commit log holds it already: it committed on its own claim, or on a report
+   * that did not show its effect. One fire is one entry, so its answer moves the
+   * row and commits nothing.
+   */
+  logged: boolean;
+  /** The action as declared when it fired, whatever is mounted by now. */
+  affordance: Affordance;
+}
 
 /**
- * One such fire. A fire that committed on its own claim before the handler ran is
- * in the commit log ALREADY. One fire is one entry: its answer moves the row and
- * commits nothing, and like any such fire it takes no state report.
- *
- * Its affordance can be missing, because an action declared by a component goes
- * away with the component while its handler is still out there. The row's own
- * `cause` still names it, so nothing here reads the id off the affordance.
+ * Whether a receipt some report closed already ANSWERS the fire, so that its own
+ * handler losing contact afterwards changes nothing. The app saying no does, and
+ * so does its check holding, or a report that named the fire. A report that was
+ * only matched to it by its key names does not: it may be a snapshot of the store.
  */
-export type UnknownOutcome =
-  | { record: TransitionRecord; logged: false; affordance: Affordance }
-  | { record: TransitionRecord; logged: true; affordance: Affordance | undefined };
+export function wasAnswered(receipt: FireSettlement, record: TransitionRecord): boolean {
+  return (
+    receipt.effectStatus !== 'performed' ||
+    receipt.verifyHeld === true ||
+    record.attribution.basis === 'named-by-report' ||
+    record.observations?.some(({ status }) => status === 'performed') === true
+  );
+}
 
 export class UnknownOutcomes {
   readonly #entries = new Map<string, UnknownOutcome>();
@@ -39,28 +54,13 @@ export class UnknownOutcomes {
   }
 
   /** The app has an answer for this one. The row stops saying it is unknown. */
-  take(transitionId: string): UnknownOutcome | undefined {
-    const entry = this.#entries.get(transitionId);
-    if (entry === undefined) return undefined;
+  take(transitionId: string): void {
+    delete this.#entries.get(transitionId)?.record.outcomeUnknown;
     this.#entries.delete(transitionId);
-    delete entry.record.outcomeUnknown;
-    return entry;
-  }
-
-  /** {@link take}, for a state report naming its fire. */
-  takeForReport(transitionId: string): Extract<UnknownOutcome, { logged: false }> | undefined {
-    const entry = this.#entries.get(transitionId);
-    if (entry?.logged !== false) return undefined;
-    this.take(transitionId);
-    return entry;
   }
 
   get(transitionId: string): UnknownOutcome | undefined {
     return this.#entries.get(transitionId);
-  }
-
-  holdsAction(affordanceId: string): boolean {
-    return this.list().some(({ record }) => record.cause.affordanceId === affordanceId);
   }
 
   /** Oldest first. */

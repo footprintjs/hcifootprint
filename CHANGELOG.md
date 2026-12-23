@@ -18,15 +18,39 @@
 - `session.unknownOutcomes()` lists the fires still open. The app answers one by
   its id with `updateState(delta, { transitionId })`, `observeEffect` or
   `reject`; the receipt stands and the answer is served as `outcomeNow`. A
-  report that names no fire never answers one.
-- `priorOutcomeUnknown` on a `whats_here` row, `outcomeUnknown` steps in a
-  journey result, `outcomeUnknown` on the transition record, and "MAY have
-  happened" in the facts block.
+  report that names no fire never answers one, and is not credited to another
+  action that writes the same keys.
+- `priorOutcomeUnknown` on a `whats_here` row, `stepsWithUnknownOutcome` in a
+  journey result, `outcomeUnknown` on the transition record and in a confirm
+  card's `recentSteps`, "MAY have happened" in the facts block, and a standing
+  "Outcome unknown" line in the facts and the brief until it is answered.
+- A `DUPLICATE_EXECUTION` refusal now reaches the model with a sentence and
+  `priorTransitionId`. It used to arrive as a bare word.
 
-A handler that throws or returns `{ ok: false }` behaves exactly as before, so an
-app gets this only where it returns the new value. Until now a handler that
-returned `{ ok: 'unknown' }` had it kept as ordinary data on a successful fire.
-Live action bindings do not read it.
+An app gets the new outcome only where it returns the new value. Until now a
+handler that returned `{ ok: 'unknown' }` had it kept as ordinary data on a
+successful fire. Live action bindings do not read it.
+
+### Fixed
+
+- **A fire is no longer closed by the first thing reported while its handler is
+  still running.** A loading flag (`updateState({ submitting: true })`) closed it
+  as `performed` before the server had answered, so a card declined a moment
+  later still read as done. Where the action declared `verify`, the check was
+  asked at that same early moment, answered no, and settled the fire as `refused`.
+  That reopened `mode: 'once'` while the first order was on its way. Now a report
+  that shows the declared writes, or a `verify` that holds, still closes the fire
+  at once. Anything less waits for the handler, and a later report that names the
+  fire is taken instead of being refused with its state dropped.
+- **`observeEffect(..., { status: 'performed' })` no longer turns into a refusal
+  when the app's `verify` does not hold yet.** A payment processor had confirmed
+  the charge, the screen was a moment behind, and the fire settled as `refused`
+  with `once` open again. The report is now recorded, `settled` is `false`, and
+  the fire stays open until the state or a refusal arrives.
+- A failed handler rolls back a commit whose report never showed the declared
+  writes. It used to stay `committed`.
+- The facts block says "not yet known" for a fire whose handler is still running,
+  where it could say that the action ran.
 
 ## [5.3.0] - 2026-12-21
 

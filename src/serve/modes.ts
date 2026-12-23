@@ -71,6 +71,8 @@ import {
   PRINCIPAL_HUMAN_ONLY_WHY,
   PRINCIPAL_NOT_ALLOWED_WHY,
   PRIOR_FIRE_PENDING_WHY,
+  DUPLICATE_WHY,
+  DUPLICATE_OF_UNKNOWN_WHY,
   WORLD_MOVED_WHY,
 } from './refusal-sentences.js';
 
@@ -347,7 +349,7 @@ const OUTCOME_UNKNOWN_HOWTO =
   '(whats_here), ask this tool again later, and otherwise tell the human that nobody knows yet.';
 
 const STEP_OUTCOME_UNKNOWN_HOWTO =
-  'Steps in outcomeUnknown may or may not have happened: the app lost contact before it heard back. ' +
+  'Steps in stepsWithUnknownOutcome may or may not have happened: the app lost contact before it heard back. ' +
   'Do NOT perform them again, a second attempt could do it twice. Look for their effect ' +
   '(whats_here), and otherwise tell the human that nobody knows yet.';
 
@@ -1736,10 +1738,10 @@ export function serveToAgent(
     // Nor is a step that may already have happened. Listing it as ready would
     // instruct the model to do it twice.
     const unknown = unknownByAction();
-    const outcomeUnknown = plan.steps
-      .filter((step) => step.status === 'ready' && !awaiting.has(step.affordanceId) && unknown.has(step.affordanceId))
+    const stepsWithUnknownOutcome = plan.steps
+      .filter((step) => step.status !== 'done' && !awaiting.has(step.affordanceId) && unknown.has(step.affordanceId))
       .map((step) => ({ step: step.affordanceId, transitionId: unknown.get(step.affordanceId) }));
-    for (const { step } of outcomeUnknown) awaiting.add(step);
+    for (const { step } of stepsWithUnknownOutcome) awaiting.add(step);
     // NOR IS A STEP WHOSE CONTROL THE APP HAS SWITCHED OFF. `journeyPlan` calls
     // it 'ready' because the DECLARED graph is satisfied — its guard holds and
     // the cursor is on its page — and that is a true and useful fact. It is not
@@ -1808,7 +1810,7 @@ export function serveToAgent(
       judgment: ready.length === 0 ? 'navigate-or-wait' : ready.length === 1 ? 'one-ready-step' : 'needs-choice',
       ...(awaitingState.size > 0 ? { awaitingState: [...awaitingState] } : {}),
       ...(unsettled.size > 0 ? { awaitingSettlement: [...unsettled.values()], ...settleWithData() } : {}),
-      ...(outcomeUnknown.length > 0 ? { outcomeUnknown } : {}),
+      ...(stepsWithUnknownOutcome.length > 0 ? { stepsWithUnknownOutcome } : {}),
       ...(awaitingHuman.length > 0 ? { awaitingHuman } : {}),
       ...(withTheHuman.length > 0 ? { withTheHuman, withTheHumanMeans: WITH_THE_HUMAN_MEANS } : {}),
       readySteps: ready.map((step) => {
@@ -1873,7 +1875,7 @@ export function serveToAgent(
       howToAct: ready.length > 0 ? PICK_A_READY_STEP_HOWTO
         : unsettled.size > 0
           ? `Actions in awaitingSettlement have not finished. Do not perform them again. Call ${didItWorkName} with one of those transitionId values to learn how it came to rest; laterSteps describes any other unavailable steps.`
-          : outcomeUnknown.length > 0 ? STEP_OUTCOME_UNKNOWN_HOWTO : NO_READY_STEP_HOWTO,
+          : stepsWithUnknownOutcome.length > 0 ? STEP_OUTCOME_UNKNOWN_HOWTO : NO_READY_STEP_HOWTO,
     };
   }
 
@@ -2431,6 +2433,13 @@ export function serveToAgent(
         return { why: ACKNOWLEDGEMENT_STALE_WHY };
       case 'PRIOR_FIRE_PENDING':
         return { why: PRIOR_FIRE_PENDING_WHY };
+      case 'DUPLICATE_EXECUTION':
+        return {
+          priorTransitionId: fired.priorTransitionId,
+          why: session.unknownOutcomes().some((open) => open.id === fired.priorTransitionId)
+            ? DUPLICATE_OF_UNKNOWN_WHY
+            : DUPLICATE_WHY,
+        };
       default:
         return {};
     }

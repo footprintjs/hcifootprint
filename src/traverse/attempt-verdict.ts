@@ -12,7 +12,8 @@ export interface AttemptVerdict {
 
 export function attemptVerdict(
   t: TransitionRecord,
-  verifyHeld: FireSettlement['verifyHeld'],
+  /** Its receipt. Missing while the fire is still open, whatever its row says so far. */
+  receipt: FireSettlement | undefined,
 ): AttemptVerdict {
   if (t.materialized === false) {
     return {
@@ -26,7 +27,7 @@ export function attemptVerdict(
       note: 'the app lost contact before it heard back, so nobody knows yet',
     };
   }
-  if (t.outcome === 'pending') {
+  if (t.outcome === 'pending' || (t.outcome === 'committed' && receipt === undefined)) {
     return {
       lead: 'not yet known',
       note: 'the app has not reported back yet',
@@ -36,7 +37,7 @@ export function attemptVerdict(
   // it can disagree with it: a commit backed by a real state report STANDS
   // while the settlement refuses, and without this the facts block would say
   // 'DID happen' about an action the app itself had just denied.
-  if (verifyHeld === false) {
+  if (receipt?.verifyHeld === false) {
     return {
       lead: 'did NOT happen',
       note: "the app's own verify contract did not hold afterwards",

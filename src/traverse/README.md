@@ -52,10 +52,15 @@ ONCE with the final truth, which never rejects; refusals arrive as data).
 settlement wins. `handler-result.ts` holds the one narrow test that decides
 whether a handler's return value is a REFUSAL (`{ok:false}` — routed exactly
 like a throw), an UNKNOWN (`{ok:'unknown'}` — the app lost contact) or DATA
-(kept as `produced`). `unknown-outcomes.ts` holds the unknown ones until the app
-names each with an answer; they never sit in the pending queue, where they could
-take a neighbour's report. `attempt-verdict.ts` is the one place an attempt's
-fate becomes the words `groundTruth()` prints.
+(kept as `produced`). While a handler runs, only evidence closes its fire: the
+declared writes, or a `verify` that holds. `unknown-outcomes.ts` holds the
+unknown ones until the app names each with an answer; they never sit in the
+pending queue, where they could take a neighbour's report. `attempt-verdict.ts`
+is the one place an attempt's fate becomes the words `groundTruth()` prints.
+
+`guard-eval.ts` answers a declared condition over the state it is handed,
+`record-copy.ts` makes the detached copies that leave the session, and
+`brief-line.ts` words one row of `contextBrief()`.
 
 Kept deliberately apart: `effectStatus` is the INVOCATION axis (did our side
 run?) while `TransitionRecord.effectVerified` is the STATE axis (were the

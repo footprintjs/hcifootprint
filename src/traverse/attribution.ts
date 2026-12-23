@@ -33,6 +33,7 @@
  * pure function with the world passed in.
  */
 import type {
+  Affordance,
   Attribution,
   AttributionBasis,
   AttributionCertainty,
@@ -165,4 +166,22 @@ export function soleSignatureMatch<T>(
   // else even partly explains this report".
   const touching = candidates.filter((row) => row.writes.some((key) => deltaKeys.includes(key)));
   return touching.length === 1 ? covered[0].candidate : undefined;
+}
+
+/** Whether every write the action declared is in the report. Key presence only. */
+export function writesObserved(
+  action: Affordance,
+  delta: Readonly<Record<string, unknown>>,
+): boolean | 'unobservable' {
+  const declared = action.effect?.writes ?? [];
+  return declared.length === 0 ? 'unobservable' : declared.every((key) => Object.hasOwn(delta, key));
+}
+
+/**
+ * Whether a report over these keys may be `action`'s, so that nobody else can be
+ * credited with it: it is the very action a match points at, or it declares a
+ * write the report carries.
+ */
+export function mayHaveWritten(action: Affordance, matchedId: string, keys: readonly string[]): boolean {
+  return action.id === matchedId || (action.effect?.writes ?? []).some((key) => keys.includes(key));
 }

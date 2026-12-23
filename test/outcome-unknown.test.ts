@@ -141,12 +141,12 @@ describe('it is neither a success nor a refusal', () => {
       standing: 'in-progress',
       readySteps: [],
       laterSteps: [],
-      outcomeUnknown: [{ step: 'checkout.place-order', transitionId: id }],
+      stepsWithUnknownOutcome: [{ step: 'checkout.place-order', transitionId: id }],
     });
     expect(next.howToAct).toMatch(/do not perform them again/i);
     session.reject(id);
     expect(port.call('shop.journey.buy')).toMatchObject({ readySteps: [{ step: 'checkout.place-order' }] });
-    expect(port.call('shop.journey.buy')).not.toHaveProperty('outcomeUnknown');
+    expect(port.call('shop.journey.buy')).not.toHaveProperty('stepsWithUnknownOutcome');
   });
 
   it('lists the fire for the app to reconcile, and drops it once answered', async () => {
@@ -229,9 +229,6 @@ describe('the real answer may arrive later, beside the receipt', () => {
     await tick();
     const entries = () => session.commitLog().filter((entry) => entry.runtimeStageId === id).length;
     expect(entries()).toBe(1);
-    // It declared no writes, so it takes no state report, as before.
-    expect(session.updateState({ note: 'x' }, { transitionId: id })).toMatchObject({ ok: false, reason: 'UNKNOWN_TRANSITION' });
-    expect(session.unknownOutcomes()).toHaveLength(1);
     expect(session.observeEffect(id, { source: 'webhook', status: 'performed' }).ok).toBe(true);
     expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({ outcome: 'pending', outcomeNow: 'committed' });
     expect(entries()).toBe(1);
@@ -260,17 +257,14 @@ describe('the real answer may arrive later, beside the receipt', () => {
     expect(world.press().ok).toBe(status === 'refused');
   });
 
-  it.each([
-    ['A1', 'committed', /DID happen/],
-    ['declined', 'rejected', /did NOT happen/],
-  ])("the app's own check still has the last word on a late report (%s)", async (value, outcomeNow, facts) => {
+  it("a late report the app's own check accepts is a yes", async () => {
     const world = shop({ concurrency: { mode: 'once' }, verify: { 'order.id': { eq: 'A1' } } });
     const { id } = ok(world.press()).transition;
     await tick();
-    world.session.updateState({ 'order.id': value }, { transitionId: id });
-    expect(asked(world, id)).toMatchObject({ outcomeNow });
-    expect(world.session.groundTruth().text).toMatch(facts);
-    expect(world.press().ok).toBe(outcomeNow === 'rejected');
+    world.session.updateState({ 'order.id': 'A1' }, { transitionId: id });
+    expect(asked(world, id)).toMatchObject({ outcomeNow: 'committed' });
+    expect(world.session.groundTruth().text).toMatch(/DID happen/);
+    expect(world.press().ok).toBe(false);
   });
 
   it('a webhook yes against a check that does not hold settles nothing, and once stays closed', async () => {

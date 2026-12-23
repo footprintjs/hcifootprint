@@ -259,10 +259,10 @@ person the library sensed and a person a caller asserted are not worth the same.
 Two more edges of the law: a **refused** first occurrence minted no receipt (it provably did not
 execute — the retry is clean), while an **unobservable** one counts, because on a repeat-suppression
 boundary an unprovable non-execution is not a non-execution. That includes a handler that returned
-[`{ ok: 'unknown' }`](doc:waiting-for-the-app#when-the-reply-is-lost) because the reply was lost: a
-handler that throws instead is telling this gate that nothing ran, and the gate opens. While the first occurrence is still
-unresolved, `'once'` answers exactly as `single-flight` does: `PRIOR_FIRE_PENDING`, the stronger
-fact. The served row carries this verdict too (`alreadyPerformed`, action scope only), and it clears
+[`{ ok: 'unknown' }`](doc:waiting-for-the-app#when-the-reply-is-lost) because the reply was lost. A
+handler that throws instead is telling this gate that nothing ran, and the gate opens. While the
+first occurrence is still unresolved, `'once'` answers exactly as `single-flight` does:
+`PRIOR_FIRE_PENDING`, the stronger fact. The served row carries this verdict too (`alreadyPerformed`, action scope only), and it clears
 the moment a person acts.
 
 ## Where the gates sit

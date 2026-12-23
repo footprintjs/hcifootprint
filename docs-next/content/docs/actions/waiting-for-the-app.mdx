@@ -86,9 +86,15 @@ whether the order was placed, so the handler has a third thing to say:
   const sent = await fetch('/orders', { method: 'POST', body: JSON.stringify(order) })
     .catch((error) => ({ lost: error }));
   if ('lost' in sent) return { ok: 'unknown', error: sent.lost };   // it may have gone through
+  if (sent.status >= 500 || sent.status === 408)
+    return { ok: 'unknown', error: `status ${sent.status}` };       // so may this
   if (!sent.ok) return { ok: false, error: await sent.text() };     // the server said no
 }
 ```
+
+A gateway timeout belongs with the lost replies. A 502, 503 or 504 often comes from a proxy that did
+not hear back either, and a 500 can follow a write that went through. If your server promises that
+one of them means nothing was written, return `{ ok: false }` for it.
 
 Only your app can say this. The library never reads an error to guess, because the same
 `fetch failed` can mean the request never left. What follows:
@@ -99,24 +105,29 @@ Only your app can say this. The library never reads an error to guess, because t
   a refusal proves nothing ran. A lost reply proves nothing. Without `once` a second press is still
   allowed, exactly as before.
 - The control's row carries [`priorOutcomeUnknown`](doc:reading-an-action-row), and a journey lists
-  the step under `outcomeUnknown` instead of offering it as ready.
+  the step under `stepsWithUnknownOutcome` instead of offering it as ready.
 
 When your app finds out, name the fire. `session.unknownOutcomes()` lists the ones still open:
 
 | what you learned | call |
 |---|---|
-| it happened, and here is the new state | `session.updateState(delta, { transitionId })`, for an action that declares `writes` |
+| it happened, and here is the new state | `session.updateState(delta, { transitionId })` |
 | it happened | `session.observeEffect(transitionId, { source, status: 'performed' })` |
 | it did not happen | `session.reject(transitionId)`, which also reopens `once` |
+| nobody will ever find out | `session.reject(transitionId, { outcome: 'superseded' })`: the tracking stops, the row keeps saying unknown, and `once` stays closed |
 
-The receipt is not rewritten. The answer arrives beside it as `outcomeNow`. A state report that names
-no fire never answers one, even when it touches the same keys: it could be a refetch, a reset, or a
-person ordering by hand.
+The receipt is not rewritten. The answer arrives beside it as `outcomeNow`, and it never moves the
+page: the person may have walked on. A state report that names no fire never answers one, even when
+it touches the same keys: it could be a refetch, a reset, or a person ordering by hand.
 
 If the action declares a [`verify` contract](doc:sessions#verify-proving-the-click-did-something), it
-still counts. A named state report that fails it is a no. An `observeEffect` that says `performed`
-while the check fails settles nothing: your screen may be out of date, so the fire stays unknown and
-`once` stays closed until the two agree.
+still counts. A state report or an `observeEffect` that says `performed` while the check fails answers
+nothing. The state is kept, your screen may be out of date, and "still processing" is not a no. So the
+fire stays unknown and `once` stays closed until the check holds, or you `reject` it.
+
+An answer the app already gave also outlives a lost reply: a report that named the fire, an
+`observeEffect`, or a `verify` that held. A report that was only matched to it by its key names does
+not, because it may have been a snapshot of the store from before the reply was lost.
 
 This is a handler registered on a **session**. [Live action bindings](doc:live-bindings) have their
 own settlement and keep a returned `{ ok: 'unknown' }` as ordinary data.

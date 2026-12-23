@@ -109,6 +109,16 @@ export const PRIOR_FIRE_PENDING_WHY =
   'you can do from here. Ask did_it_work about the id in pendingTransitionId; when it has an answer, ' +
   'decide whether this still needs doing.';
 
+export const DUPLICATE_WHY =
+  'This was already performed in this session, and the app allows it once. Nothing was sent this ' +
+  'time. Do not try again: ask did_it_work about priorTransitionId for how it went. Only a person ' +
+  'acting on the screen opens it again.';
+
+export const DUPLICATE_OF_UNKNOWN_WHY =
+  'An earlier attempt may or may not have happened: the app lost contact before it heard back. ' +
+  'Nothing was sent this time, because a second attempt could do it twice. Do not try again: ask ' +
+  'did_it_work about priorTransitionId later, and tell the human that nobody knows yet.';
+
 // The principal-policy refusals, in the same shape: name what happened, name
 // the next move, and never suggest a retry — nothing about the world changes
 // who this caller is. Two sentences because the useful next move differs: when

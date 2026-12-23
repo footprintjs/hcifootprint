@@ -343,8 +343,9 @@ export interface ObserveEffectOptions {
 /**
  * What became of one external observation.
  *
- * `settled: false` is not a failure — it means the fire had already come to rest
- * (its receipt stands, never rewritten) and this report was recorded beside it.
+ * `settled: false` is not a failure. The report was recorded and closed nothing:
+ * the fire had already come to rest (its receipt is never rewritten), or the
+ * app's own `verify` does not hold yet and the question stays open.
  */
 export type ObserveEffectResult =
   | { ok: true; transition: TransitionRecord; settled: boolean }
@@ -1263,8 +1264,8 @@ export interface TransitionRecord {
   /**
    * Present (true) while the app does not know whether this fire happened: its
    * handler returned `{ ok: 'unknown' }` because it lost contact after sending
-   * the work. `outcome` reads `'pending'` for as long, and the fire's receipt
-   * reads `'unobservable'`. It goes away when the app answers, through
+   * the work. `outcome` reads `'pending'` for as long (`'superseded'` once the app
+   * stops tracking it). It goes away when the app answers, naming the fire, through
    * `updateState`, `reject` or `observeEffect`. It is not a failure, and never a
    * reason to fire again.
    */
@@ -2770,6 +2771,8 @@ export interface ConfirmTrailStep {
   principal: Principal;
   /** Its settlement outcome. */
   outcome: Settlement;
+  /** The app does not know whether it happened — see {@link TransitionRecord.outcomeUnknown}. */
+  outcomeUnknown?: true;
 }
 
 /**
