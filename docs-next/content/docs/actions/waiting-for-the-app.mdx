@@ -63,8 +63,8 @@ Four rules, and they are the whole contract:
   back, a claimed navigation walks home) and the failure becomes the settlement's reason. The test
   for the returned form is deliberately narrow — own property, strict `=== false` — so a `fetch`
   `Response` stays data.
-- **Say so when you do not know: return `{ ok: 'unknown' }`.** You sent the order and the reply was
-  lost. Throwing would report a failure nobody can prove, and invite a second order. See
+- **Say so when you do not know: return `{ ok: 'unknown' }`.** You sent the work and the reply was
+  lost. Throwing would report a failure nobody can prove, and invite doing it twice. See
   [when the reply is lost](#when-the-reply-is-lost).
 - **`fire()` stays synchronous, and the handler is always deferred.** `effectStatus` at return time
   is therefore never `'performed'`; the final truth arrives on
@@ -79,7 +79,8 @@ exists to check the declared writes against.
 ### When the reply is lost
 
 A request can reach your server while its answer never reaches you. Nobody can tell from the app
-whether the order was placed, so the handler has a third thing to say:
+whether the work was done, so the handler has a third thing to say. It is the same for a message, a
+booking or a deletion; this one places an order:
 
 ```ts
 'place-order': async (order) => {
@@ -119,7 +120,7 @@ When your app finds out, name the fire. `session.unknownOutcomes()` lists the on
 
 The receipt is not rewritten. The answer arrives beside it as `outcomeNow`, and it never moves the
 page: the person may have walked on. A state report that names no fire never answers one, even when
-it touches the same keys: it could be a refetch, a reset, or a person ordering by hand.
+it touches the same keys: it could be a refetch, a reset, or a person doing it by hand.
 
 Nor is it credited to a neighbour. While the outcome is unknown, a report on the keys that action
 writes may be its late answer, so the state is kept and no other action is closed by it. If your app

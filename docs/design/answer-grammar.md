@@ -58,7 +58,7 @@ all, so `'claimed'` simply stands. A clock never turns it into a verdict.
 
 One exception. When a handler returns `{ ok: 'unknown' }` after a state report had already closed its
 fire, that receipt was a guess made before the work had ended, and the unknown replaces it. Beside an
-unknown, a receipt saying `refused` would invite the second order this answer exists to prevent. A
+unknown, a receipt saying `refused` would invite the second run this answer exists to prevent. A
 `whenSettled` that already resolved keeps the earlier word.
 
 Already in the code, in `callDidItWork` (`src/serve/modes.ts`) — cited by name, never by line
