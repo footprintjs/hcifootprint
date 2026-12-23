@@ -13,24 +13,17 @@
  *    footprint trace stack — works on tree graphs unchanged. NavSession adds
  *    the tree semantics ON TOP of that projection.
  */
-import { detectSchema } from 'footprintjs';
 import type { WhereFilter } from 'footprintjs';
 import type {
   Affordance,
-  CanonicalRole,
   Page,
   Journey,
   NavigationGraphSpec,
 } from '../atom/types.js';
-import { GraphValidationError, checkLiteralHref, checkSegment, composeGuards, guardStateKeys, validateBlockedBecause, validateGuardShape, validateHumanDecides, validateObservability, validatePrincipalPolicy } from '../graph/guards.js';
-import { noInputFlag, schemaOf, takesNoInput } from '../traverse/expects.js';
-// ONE LAW, TWO DOORS: the same refusal a mount-declared action gets
-// (traverse/nav-session.ts). The policy modules own their own vocabulary, so a
-// new axis or scope cannot be added in one place and left unjudged in another.
-import { validateFreshness } from '../traverse/freshness.js';
-import { validateConcurrency } from '../traverse/single-flight.js';
+import { GraphValidationError, checkSegment, guardStateKeys, validateGuardShape } from '../graph/guards.js';
 import { mergeSources } from '../graph/sources/merge.js';
 import { actionsOf, journeysOf } from './authoring-keys.js';
+import { compileAction, deepFreeze, rejectEmptyFilter } from './compile-action.js';
 import { InteractionSession } from '../traverse/nav-session.js';
 import type { InteractionSessionOptions } from '../traverse/nav-session.js';
 import type { LiveSource } from '../graph/sources/types.js';
@@ -155,7 +148,7 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
         );
       }
       const qualifiedId = `${path}.${name}`;
-      compileAction(qualifiedId, [path], pageId === path ? [pageId] : [pageId], action, chain);
+      affordances[qualifiedId] = compile(qualifiedId, [pageId], action, chain);
       actionNodes[qualifiedId] = [path];
     }
   }
@@ -177,156 +170,19 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
     if (Object.hasOwn(affordances, name) || Object.hasOwn(nodes, name)) {
       throw new GraphValidationError(`root action '${name}' collides with an existing id.`);
     }
-    compileAction(name, on, on, action, []);
+    affordances[name] = compile(name, on, action, []);
     actionNodes[name] = on; // a root action lives on each page it is offered on
   }
 
-  function compileAction(
-    qualifiedId: string,
-    _nodePaths: string[],
-    onPages: string[],
-    action: ActionDef,
-    guardChain: WhereFilter[],
-  ): void {
-    if (qualifiedId === 'leave-journey' || qualifiedId.endsWith('.leave-journey')) {
-      throw new GraphValidationError(
-        `action name 'leave-journey' is reserved — it is the synthetic escape tool served while a journey frame is open.`,
-      );
-    }
-    if (!action.does || !action.does.trim()) {
-      throw new GraphValidationError(
-        `action '${qualifiedId}' needs a 'does' — it is the one authored string both the consumer and the LLM read.`,
-      );
-    }
-    if (action.when) {
-      rejectEmptyFilter(`action '${qualifiedId}'`, 'when', action.when);
-      validateGuardShape(`action '${qualifiedId}' when`, action.when as Record<string, unknown>);
-    }
-    if (action.goTo && !Object.hasOwn(declaredPages, action.goTo)) {
-      throw new GraphValidationError(
-        `action '${qualifiedId}' goTo unknown page '${action.goTo}'. Known pages: ${Object.keys(declaredPages).join(', ')}.`,
-      );
-    }
-    // The sentinel is read BEFORE detectSchema, which would otherwise judge the
-    // author's explicit "no input" an unrecognized schema and refuse it.
-    if (action.input !== undefined && !takesNoInput(action.input) && detectSchema(action.input) === 'none') {
-      throw new GraphValidationError(
-        `action '${qualifiedId}' has an unrecognized input schema — pass a Zod schema, a JSON Schema object, ` +
-          `a validator with .safeParse/.parse, or the string 'none' for an action that takes no input.`,
-      );
-    }
-    if (action.enabledWhen) {
-      rejectEmptyFilter(`action '${qualifiedId}'`, 'enabledWhen', action.enabledWhen);
-      validateGuardShape(`action '${qualifiedId}' enabledWhen`, action.enabledWhen as Record<string, unknown>);
-    }
-    if (action.verify && typeof action.verify !== 'function') {
-      rejectEmptyFilter(`action '${qualifiedId}'`, 'verify', action.verify);
-      validateGuardShape(`action '${qualifiedId}' verify`, action.verify as Record<string, unknown>);
-    }
-    // The app's own reason, judged HERE for the object form only — a reader is
-    // code, and what it answers does not exist until a row is assembled (read
-    // time refuses it there, by the same rule, and warns once).
-    if (action.blockedBecause !== undefined && typeof action.blockedBecause !== 'function') {
-      validateBlockedBecause(`action '${qualifiedId}'`, action.blockedBecause);
-    }
-    // A decision that belongs to a person, judged in the shared words both
-    // authoring doors throw — same law, same sentence, one owner apiece.
-    if (action.humanDecides !== undefined) {
-      validateHumanDecides(`action '${qualifiedId}'`, action.humanDecides);
-    }
-    // Who may act, whose choice it is — the same law in the same words at both
-    // doors, and the 'user'/'human' correction lives inside it.
-    if (action.principalPolicy !== undefined) {
-      validatePrincipalPolicy(`action '${qualifiedId}'`, action.principalPolicy);
-    }
-    // How the effect can be SEEN — judged for COHERENCE here (a postcondition
-    // needs a verify, a navigation needs a destination), never for policy: no
-    // session's effectPolicy is knowable at build.
-    if (action.observability !== undefined) {
-      validateObservability(`action '${qualifiedId}'`, action.observability, {
-        verify: action.verify !== undefined,
-        destination: action.goTo !== undefined,
-      });
-    }
-    // Freshness and concurrency are ENFORCING declarations, so a typo in one is
-    // the worst kind of silence: the app believes a control is protected and it
-    // is not. Both are refused here, at authoring, whether or not any session
-    // ever turns enforcement on — the same door `enabledWhen` and `verify` are
-    // judged at, and for the same reason.
-    if (action.freshness !== undefined) validateFreshness(`action '${qualifiedId}'`, action.freshness);
-    if (action.concurrency !== undefined) {
-      validateConcurrency(`action '${qualifiedId}'`, action.concurrency);
-    }
-    // Never-trap BUILD gate, url half: a paramful href can NEVER materialise,
-    // so it dies here — which also makes "a journey whose entry step's gesture
-    // is such a url" unconstructable, since every static action passes this door.
-    if (action.binding?.kind === 'url') checkLiteralHref(`action '${qualifiedId}'`, action.binding.href);
-    const guard = composeGuards(qualifiedId, [...guardChain, ...(action.when ? [action.when] : [])]) as
-      | WhereFilter
-      | undefined;
-    const effect =
-      action.writes || action.reads || action.goTo
-        ? {
-            ...(action.writes ? { writes: [...action.writes] } : {}),
-            ...(action.reads ? { reads: [...action.reads] } : {}),
-            ...(action.goTo ? { navigatesTo: action.goTo } : {}),
-          }
-        : undefined;
-    affordances[qualifiedId] = deepFreeze(
-      {
-        id: qualifiedId,
-        on: [...onPages],
-        description: action.does,
-        binding: action.binding ? structuredClone(action.binding) : undefined,
-        guard,
-        effect,
-        schema: schemaOf(action.input),
-        ...noInputFlag(action.input),
-        ...(action.enabledWhen ? { enabledWhen: structuredClone(action.enabledWhen) } : {}),
-        // The same by-reference/by-value split `verify` takes one line below,
-        // for the same reason: a READER is code, and cloning it would clone
-        // nothing that matters; a written sentence is bytes the graph owns.
-        ...(action.blockedBecause !== undefined
-          ? {
-              blockedBecause:
-                typeof action.blockedBecause === 'function'
-                  ? action.blockedBecause
-                  : structuredClone(action.blockedBecause),
-            }
-          : {}),
-        // A predicate stays by reference (it is code, like a validator); a
-        // declarative contract is cloned, so the compiled graph owns its bytes.
-        ...(action.verify
-          ? { verify: typeof action.verify === 'function' ? action.verify : structuredClone(action.verify) }
-          : {}),
-        // Compiled VERBATIM and cloned, `enabledWhen`'s exact path: authored on
-        // the tree action, carried on the compiled affordance, owned by the
-        // graph. A second path would be a second thing to keep true.
-        ...(action.humanDecides !== undefined
-          ? { humanDecides: structuredClone(action.humanDecides) }
-          : {}),
-        // Cloned and owned by the graph, `enabledWhen`'s exact path: these are
-        // written declarations, not code, so the compiled affordance holds its
-        // own bytes and a consumer editing the object they authored cannot widen
-        // (or switch off) an enforcement rule after the graph was built.
-        ...(action.freshness !== undefined ? { freshness: structuredClone(action.freshness) } : {}),
-        ...(action.concurrency !== undefined
-          ? { concurrency: structuredClone(action.concurrency) }
-          : {}),
-        // The same law one line further: a policy about WHO may act is bytes the
-        // graph owns, so an author's later edit to the object they passed cannot
-        // widen a list this session is enforcing.
-        ...(action.principalPolicy !== undefined
-          ? { principalPolicy: structuredClone(action.principalPolicy) }
-          : {}),
-        // A single word — nothing to clone, and nothing to widen.
-        ...(action.observability !== undefined ? { observability: action.observability } : {}),
-        highEffect: action.confirm ?? false,
-        role: deriveRole(action),
-        descriptionSource: 'declared',
-      },
-      new Set(['schema', 'verify']), // live references stay by reference — ROOT level only
-    ) as Affordance;
+  function compile(id: string, on: string[], action: ActionDef, guardChain: WhereFilter[]): Affordance {
+    return compileAction(action, {
+      subject: `action '${id}'`,
+      id,
+      on,
+      guardChain,
+      pages: declaredPages,
+      descriptionSource: 'declared',
+    });
   }
 
   // -- journeys (qualified paths, unambiguous-suffix resolution) --------------
@@ -466,52 +322,3 @@ export const defineJourneyMap = buildNavigationGraph;
 export type JourneyMap<Paths extends string = string> = NavigationGraph<Paths>;
 
 
-function deriveRole(action: ActionDef): CanonicalRole {
-  if (action.role) return action.role;
-  if (action.goTo) return 'next';
-  return 'action';
-}
-
-/** What an empty filter would COST, per field — the half of the sentence that teaches. */
-const EMPTY_FILTER_COST = {
-  when: 'nothing it guards could ever be offered',
-  enabledWhen: 'the control could only ever be disabled',
-  verify: 'the action could only ever refuse',
-} as const;
-
-/**
- * An empty filter, refused at the compiler door.
- *
- * `field` is a PARAMETER rather than the baked-in word 'when' because the
- * correction has to name the author's own declaration: one shared sentence
- * ending "Omit 'when' entirely instead" was raised for `enabledWhen` and
- * `verify` too, sending a reader to delete a field that was not there. The
- * other authoring door (mount-declared actions) already names its own; this
- * makes both teach the same correction.
- */
-function rejectEmptyFilter(
-  owner: string,
-  field: keyof typeof EMPTY_FILTER_COST,
-  filter: WhereFilter,
-): void {
-  if (Object.keys(filter).length === 0) {
-    throw new GraphValidationError(
-      `${owner} has an empty ${field} {} — footprint's evaluator deliberately NEVER matches an empty ` +
-        `filter (anti-vacuous-truth), so ${EMPTY_FILTER_COST[field]}. Omit '${field}' entirely instead.`,
-    );
-  }
-}
-
-/**
- * Freeze an object and every plain nested object/array. `skipKeys` (live
- * references like schema validators / instances selectors) applies at the ROOT
- * level ONLY — a state key that happens to be NAMED 'schema' deep inside a
- * guard still freezes.
- */
-function deepFreeze<T extends object>(value: T, skipKeys?: Set<string>): T {
-  for (const [key, child] of Object.entries(value)) {
-    if (skipKeys?.has(key)) continue;
-    if (child && typeof child === 'object') deepFreeze(child as object);
-  }
-  return Object.freeze(value);
-}

@@ -19,7 +19,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/npm/v/hcifootprint?style=flat&color=e0a400" alt="npm version">
-  <img src="https://img.shields.io/badge/tests-3706%20passing-f5b301?style=flat" alt="3706 tests passing">
+  <img src="https://img.shields.io/badge/tests-3782%20passing-f5b301?style=flat" alt="3782 tests passing">
   <img src="https://img.shields.io/badge/core-zero--dependency-f5b301?style=flat" alt="zero-dependency core">
   <img src="https://img.shields.io/badge/serves-a%20real%20MCP%20server-f5b301?style=flat" alt="serves a real MCP server">
   <a href="https://github.com/footprintjs/hcifootprint/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
@@ -469,8 +469,9 @@ never guessed. A failed read says *"the app could not re-read its actions here"*
 empty list as truth. Silence is never a verdict, and a clock is never evidence.
 
 **A human's yes is a reference, not a claim.** For a high-effect action, an agent asserting *"the user
-approved"* proves nothing. The library requires a pointer to a decision a person actually recorded,
-bound to the receipts they were shown.
+approved"* proves nothing. By default its `confirm: true` still crosses the gate, and is recorded as
+the agent's own word. Create the session with `requireHumanApproval: true` and only a pointer to a
+decision a person actually recorded crosses, bound to the receipts they were shown.
 
 **And some choices are not the agent's to make at all.** `humanDecides` says a decision belongs to a
 person — the agent presents the options and stops, and the human answers through your own control.

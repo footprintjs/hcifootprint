@@ -141,11 +141,12 @@ imported) · `/webmcp` (browser registration, no SDK) · `/sensor` · `/react` �
 | graph/ | the authoring spine every graph door throws through (guards, segments, routes) + `matchRoute`, `reach`, `step-deps`, and the growable `sources/` |
 | tree/ | `buildNavigationGraph` — pages → areas / tabs / modals → actions, validated, frozen, plus the flat projection every other layer runs on |
 | traverse/ | the driver. `Session` / `InteractionSession`: one settled transition → one fresh `RecordFrame` from `foottrace/write` → one foottrace `CommitBundle`, so `causalChain`/`sliceForKey` work with zero new query code; guard/schema helpers stay on `footprintjs/advanced` |
-| registry/ | what is wired RIGHT NOW: `affordanceId → the app's real handler`, in groups so unmount cleanup is one call |
+| action/ | the Action Binding Protocol: one action declared once, bound to each live control, offered, invoked and settled with evidence, plus the walk. Its own runtime, separate from `Session`; one file per concern in its README |
+| registry/ | what is wired RIGHT NOW: `affordanceId → the app's real handler`, in groups so unmount cleanup is one call, and the covered handler serves again when the newer one goes |
 | presence/ | refcounted mount handles + explicit visibility signals, as plain data. What presence MEANS lives one layer up |
 | serve/ | LLM-facing emission: MCP descriptors, `serveToAgent` (journeys as fixed tools), the tool-name encoder |
 | sensor/ | the record-only human sensor (`hcifootprint/sensor`). Zero-value-import leaf |
-| react/ | a skin over the sensor — a context and two hooks, nothing else. The only folder naming `react` |
+| react/ | a skin over the sensor and `action/` — a context and three hooks (`useControl`, `useActionBinding`, `useWorking`), nothing else. The only folder naming `react` |
 | contextful/ | one wrapper at registration, so both doors into an action land in the same capture envelope |
 | testing/ | static `lintGraph`/`checkGraph`, dynamic `testApp`, and `conformSource` for adapter drift |
 

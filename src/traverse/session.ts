@@ -203,6 +203,7 @@ import {
   unblockingDependencies,
 } from "../graph/step-deps.js";
 import { routeBetween, type RouteStep } from "../graph/reach.js";
+import { OwnerStacks } from "../registry/owner-stacks.js";
 import { ActionRegistry } from "../registry/registry.js";
 import type { Registration, ActionHandler } from "../registry/registry.js";
 
@@ -631,6 +632,8 @@ export class Session {
   readonly #redactedFields: RedactedFields;
   readonly #transitions: TransitionRecord[] = [];
   readonly #pending: PendingTransition[] = [];
+  /** Fires being announced whose handler is still to start: no report can be about them yet. */
+  readonly #announcing = new Set<string>();
   /**
    * Open settlement latches by record id — the promises fire() handed out that
    * nothing has answered yet. An entry lives exactly as long as the question
@@ -846,9 +849,8 @@ export class Session {
    * elements may declare the same edge (a mobile button and a desktop one, a
    * React StrictMode double-invoke), the newest serves, and releasing the newer
    * must hand the row back to the older rather than silencing an edge that is
-   * still declared. The registration side follows the handler registry instead —
-   * last write wins, and an unregister only removes what its own group still
-   * owns — because that is the lifecycle a mount handle already has.
+   * still declared. The registration side follows the handler registry: the newest
+   * group serves, and when it unregisters the one it covered serves again.
    *
    * A READER AND NOTHING ELSE: no instance dimension, no free-form keys. The
    * door files one reader per SERVED ACTION, which is what keeps this a fact
@@ -856,10 +858,7 @@ export class Session {
    * fourth pillar" — declined).
    */
   readonly #holdsDeclared = new Map<string, Array<() => unknown>>();
-  readonly #holdsRegistered = new Map<
-    string,
-    { group: string; read: () => unknown }
-  >();
+  readonly #holdsRegistered = new OwnerStacks<string, () => unknown>();
   /** Value-reader complaints already made, keyed `reason:affordanceId` (the #warnedOnce discipline). */
   readonly #holdsWarned = new Set<string>();
   /** Busy-label complaints already made, keyed `busy:affordanceId` (same discipline). */
@@ -1268,10 +1267,12 @@ export class Session {
   /**
    * Flip a registered action between clickable and greyed-out (used by the
    * ActionGroup handle). A real change is world motion — it bumps the structure
-   * axis so a stale plan is caught and the surface re-serves.
+   * axis so a stale plan is caught and the surface re-serves. With a `group`, only
+   * that group's own registration is touched: a handle outlives its component, and
+   * must not switch off the one that took its place.
    */
-  protected setActionEnabled(affordanceId: string, enabled: boolean): void {
-    if (!this.#registry.setEnabled(affordanceId, enabled)) return;
+  protected setActionEnabled(affordanceId: string, enabled: boolean, group?: string): void {
+    if (!this.#registry.setEnabled(affordanceId, enabled, group)) return;
     if (!enabled) this.#warnNoDeclaredCause(affordanceId);
     this.noteStructureChange();
   }
@@ -1326,6 +1327,7 @@ export class Session {
   protected setActionBusy(
     affordanceId: string,
     busy: string | undefined,
+    group?: string,
   ): void {
     const label = this.busyLabel(affordanceId, busy);
     // A REFUSED label is not a CLEAR. `undefined` in means "stop saying it";
@@ -1333,7 +1335,7 @@ export class Session {
     // it was, because clearing it would be this library deciding, off a
     // malformed call, that the app had finished.
     if (label === undefined && busy !== undefined) return;
-    if (this.#registry.setBusy(affordanceId, label)) this.noteStructureChange();
+    if (this.#registry.setBusy(affordanceId, label, group)) this.noteStructureChange();
   }
 
   /**
@@ -1828,21 +1830,15 @@ export class Session {
     read: () => unknown,
   ): void {
     const key = canonicalHoldsKey(affordanceId);
-    const existing = this.#holdsRegistered.get(key);
-    // The same sentence the handler registry says about the same event, because
-    // it is the same event one field over: two groups claiming one control. Last
-    // write wins here as it does there — but only the handler side stacks back to
-    // a survivor, so a silent replace here ends with the row going BARE when the
-    // newer group unmounts while the older one is still on screen.
-    if (existing !== undefined && existing.group !== group) {
+    // The same event the handler registry warns about, one field over: two groups
+    // claiming one control.
+    if (this.#holdsRegistered.has(key) && this.#holdsRegistered.of(key, group) === undefined) {
       this.#warn(
-        `hcifootprint: the value reader for '${affordanceId}' was replaced by group '${group}' ` +
-          `(previously '${existing.group}') — last registration wins, and releasing '${group}' takes the ` +
-          `row's value with it rather than handing it back. Two components claiming one control is the ` +
-          `usual cause.`,
+        `hcifootprint: the value reader for '${affordanceId}' was replaced by group '${group}' — the last ` +
+          `registration wins until it is released. Two components claiming one control is the usual cause.`,
       );
     }
-    this.#holdsRegistered.set(key, { group, read });
+    this.#holdsRegistered.claim(key, group, read);
   }
 
   /**
@@ -1903,7 +1899,7 @@ export class Session {
     const key = canonicalHoldsKey(aff.id);
     const declared = this.#holdsDeclared.get(key);
     const read =
-      declared?.[declared.length - 1] ?? this.#holdsRegistered.get(key)?.read;
+      declared?.[declared.length - 1] ?? this.#holdsRegistered.top(key);
     if (read === undefined) return {};
     if (!this.servesHolds(aff.id)) return {};
     try {
@@ -1972,11 +1968,11 @@ export class Session {
       setEnabled:
         setEnabled ??
         ((actionId: string, enabled: boolean) =>
-          this.setActionEnabled(actionId, enabled)),
+          this.setActionEnabled(actionId, enabled, group)),
       setBusy:
         setBusy ??
         ((actionId: string, busy: string | undefined) =>
-          this.setActionBusy(actionId, busy)),
+          this.setActionBusy(actionId, busy, group)),
       unregister: () => this.unregisterGroup(group),
     };
   }
@@ -2024,7 +2020,7 @@ export class Session {
           actionId,
           "enable/disable",
         );
-        this.setActionEnabled(actionId, enabled);
+        this.setActionEnabled(actionId, enabled, opts.group);
       },
       // THE THIRD STATE, through the same door and under the same scope. A
       // control is clickable, switched off, or working; two of the three had a
@@ -2038,7 +2034,7 @@ export class Session {
           actionId,
           "set busy on",
         );
-        this.setActionBusy(actionId, label);
+        this.setActionBusy(actionId, label, opts.group);
       },
       unregister: () => this.unregisterGroup(opts.group),
     };
@@ -2075,9 +2071,7 @@ export class Session {
     // closure still answering "what does this control hold" is the stale-read bug
     // this whole surface exists to avoid. Ownership-checked like the registry's
     // own removal — a group that re-declared after this one keeps its reader.
-    for (const [id, entry] of this.#holdsRegistered) {
-      if (entry.group === group) this.#holdsRegistered.delete(id);
-    }
+    this.#holdsRegistered.release(group);
     if (removed.length > 0) this.noteStructureChange();
     return removed;
   }
@@ -3337,28 +3331,6 @@ export class Session {
       assist,
     );
     this.#transitions.push(record);
-    this.#emitTransition(record);
-    this.#version++; // firing changes the world the next plan must see
-
-    /**
-     * USING THE CONTROL ANSWERS WHAT THIS SESSION SAID ABOUT IT — the second
-     * acknowledgement, and the one nobody has to know exists.
-     *
-     * The agent reached for the very control the stamp was on, with the stamp
-     * on its row. What that proves is an ACT, not an understanding, and the
-     * distinction is the whole point: this clears the ledger, it does not
-     * record that anybody agreed, approved or comprehended. A warning no
-     * ordinary caller can ever clear is a warning that stops being read.
-     *
-     * THE AGENT'S FIRE ONLY. A person using the control is the world moving —
-     * it is what CREATES staleness, not what settles it — and treating it as
-     * the machine reader's acknowledgement would delete the fact at the exact
-     * moment it became truest.
-     *
-     * A REFUSED FIRE CLEARS NOTHING: it is returned long before this line, and
-     * an act the app turned away is not an act the caller got to make.
-     */
-    if (source === "agent") this.#staleCarried.delete(affordanceId);
 
     // WHAT A LATER REPEAT WOULD BE COMPARED AGAINST, built ONCE and handed to
     // whichever arm below opens a latch — the card this fire named, and a
@@ -3397,86 +3369,78 @@ export class Session {
     // rail below, so an idempotent write need not wait for an absent state
     // report. That earlier check does not promise a no-op or a successful
     // handler; the normal execution and settlement still record what happens.
-    if (
+    const awaitsReport =
       declaredWrites.length > 0 &&
       this.#stateTap &&
       !honestNoOp &&
-      alreadyTrue === undefined
-    ) {
-      // The app owns the real handler; the delta arrives via updateState().
-      this.#pending.push({ record, affordance: aff });
-      const latch = this.#openEffectLatch(record, flight);
-      this.#invokeHandler(record, aff, opts, invocation);
-      return {
-        ok: true,
-        transition: record,
-        version: this.#version,
-        settlement: "awaiting-state",
-        // A report and/or the handler will decide; neither has happened yet.
-        effectStatus: "pending",
-        whenSettled: latch.promise,
-        ...noOpMarks,
-        ...alreadyTrueMark,
-        ...repeatMark,
-      };
-    }
-    if (declaredWrites.length > 0) {
-      // Nothing will ever report a delta for this record — either the session
-      // has no state tap, or it is an allowed no-op that ran nothing. A
-      // registered handler settles on ITS completion; with nothing to execute,
-      // settle now. Either way effectVerified is honestly 'unobservable'.
-      if (handlerWillRun) {
+      alreadyTrue === undefined;
+    // With no report to come, a handler settles its declared writes when it completes.
+    const awaitsHandler =
+      declaredWrites.length > 0 && !awaitsReport && handlerWillRun;
+    const startWaiting = (): SettlementLatch | undefined => {
+      if (awaitsReport || awaitsHandler)
         this.#pending.push({
           record,
           affordance: aff,
-          settleOnCompletion: true,
+          handlerInFlight: handlerWillRun,
+          settleOnCompletion: awaitsHandler,
         });
-        const latch = this.#openEffectLatch(record, flight);
-        this.#invokeHandler(record, aff, opts, invocation);
-        return {
-          ok: true,
-          transition: record,
-          version: this.#version,
-          settlement: "awaiting-state",
-          effectStatus: "pending",
-          whenSettled: latch.promise,
-          ...noOpMarks,
-          ...alreadyTrueMark,
-          ...repeatMark,
-        };
-      }
+      return awaitsReport || handlerWillRun
+        ? this.#openEffectLatch(record, flight)
+        : undefined;
+    };
+    // A FIRE WAITS BEFORE ANYBODY HEARS OF IT. A 'transition' listener runs inside the
+    // emit below, and an app may do the work and report it from there: a fire that began
+    // to wait afterwards would have missed its only report. A DIRECT call waits only
+    // afterwards: the app's own function runs next whatever is said here, so a no given
+    // before it starts must not let a second one in. It is IN PROGRESS all the same, so
+    // a listener that presses `single-flight` again is told so.
+    const direct = assist?.direct === true;
+    if (direct) this.#flights.set(record.id, flight);
+    const waiting = direct ? undefined : startWaiting();
+    if (handlerWillRun) this.#announcing.add(record.id);
+    this.#emitTransition(record);
+    this.#announcing.delete(record.id);
+    const latch = direct ? startWaiting() : waiting;
+    this.#version++; // firing changes the world the next plan must see
+
+    /**
+     * USING THE CONTROL ANSWERS WHAT THIS SESSION SAID ABOUT IT — the second
+     * acknowledgement, and the one nobody has to know exists.
+     *
+     * The agent reached for the very control the stamp was on, with the stamp
+     * on its row. What that proves is an ACT, not an understanding, and the
+     * distinction is the whole point: this clears the ledger, it does not
+     * record that anybody agreed, approved or comprehended. A warning no
+     * ordinary caller can ever clear is a warning that stops being read.
+     *
+     * THE AGENT'S FIRE ONLY. A person using the control is the world moving —
+     * it is what CREATES staleness, not what settles it — and treating it as
+     * the machine reader's acknowledgement would delete the fact at the exact
+     * moment it became truest.
+     *
+     * A REFUSED FIRE CLEARS NOTHING: it is returned long before this line, and
+     * an act the app turned away is not an act the caller got to make.
+     */
+    if (source === "agent") this.#staleCarried.delete(affordanceId);
+
+    // Nothing will report on this one and nothing runs, or it declared no writes:
+    // it commits now. THE P0-1 SEAM: 'settled' says that a commit bundle exists. A
+    // handler still to run can fail a microtask later and flip this very record to
+    // 'rolled-back', so effectStatus, not this, says whether anyone did it.
+    if (!awaitsReport && !awaitsHandler && !this.#turnedDown(record))
       this.#settle(record, aff, {}, { forceUnobservable: true });
-      this.#invokeHandler(record, aff, opts, invocation); // structurally a no-op: nothing is bound
-      return {
-        ok: true,
-        transition: record,
-        version: this.#version,
-        settlement: "settled",
-        // Nothing ran and nothing ever will: this fire is already at rest, and
-        // 'unobservable' is the whole truth about an effect no one performed.
-        effectStatus: "unobservable",
-        whenSettled: this.#settledEffect(record, "unobservable").promise,
-        ...noOpMarks,
-        ...alreadyTrueMark,
-        ...repeatMark,
-      };
-    }
-    this.#settle(record, aff, {});
-    // THE P0-1 SEAM. The record is committed — but #invokeHandler defers, so
-    // with a handler bound the app's side has NOT run yet and can still fail a
-    // microtask later (flipping this very record to 'rolled-back'). 'settled'
-    // says a commit bundle exists; effectStatus says whether anyone did it.
-    const latch = handlerWillRun
-      ? this.#openEffectLatch(record, flight)
-      : this.#settledEffect(record, "unobservable");
     this.#invokeHandler(record, aff, opts, invocation);
     return {
       ok: true,
       transition: record,
       version: this.#version,
-      settlement: "settled",
-      effectStatus: handlerWillRun ? "pending" : "unobservable",
-      whenSettled: latch.promise,
+      settlement: record.outcome === "pending" ? "awaiting-state" : "settled",
+      // A report and/or the handler will decide; neither has happened yet. With
+      // neither to come the fire is at rest already, and 'unobservable' is the
+      // whole truth about an effect no one performed.
+      effectStatus: latch ? "pending" : "unobservable",
+      whenSettled: (latch ?? this.#settledEffect(record, "unobservable")).promise,
       ...noOpMarks,
       ...alreadyTrueMark,
       ...repeatMark,
@@ -3731,6 +3695,21 @@ export class Session {
   }
 
   /**
+   * Whether the APP already said no to this fire: on its row, or in the receipt, which
+   * is what reopens `once`. Either is enough, because the two can differ. Its own check
+   * failing is no such no, only asked too early: then the row must have moved since, or
+   * an outside source have said so.
+   */
+  #turnedDown(record: TransitionRecord): boolean {
+    const receipt = this.#settlements.get(record.id);
+    const no = record.outcome === "rejected" || record.outcome === "rolled-back";
+    return receipt?.verifyHeld === false
+      ? (no && receipt.outcome !== record.outcome) ||
+          record.observations?.some(({ status }) => status === "refused") === true
+      : no || receipt?.effectStatus === "refused";
+  }
+
+  /**
    * D13: fire() executes when a live binding exists. Fire-and-forget — the
    * app's state tap reports the real delta as usual; a FAILING handler
    * auto-rejects its still-pending transition (or rolls back an
@@ -3753,10 +3732,12 @@ export class Session {
     if (opts.invoke === false) return; // record-only (the DOM sensor's mode)
     const handler = invocation?.handler;
     if (handler === undefined) return;
-    const pendingEntry = this.#pending.find((p) => p.record.id === record.id);
-    if (pendingEntry) pendingEntry.handlerInFlight = true;
     void Promise.resolve()
       .then(() => {
+        // TURNED DOWN BEFORE IT STARTED, SO IT NEVER STARTS. That no reopened `once`
+        // as proof that nothing ran, and running it now would make the proof false. The
+        // fire is at rest already, so the success below finds nothing to answer.
+        if (this.#turnedDown(record)) return undefined;
         this.#invokingRecordId = record.id;
         this.#invokingActionId = declared.id;
         try {
@@ -3939,8 +3920,7 @@ export class Session {
   /** Tell the listeners, with the outside answer that came before contact was lost, if any. */
   #announceUnknown(record: TransitionRecord): void {
     this.#answerFromOutside(record);
-    // Unless the app reported arriving there: that move is an observation.
-    if (record.arrival !== "observed") this.#withdrawClaimedHop(record);
+    this.#withdrawClaimedHop(record);
   }
 
   /** Apply what outside sources say of a fire whose outcome is unknown, if that is an answer. */
@@ -4016,10 +3996,14 @@ export class Session {
     return record;
   }
 
-  /** Walk the cursor back off a page only this fire's CLAIM had moved it to. */
+  /**
+   * Walk the cursor back off a page only this fire's CLAIM had moved it to. Once the
+   * app has reported arriving there, the move is an observation and stands.
+   */
   #withdrawClaimedHop(record: TransitionRecord): void {
     if (
       record.toNodeClaimed &&
+      record.arrival !== "observed" &&
       record.toNode === this.#node &&
       record.fromNode !== this.#node
     ) {
@@ -4051,7 +4035,8 @@ export class Session {
     // class of what went wrong.
     this.#captureFailure(record, reason);
     // Out of the queue, so later deltas are not mis-attributed.
-    if (this.#takePending(record.id) !== undefined) {
+    this.#takePending(record.id);
+    if (record.outcome === "pending") {
       record.outcome = "rejected"; // effect never landed
       this.#version++;
       this.#emitTransition(record); // observers see the settled (rejected) occurrence
@@ -4522,8 +4507,6 @@ export class Session {
     );
     if (!result.ok) return run();
     const record = result.transition;
-    const entry = this.#pending.find((p) => p.record.id === record.id);
-    if (entry) entry.handlerInFlight = true;
     // The same attribution window #invokeHandler opens: an updateState() the
     // app's function makes inline lands on THIS record rather than being
     // FIFO-matched to a neighbour.
@@ -4843,6 +4826,12 @@ export class Session {
       this.#answerFromOutside(record);
       return { ok: true, transition: copyRecord(record), settled: false };
     }
+    if (!refused && this.#announcing.has(transitionId)) {
+      // Its handler is still to start, so nothing can be done yet. Kept on the row, and
+      // not announced: the row is being announced now, and a listener that answers every
+      // row it hears of would never stop.
+      return { ok: true, transition: copyRecord(record), settled: false };
+    }
     if (!this.#effectLatches.has(transitionId)) {
       // Already at rest. The receipt stands; this is a new fact beside it, and
       // the event is the corroboration channel `arrival: 'observed'` already uses.
@@ -4995,22 +4984,21 @@ export class Session {
       return { ok: false, reason: "UNCLONEABLE_DELTA", issues: String(error) };
     }
 
+    const waiting = this.#pending.filter((p) => !this.#announcing.has(p.record.id));
     if (opts?.transitionId !== undefined) {
-      const index = this.#pending.findIndex(
-        (p) => p.record.id === opts.transitionId,
-      );
-      if (index < 0) {
+      const named = waiting.find((p) => p.record.id === opts.transitionId);
+      if (named === undefined) {
         const unknown = this.#unknown.get(opts.transitionId);
         if (unknown !== undefined) return this.#reportOnUnknown(unknown, delta);
         return {
           ok: false,
           reason: "UNKNOWN_TRANSITION",
-          pending: this.#pending.map((p) => p.record.id),
+          pending: waiting.map((p) => p.record.id),
         };
       }
       // RUNG 1 — the report NAMES the fire, so the book takes that fire's own
       // recorded principal.
-      return this.#credit(this.#pending[index], delta, "named-by-report");
+      return this.#credit(named, delta, "named-by-report");
     }
 
     const explicitStimulus =
@@ -5019,12 +5007,10 @@ export class Session {
     // A handler reporting synchronously from inside its own invocation settles
     // its OWN record — precise attribution, immune to the burst-fire race.
     if (!explicitStimulus && this.#invokingRecordId !== null) {
-      const index = this.#pending.findIndex(
-        (p) => p.record.id === this.#invokingRecordId,
-      );
+      const own = waiting.find((p) => p.record.id === this.#invokingRecordId);
       // RUNG 2 — the report IS that fire's, by construction: nothing is
       // matched, so nothing can be mismatched.
-      if (index >= 0) return this.#credit(this.#pending[index], delta, "handler-window");
+      if (own !== undefined) return this.#credit(own, delta, "handler-window");
     }
 
     // EVERY RUNG BELOW IS A MATCH, and a match needs the right fire to be among
@@ -5036,7 +5022,7 @@ export class Session {
       !explicitStimulus &&
       !this.#unknown.list().some(({ affordance }) => mayHaveWritten(affordance, deltaKeys));
 
-    if (matchable && this.#pending.length > 0) {
+    if (matchable && waiting.length > 0) {
       // Bare FIFO skips records whose handler is still in flight — the handler
       // has first claim on its own record (see #invokeHandler).
       //
@@ -5046,8 +5032,8 @@ export class Session {
       // below and, failing that, the unknown-stimulus floor: the motion is still
       // recorded, and no fire is closed by a guess.
       if (!this.#attributionStrict) {
-        const index = this.#pending.findIndex((p) => !p.handlerInFlight);
-        if (index >= 0) return this.#credit(this.#pending[index], delta, "queue-order");
+        const oldest = waiting.find((p) => !p.handlerInFlight);
+        if (oldest !== undefined) return this.#credit(oldest, delta, "queue-order");
       }
       // THE SIGNATURE RUNG. Under the default policy this is reached only when
       // every pending is handler-in-flight (the arm above returned otherwise),
@@ -5060,7 +5046,7 @@ export class Session {
       // delta (traverse/attribution.ts, THE SIGNATURE RULE). Same call, one
       // boolean — so the two modes cannot drift into two different matchers.
       const match = soleSignatureMatch(
-        this.#pending.map((p) => ({
+        waiting.map((p) => ({
           candidate: p,
           /* v8 ignore next -- the `?? []` arm is unreachable: a fire only joins #pending when its affordance DECLARED writes, so every pending here has some. */
           writes: p.affordance.effect?.writes ?? [],
@@ -5687,6 +5673,7 @@ export class Session {
       settled.outcome = outcome;
       this.#version++;
       this.#emitTransition(settled);
+      if (refusalStatus(outcome) === "refused") this.#withdrawClaimedHop(settled);
       this.#resolveEffect(settled, refusalStatus(outcome));
       return settled;
     }
