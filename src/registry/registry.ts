@@ -10,7 +10,8 @@
  *
  * Semantics:
  * - Last registration wins per affordance (React StrictMode double-mounts;
- *   a dev warning fires so real duplicates are visible).
+ *   a dev warning fires so real duplicates are visible). When the winner goes,
+ *   the one it covered serves again.
  * - Structured binding registrations are many-per-definition. The old
  *   affordance-level lookup remains a last-wins compatibility projection;
  *   binding-level lookup always selects the exact live connection.
@@ -29,6 +30,7 @@ import type {
   HumanReporting,
 } from '../action/types.js';
 import { assertBindingCoverage } from '../action/coverage.js';
+import { OwnerStacks } from './owner-stacks.js';
 
 export type ActionHandler = (payload?: unknown) => unknown | Promise<unknown>;
 
@@ -103,6 +105,8 @@ export type BindingRegistrationUpdate = BindingRegistrationOptions;
 interface RegistryEntry extends Registration {
   /** Internal token. Structured bindings use bindingId; legacy rows get an opaque id. */
   token: string;
+  /** Registration order: the newest live row of an action is the one it projects through. */
+  order: number;
   coverage?: BindingCoverage;
   attached?: boolean;
   locators?: readonly Binding[];
@@ -122,15 +126,23 @@ function bumpRevision(entry: RegistryEntry): void {
   entry.revision = (entry.revision as number) + 1;
 }
 
+/** A copy without the internal bookkeeping. */
+function publicRow({ token: _token, order: _order, ...row }: RegistryEntry): Registration {
+  return row;
+}
+
 export class ActionRegistry {
   /** The canonical live store. Every connection exists exactly once, by token. */
   readonly #byToken = new Map<string, RegistryEntry>();
   /** Existing action-level APIs project through the newest token for that action. */
   readonly #activeByAffordance = new Map<string, string>();
-  /** The legacy winner is tracked separately so it can never erase a sibling binding. */
-  readonly #legacyByAffordance = new Map<string, string>();
+  /**
+   * Every claim made through the flat door, by group. Only the one that serves is
+   * in the live store, so it can never erase a sibling binding.
+   */
+  readonly #legacy = new OwnerStacks<string, RegistryEntry>();
   readonly #warn: (message: string) => void;
-  #legacySeq = 0;
+  #order = 0;
 
   constructor(warn?: (message: string) => void) {
     this.#warn = warn ?? ((message) => console.warn(message));
@@ -155,13 +167,13 @@ export class ActionRegistry {
           `components claiming the same action.`,
       );
     }
-    // Preserve the legacy door's last-wins semantics without deleting a
-    // structured sibling that happens to be the action-level projection.
-    const previousLegacy = this.#legacyByAffordance.get(affordanceId);
-    if (previousLegacy !== undefined) this.#byToken.delete(previousLegacy);
-    const token = `legacy-binding#${(this.#legacySeq += 1)}`;
-    this.#byToken.set(token, {
+    const covered = this.#legacy.top(affordanceId);
+    if (covered !== undefined) this.#byToken.delete(covered.token);
+    const order = (this.#order += 1);
+    const token = `legacy-binding#${order}`;
+    const entry: RegistryEntry = {
       token,
+      order,
       affordanceId,
       group,
       handler,
@@ -170,8 +182,9 @@ export class ActionRegistry {
       // Presence-only, all the way down: an unsaid busy is an ABSENT key here
       // too, so nothing downstream can read a stored `undefined` as a state.
       ...(busy !== undefined ? { busy } : {}),
-    });
-    this.#legacyByAffordance.set(affordanceId, token);
+    };
+    this.#legacy.claim(affordanceId, group, entry);
+    this.#byToken.set(token, entry);
     this.#activeByAffordance.set(affordanceId, token);
   }
 
@@ -207,13 +220,13 @@ export class ActionRegistry {
         `hcifootprint: binding '${token}' re-registered by group '${group}' (previously '${existing.group}') — ` +
           `the newer registration owns that exact binding identity.`,
       );
-      // Map order is the compatibility projection's recency source. Move this
-      // exact ref to the end so a later fallback promotes the actual newest.
-      this.#byToken.delete(token);
     }
     const affordanceId = binding.definition.definitionId;
+    // A reconnect is the newest connection, and bindings are listed in connection order.
+    this.#byToken.delete(token);
     this.#byToken.set(token, {
       token,
+      order: (this.#order += 1),
       affordanceId,
       group,
       handler,
@@ -239,30 +252,32 @@ export class ActionRegistry {
 
   /**
    * Flip a registered tool between clickable and greyed-out. Returns true if
-   * the state actually changed (so the caller can bump the version / emit only
-   * on a real change). No-op + false if the id isn't registered.
+   * what is SERVED actually changed (so the caller can bump the version / emit
+   * only on a real change). No-op + false if the id isn't registered.
+   *
+   * With a `group`, only that group's own registration is touched. One that is
+   * covered by a newer group remembers the state for when it serves again.
    */
-  setEnabled(affordanceId: string, enabled: boolean): boolean {
-    const reg = this.#activeRegistration(affordanceId);
+  setEnabled(affordanceId: string, enabled: boolean, group?: string): boolean {
+    const reg = this.#registrationOf(affordanceId, group);
     if (!reg || reg.enabled === enabled) return false;
     reg.enabled = enabled;
     if (reg.binding !== undefined) bumpRevision(reg);
-    return true;
+    return this.#byToken.has(reg.token);
   }
 
   /**
    * Say (or stop saying) that a registered tool is working right now. Same
-   * contract as setEnabled: true only on a real change, so the caller bumps the
-   * world exactly once. `undefined` DELETES the key rather than storing one —
-   * absence is how this library spells "the app has not said".
+   * contract as setEnabled, `group` included. `undefined` DELETES the key rather
+   * than storing one — absence is how this library spells "the app has not said".
    */
-  setBusy(affordanceId: string, busy: string | undefined): boolean {
-    const reg = this.#activeRegistration(affordanceId);
+  setBusy(affordanceId: string, busy: string | undefined, group?: string): boolean {
+    const reg = this.#registrationOf(affordanceId, group);
     if (!reg || reg.busy === busy) return false;
     if (busy === undefined) delete reg.busy;
     else reg.busy = busy;
     if (reg.binding !== undefined) bumpRevision(reg);
-    return true;
+    return this.#byToken.has(reg.token);
   }
 
   /** Whether a registered tool is currently clickable. Undefined if not registered. */
@@ -275,22 +290,21 @@ export class ActionRegistry {
     return this.#activeRegistration(affordanceId)?.busy;
   }
 
-  /** Remove every registration currently owned by `group`. Returns the removed ids. */
+  /** Drop everything `group` registered. Returns the ids it was serving. */
   unregisterGroup(group: string): string[] {
-    const removed: string[] = [];
+    const removed = new Set<string>();
     for (const [token, reg] of [...this.#byToken]) {
-      if (reg.group === group) {
-        this.#byToken.delete(token);
-        removed.push(reg.affordanceId);
-        if (this.#activeByAffordance.get(reg.affordanceId) === token) {
-          this.#promoteNewest(reg.affordanceId);
-        }
-        if (this.#legacyByAffordance.get(reg.affordanceId) === token) {
-          this.#legacyByAffordance.delete(reg.affordanceId);
-        }
-      }
+      if (reg.group !== group) continue;
+      this.#byToken.delete(token);
+      removed.add(reg.affordanceId);
     }
-    return [...new Set(removed)];
+    this.#legacy.release(group);
+    for (const affordanceId of removed) {
+      const uncovered = this.#legacy.top(affordanceId);
+      if (uncovered !== undefined) this.#byToken.set(uncovered.token, uncovered);
+      this.#promoteNewest(affordanceId);
+    }
+    return [...removed];
   }
 
   handlerFor(affordanceId: string): ActionHandler | undefined {
@@ -307,9 +321,7 @@ export class ActionRegistry {
   }
 
   registrations(): Registration[] {
-    return [...this.#byToken.values()].map(({ token: _token, ...r }) => ({
-      ...r,
-    }));
+    return [...this.#byToken.values()].map(publicRow);
   }
 
   /** Every structured live binding, without the legacy compatibility rows. */
@@ -317,11 +329,7 @@ export class ActionRegistry {
     const rows: BindingRegistration[] = [];
     for (const entry of this.#byToken.values()) {
       if (entry.binding === undefined) continue;
-      const { token: _token, ...registration } = entry;
-      rows.push({
-        ...registration,
-        binding: entry.binding,
-      } as BindingRegistration);
+      rows.push(publicRow(entry) as BindingRegistration);
     }
     return rows;
   }
@@ -335,8 +343,7 @@ export class ActionRegistry {
   registrationFor(binding: ActionBindingRef): BindingRegistration | undefined {
     const entry = this.#bindingEntry(binding);
     if (entry?.binding === undefined) return undefined;
-    const { token: _token, ...registration } = entry;
-    return { ...registration, binding: entry.binding } as BindingRegistration;
+    return publicRow(entry) as BindingRegistration;
   }
 
   /** Every live binding of one definition, in connection order. */
@@ -349,11 +356,7 @@ export class ActionRegistry {
       ) {
         continue;
       }
-      const { token: _token, ...registration } = entry;
-      rows.push({
-        ...registration,
-        binding: entry.binding,
-      } as BindingRegistration);
+      rows.push(publicRow(entry) as BindingRegistration);
     }
     return rows;
   }
@@ -462,17 +465,23 @@ export class ActionRegistry {
     return entry;
   }
 
+  #registrationOf(affordanceId: string, group: string | undefined): RegistryEntry | undefined {
+    return group === undefined
+      ? this.#activeRegistration(affordanceId)
+      : this.#legacy.of(affordanceId, group);
+  }
+
   #activeRegistration(affordanceId: string): RegistryEntry | undefined {
     const token = this.#activeByAffordance.get(affordanceId);
     return token === undefined ? undefined : this.#byToken.get(token);
   }
 
   #promoteNewest(affordanceId: string): void {
-    let newest: string | undefined;
-    for (const [token, entry] of this.#byToken) {
-      if (entry.affordanceId === affordanceId) newest = token;
+    let newest: RegistryEntry | undefined;
+    for (const entry of this.#byToken.values()) {
+      if (entry.affordanceId === affordanceId && entry.order > (newest?.order ?? 0)) newest = entry;
     }
     if (newest === undefined) this.#activeByAffordance.delete(affordanceId);
-    else this.#activeByAffordance.set(affordanceId, newest);
+    else this.#activeByAffordance.set(affordanceId, newest.token);
   }
 }

@@ -423,11 +423,8 @@ describe('precedence and lifetime', () => {
     expect(row(session, 'compose.save')).not.toHaveProperty('holds');
   });
 
-  it('two groups claiming one control: last write wins, and the library says so once', () => {
+  it('two groups claiming one control: last write wins until it leaves, and the library says so once', () => {
     // The same event the handler registry already warns about, one field over.
-    // It matters more here: the handler side stacks back to a survivor, while a
-    // silently replaced reader takes the row's value with it when the newer group
-    // unmounts — and the older component is still on screen holding the draft.
     const { session, warnings } = desk_();
     // Two mounts, two groups — the library mints the ids, so this is exactly the
     // shape a desktop component and a mobile one produce.
@@ -441,10 +438,9 @@ describe('precedence and lifetime', () => {
     });
     expect(warnings.some((w) => w.includes('value reader') && w.includes('replaced'))).toBe(true);
     expect(row(session, 'compose.save')!.holds).toEqual({ body: 'mobile draft' });
-    // …and the consequence the warning names is real: the row goes bare, rather
-    // than back to the group that is still mounted.
+    // The older component is still on screen holding its draft, so the row says so.
     mobile.unregister();
-    expect(row(session, 'compose.save')).not.toHaveProperty('holds');
+    expect(row(session, 'compose.save')!.holds).toEqual({ body: 'desktop draft' });
   });
 
   it('a reader for an id no action answers to is filed and simply never served', () => {

@@ -36,4 +36,8 @@ Design rules:
   for named flows. The renamed spellings (`tools:`, `skills:`) are refused by
   name at `tree/authoring-keys.ts`, never silently ignored.
 
+- **One compiler for an action** (`compile-action.ts`), whether the graph
+  declares it or a component does when it mounts: the same refusals, in the same
+  words, and a frozen result.
+
 Tests: `test/appmap.test.ts`. Spec: `docs/design/d18-navigation-graph.md`.

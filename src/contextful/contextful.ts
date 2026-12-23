@@ -65,12 +65,30 @@ export interface ContextfulBrand {
    */
   readonly invokeOriginal: (...args: unknown[]) => unknown;
   /**
-   * The registration that owns this handler right now, or null. Last
-   * registration wins — the registry's own rule (registry.ts:23-25), one field
-   * over — and a release only clears the site it put there (token identity), so
-   * a StrictMode remount leaves the survivor wired.
+   * The registration that owns this handler right now, or null. The newest one
+   * does, and {@link holdSite} gives it back to the one before when it goes.
    */
   site: ContextfulSite | null;
+}
+
+/**
+ * Every registration that holds a handler, the newest last. WEAK, because a
+ * handler can outlive its sessions: one that was dropped without unregistering
+ * must not be kept alive by the function it once registered.
+ */
+const holders = new WeakMap<ContextfulBrand, ReadonlyArray<WeakRef<ContextfulSite>>>();
+
+/** Report through this registration until the returned release, then through the one it covered. */
+export function holdSite(brand: ContextfulBrand, site: ContextfulSite): () => void {
+  const others = (): Array<WeakRef<ContextfulSite>> =>
+    (holders.get(brand) ?? []).filter((ref) => ref.deref() !== undefined && ref.deref() !== site);
+  holders.set(brand, [...others(), new WeakRef(site)]);
+  brand.site = site;
+  return () => {
+    const rest = others();
+    holders.set(brand, rest);
+    if (brand.site === site) brand.site = rest.at(-1)?.deref() ?? null;
+  };
 }
 
 /** Read the declaration off a handler, or nothing if it is a plain function. */

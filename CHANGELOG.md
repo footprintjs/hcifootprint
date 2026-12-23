@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [5.4.1] - 2026-12-23
+
+### Fixed
+
+- **A control that two components hold survives when one of them unmounts.** The
+  newer one replaced the older one's handler for good, so when a dialog closed, the
+  button still on the page answered `NOT_MATERIALIZED`. The older one now serves
+  again, with its own handler, enabled and busy state, value reader and declaration.
+- **A person's press on that button is recorded again too.** When the newer component
+  went, a `contextful` function that both had registered reported to nobody, and the
+  older button's `watch: true` element and `sense()` declaration were no longer
+  watched. `once` did not know of such a press. All three are handed back.
+- **A handle no longer reaches a neighbour.** For an action its own component
+  registered, a handle touches only that registration. After its component was gone,
+  or while a newer one covered it, it could clear the newer one's busy label or switch
+  it off. A page's handle can still switch an action that only another component
+  registered, until the page unregisters.
+- A `registerActions` call that throws leaves nothing behind. The part it had bound
+  before the error stayed live, with no handle to remove it.
+- An action declared at mount goes through the same checks as one declared in the
+  graph, and is frozen the same way. An empty name was accepted there, and editing a
+  served row's `binding` changed where the action led.
+
 ## [5.4.0] - 2026-12-23
 
 ### Added

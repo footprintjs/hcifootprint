@@ -37,6 +37,23 @@ describe('the layer that knows which declared actions are really wired up', () =
     expect(r.isRegistered('sort-items')).toBe(false);
   });
 
+  it('says that nothing served changed when a covered registration is switched', () => {
+    const r = new ActionRegistry(() => {});
+    r.register('page', 'save', () => 'page');
+    r.register('dialog', 'save', () => 'dialog');
+    expect(r.setEnabled('save', false, 'page')).toBe(false);
+    expect(r.setBusy('save', 'Saving…', 'page')).toBe(false);
+    r.unregisterGroup('dialog');
+    expect(r.isEnabled('save')).toBe(false);
+    expect(r.busyOf('save')).toBe('Saving…');
+  });
+
+  it('serves only its public fields', () => {
+    const r = new ActionRegistry(() => {});
+    r.register('desk', 'save', () => 1);
+    expect(Object.keys(r.registrations()[0]).sort()).toEqual(['affordanceId', 'enabled', 'group', 'handler', 'registeredAt']);
+  });
+
   it('carries a busy label as a KEY that is there or is not — never a stored undefined', () => {
     // This layer stores the app's word and reads it back; it does not judge it,
     // and it certainly does not time it out. Absence is the only "not said", so
