@@ -199,9 +199,9 @@ export function buildConnection<
       core.inputSchemaAdapter,
     );
     assertContractActivation(
-      record.ref.definitionId,
-      record.contract,
+      record.card,
       core.contractActivation,
+      core.session !== undefined,
       inputValidation,
       evidenceValidation === 'disclosure'
         ? evidenceDeclaration?.kind

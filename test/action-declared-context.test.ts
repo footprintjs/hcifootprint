@@ -3,6 +3,7 @@ import {
   connectAction,
   createActionRuntime,
   declareKinds,
+  actionCard,
   defineAction,
   type ActionConnection,
   type DeclaredContextEntry,
@@ -20,24 +21,9 @@ interface DatasetVersion {
   readonly rootRef: string;
 }
 
-const refetch = defineAction('ctx.refetch-time-range', {
-  does: 'Re-run the open series over the time range the person set',
-  invocation: 'scalar',
-  settle: { evidence: { kind: 'ctx.dataset-version' } },
-  mutate: (range: string) => range,
-});
-const reopen = defineAction('ctx.reopen-dataset', {
-  does: 'Reopen an earlier dataset version',
-  invocation: 'scalar',
-  settle: { evidence: { kind: 'ctx.dataset-version' } },
-  mutate: (ref: string) => ref,
-});
-const releaseRange = defineAction('ctx.release-time-range', {
-  does: 'Stop the chosen range riding the next question',
-  invocation: 'scalar',
-  settle: { writes: ['ctx.ranges'] },
-  mutate: (ref: string) => ref,
-});
+const refetch = defineAction(actionCard('ctx.refetch-time-range', { does: 'Re-run the open series over the time range the person set' }), { settle: { evidence: { kind: 'ctx.dataset-version' } }, mutate: (range: string) => range });
+const reopen = defineAction(actionCard('ctx.reopen-dataset', { does: 'Reopen an earlier dataset version' }), { settle: { evidence: { kind: 'ctx.dataset-version' } }, mutate: (ref: string) => ref });
+const releaseRange = defineAction(actionCard('ctx.release-time-range', { does: 'Stop the chosen range riding the next question', writes: ['ctx.ranges'] }), { mutate: (ref: string) => ref });
 
 type Scalar = ActionConnection<(input: string) => string, string, false, 'scalar'>;
 
@@ -120,18 +106,8 @@ describe('declareContext — the laws', () => {
 
   it('law 2: one kind per context; every from action must declare settle.evidence', () => {
     const { runtime } = setup();
-    const otherKind = defineAction('ctx.other-kind', {
-      does: 'Produce another kind',
-      invocation: 'inputless',
-      settle: { evidence: { kind: 'ctx.receipt' } },
-      mutate: () => 1,
-    });
-    const noEvidence = defineAction('ctx.no-evidence', {
-      does: 'Write a key',
-      invocation: 'inputless',
-      settle: { writes: ['ctx.k'] },
-      mutate: () => 1,
-    });
+    const otherKind = defineAction(actionCard('ctx.other-kind', { does: 'Produce another kind', input: 'none' }), { settle: { evidence: { kind: 'ctx.receipt' } }, mutate: () => 1 });
+    const noEvidence = defineAction(actionCard('ctx.no-evidence', { does: 'Write a key', input: 'none', writes: ['ctx.k'] }), { mutate: () => 1 });
     const base = {
       id: 'ctx.kinds',
       key: String,
@@ -297,12 +273,7 @@ describe('declareContext — the laws', () => {
 
   it('law 8: who set it rides along — the principal port stamps its own', async () => {
     const runtime = createActionRuntime();
-    const agentControl = defineAction('ctx.agent-refetch', {
-      does: 'Refetch on the agent’s behalf',
-      invocation: 'inputless',
-      settle: { evidence: { kind: 'ctx.dataset-version' } },
-      mutate: () => 'rows',
-    });
+    const agentControl = defineAction(actionCard('ctx.agent-refetch', { does: 'Refetch on the agent’s behalf', input: 'none' }), { settle: { evidence: { kind: 'ctx.dataset-version' } }, mutate: () => 'rows' });
     const connection = connectAction(runtime, agentControl, {
       node: 'data-panel',
       coverage: 'verifiable',
@@ -333,12 +304,7 @@ describe('declareContext — the laws', () => {
   it('ignores transitions of actions it does not name', async () => {
     const { runtime } = setup();
     const ranges = declare(runtime);
-    const other = defineAction('ctx.unrelated', {
-      does: 'Something else',
-      invocation: 'inputless',
-      settle: { evidence: { kind: 'ctx.dataset-version' } },
-      mutate: () => 1,
-    });
+    const other = defineAction(actionCard('ctx.unrelated', { does: 'Something else', input: 'none' }), { settle: { evidence: { kind: 'ctx.dataset-version' } }, mutate: () => 1 });
     const connection = connectAction(runtime, other, {
       node: 'elsewhere',
       coverage: 'verifiable',
@@ -357,16 +323,11 @@ describe('declareContext — the laws', () => {
     const runtime = createActionRuntime({
       kinds: declareKinds({ 'ctx.version': {} }),
     });
-    const instant = defineAction('ctx.instant-refetch', {
-      does: 'Refetch from cache',
-      invocation: 'scalar',
-      settle: {
-        evidence: { kind: 'ctx.version' },
-        onReturn: (outcome) =>
+    const instant = defineAction(actionCard('ctx.instant-refetch', { does: 'Refetch from cache' }), {
+      settle: { evidence: { kind: 'ctx.version' }, onReturn: (outcome) =>
           outcome.status === 'performed'
             ? { status: 'verified', evidence: outcome.produced }
-            : undefined,
-      },
+            : undefined },
       mutate: (rootRef: string): DatasetVersion => ({ ref: `${rootRef}-v2`, rootRef }),
     });
     const connection = connectAction(runtime, instant, {
@@ -396,18 +357,8 @@ describe('declareContext — refusals at the declaration door', () => {
       identity: String,
       fold: 'latest-per-key' as const,
     };
-    const writesOnly = defineAction('ctx.writes-only', {
-      does: 'Release without proof',
-      invocation: 'inputless',
-      principal: { mayInvoke: ['human'] },
-      mutate: () => 1,
-    });
-    const twin = defineAction('ctx.refetch-time-range', {
-      does: 'Another callable, same id',
-      invocation: 'scalar',
-      settle: { evidence: { kind: 'ctx.dataset-version' } },
-      mutate: (range: string) => range,
-    });
+    const writesOnly = defineAction(actionCard('ctx.writes-only', { does: 'Release without proof', input: 'none', principalPolicy: { mayInvoke: ['human'] } }), { mutate: () => 1 });
+    const twin = defineAction(actionCard('ctx.refetch-time-range', { does: 'Another callable, same id' }), { settle: { evidence: { kind: 'ctx.dataset-version' } }, mutate: (range: string) => range });
     const cases: [unknown, RegExp][] = [
       [null, /needs a declaration record/],
       [{ ...ok, id: ' ' }, /needs a non-empty id/],
@@ -458,26 +409,11 @@ describe('declareContext — declared before connect: the callable, not its id',
   // is refused where it happens: at the other callable's connect, or at a
   // later declaration (declared-context.ts · DeclaredContexts.claimOn).
   const feed = () =>
-    defineAction('ctx.early-feed', {
-      does: 'The declared feed',
-      invocation: 'scalar',
-      settle: { evidence: { kind: 'ctx.dataset-version' } },
-      mutate: (range: string) => range,
-    });
+    defineAction(actionCard('ctx.early-feed', { does: 'The declared feed' }), { settle: { evidence: { kind: 'ctx.dataset-version' } }, mutate: (range: string) => range });
   const ungoverned = () =>
-    defineAction('ctx.early-feed', {
-      does: 'Same id, no evidence contract',
-      invocation: 'scalar',
-      settle: { writes: ['z'] },
-      mutate: (range: string) => range,
-    });
+    defineAction(actionCard('ctx.early-feed', { does: 'Same id, no evidence contract', writes: ['z'] }), { mutate: (range: string) => range });
   const release = () =>
-    defineAction('ctx.early-release', {
-      does: 'The declared release',
-      invocation: 'scalar',
-      settle: { writes: ['ctx.ranges'] },
-      mutate: (ref: string) => ref,
-    });
+    defineAction(actionCard('ctx.early-release', { does: 'The declared release', writes: ['ctx.ranges'] }), { mutate: (ref: string) => ref });
   const connect = (runtime: ReturnType<typeof createActionRuntime>, action: DefinedAction) =>
     connectAction(runtime, action as never, {
       node: 'data-panel',
@@ -552,12 +488,7 @@ describe('declareContext — declared before connect: the callable, not its id',
   it('the same holds for the release callable', () => {
     const runtime = createActionRuntime();
     const otherFeed = (id: string) =>
-      defineAction(id, {
-        does: 'Another feed of the same kind',
-        invocation: 'scalar',
-        settle: { evidence: { kind: 'ctx.dataset-version' } },
-        mutate: (range: string) => range,
-      }) as DefinedAction;
+      defineAction(actionCard(id, { does: 'Another feed of the same kind' }), { settle: { evidence: { kind: 'ctx.dataset-version' } }, mutate: (range: string) => range }) as DefinedAction;
     declareEarly(runtime, otherFeed('ctx.feed-a'), release(), 'ctx.a');
     expect(() => declareEarly(runtime, otherFeed('ctx.feed-b'), release(), 'ctx.b')).toThrow(
       /releasedBy\.action: live context 'ctx\.a' was declared with another callable for definition 'ctx\.early-release'/,

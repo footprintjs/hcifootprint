@@ -1,5 +1,5 @@
 import {
-  beginWalk, connectAction, createActionRuntime, defineAction,
+  beginWalk, connectAction, createActionRuntime, actionCard, defineAction,
   type ActionProgressSnapshot, type ActionTransitionSnapshot,
 } from 'hcifootprint';
 
@@ -11,18 +11,15 @@ export async function runPlanBoundaryExample(channels: {
   const runtime = createActionRuntime();
   const store = new Map<string, string>();
   const effects: Promise<unknown>[] = [];
-  const action = (id: string) => defineAction(id, {
-    does: `Save the declared ${id} value`, invocation: 'scalar',
-    inputSchema: { safeParse: (value: unknown) => typeof value === 'string'
+  const action = (id: string) => defineAction(actionCard(id, {
+    does: `Save the declared ${id} value`,
+    input: { safeParse: (value: unknown) => typeof value === 'string'
       ? { success: true, data: value }
       : { success: false, error: { issues: [{ message: 'Supply a string.' }] } } },
-    settle: {
-      progress: { stages: ['started', 'stored'] },
-      evidence: { kind: 'example.memory-receipt' },
-      onReturn: outcome => outcome.status === 'performed'
+  }), {
+    settle: { progress: { stages: ['started', 'stored'] }, evidence: { kind: 'example.memory-receipt' }, onReturn: outcome => outcome.status === 'performed'
         ? { status: 'verified', evidence: outcome.produced }
-        : { status: 'refused', reason: 'The memory store did not return a receipt.' },
-    },
+        : { status: 'refused', reason: 'The memory store did not return a receipt.' } },
     mutate: async (value: string, lifecycle) => {
       lifecycle?.reportProgress('started');
       await Promise.resolve();

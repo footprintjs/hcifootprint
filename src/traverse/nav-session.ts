@@ -1049,6 +1049,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
     const fault = joinFault(copy, {
       nodes: this.#map.nodes,
       actions: this.spec.affordances,
+      cards: this.#map.cards,
       places: this.#pathsOf(actionId),
       serving: this.#joined.definitionOf(actionId),
       handled: !this.#joined.holds(key) && this.registry.handlerFor(key) !== undefined,
@@ -1088,14 +1089,6 @@ export class InteractionSession<Paths extends string = string> extends Session {
       handler: (payload) =>
         copy.perform({ principal, payload, transitionId: this.invoking()!.id }),
     };
-  }
-
-  /** A live control that takes nothing says so for its action, as `input: 'none'` on the map does. */
-  protected override inputless(aff: Affordance | undefined, instance?: string): boolean {
-    if (aff === undefined) return false;
-    if (super.inputless(aff)) return true;
-    // A list row speaks for itself; any other name is a copy of the one control.
-    return [this.#registryKey(aff.id, instance), aff.id].some((key) => this.#joined.takesNothing(key));
   }
 
   protected override pageMoved(): void {

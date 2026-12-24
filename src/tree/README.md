@@ -32,6 +32,10 @@ Design rules:
 - **Qualified dot paths are identity** (`checkout.confirm-order.place-order`);
   journeys may reference steps by unambiguous suffix, resolved (or failed
   loudly) at `buildNavigationGraph()` time.
+- **`cards:` lists actions described on a card** (`src/card/`). The map adds nothing to
+  a card, keeps its name as it is, and holds the very same object in `graph.cards`, which
+  is what a joined button is compared with. `card-places.ts` judges where one may be:
+  several pages, directly and without a `when`, or one place of any kind.
 - **Two authoring keys, one word each**: `actions:` for controls, `journeys:`
   for named flows. The renamed spellings (`tools:`, `skills:`) are refused by
   name at `tree/authoring-keys.ts`, never silently ignored.

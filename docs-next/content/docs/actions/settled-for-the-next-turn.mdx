@@ -17,7 +17,7 @@ fact the runtime already holds. 2.6.0 gives each one a door.
 
 `ConnectActionOptions.invokedBy` declares who calls a connection's direct
 doors. It is checked once, at connect, against the definition's
-`principal.mayInvoke` — so it can never file an invocation under a principal
+`principalPolicy.mayInvoke` — so it can never file an invocation under a principal
 the definition refuses. Every `ActionTransitionSnapshot` now carries an
 `attribution` (the 1.7.0 `Attribution` type): `'caller-asserted'` for a
 principal port or `invokedBy`, `'unknown'` for neither. It is never read off
@@ -78,9 +78,10 @@ every gate an observer's would, and first terminal wins. For a definition
 that declares it, a synchronous return settles before `invoke()` returns.
 
 ```ts
-const refetch = defineAction('data-panel.refetch-time-range', {
+const refetchCard = actionCard('data-panel.refetch-time-range', {
   does: 'Re-run the open series over the time range the person set',
-  invocation: 'scalar',
+});
+const refetch = defineAction(refetchCard, {
   settle: {
     evidence: { kind: 'data-panel.dataset-version' },
     onReturn: (outcome) =>

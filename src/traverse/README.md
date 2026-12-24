@@ -186,6 +186,8 @@ A runtime made with `createActionRuntime({ session })` seats every connection he
 through `joinAction()`. The list keeps ALL live copies of an action, where the
 registry keeps one handler, so closing the newest never loses the older.
 
+- **A button brings the card its map lists.** `joinFault()` compares the two objects. Another
+  card under the same name, or an action the map describes in place, is refused.
 - **An act is a report; a request is gated.** A press the control saw is filed by
   `reportAct` and the app's function always runs. A `fire()` asks `choose()` for a
   copy and gets that copy or a refusal.

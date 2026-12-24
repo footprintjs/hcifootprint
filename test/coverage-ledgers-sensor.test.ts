@@ -3,6 +3,7 @@ import {
   buildNavigationGraph,
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 import { watchPage } from '../src/sensor/index.js';
@@ -71,11 +72,7 @@ describe('Session.acknowledgementsRetention — the receipt window, counted', ()
 
 describe('watchPage · projectBinding', () => {
   function sendAction() {
-    return defineAction(desk.send, {
-      does: 'Send the message',
-      invocation: 'inputless',
-      mutate: () => undefined,
-    });
+    return defineAction(actionCard(desk.send, { does: 'Send the message', input: 'none' }), { mutate: () => undefined });
   }
 
   it('a stopped watcher projects nothing: it hands back the same inert handle its attach door does', () => {
@@ -130,11 +127,7 @@ describe('watchPage · projectBinding', () => {
     surface.mount(button);
     const reports: SensorReport[] = [];
     const watch = watchPage(session, { root: surface, onReport: (r) => reports.push(r) });
-    const save = defineAction(desk.save, {
-      does: 'Save the message',
-      invocation: 'inputless',
-      mutate: () => undefined,
-    });
+    const save = defineAction(actionCard(desk.save, { does: 'Save the message', input: 'none' }), { mutate: () => undefined });
     const connection = connectAction(createActionRuntime(), save, { node: 'inbox' });
 
     // Unowned, the shared locator is the refusal it always was.

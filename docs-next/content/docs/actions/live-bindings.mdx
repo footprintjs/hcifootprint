@@ -10,10 +10,10 @@ HCIFootprint has two coexisting ways to bind application behavior. The existing
 `Session`; they feed Session availability, MCP serving, guards, receipts, gaps, and trace behavior.
 The callable Action Binding Protocol binds one action definition to one or more exact live control
 instances. It is framework-neutral and gives each definition, binding, offer, and invocation its own
-structured identity.
+structured identity. Both read the action from the same place: [its card](#one-card-per-action).
 
 The callable runtime does **not** automatically turn a definition into a Session affordance or an
-MCP tool. An action the agent should see is declared on the graph. If its controls are also connected
+MCP tool. An action the agent should see is listed on the graph. If its controls are also connected
 with `connectAction`, [join the runtime to the session](#join-live-controls-to-a-session) so both keep
 one record. Use the callable protocol on its own when a framework adapter, test, or developer tool
 needs to address and invoke the exact mounted instance. The rest of this page documents the
@@ -27,8 +27,12 @@ The v2 public additions are deliberately semantic or name an unavoidable public 
   adapter; it does not expose mutable runtime state.
 - `PrincipalActionPort` is the only broker authority that can enumerate and invoke offers for one
   explicit principal.
-- `ActionGuardContract` is the nonempty grouped availability declaration, while
-  `ActionSettleContract` is the nonempty grouped effect, evidence, and progress declaration.
+- `ActionCard` is one action described once, `ActionCardFacts` is what may be said on it, and
+  `ActionChannel` is one named input or output kind.
+- `ActionProof` is what a definition says about its own function: progress, evidence, and a verdict on
+  its return.
+- `ActionGuardContract` and `ActionSettleContract` are how the runtime reads a card's availability, and
+  its effect together with the proof, on an offer or a snapshot.
 - `DefineActionOptions` names the complete mode- and progress-specific record accepted by
   `defineAction`, so wrappers and generated references do not erase it to an anonymous object.
 - `ActionProgressDeclaration` is the authored stage vocabulary; `ActionLifecycle` is the narrow
@@ -46,41 +50,82 @@ The v2 public additions are deliberately semantic or name an unavoidable public 
 The earlier runtime names and registry helper types are not compatibility aliases on this
 callable surface.
 
-### Callable definitions and exact live instances
+### One card per action
 
-`defineAction` takes exactly two arguments. The second record is the complete v2 vocabulary:
+An action is described once, on its card. A map lists the card, and `defineAction` gives it a function:
 
 ```ts
-defineAction(id, {
-  does,
-  invocation,
-  inputSchema?,
-  guard?: { when?, enabledWhen?, blockedBecause? },
-  settle?: { writes?, reads?, goTo?, verify?, observability?, progress?, evidence?, onReturn? },
-  principal?: { mayInvoke?, decisionOwner?, requiresHumanApproval? },
-  needs?,
-  produces?,
-  role?,
+import { actionCard, buildNavigationGraph, defineAction } from 'hcifootprint';
+
+declare function deleteNote(): Promise<void>;
+
+const removeNote = actionCard('notes.remove', {
+  does: 'Delete the note for ever',
+  input: 'none',
+  concurrency: { mode: 'once' },
+  principalPolicy: { mayInvoke: ['human'] },
+});
+
+const graph = buildNavigationGraph('app', { pages: { notes: { cards: [removeNote] } } });
+const remove = defineAction(removeNote, { mutate: deleteNote });
+```
+
+The agent reads the card through the map and a person's button runs the function made from it, so the
+two cannot say different things. Neither `cards:` nor `defineAction` has a place to describe the action
+again: writing `does`, `writes`, or a policy on a definition is refused with a sentence that says where
+it goes. The map can hold the card before its page has ever been opened, because a card has no function.
+
+- **What goes on it** is what a map already lets you say about an action: `does`, `input`, `when`,
+  `enabledWhen`, `blockedBecause`, `writes`, `reads`, `goTo`, `verify`, `observability`, `confirm`,
+  `humanDecides`, `principalPolicy`, `freshness`, `concurrency`, and `role`. Two more describe the values
+  an action takes and hands back: `needs` and `produces`.
+- **What does not** is anything that belongs to one button: where it is on screen, whether it is switched
+  on, which row it is. Those stay with `connectAction`.
+- **`input`** is a schema or validator, or `'none'` for an action that takes nothing. Left out, the action
+  takes one payload that nobody has described.
+- **The name is the whole name.** A card is called the same wherever it is listed; the map adds no page
+  in front of it.
+- **Pass the card itself.** `{ ...card }` is not a card. Two cards with one name are refused on a map, and
+  a joined button is refused if it brings another card than the one the map lists.
+- **One card may be on several pages**, and it is still one action. List it directly on each page. If one
+  of those pages has a `when`, or the card is inside an area, tab, or modal, it can be in one place only.
+
+An action whose function only ever arrives through `registerActions` or a live store needs no card. It
+can stay described in place, under `actions:`, which is also a single description. So does an action an
+agent reaches by following a link, or that the page watcher should find by itself: its `binding` says
+where it is, and only `actions:` takes one.
+
+### Callable definitions and exact live instances
+
+`defineAction` takes the card and one record:
+
+```ts
+defineAction(card, {
   mutate,
+  settle?: { progress?, evidence?, onReturn? },
+  invocation?: 'host',
 });
 ```
 
-`guard`, `settle`, and `principal` are nested by phase: availability before an invocation,
-evidence/progress after it starts, and authority around it. `mutate` is required and is the ordinary
-application function. Calling the returned action directly preserves JavaScript arguments, receiver,
-return value, thrown value, and thenable behavior. Reachability, instance identity, enabledness, host
-state, and locators belong to each live connection instead.
+`mutate` is required and is the ordinary application function. Calling the returned action directly
+preserves JavaScript arguments, receiver, return value, thrown value, and thenable behavior. `settle`
+says how this function proves it worked: the stages it reports, the kind of value that is evidence, and
+its verdict on its own return. Reachability, instance identity, enabledness, host state, and locators
+belong to each live connection instead.
 
-A definition authors an evidence-bearing settlement contract only with nonempty `settle.writes`,
-`settle.goTo`, `settle.verify`, or `settle.observability` other than `unobservable`. `settle.reads`
-describes dependencies and `settle.progress` describes execution; neither is evidence that an effect
-settled.
+An action has an evidence-bearing settlement contract only if its card declares `writes`, `goTo`,
+`verify`, or `observability` other than `unobservable`, or its definition declares `settle.evidence`.
+`reads` describes dependencies and `settle.progress` describes execution; neither is evidence that an
+effect settled.
 
-Every definition authors its call shape. `inputless` exposes no payload slot, `scalar` exposes exactly
-one deliberate slot, and `host` records only the application's exact host continuation. The runtime
-never guesses from mutable `Function.length`. `inputSchema` describes the definition-side payload;
-`input` on `connectAction(...)` is a lazy live value reader. The graph/Session API still uses
-`ActionDef.input`; that is a separate legacy declaration surface.
+The card's `input` decides how the function is called. With `'none'` it receives no payload; otherwise it
+receives exactly one. `invocation: 'host'` is for a function that takes a page listener's own arguments,
+such as a click event: it records only the application's exact host continuation, and no agent can call
+it. The runtime never guesses from mutable `Function.length`. `input` on `connectAction(...)` is something
+else: a lazy reader of the value a live control holds.
+
+On an offer or a snapshot, `definition.contract` shows the card and the proof read together, grouped as
+`guard`, `settle`, and `principal`, with the card's `input` as `inputSchema`.
 
 `needs` contains named `{ kind, schema?, from? }` inputs and `produces` contains one
 `{ kind, schema? }` output. Their declaration records are validated, detached, and frozen. A
@@ -90,25 +135,24 @@ Their kind names are [governed at connect](doc:kind-governance); explicit
 [`requestInput`](doc:requesting-input) records the surfaces that collect its kind. A
 [walk](doc:the-walk) can explicitly carry a declared `produces` value to a later action.
 The optional `needs`/`produces` schema slots remain opaque declarations: they do not validate
-or infer a dataflow graph. Payload validation belongs to the action's `inputSchema` and supported
-adapter, not to those channel declarations.
+or infer a dataflow graph. Payload validation belongs to the card's `input` and supported adapter, not
+to those channel declarations.
 
-Contract activation is explicit. The framework-neutral runtime can enforce a self-validating or
-adapter-backed `inputSchema`, and it always enforces `principal.mayInvoke`. It has no application-state port
-or approval journal, so `contractActivation: 'require-active'` rejects `guard.when`,
-`guard.enabledWhen`, and `settle.verify` instead of claiming to evaluate them. It also rejects
-`principal.requiresHumanApproval` because this runtime has no approval journal. Disclosure mode
-carries those clauses as metadata only. `guard.blockedBecause`, `principal.decisionOwner`,
-`settle.writes`/`reads`/`goTo`/`observability`, and `needs`/`produces` describe the contract; they
-do not themselves supply state observations or route values. Other settlement declarations have
-active runtime rails: `settle.progress` records reported stages, `settle.evidence` gates declared
-effect evidence and validates its value when a supported catalog schema exists, and
-`settle.onReturn` sends the definition's authored verdict through the normal settlement funnel.
-Use a Session or another integration with the required state and approval ports when those
-clauses must be active.
+Contract activation is explicit. On its own, the framework-neutral runtime can enforce a self-validating
+or adapter-backed `input`, and it always enforces `principalPolicy.mayInvoke`. It has no application
+state, no approval journal, and no record of earlier acts, so `contractActivation: 'require-active'`
+refuses to connect a card that asks for `when`, `enabledWhen`, `verify`, `concurrency`, `freshness`,
+`confirm`, or `principalPolicy.requiresHumanApproval`, instead of claiming to hold to them. Disclosure
+mode carries those facts as metadata only. A runtime [joined to a session](#join-live-controls-to-a-session)
+takes all of them, because the session reads them off the same card. `blockedBecause`,
+`principalPolicy.decisionOwner`, `writes`/`reads`/`goTo`/`observability`, and `needs`/`produces` describe
+the action; they do not themselves supply state observations or route values. What a definition declares
+has active runtime rails: `settle.progress` records reported stages, `settle.evidence` gates declared
+effect evidence and validates its value when a supported catalog schema exists, and `settle.onReturn`
+sends the definition's authored verdict through the normal settlement funnel.
 
 ```ts
-import { connectAction, createActionRuntime, defineAction } from 'hcifootprint';
+import { actionCard, connectAction, createActionRuntime, defineAction } from 'hcifootprint';
 
 declare const saveButton: HTMLButtonElement;
 declare function persistDraft(id: string): Promise<void>;
@@ -120,19 +164,20 @@ const draftIdSchema = {
   safeParse: (value: unknown) => ({ success: typeof value === 'string' }),
 };
 
-const saveDraft = defineAction('draft.save', {
+const saveDraftCard = actionCard('draft.save', {
   does: 'Save the open draft',
-  invocation: 'scalar',
-  inputSchema: draftIdSchema,
+  input: draftIdSchema,
+  writes: ['draft.savedRevision'],
+  principalPolicy: { mayInvoke: ['agent'], decisionOwner: 'either' },
+  role: 'submit',
+});
+const saveDraft = defineAction(saveDraftCard, {
   settle: {
-    writes: ['draft.savedRevision'],
     progress: {
       stages: ['persisting', 'persisted'],
       required: true,
     },
   },
-  principal: { mayInvoke: ['agent'], decisionOwner: 'either' },
-  role: 'submit',
   mutate: async (id: string, lifecycle) => {
     lifecycle?.reportProgress('persisting');
     await persistDraft(id);
@@ -211,16 +256,16 @@ if (offer?.inputMode === 'open') {
 }
 ```
 
-There is no root `runtime.available()` or root `runtime.invoke()`. `principal.mayInvoke` is checked
+There is no root `runtime.available()` or root `runtime.invoke()`. `principalPolicy.mayInvoke` is checked
 before offer enumeration evaluates any live enabled, busy, input, or schema reader, then checked
 again at invocation. A disallowed principal receives no offer and cannot use enumeration to probe
 application readers. `connection.invoke()` remains a direct application/test door; it is not a
 broker capability and never accepts an offer.
 
 `principalPort.offers(...)` returns only bindings at `executable` or `verifiable` coverage whose
-enabled reader is not `false`. Host-only definitions are never offered. An unbound scalar definition
-without `inputSchema` is withheld: a broker cannot ask a person or model to construct an undeclared
-payload honestly. A bound scalar remains offerable because its live binding already owns the exact
+enabled reader is not `false`. Host-only definitions are never offered. An unbound action whose
+card does not say what its input is is withheld: a broker cannot ask a person or model to construct an
+undeclared payload honestly. A bound one remains offerable because its live binding already owns the exact
 payload. Each frozen offer carries its authored definition, contract, locators, coverage, principal,
 contract-activation posture, input-validation posture, exact binding revision, and one explicit
 input mode:
@@ -282,7 +327,7 @@ application handler. Without it, a non-parseable schema is rejected by `require-
 mode carries it honestly as metadata without claiming validation. The runtime captures adapter and
 self-validating schema methods for the binding generation; opaque validators may still own mutable
 application state and must be replaced through a new binding/runtime generation when that state is
-part of validation semantics. A plain declarative `inputSchema` is detached and frozen; the inert
+part of validation semantics. A plain declarative `input` is detached and frozen; the inert
 channel-schema slots remain opaque until the future channel layer interprets them.
 
 Invocation completion and effect verification are separate rails. `whenInvoked` reports whether the
@@ -362,6 +407,7 @@ is one act in both records:
 
 ```ts
 import {
+  actionCard,
   buildNavigationGraph,
   connectAction,
   createActionRuntime,
@@ -371,21 +417,17 @@ import {
 
 declare function sendInvite(): Promise<void>;
 
-const graph = buildNavigationGraph('team', {
-  pages: {
-    team: {
-      actions: { invite: { does: 'Invite a teammate', concurrency: { mode: 'once' } } },
-    },
-  },
+const inviteCard = actionCard('team.invite', {
+  does: 'Invite a teammate',
+  input: 'none',
+  concurrency: { mode: 'once' },
 });
+
+const graph = buildNavigationGraph('team', { pages: { team: { cards: [inviteCard] } } });
 const session = graph.createSession({ node: 'team' });
 const runtime = createActionRuntime({ session });
 
-const invite = defineAction('team.invite', {
-  does: 'Invite a teammate',
-  invocation: 'inputless',
-  mutate: sendInvite,
-});
+const invite = defineAction(inviteCard, { mutate: sendInvite });
 const toolbar = connectAction(runtime, invite, { node: 'team', invokedBy: 'user', coverage: 'executable' });
 const menu = connectAction(runtime, invite, { node: 'team', invokedBy: 'user', coverage: 'executable' });
 
@@ -397,8 +439,9 @@ const port = serveToAgent(session);
 port.call('team.do_action', { action: 'team.invite' });
 ```
 
-- **Names must match.** The definition's id is the map's action id in full, and `node` is a place on
-  the map that offers it. A list row needs its `instance`. Anything else throws at `connectAction`.
+- **The button brings the map's own card**, and `node` is a place that lists it. Another card under the
+  same name, an action the map describes in place, or a list row without its `instance` throws at
+  `connectAction`.
 - **The agent has one door.** It calls `fire()` or `do_action`, where repeats, guards and approvals are
   checked, and the session runs the live control. `runtime.forPrincipal('agent')` and
   `invokedBy: 'agent'` throw on a joined runtime, and so does `beginWalk(runtime, 'agent')`.
@@ -432,10 +475,10 @@ port.call('team.do_action', { action: 'team.invite' });
   session, so with `concurrency: { mode: 'once', scope: 'payload' }` such a press blocks every input
   until a person acts again. Where the action needs a recorded approval, the agent must send the
   control's own input itself, because a person approves the input they were shown.
-- **With the page watcher running, project the control.** `watch.projectBinding({ binding, element })`
-  tells the watcher that the connection reports this press. Without it, an `onClick` that calls
-  `connection.invoke()` writes two rows for one press. Connect every button that has a `once` action: if
-  only the watcher sees it, another connected button pressed by the same click opens it again.
+- **The page watcher does not recognise a card's button by itself**, because a card does not say where the
+  control is on screen. Connect every button that has a `once` action: the session never hears of a press
+  on one that nobody connected. `watch.projectBinding({ binding, element })` tells the watcher which
+  connection owns an element.
 
 `runtime.transitionFor(ref)?.sessionTransitionId` names the session row for the same act. An effect
 you settle on the binding after its function returned is not passed on by itself. Hand it over with

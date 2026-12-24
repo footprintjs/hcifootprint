@@ -3,6 +3,7 @@ import {
   actionDefinitionOf,
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 import type {
@@ -204,11 +205,7 @@ class FakeZone implements ZoneRunnerLike {
 describe('structural Angular action binding', () => {
   it('stays inert while unresolved, unwraps a committed host, and reads current signals', async () => {
     const seen: string[] = [];
-    const action = defineAction('angular.save', {
-      does: 'Save the draft',
-      invocation: 'scalar',
-      mutate: ({ value }: { value: string }) => seen.push(value),
-    });
+    const action = defineAction(actionCard('angular.save', { does: 'Save the draft' }), { mutate: ({ value }: { value: string }) => seen.push(value) });
     const runtime = createActionRuntime();
     const destroyRef = new FakeDestroyRef();
     const directive = new AngularActionDirectiveLike({
@@ -279,11 +276,7 @@ describe('structural Angular action binding', () => {
 
   it('chooses exactly one event channel and invokes once with or without a zone runner', async () => {
     const calls: string[] = [];
-    const action = defineAction('angular.submit', {
-      does: 'Submit the form',
-      invocation: 'scalar',
-      mutate: ({ source }: { source: string }) => calls.push(source),
-    });
+    const action = defineAction(actionCard('angular.submit', { does: 'Submit the form' }), { mutate: ({ source }: { source: string }) => calls.push(source) });
     const runtime = createActionRuntime();
     const nativeDestroy = new FakeDestroyRef();
     const outputDestroy = new FakeDestroyRef();
@@ -331,9 +324,7 @@ describe('structural Angular action binding', () => {
     const pending = new Promise<string>((resolve) => {
       release = resolve;
     });
-    const action = defineAction('angular.export', {
-      does: 'Export the report',
-      invocation: 'scalar',
+    const action = defineAction(actionCard('angular.export', { does: 'Export the report' }), {
       mutate: (_input: { format: string }) => {
         calls += 1;
         return pending;
@@ -373,11 +364,7 @@ describe('structural Angular action binding', () => {
 
   it('keeps directive trees on separate runtimes isolated', async () => {
     const calls: string[] = [];
-    const action = defineAction('angular.isolated', {
-      does: 'Run in this application root',
-      invocation: 'scalar',
-      mutate: ({ root }: { root: string }) => calls.push(root),
-    });
+    const action = defineAction(actionCard('angular.isolated', { does: 'Run in this application root' }), { mutate: ({ root }: { root: string }) => calls.push(root) });
     const firstRuntime = createActionRuntime();
     const secondRuntime = createActionRuntime();
     const firstDestroy = new FakeDestroyRef();

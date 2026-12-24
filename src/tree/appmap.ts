@@ -13,7 +13,6 @@
  *    footprint trace stack — works on tree graphs unchanged. NavSession adds
  *    the tree semantics ON TOP of that projection.
  */
-import { detectSchema } from 'footprintjs';
 import type { WhereFilter } from 'footprintjs';
 import type {
   Affordance,
@@ -22,15 +21,13 @@ import type {
   Journey,
   NavigationGraphSpec,
 } from '../atom/types.js';
-import { GraphValidationError, checkLiteralHref, checkSegment, composeGuards, guardStateKeys, validateBlockedBecause, validateGuardShape, validateHumanDecides, validateObservability, validatePrincipalPolicy } from '../graph/guards.js';
-import { noInputFlag, schemaOf, takesNoInput } from '../traverse/expects.js';
-// ONE LAW, TWO DOORS: the same refusal a mount-declared action gets
-// (traverse/nav-session.ts). The policy modules own their own vocabulary, so a
-// new axis or scope cannot be added in one place and left unjudged in another.
-import { validateFreshness } from '../traverse/freshness.js';
-import { validateConcurrency } from '../traverse/single-flight.js';
+import { GraphValidationError, checkLiteralHref, checkSegment, composeGuards, guardStateKeys, validateGuardShape } from '../graph/guards.js';
+import { noInputFlag, schemaOf } from '../traverse/expects.js';
+import { rejectEmptyFilter, validateActionFacts } from '../card/laws.js';
+import type { ActionCard } from '../card/types.js';
 import { mergeSources } from '../graph/sources/merge.js';
 import { actionsOf, journeysOf } from './authoring-keys.js';
+import { CardPlaces } from './card-places.js';
 import { InteractionSession } from '../traverse/nav-session.js';
 import type { InteractionSessionOptions } from '../traverse/nav-session.js';
 import type { LiveSource } from '../graph/sources/types.js';
@@ -78,6 +75,8 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
   const actionNodes: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
   const affordances: Record<string, Affordance> = Object.create(null) as Record<string, Affordance>;
   const pages: Record<string, Page> = Object.create(null) as Record<string, Page>;
+  const cards: Record<string, ActionCard> = Object.create(null) as Record<string, ActionCard>;
+  const places = new CardPlaces();
 
   // -- walk the tree ---------------------------------------------------------
   for (const [pageId, pageDef] of Object.entries(declaredPages)) {
@@ -155,9 +154,18 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
         );
       }
       const qualifiedId = `${path}.${name}`;
-      compileAction(qualifiedId, [path], pageId === path ? [pageId] : [pageId], action, chain);
+      compileAction(qualifiedId, [pageId], action, chain);
       actionNodes[qualifiedId] = [path];
     }
+    places.list(nodeDef.cards, { path, page: pageId, kind, chain });
+  }
+
+  // -- cards: each compiled once, however many pages list it -------------------
+  for (const { card, paths, pages: onPages, chain } of places.placed()) {
+    refuseTakenName(`card '${card.id}'`, card.id);
+    compileAction(card.id, onPages, card as ActionDef, chain);
+    actionNodes[card.id] = paths;
+    cards[card.id] = card;
   }
 
   // -- root-level multi-attach actions ----------------------------------------
@@ -174,16 +182,20 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
         );
       }
     }
-    if (Object.hasOwn(affordances, name) || Object.hasOwn(nodes, name)) {
-      throw new GraphValidationError(`root action '${name}' collides with an existing id.`);
-    }
-    compileAction(name, on, on, action, []);
+    refuseTakenName(`root action '${name}'`, name);
+    compileAction(name, on, action, []);
     actionNodes[name] = on; // a root action lives on each page it is offered on
+  }
+
+  /** A name is one thing: an action, or a place, or nothing yet. */
+  function refuseTakenName(owner: string, name: string): void {
+    if (Object.hasOwn(affordances, name) || Object.hasOwn(nodes, name)) {
+      throw new GraphValidationError(`${owner} collides with an existing id.`);
+    }
   }
 
   function compileAction(
     qualifiedId: string,
-    _nodePaths: string[],
     onPages: string[],
     action: ActionDef,
     guardChain: WhereFilter[],
@@ -193,69 +205,11 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
         `action name 'leave-journey' is reserved — it is the synthetic escape tool served while a journey frame is open.`,
       );
     }
-    if (!action.does || !action.does.trim()) {
-      throw new GraphValidationError(
-        `action '${qualifiedId}' needs a 'does' — it is the one authored string both the consumer and the LLM read.`,
-      );
-    }
-    if (action.when) {
-      rejectEmptyFilter(`action '${qualifiedId}'`, 'when', action.when);
-      validateGuardShape(`action '${qualifiedId}' when`, action.when as Record<string, unknown>);
-    }
+    validateActionFacts(`action '${qualifiedId}'`, action);
     if (action.goTo && !Object.hasOwn(declaredPages, action.goTo)) {
       throw new GraphValidationError(
         `action '${qualifiedId}' goTo unknown page '${action.goTo}'. Known pages: ${Object.keys(declaredPages).join(', ')}.`,
       );
-    }
-    // The sentinel is read BEFORE detectSchema, which would otherwise judge the
-    // author's explicit "no input" an unrecognized schema and refuse it.
-    if (action.input !== undefined && !takesNoInput(action.input) && detectSchema(action.input) === 'none') {
-      throw new GraphValidationError(
-        `action '${qualifiedId}' has an unrecognized input schema — pass a Zod schema, a JSON Schema object, ` +
-          `a validator with .safeParse/.parse, or the string 'none' for an action that takes no input.`,
-      );
-    }
-    if (action.enabledWhen) {
-      rejectEmptyFilter(`action '${qualifiedId}'`, 'enabledWhen', action.enabledWhen);
-      validateGuardShape(`action '${qualifiedId}' enabledWhen`, action.enabledWhen as Record<string, unknown>);
-    }
-    if (action.verify && typeof action.verify !== 'function') {
-      rejectEmptyFilter(`action '${qualifiedId}'`, 'verify', action.verify);
-      validateGuardShape(`action '${qualifiedId}' verify`, action.verify as Record<string, unknown>);
-    }
-    // The app's own reason, judged HERE for the object form only — a reader is
-    // code, and what it answers does not exist until a row is assembled (read
-    // time refuses it there, by the same rule, and warns once).
-    if (action.blockedBecause !== undefined && typeof action.blockedBecause !== 'function') {
-      validateBlockedBecause(`action '${qualifiedId}'`, action.blockedBecause);
-    }
-    // A decision that belongs to a person, judged in the shared words both
-    // authoring doors throw — same law, same sentence, one owner apiece.
-    if (action.humanDecides !== undefined) {
-      validateHumanDecides(`action '${qualifiedId}'`, action.humanDecides);
-    }
-    // Who may act, whose choice it is — the same law in the same words at both
-    // doors, and the 'user'/'human' correction lives inside it.
-    if (action.principalPolicy !== undefined) {
-      validatePrincipalPolicy(`action '${qualifiedId}'`, action.principalPolicy);
-    }
-    // How the effect can be SEEN — judged for COHERENCE here (a postcondition
-    // needs a verify, a navigation needs a destination), never for policy: no
-    // session's effectPolicy is knowable at build.
-    if (action.observability !== undefined) {
-      validateObservability(`action '${qualifiedId}'`, action.observability, {
-        verify: action.verify !== undefined,
-        destination: action.goTo !== undefined,
-      });
-    }
-    // Freshness and concurrency are ENFORCING declarations, so a typo in one is
-    // the worst kind of silence: the app believes a control is protected and it
-    // is not. Both are refused here, at authoring, whether or not any session
-    // ever turns enforcement on — the same door `enabledWhen` and `verify` are
-    // judged at, and for the same reason.
-    if (action.freshness !== undefined) validateFreshness(`action '${qualifiedId}'`, action.freshness);
-    if (action.concurrency !== undefined) {
-      validateConcurrency(`action '${qualifiedId}'`, action.concurrency);
     }
     // Never-trap BUILD gate, url half: a paramful href can NEVER materialise,
     // so it dies here — which also makes "a journey whose entry step's gesture
@@ -405,6 +359,7 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
     spec,
     nodes: Object.freeze(nodes),
     actionNodes: Object.freeze(actionNodes),
+    cards: Object.freeze(cards),
     createSession: (opts?: InteractionSessionOptions) => new InteractionSession(map, opts, liveSources),
     // Action guards already carry the COMPOSED ancestor chain, but a guard-bearing
     // container with no static descendant action contributes keys only via its own
@@ -470,36 +425,6 @@ function deriveRole(action: ActionDef): CanonicalRole {
   if (action.role) return action.role;
   if (action.goTo) return 'next';
   return 'action';
-}
-
-/** What an empty filter would COST, per field — the half of the sentence that teaches. */
-const EMPTY_FILTER_COST = {
-  when: 'nothing it guards could ever be offered',
-  enabledWhen: 'the control could only ever be disabled',
-  verify: 'the action could only ever refuse',
-} as const;
-
-/**
- * An empty filter, refused at the compiler door.
- *
- * `field` is a PARAMETER rather than the baked-in word 'when' because the
- * correction has to name the author's own declaration: one shared sentence
- * ending "Omit 'when' entirely instead" was raised for `enabledWhen` and
- * `verify` too, sending a reader to delete a field that was not there. The
- * other authoring door (mount-declared actions) already names its own; this
- * makes both teach the same correction.
- */
-function rejectEmptyFilter(
-  owner: string,
-  field: keyof typeof EMPTY_FILTER_COST,
-  filter: WhereFilter,
-): void {
-  if (Object.keys(filter).length === 0) {
-    throw new GraphValidationError(
-      `${owner} has an empty ${field} {} — footprint's evaluator deliberately NEVER matches an empty ` +
-        `filter (anti-vacuous-truth), so ${EMPTY_FILTER_COST[field]}. Omit '${field}' entirely instead.`,
-    );
-  }
 }
 
 /**

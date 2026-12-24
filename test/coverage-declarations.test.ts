@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -13,11 +14,7 @@ import {
  */
 
 function connectWith(locators: unknown) {
-  const action = defineAction('locators.probe', {
-    does: 'Probe the locator law',
-    invocation: 'inputless',
-    mutate: () => 'done',
-  });
+  const action = defineAction(actionCard('locators.probe', { does: 'Probe the locator law', input: 'none' }), { mutate: () => 'done' });
   const runtime = createActionRuntime();
   const connection = Reflect.apply(connectAction, undefined, [
     runtime,
@@ -95,11 +92,7 @@ describe('connectAction locators — a malformed locator is refused at connect t
   });
 
   it('a refused connection leaves no binding behind to be offered', () => {
-    const action = defineAction('locators.refused', {
-      does: 'Never connected',
-      invocation: 'inputless',
-      mutate: () => 'done',
-    });
+    const action = defineAction(actionCard('locators.refused', { does: 'Never connected', input: 'none' }), { mutate: () => 'done' });
     const runtime = createActionRuntime();
     expect(() =>
       Reflect.apply(connectAction, undefined, [

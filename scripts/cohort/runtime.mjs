@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildNavigationGraph, connectAction, createActionRuntime, defineAction, serveToAgent } from 'hcifootprint';
+import { actionCard, buildNavigationGraph, connectAction, createActionRuntime, defineAction, serveToAgent } from 'hcifootprint';
 import { mcpServer } from 'hcifootprint/mcp';
 import { registerWebMcpTools } from 'hcifootprint/webmcp';
 import { ControlSurfaceProvider, useControlSurface } from 'hcifootprint/react';
@@ -71,8 +71,7 @@ registration.dispose();
 assert.equal(tools.size, 0);
 
 const runtime = createActionRuntime();
-const action = defineAction('cohort.capture', {
-  does: 'Capture a receipt', invocation: 'scalar',
+const action = defineAction(actionCard('cohort.capture', { does: 'Capture a receipt' }), {
   settle: { evidence: { kind: 'cohort.receipt' },
     onReturn: (outcome) => outcome.status === 'failed'
       ? { status: 'refused', reason: String(outcome.error) }

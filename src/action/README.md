@@ -1,8 +1,8 @@
 # action — the Action Binding Protocol (2.x)
 
-**Job:** give one action a single correlated lineage across its distributed life: declared once (`defineAction`), bound to every live control that can perform it (`connectAction`), offered under exact facts, invoked by an exact principal, settled with evidence — plus the walk (many actions, one route), the kind vocabulary, and the channel surfaces.
+**Job:** give one action a single correlated lineage across its distributed life: described once (`actionCard`), given its function (`defineAction`), bound to every live control that can perform it (`connectAction`), offered under exact facts, invoked by an exact principal, settled with evidence — plus the walk (many actions, one route), the kind vocabulary, and the channel surfaces.
 
-**Depends on:** `atom/` (Principal, PrincipalPolicy, VerifyContract), `registry/` (many-binding registration), `traverse/` (principal policy checks).
+**Depends on:** `card/` (what an action is), `atom/` (Principal, PrincipalPolicy, VerifyContract), `registry/` (many-binding registration), `traverse/` (principal policy checks).
 **Used by:** `react/` (one framework skin over this core — never the other way around).
 
 Completion capture and execution have different ownership: history quotes plain
@@ -15,7 +15,10 @@ The map, one file per concern:
 
 | file | owns | the reason it exists |
 |---|---|---|
-| `definition.ts` | `defineAction`, the definition record | a capability declared once, callable, with its contract frozen at declaration |
+| `definition.ts` | `defineAction`, the definition record | one card, one function: a callable that carries its card, and has nowhere to describe the action again |
+| `proof.ts` | `settle` on a definition: progress, evidence, `onReturn` | what a function says about itself; a fact about the action written here is sent to the card by name |
+| `card-contract.ts` | card + proof → the contract the runtime reads | the only place either is turned into it, so the two cannot drift |
+| `settle-types.ts` | the types of effect, evidence, progress and verdict | apart from the protocol's own nouns |
 | `connection.ts` | the runtime: connections, offers, invocations, settlement | *what was offered is what was invoked* — offers are revision-exact, and a stale one refuses by naming the CURRENT offer, never a dead end |
 | `contracts.ts` | contract activation | strict mode rejects clauses this runtime cannot enforce, instead of carrying them as decoration |
 | `coverage.ts` | the four-level trust ladder | `identity → semantic → executable → verifiable` — how much a binding is trusted to *prove* it did something; verified evidence is only accepted from `verifiable` |
@@ -55,9 +58,13 @@ Law added in 5.5.0 (design: `docs/design/2026-12-23-join-bindings-to-session.md`
 
 - **One act, two books, one authority.** On a runtime joined to a session, an act on a live control is one binding transition and one session row, linked by `sessionTransitionId`. The session row is the authority on the outcome, and the session is the agent's only door: `forPrincipal('agent')` and `invokedBy: 'agent'` are refused there.
 
+Law added with cards (design: `docs/design/2026-12-24-one-card-per-action.md`):
+
+- **One action, one description.** A definition is given a card and adds only its function and how that function proves it worked. On a joined runtime it must be the very card the map lists. On its own, a strict runtime refuses a card that asks for what only a session does.
+
 Laws added in 2.6.0 (design: `docs/design/2026-09-30-action-gaps.md`):
 
-- **Who invoked it is declared, never inferred.** `invokedBy` on a connection is checked against `principal.mayInvoke` at connect; every snapshot carries `attribution` (port or `invokedBy` → `'caller-asserted'`, neither → `'unknown'`). `humanReporting` says who REPORTS, not who called.
+- **Who invoked it is declared, never inferred.** `invokedBy` on a connection is checked against `principalPolicy.mayInvoke` at connect; every snapshot carries `attribution` (port or `invokedBy` → `'caller-asserted'`, neither → `'unknown'`). `humanReporting` says who REPORTS, not who called.
 - **Invocation order is a fact.** `transitions(query)` lists oldest INVOCATION first; `history: { keep }` releases only fully settled rows, oldest first, inside `TransitionLedger`.
 - **An effect can be proven by a governed value.** `settle.evidence: { kind }` is evidence-bearing, governed at connect, and when the mounted catalog gives that kind a schema, the evidence VALUE is schema-checked over the RECORDED snapshot at settle (a failing value does not spend the terminal). With no schema for the kind, only the kind is governed — the value itself is not checked. Either way the governed value is DETACHED first, once (`declarations.ts · detachGovernedValue`: `structuredClone`, then the snapshot), so the recorded bytes are the checked bytes — a class instance the app still holds cannot change the record afterwards. The recorded value is data only (records, arrays, primitives), every part frozen, because the record is served as stored: `settle()`'s return, snapshots and fold readers hand out the recorded value itself, so a Map, Set, Date, Error, RegExp or typed array anywhere inside (internal slots `Object.freeze` cannot reach) is refused, naming its path — record a Date as an ISO string, a Map as entries. A value that cannot be detached (a function inside, a Proxy, a host object) is refused too; neither refusal spends the terminal. Evidence of an action with no `settle.evidence` keeps the quoting snapshot (opaque values by identity). It is not `produces` — that is the handler's return, which a walk carries.
 - **A verdict on the return is authored, never inferred.** `settle.onReturn` runs through the one settle funnel; a synchronous return settles before `invoke()` returns for definitions that declare it. There is no shorthand that turns a return into evidence.
@@ -65,9 +72,10 @@ Laws added in 2.6.0 (design: `docs/design/2026-09-30-action-gaps.md`):
 - **Context is folded at settlement, never post-processed.** `declareContext` = newest INVOKED verified value per key, minus any a later verified release named; history eviction cannot change an entry; a reader that throws is a counted skip — whatever it throws, even a value `String()` cannot print (`describe-thrown.ts · describeThrown`), so a sibling context still folds and `settle()` still returns; `TransitionLedger · #announceVerified` contains each listener as the second guard.
 
 ```ts
-const refetch = defineAction('data-panel.refetch-time-range', {
+const refetchCard = actionCard('data-panel.refetch-time-range', {
   does: 'Re-run the open series over the time range the person set',
-  invocation: 'scalar',
+});
+const refetch = defineAction(refetchCard, {
   settle: {
     evidence: { kind: 'data-panel.dataset-version' },           // the proof is a new dataset
     onReturn: (o) => o.status === 'performed' && o.produced.status === 'refetched'

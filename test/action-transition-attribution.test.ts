@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -12,11 +13,7 @@ import {
  * reporting flag.
  */
 function refetchAction(id = 'panel.refetch-attribution') {
-  return defineAction(id, {
-    does: 'Re-run the series over the chosen range',
-    invocation: 'scalar',
-    mutate: (range: string) => `rows for ${range}`,
-  });
+  return defineAction(actionCard(id, { does: 'Re-run the series over the chosen range' }), { mutate: (range: string) => `rows for ${range}` });
 }
 
 describe('transition attribution', () => {
@@ -54,12 +51,10 @@ describe('transition attribution', () => {
 
   it('stamps a preflight refusal with the same declared caller', async () => {
     const runtime = createActionRuntime();
-    const guarded = defineAction('panel.refetch-validated', {
+    const guarded = defineAction(actionCard('panel.refetch-validated', {
       does: 'Re-run the series over the chosen range',
-      invocation: 'scalar',
-      inputSchema: { safeParse: (value: unknown) => ({ success: value === 'ok' }) },
-      mutate: (range: string) => range,
-    });
+      input: { safeParse: (value: unknown) => ({ success: value === 'ok' }) },
+    }), { mutate: (range: string) => range });
     const connection = connectAction(runtime, guarded, {
       node: 'panel',
       invokedBy: 'system',
@@ -73,11 +68,7 @@ describe('transition attribution', () => {
 
   it('stamps a host continuation with the declared caller', async () => {
     const runtime = createActionRuntime();
-    const press = defineAction('panel.press-attribution', {
-      does: 'Press the control',
-      invocation: 'host',
-      mutate: (_event: unknown) => undefined,
-    });
+    const press = defineAction(actionCard('panel.press-attribution', { does: 'Press the control' }), { invocation: 'host', mutate: (_event: unknown) => undefined });
     const connection = connectAction(runtime, press, {
       node: 'panel',
       invokedBy: 'user',
@@ -92,11 +83,7 @@ describe('transition attribution', () => {
 
   it('lets the principal port stamp its own principal, whatever the connection declared', () => {
     const runtime = createActionRuntime();
-    const archive = defineAction('panel.clear-attribution', {
-      does: 'Clear the chosen range',
-      invocation: 'inputless',
-      mutate: () => true,
-    });
+    const archive = defineAction(actionCard('panel.clear-attribution', { does: 'Clear the chosen range', input: 'none' }), { mutate: () => true });
     connectAction(runtime, archive, { node: 'panel', invokedBy: 'user' });
     const port = runtime.forPrincipal('agent');
     const invocation = port.invoke(port.offers(archive)[0]!);
@@ -110,12 +97,7 @@ describe('transition attribution', () => {
 
   it('refuses at connect a declared caller the definition does not allow', () => {
     const runtime = createActionRuntime();
-    const agentOnly = defineAction('panel.agent-only', {
-      does: 'Summarise the panel',
-      invocation: 'inputless',
-      principal: { mayInvoke: ['agent'] },
-      mutate: () => 'summary',
-    });
+    const agentOnly = defineAction(actionCard('panel.agent-only', { does: 'Summarise the panel', input: 'none', principalPolicy: { mayInvoke: ['agent'] } }), { mutate: () => 'summary' });
     expect(() =>
       connectAction(runtime, agentOnly, { node: 'panel', invokedBy: 'user' }),
     ).toThrow(/declares invokedBy 'user', but action definition 'panel\.agent-only' may be invoked only by agent/);

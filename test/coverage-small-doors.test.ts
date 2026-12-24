@@ -5,6 +5,7 @@ import {
   createActionRuntime,
   declareKinds,
   declareLifecycle,
+  actionCard,
   defineAction,
   resolveActionHost,
 } from '../src/index.js';
@@ -128,9 +129,7 @@ describe('progress — the channel a transition hands out', () => {
     let lifecycle:
       | { reportProgress(stage: string, detail?: unknown): void }
       | undefined;
-    const action = defineAction('coverage.progress', {
-      does: 'Write the queued record',
-      invocation: 'scalar',
+    const action = defineAction(actionCard('coverage.progress', { does: 'Write the queued record' }), {
       settle: { progress: { stages: ['queued', 'written'] } },
       mutate: (_id: string, handed) => {
         lifecycle = handed;
@@ -202,9 +201,7 @@ describe('progress — the channel a transition hands out', () => {
     let lifecycle:
       | { reportProgress(stage: string, detail?: unknown): void }
       | undefined;
-    const action = defineAction('coverage.progress-late-subscriber', {
-      does: 'Write the record at once',
-      invocation: 'scalar',
+    const action = defineAction(actionCard('coverage.progress-late-subscriber', { does: 'Write the record at once' }), {
       settle: { progress: { stages: ['queued'] } },
       mutate: (_id: string, handed) => {
         lifecycle = handed;
@@ -231,9 +228,7 @@ describe('progress — the channel a transition hands out', () => {
     let lifecycle:
       | { reportProgress(stage: string, detail?: unknown): void }
       | undefined;
-    const action = defineAction('coverage.progress-closed', {
-      does: 'Write the record at once',
-      invocation: 'scalar',
+    const action = defineAction(actionCard('coverage.progress-closed', { does: 'Write the record at once' }), {
       settle: { progress: { stages: ['queued'] } },
       mutate: (_id: string, handed) => {
         lifecycle = handed;
@@ -313,11 +308,7 @@ describe('requestInput — the request desk refuses a question it cannot ask', (
 
 describe('abandonment authority — each kind needs its own fact', () => {
   async function performed() {
-    const action = defineAction('coverage.abandon', {
-      does: 'Open an abandonable transition',
-      invocation: 'inputless',
-      mutate: () => 'handler-result',
-    });
+    const action = defineAction(actionCard('coverage.abandon', { does: 'Open an abandonable transition', input: 'none' }), { mutate: () => 'handler-result' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'abandonment',

@@ -78,7 +78,6 @@ import type {
   ActionOffer,
   ActionOfferRef,
   ActionHistoryPolicy,
-  ActionReturnOutcome,
   ActionTransitionQuery,
   ActionTransitionRef,
   ActionTransitionSnapshot,
@@ -88,6 +87,7 @@ import type {
   PrincipalActionPort,
   ReadonlyActionDefinitionContract,
 } from './types.js';
+import type { ActionReturnOutcome } from './settle-types.js';
 
 type FirstParameter<F extends (...args: any[]) => any> =
   Parameters<F> extends [] ? undefined : Parameters<F>[0];

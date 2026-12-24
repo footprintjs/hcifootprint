@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { ActionCardFacts } from '../src/index.js';
 import {
   beginWalk,
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -13,18 +15,13 @@ import {
  * one arm that file does not reach.
  */
 
-const inputless = (id: string, extra: object = {}) =>
-  defineAction(id, {
-    does: `Run ${id}`,
-    invocation: 'inputless',
-    mutate: () => 'done',
-    ...extra,
-  } as never) as unknown as ReturnType<typeof defineAction>;
+const inputless = (id: string, { mutate = () => 'done' as unknown, ...facts }: { mutate?: () => unknown } & Partial<ActionCardFacts> = {}) =>
+  defineAction(actionCard(id, { does: `Run ${id}`, ...facts, input: 'none' }), { mutate });
 
 describe('walk admission — who owns a declared decision', () => {
   it("decisionOwner 'either' admits the person and the agent, and nobody else", async () => {
     const pick = inputless('walk.either-owned', {
-      principal: { decisionOwner: 'either' },
+      principalPolicy: { decisionOwner: 'either' },
     });
     const runtime = createActionRuntime();
     connectAction(runtime, pick, { node: 'walk' });
@@ -41,7 +38,7 @@ describe('walk admission — who owns a declared decision', () => {
   it("decisionOwner 'agent' admits the agent and refuses the person", async () => {
     let performed = 0;
     const pick = inputless('walk.agent-owned', {
-      principal: { decisionOwner: 'agent' },
+      principalPolicy: { decisionOwner: 'agent' },
       mutate: () => {
         performed += 1;
       },
@@ -97,12 +94,7 @@ describe('walk admission — the plan itself', () => {
     const producer = inputless('walk.producer', {
       produces: { kind: 'walk.subject' },
     });
-    const consumer = defineAction('walk.consumer', {
-      does: 'Consume the subject',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
-      mutate: (value: unknown) => value,
-    });
+    const consumer = defineAction(actionCard('walk.consumer', { does: 'Consume the subject', input: { safeParse: () => ({ success: true as const }) } }), { mutate: (value: unknown) => value });
     const runtime = createActionRuntime();
     connectAction(runtime, producer, { node: 'walk' });
     connectAction(runtime, consumer, { node: 'walk' });

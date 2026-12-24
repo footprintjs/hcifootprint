@@ -3,6 +3,7 @@ import {
   beginWalk,
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -13,11 +14,7 @@ import {
  */
 describe('walk refusal — an Error whose message is not a string is described, not trusted', () => {
   it('falls back to the printed Error when `message` is not a string (describe-thrown.ts · thrownMessage)', async () => {
-    const action = defineAction('walk.non-string-message', {
-      does: 'Its enabled reader throws an Error with a numeric message',
-      invocation: 'inputless',
-      mutate: () => 'done',
-    });
+    const action = defineAction(actionCard('walk.non-string-message', { does: 'Its enabled reader throws an Error with a numeric message', input: 'none' }), { mutate: () => 'done' });
     const runtime = createActionRuntime();
     const odd = new Error('placeholder');
     Object.defineProperty(odd, 'message', { value: 42 });

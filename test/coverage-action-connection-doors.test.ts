@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  actionCard,
   connectAction,
   createActionRuntime,
   defineAction,
@@ -26,19 +27,11 @@ function scalarAction(
   id: string,
   mutate: (value: string) => unknown = (v) => v
 ) {
-  return defineAction(id, {
-    does: "Save the value",
-    invocation: "scalar",
-    mutate,
-  });
+  return defineAction(actionCard(id, { does: "Save the value" }), { mutate });
 }
 
 function inputlessAction(id: string, mutate: () => unknown = () => "ok") {
-  return defineAction(id, {
-    does: "Refresh the list",
-    invocation: "inputless",
-    mutate,
-  });
+  return defineAction(actionCard(id, { does: "Refresh the list", input: "none" }), { mutate });
 }
 
 describe("connectAction() options refusals — nothing is registered on a refusal", () => {
@@ -112,8 +105,7 @@ describe("connectAction() options refusals — nothing is registered on a refusa
     ["inputless", inputlessAction("opts.reader-on-inputless")],
     [
       "host",
-      defineAction("opts.reader-on-host", {
-        does: "Report the host listener",
+      defineAction(actionCard("opts.reader-on-host", { does: "Report the host listener" }), {
         invocation: "host",
         mutate: () => undefined,
       }),
@@ -131,27 +123,28 @@ describe("connectAction() options refusals — nothing is registered on a refusa
 
 describe("contract activation — every enforceable clause is named at the connect door", () => {
   const clauses = [
-    ["guard.when", { guard: { when: { page: { eq: "orders" } } } }],
-    ["guard.enabledWhen", { guard: { enabledWhen: { ready: { eq: true } } } }],
-    ["settle.verify", { settle: { verify: { saved: { eq: true } } } }],
+    ["when", { when: { page: { eq: "orders" } } }],
+    ["enabledWhen", { enabledWhen: { ready: { eq: true } } }],
+    ["verify", { verify: { saved: { eq: true } } }],
+    ["concurrency", { concurrency: { mode: "once" } }],
+    ["freshness", { freshness: { guardChanges: "refuse" } }],
+    ["confirm", { confirm: true }],
     [
-      "principal.requiresHumanApproval",
-      { principal: { requiresHumanApproval: true } },
+      "principalPolicy.requiresHumanApproval",
+      { principalPolicy: { requiresHumanApproval: true } },
     ],
   ] as const;
 
   it.each(clauses)(
     "a require-active runtime refuses %s it cannot activate",
     (clause, contract) => {
-      const action = defineAction(`activation.${clause}`, {
-        does: "Archive the order",
-        invocation: "inputless",
-        ...contract,
-        mutate: () => "archived",
-      } as unknown as Parameters<typeof defineAction>[1]);
+      const action = defineAction(
+        actionCard(`activation.${clause}`, { does: "Archive the order", input: "none", ...contract }),
+        { mutate: () => "archived" }
+      );
       const runtime = createActionRuntime();
       expect(() => connectLoose(runtime, action, { node: "orders" })).toThrow(
-        `hcifootprint: action definition 'activation.${clause}' has enforceable contract clause(s) ${clause} that this framework-neutral runtime cannot activate.`
+        `hcifootprint: action 'activation.${clause}' asks for ${clause}, which this framework-neutral runtime cannot activate.`
       );
       expect(runtime.bindings()).toEqual([]);
 
@@ -168,21 +161,21 @@ describe("contract activation — every enforceable clause is named at the conne
   );
 
   it("lists every clause at once, in declaration-reading order", () => {
-    const action = defineAction("activation.all", {
-      does: "Archive the order",
-      invocation: "inputless",
-      guard: {
+    const action = defineAction(
+      actionCard("activation.all", {
+        does: "Archive the order",
+        input: "none",
         when: { page: { eq: "orders" } },
         enabledWhen: { ready: { eq: true } },
-      },
-      settle: { verify: { saved: { eq: true } } },
-      principal: { requiresHumanApproval: true },
-      mutate: () => "archived",
-    });
+        verify: { saved: { eq: true } },
+        principalPolicy: { requiresHumanApproval: true },
+      }),
+      { mutate: () => "archived" }
+    );
     expect(() =>
       connectLoose(createActionRuntime(), action, { node: "orders" })
     ).toThrow(
-      "clause(s) guard.when, guard.enabledWhen, settle.verify, principal.requiresHumanApproval that"
+      "asks for when, enabledWhen, verify, principalPolicy.requiresHumanApproval, which"
     );
   });
 });

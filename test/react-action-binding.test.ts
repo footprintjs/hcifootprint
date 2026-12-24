@@ -5,6 +5,7 @@ import type { ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it } from 'vitest';
 import { createActionRuntime } from '../src/action/connection.js';
 import { defineAction } from '../src/action/definition.js';
+import { actionCard } from '../src/card/card.js';
 import {
   composeActionInvocation,
   type ActionHostAdapter,
@@ -265,8 +266,7 @@ describe('useActionBinding', () => {
     const exact = { saved: true };
     let calls = 0;
     let observed: ActionInvocation<typeof exact> | undefined;
-    const action = defineAction('draft.save', {
-      does: 'Save the draft',
+    const action = defineAction(actionCard('draft.save', { does: 'Save the draft' }), {
       invocation: 'host',
       mutate: function (this: Receiver, received: PressEvent) {
         calls += 1;
@@ -325,9 +325,7 @@ describe('useActionBinding', () => {
     const exact = { saved: true as const };
     let mutationCalls = 0;
     let listenerCalls = 0;
-    const action = defineAction('draft.independent-host-result', {
-      does: 'Save through either application behavior',
-      invocation: 'inputless',
+    const action = defineAction(actionCard('draft.independent-host-result', { does: 'Save through either application behavior', input: 'none' }), {
       mutate: async () => {
         mutationCalls += 1;
         return exact;
@@ -411,12 +409,7 @@ describe('useActionBinding', () => {
 
   it('exposes only a frozen, invocation-exact effect settlement capability', async () => {
     const runtime = createActionRuntime();
-    const action = defineAction('draft.verify-save', {
-      does: 'Save and verify the draft',
-      invocation: 'inputless',
-      settle: { writes: ['draft.savedRevision'] },
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('draft.verify-save', { does: 'Save and verify the draft', input: 'none', writes: ['draft.savedRevision'] }), { mutate: () => 'saved' });
     let observed: ActionInvocation<string> | undefined;
     let capability: ActionSettlementCapability | undefined;
     const tree = mount(
@@ -459,10 +452,7 @@ describe('useActionBinding', () => {
   it('delivers an agent-brokered offer to the same React effect observer', async () => {
     const runtime = createActionRuntime();
     let calls = 0;
-    const action = defineAction('draft.verify-agent-save', {
-      does: 'Save and verify through the broker',
-      invocation: 'inputless',
-      settle: { writes: ['draft.savedRevision'] },
+    const action = defineAction(actionCard('draft.verify-agent-save', { does: 'Save and verify through the broker', input: 'none', writes: ['draft.savedRevision'] }), {
       mutate: () => {
         calls += 1;
         return 'saved-by-agent';
@@ -505,11 +495,7 @@ describe('useActionBinding', () => {
 
   it('routes a retained broker offer through the latest committed React observers', async () => {
     const runtime = createActionRuntime();
-    const action = defineAction('draft.latest-agent-observer', {
-      does: 'Use the latest committed observer',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('draft.latest-agent-observer', { does: 'Use the latest committed observer', input: 'none' }), { mutate: () => 'saved' });
     const adapter = hostAdapter<string>();
     const host = wrapper('Latest agent observer');
     const observerError = new Error('latest observer failed');
@@ -557,9 +543,7 @@ describe('useActionBinding', () => {
     const observed: string[] = [];
     const reported: Array<{ generation: string; error: unknown }> = [];
     let tree!: Mounted;
-    const action = defineAction('draft.sync-observer-generation', {
-      does: 'Close the current generation',
-      invocation: 'inputless',
+    const action = defineAction(actionCard('draft.sync-observer-generation', { does: 'Close the current generation', input: 'none' }), {
       mutate: () => {
         tree.render(view('second'));
         return 'closed';
@@ -598,9 +582,7 @@ describe('useActionBinding', () => {
     const runtime = createActionRuntime();
     const observed: string[] = [];
     let tree!: Mounted;
-    const action = defineAction('draft.sync-broker-observer-generation', {
-      does: 'Replace the current generation through the broker',
-      invocation: 'inputless',
+    const action = defineAction(actionCard('draft.sync-broker-observer-generation', { does: 'Replace the current generation through the broker', input: 'none' }), {
       mutate: () => {
         tree.render(view('second'));
         return 'replaced';
@@ -636,9 +618,7 @@ describe('useActionBinding', () => {
     const runtime = createActionRuntime();
     const reported: Array<{ generation: string; error: unknown }> = [];
     let tree!: Mounted;
-    const action = defineAction('draft.sync-progress-error-generation', {
-      does: 'Report progress while replacing the current generation',
-      invocation: 'inputless',
+    const action = defineAction(actionCard('draft.sync-progress-error-generation', { does: 'Report progress while replacing the current generation', input: 'none' }), {
       settle: { progress: { stages: ['started'], required: true } },
       mutate: (lifecycle) => {
         tree.render(view('second'));
@@ -678,11 +658,7 @@ describe('useActionBinding', () => {
 
   it("keeps each async observer failure with that invocation's committed error sink", async () => {
     const runtime = createActionRuntime();
-    const action = defineAction('draft.async-observer-generation', {
-      does: 'Keep observer diagnostics generation-owned',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('draft.async-observer-generation', { does: 'Keep observer diagnostics generation-owned', input: 'none' }), { mutate: () => 'saved' });
     const adapter = hostAdapter<string>();
     const host = wrapper('Async observer generation');
     const observerError = new Error('old observer rejected');
@@ -743,9 +719,7 @@ describe('useActionBinding', () => {
         reportObserverError = resolve;
       });
       let calls = 0;
-      const action = defineAction(`observer.${mode}`, {
-        does: 'Keep observer failure off the application path',
-        invocation: 'inputless',
+      const action = defineAction(actionCard(`observer.${mode}`, { does: 'Keep observer failure off the application path', input: 'none' }), {
         mutate: () => {
           calls += 1;
           return 'application-result';
@@ -796,9 +770,7 @@ describe('useActionBinding', () => {
     const error = new Error('exact application failure');
     let calls = 0;
     let observed: ActionInvocation<never> | undefined;
-    const action = defineAction('draft.fail', {
-      does: 'Fail to save',
-      invocation: 'inputless',
+    const action = defineAction(actionCard('draft.fail', { does: 'Fail to save', input: 'none' }), {
       mutate: () => {
         calls += 1;
         throw error;
@@ -831,11 +803,7 @@ describe('useActionBinding', () => {
   it('projects the actual interactive descendant to the physical-root owner and cleans it token-safely', () => {
     const runtime = createActionRuntime();
     const host = wrapper('Portal Save');
-    const action = defineAction('portal.save', {
-      does: 'Save',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('portal.save', { does: 'Save', input: 'none' }), { mutate: () => 'saved' });
     let projected:
       | { readonly binding: ActionBindingRef; readonly element: Interactive }
       | undefined;
@@ -884,11 +852,7 @@ describe('useActionBinding', () => {
     'creates no live binding when the committed target is %s',
     (resolution) => {
       const runtime = createActionRuntime();
-      const action = defineAction('missing.save', {
-        does: 'Save',
-        invocation: 'inputless',
-        mutate: () => 'saved',
-      });
+      const action = defineAction(actionCard('missing.save', { does: 'Save', input: 'none' }), { mutate: () => 'saved' });
       let exposed:
         | UseActionBindingResult<Host, HostProps<string>, string>
         | undefined;
@@ -914,9 +878,7 @@ describe('useActionBinding', () => {
   it('does not turn successful element resolution into inferred executable coverage', () => {
     const runtime = createActionRuntime();
     let calls = 0;
-    const action = defineAction('unknown.save', {
-      does: 'Save',
-      invocation: 'inputless',
+    const action = defineAction(actionCard('unknown.save', { does: 'Save', input: 'none' }), {
       mutate: () => {
         calls += 1;
         return 'saved';
@@ -950,9 +912,7 @@ describe('useActionBinding', () => {
       const runtime = createActionRuntime();
       let calls = 0;
       let projectionCalls = 0;
-      const action = defineAction(`coverage.${coverage}`, {
-        does: 'Keep the application listener',
-        invocation: 'inputless',
+      const action = defineAction(actionCard(`coverage.${coverage}`, { does: 'Keep the application listener', input: 'none' }), {
         mutate: () => {
           calls += 1;
           return coverage;
@@ -987,11 +947,7 @@ describe('useActionBinding', () => {
 
   it('creates no binding when a server-shaped renderer supplies no host refs', () => {
     const runtime = createActionRuntime();
-    const action = defineAction('ssr.save', {
-      does: 'Save',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('ssr.save', { does: 'Save', input: 'none' }), { mutate: () => 'saved' });
     const tree = mount(
       bound({
         runtime,
@@ -1010,11 +966,7 @@ describe('useActionBinding', () => {
 
   it('reads the latest committed enabled and busy props without replacing binding identity', () => {
     const runtime = createActionRuntime();
-    const action = defineAction('draft.save', {
-      does: 'Save',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('draft.save', { does: 'Save', input: 'none' }), { mutate: () => 'saved' });
     const adapter = hostAdapter<string>();
     const host = wrapper('Save');
     let duringRender = -1;
@@ -1067,11 +1019,7 @@ describe('useActionBinding', () => {
 
   it('retires an offer across unobserved enabled and busy round trips', () => {
     const runtime = createActionRuntime();
-    const action = defineAction('draft.transient-availability', {
-      does: 'Save after transient availability',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('draft.transient-availability', { does: 'Save after transient availability', input: 'none' }), { mutate: () => 'saved' });
     const adapter = hostAdapter<string>();
     const host = wrapper('Transient availability');
     const view = (enabled: boolean, busy?: string): ReactElement =>
@@ -1107,11 +1055,7 @@ describe('useActionBinding', () => {
 
   it('uses availabilityKey as the exact committed availability generation', () => {
     const runtime = createActionRuntime();
-    const action = defineAction('draft.keyed-availability', {
-      does: 'Save under keyed availability',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('draft.keyed-availability', { does: 'Save under keyed availability', input: 'none' }), { mutate: () => 'saved' });
     const adapter = hostAdapter<string>();
     const host = wrapper('Keyed availability');
     const view = (availabilityKey: string): ReactElement =>
@@ -1141,9 +1085,7 @@ describe('useActionBinding', () => {
     const runtime = createActionRuntime();
     const seen: string[] = [];
     let inputReads = 0;
-    const action = defineAction('orders.archive-from-react', {
-      does: 'Archive this order',
-      invocation: 'scalar',
+    const action = defineAction(actionCard('orders.archive-from-react', { does: 'Archive this order' }), {
       mutate: (event: PressEvent) => {
         seen.push(event.id);
         return event.id;
@@ -1211,11 +1153,7 @@ describe('useActionBinding', () => {
     const runtime = createActionRuntime();
     const seen: string[] = [];
     let reads = 0;
-    const action = defineAction('orders.archive-stable-react', {
-      does: 'Archive this order',
-      invocation: 'scalar',
-      mutate: (event: PressEvent) => seen.push(event.id),
-    });
+    const action = defineAction(actionCard('orders.archive-stable-react', { does: 'Archive this order' }), { mutate: (event: PressEvent) => seen.push(event.id) });
     const adapter = hostAdapter<number>();
     const host = wrapper('Archive stable');
     const view = (): ReactElement =>
@@ -1249,11 +1187,7 @@ describe('useActionBinding', () => {
     const runtime = createActionRuntime();
     const seen: string[] = [];
     let reads = 0;
-    const action = defineAction('orders.archive-strict-react', {
-      does: 'Archive this order',
-      invocation: 'scalar',
-      mutate: (event: PressEvent) => seen.push(event.id),
-    });
+    const action = defineAction(actionCard('orders.archive-strict-react', { does: 'Archive this order' }), { mutate: (event: PressEvent) => seen.push(event.id) });
     const adapter = hostAdapter<number>();
     const host = wrapper('Archive strict');
     const view = (orderId: string): ReactElement =>
@@ -1318,11 +1252,7 @@ describe('useActionBinding', () => {
         return typeof value === 'function' ? value.bind(target) : value;
       },
     }) as ActionRuntime;
-    const action = defineAction('orders.archive-failed-react', {
-      does: 'Archive this order',
-      invocation: 'scalar',
-      mutate: (_event: PressEvent) => 1,
-    });
+    const action = defineAction(actionCard('orders.archive-failed-react', { does: 'Archive this order' }), { mutate: (_event: PressEvent) => 1 });
     const adapter = hostAdapter<number>();
     const host = wrapper('Archive failed');
     const view = (orderId: string): ReactElement =>
@@ -1374,11 +1304,7 @@ describe('useActionBinding', () => {
         return typeof value === 'function' ? value.bind(target) : value;
       },
     }) as ActionRuntime;
-    const action = defineAction('draft.failed-availability-publication', {
-      does: 'Publish availability',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('draft.failed-availability-publication', { does: 'Publish availability', input: 'none' }), { mutate: () => 'saved' });
     const adapter = hostAdapter<string>();
     const host = wrapper('Failed availability');
     const view = (availabilityKey: string): ReactElement =>
@@ -1403,11 +1329,7 @@ describe('useActionBinding', () => {
 
   it('reuses an offer across a same-owner commit with no input reader', () => {
     const runtime = createActionRuntime();
-    const action = defineAction('draft.save', {
-      does: 'Save',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('draft.save', { does: 'Save', input: 'none' }), { mutate: () => 'saved' });
     const adapter = hostAdapter<string>();
     const host = wrapper('Save');
     const view = (): ReactElement =>
@@ -1431,9 +1353,7 @@ describe('useActionBinding', () => {
     const exact = { saved: 'despite-custom-disabled-state' };
     let calls = 0;
     let observed: ActionInvocation<typeof exact> | undefined;
-    const action = defineAction('custom-output.save', {
-      does: 'Record the custom component output',
-      invocation: 'inputless',
+    const action = defineAction(actionCard('custom-output.save', { does: 'Record the custom component output', input: 'none' }), {
       mutate: () => {
         calls += 1;
         return exact;
@@ -1467,11 +1387,7 @@ describe('useActionBinding', () => {
   it('disconnects the old runtime on replacement and ignores a stale ref cleanup', () => {
     const first = createActionRuntime();
     const second = createActionRuntime();
-    const action = defineAction('draft.save', {
-      does: 'Save',
-      invocation: 'inputless',
-      mutate: () => 'saved',
-    });
+    const action = defineAction(actionCard('draft.save', { does: 'Save', input: 'none' }), { mutate: () => 'saved' });
     const adapter = hostAdapter<string>();
     const host = wrapper('Save');
     let exposed:
@@ -1503,11 +1419,7 @@ describe('useActionBinding', () => {
 
   it('lets a stale composed callback finish its own listener without attributing it to a successor binding', async () => {
     const runtime = createActionRuntime();
-    const action = defineAction('rows.open', {
-      does: 'Open this row',
-      invocation: 'scalar',
-      mutate: (_event: PressEvent) => 'definition-listener',
-    });
+    const action = defineAction(actionCard('rows.open', { does: 'Open this row' }), { mutate: (_event: PressEvent) => 'definition-listener' });
     const adapter = hostAdapter<string>();
     const host = wrapper('Open row');
     const calls: string[] = [];
@@ -1555,9 +1467,7 @@ describe('useActionBinding', () => {
   it('keeps two instances of one definition independently connected and executable', () => {
     const runtime = createActionRuntime();
     const calls: string[] = [];
-    const action = defineAction('orders.archive', {
-      does: 'Archive this order',
-      invocation: 'scalar',
+    const action = defineAction(actionCard('orders.archive', { does: 'Archive this order' }), {
       mutate: (event: PressEvent) => {
         calls.push(event.id);
         return event.id;
@@ -1607,11 +1517,7 @@ describe('useActionBinding', () => {
     const pending = new Promise<string>((resolve) => {
       release = resolve;
     });
-    const action = defineAction('jobs.run', {
-      does: 'Run the job',
-      invocation: 'inputless',
-      mutate: () => pending,
-    });
+    const action = defineAction(actionCard('jobs.run', { does: 'Run the job', input: 'none' }), { mutate: () => pending });
     const tree = mount(
       bound({
         runtime,

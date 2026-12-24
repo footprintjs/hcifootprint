@@ -26,6 +26,7 @@ import type { ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createActionRuntime } from '../src/action/connection.js';
 import { defineAction } from '../src/action/definition.js';
+import { actionCard } from '../src/card/card.js';
 import {
   composeActionInvocation,
   type ActionHostAdapter,
@@ -134,7 +135,7 @@ function Bound(props: {
 }
 
 function inputless(id: string, mutate: () => string = () => 'mutated') {
-  return defineAction(id, { does: 'Do the thing', invocation: 'inputless', mutate });
+  return defineAction(actionCard(id, { does: 'Do the thing', input: 'none' }), { mutate });
 }
 
 /**

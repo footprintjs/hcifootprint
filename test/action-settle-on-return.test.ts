@@ -3,6 +3,7 @@ import {
   connectAction,
   createActionRuntime,
   declareKinds,
+  actionCard,
   defineAction,
   type ActionEffectSettlementInput,
   type ActionReturnOutcome,
@@ -31,12 +32,7 @@ function refetchAction(
   mutate: (range: string) => Reply | Promise<Reply>,
   id = 'panel.refetch-on-return',
 ) {
-  return defineAction(id, {
-    does: 'Re-run the series over the chosen range and open the new dataset',
-    invocation: 'scalar',
-    settle: { evidence: { kind: 'panel.dataset-version' }, onReturn: judge },
-    mutate,
-  });
+  return defineAction(actionCard(id, { does: 'Re-run the series over the chosen range and open the new dataset' }), { settle: { evidence: { kind: 'panel.dataset-version' }, onReturn: judge }, mutate });
 }
 
 const dataset = { ref: 'ds-2', rootRef: 'ds-1' };
@@ -63,12 +59,7 @@ describe('settle.onReturn', () => {
 
   it('keeps the microtask close for definitions that do not declare it', () => {
     const runtime = createActionRuntime();
-    const plain = defineAction('panel.plain-on-return', {
-      does: 'Write the range',
-      invocation: 'scalar',
-      settle: { writes: ['panel.range'] },
-      mutate: (range: string) => range,
-    });
+    const plain = defineAction(actionCard('panel.plain-on-return', { does: 'Write the range', writes: ['panel.range'] }), { mutate: (range: string) => range });
     const connection = connectAction(runtime, plain, { node: 'panel' });
     const invocation = connection.invoke('7d');
     expect(runtime.transitionFor(invocation.transition)?.invocationStatus).toBe(
@@ -128,16 +119,11 @@ describe('settle.onReturn', () => {
   it('is not called for a preflight refusal — the runtime already settled that effect', () => {
     let calls = 0;
     const runtime = createActionRuntime();
-    const guarded = defineAction('panel.refetch-preflight', {
-      does: 'Refetch',
-      invocation: 'scalar',
-      inputSchema: { safeParse: (value: unknown) => ({ success: value === 'ok' }) },
-      settle: {
-        onReturn: () => {
+    const guarded = defineAction(actionCard('panel.refetch-preflight', { does: 'Refetch', input: { safeParse: (value: unknown) => ({ success: value === 'ok' }) } }), {
+      settle: { onReturn: () => {
           calls += 1;
           return undefined;
-        },
-      },
+        } },
       mutate: (range: string) => range,
     });
     const connection = connectAction(runtime, guarded, { node: 'panel' });
@@ -151,12 +137,7 @@ describe('settle.onReturn', () => {
 
   it('leaves the effect open when the verdict is undefined', () => {
     const runtime = createActionRuntime();
-    const quiet = defineAction('panel.refetch-quiet', {
-      does: 'Refetch',
-      invocation: 'inputless',
-      settle: { writes: ['panel.rows'], onReturn: () => undefined },
-      mutate: () => 1,
-    });
+    const quiet = defineAction(actionCard('panel.refetch-quiet', { does: 'Refetch', input: 'none', writes: ['panel.rows'] }), { settle: { onReturn: () => undefined }, mutate: () => 1 });
     const connection = connectAction(runtime, quiet, {
       node: 'panel',
       coverage: 'verifiable',
@@ -218,26 +199,13 @@ describe('settle.onReturn', () => {
   it('routes a throwing or thenable verdict to onInvocationError without touching the invocation', async () => {
     const errors: unknown[] = [];
     const runtime = createActionRuntime();
-    const throwing = defineAction('panel.verdict-throws', {
-      does: 'Refetch',
-      invocation: 'inputless',
-      settle: {
-        writes: ['panel.rows'],
-        onReturn: () => {
+    const throwing = defineAction(actionCard('panel.verdict-throws', { does: 'Refetch', input: 'none', writes: ['panel.rows'] }), {
+      settle: { onReturn: () => {
           throw new Error('verdict broke');
-        },
-      },
+        } },
       mutate: () => 'rows',
     });
-    const thenable = defineAction('panel.verdict-thenable', {
-      does: 'Refetch',
-      invocation: 'inputless',
-      settle: {
-        writes: ['panel.rows'],
-        onReturn: (() => Promise.reject(new Error('nope'))) as never,
-      },
-      mutate: () => 'rows',
-    });
+    const thenable = defineAction(actionCard('panel.verdict-thenable', { does: 'Refetch', input: 'none', writes: ['panel.rows'] }), { settle: { onReturn: (() => Promise.reject(new Error('nope'))) as never }, mutate: () => 'rows' });
     const onInvocationError = (error: unknown) => void errors.push(error);
     const a = connectAction(runtime, throwing, { node: 'panel', onInvocationError });
     const b = connectAction(runtime, thenable, { node: 'panel', onInvocationError });
@@ -279,16 +247,11 @@ describe('settle.onReturn', () => {
   it('does not judge a host continuation of a mutation definition', async () => {
     let calls = 0;
     const runtime = createActionRuntime();
-    const action = defineAction('panel.continuation-on-return', {
-      does: 'Refetch',
-      invocation: 'inputless',
-      settle: {
-        writes: ['panel.rows'],
-        onReturn: () => {
+    const action = defineAction(actionCard('panel.continuation-on-return', { does: 'Refetch', input: 'none', writes: ['panel.rows'] }), {
+      settle: { onReturn: () => {
           calls += 1;
           return undefined;
-        },
-      },
+        } },
       mutate: () => 1,
     });
     const connection = connectAction(runtime, action, { node: 'panel' });
@@ -298,20 +261,14 @@ describe('settle.onReturn', () => {
 
   it('is refused at declaration for host actions and for a non-function', () => {
     expect(() =>
-      defineAction('panel.host-on-return', {
-        does: 'Press',
+      defineAction(actionCard('panel.host-on-return', { does: 'Press' }), {
         invocation: 'host',
         settle: { onReturn: () => undefined } as never,
         mutate: (_event: unknown) => undefined,
       }),
     ).toThrow(/host invocation cannot declare settle\.onReturn/);
     expect(() =>
-      defineAction('panel.not-a-function', {
-        does: 'Refetch',
-        invocation: 'inputless',
-        settle: { onReturn: 'verified' as never },
-        mutate: () => 1,
-      }),
+      defineAction(actionCard('panel.not-a-function', { does: 'Refetch', input: 'none' }), { settle: { onReturn: 'verified' as never }, mutate: () => 1 }),
     ).toThrow(/settle\.onReturn must be a function/);
   });
 });

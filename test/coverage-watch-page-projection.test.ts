@@ -12,18 +12,14 @@
  *   it retains nothing.
  */
 import { describe, expect, it } from 'vitest';
-import { connectAction, createActionRuntime, defineAction } from '../src/index.js';
+import { connectAction, createActionRuntime, actionCard, defineAction } from '../src/index.js';
 import { watchPage } from '../src/sensor/index.js';
 import type { SensorReport } from '../src/sensor/index.js';
 import { desk, el, humanClick, mountDesk, settle } from './sensor-fixture.js';
 
 function connected(edge: string) {
   const runtime = createActionRuntime();
-  const action = defineAction(edge, {
-    does: 'Do it',
-    invocation: 'inputless',
-    mutate: () => undefined,
-  });
+  const action = defineAction(actionCard(edge, { does: 'Do it', input: 'none' }), { mutate: () => undefined });
   return connectAction(runtime, action, { node: 'inbox' });
 }
 

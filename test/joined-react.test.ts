@@ -8,7 +8,7 @@ import type { ReactElement } from 'react';
 import { act, create } from 'react-test-renderer';
 import type { ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
-import { buildNavigationGraph, createActionRuntime, defineAction } from '../src/index.js';
+import { buildNavigationGraph, createActionRuntime, actionCard, defineAction } from '../src/index.js';
 import { composeActionInvocation } from '../src/action/host-adapter.js';
 import type { ActionHostAdapter, ActionInvocationMiddleware } from '../src/action/host-adapter.js';
 import { useActionBinding } from '../src/react/index.js';
@@ -23,13 +23,15 @@ const adapter: ActionHostAdapter<Props, object, object, object, ActionInvocation
   readCoverage: () => 'executable',
 };
 
+const inviteCard = actionCard('team.invite', { does: 'Invite a teammate', input: 'none', concurrency: { mode: 'once' } });
+
 function setup() {
   const session = buildNavigationGraph('team', {
-    pages: { team: { actions: { invite: { does: 'Invite a teammate', concurrency: { mode: 'once' } } } } },
+    pages: { team: { cards: [inviteCard] } },
   }).createSession({ node: 'team', onWarn: () => undefined });
   const runtime = createActionRuntime({ session });
   const sent = vi.fn();
-  const invite = defineAction('team.invite', { does: 'Invite', invocation: 'inputless', mutate: () => sent('by the session') });
+  const invite = defineAction(inviteCard, { mutate: () => sent('by the session') });
   const host = {};
   const Button = (props: { enabled: boolean }): ReactElement => {
     const bound = useActionBinding(

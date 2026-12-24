@@ -585,7 +585,7 @@ affordance or MCP tool automatically. Where the action is also on the graph, mak
 `createActionRuntime({ session })` (see "Joined to a session" below). Use this surface when a framework adapter, interaction broker, test, or
 developer tool must address and invoke the exact mounted instance.
 
-Root runtime exports: `defineAction`, `actionDefinitionOf`, `isDefinedAction`,
+Root runtime exports: `actionCard`, `isActionCard`, `defineAction`, `actionDefinitionOf`, `isDefinedAction`,
 `createActionRuntime`, `connectAction`, `ActionInputValidationError`, `ActionOfferRefusal`,
 `assertBindingCoverage`, `isBindingCoverage`, `composeActionInvocation`, and `resolveActionHost`.
 Known offer-admission refusals throw `ActionOfferRefusal` before an invocation starts.
@@ -599,7 +599,8 @@ invocation, never a safe admission refusal. Unknown transport errors stay unknow
 Root types: `ActionDefinitionRef`, `ActionBindingRef`, `ActionOfferRef`, `ActionInputRef`,
 `ActionTransitionRef`, `ActionDefinitionContract`, `DefineActionOptions`, `ReadonlyActionDefinitionContract`,
 `ActionDefinitionRecord`, `DefinedAction`, `ActionGuardContract`, `ActionSettleContract`,
-`ActionProgressDeclaration`, `ActionInvocationMode`,
+`ActionProgressDeclaration`, `ActionInvocationMode`, `ActionCard`, `ActionCardFacts`, `ActionCardInput`,
+`ActionChannel`, `ActionProof`,
 `ActionRuntime`, `ActionRuntimeOptions`, `ActionBindingSnapshot`,
 `ActionBindingUpdate`, `ActionConnection`, `ConnectActionOptions`, `ActionAttachment`,
 `ActionOffer`, `ActionOfferFor`, `BoundActionOffer`, `OpenActionOffer`,
@@ -616,18 +617,18 @@ Root types: `ActionDefinitionRef`, `ActionBindingRef`, `ActionOfferRef`, `Action
 `UnresolvedActionHost`, and `UnresolvedActionHostTarget`.
 
 ```ts
-const archiveOrder = defineAction('orders.archive', {
+// Described once. A map lists it (`cards: [archiveCard]`), and a definition gives it a function.
+const archiveCard = actionCard('orders.archive', {
   does: 'Archive this order',
-  invocation: 'scalar',
-  inputSchema: orderIdSchema,
-  settle: {
-    writes: ['orders.archived'],
-    progress: { stages: ['requesting', 'persisted'], required: true },
-  },
-  principal: { mayInvoke: ['agent'], decisionOwner: 'either' },
+  input: orderIdSchema,
+  writes: ['orders.archived'],
+  principalPolicy: { mayInvoke: ['agent'], decisionOwner: 'either' },
   needs: { subject: { kind: 'order', from: 'selection' } },
   produces: { kind: 'archive-receipt' },
   role: 'action',
+});
+const archiveOrder = defineAction(archiveCard, {
+  settle: { progress: { stages: ['requesting', 'persisted'], required: true } },
   mutate: async (orderId: string, lifecycle) => {
     lifecycle?.reportProgress('requesting');
     const receipt = await api.archive(orderId);
@@ -648,29 +649,36 @@ const offer = agent.offers(archiveOrder)[0];
 if (offer?.inputMode === 'bound') agent.invoke(offer);
 ```
 
-The exact declaration shape is
-`defineAction(id, { does, invocation, inputSchema?, guard?, settle?, principal?, needs?, produces?, role?, mutate })`.
-It replaces the earlier 1.x callable-binding draft; removed draft names are
-not compatibility aliases. The separate graph/Session surface remains available.
-`guard` owns `{ when?, enabledWhen?, blockedBecause? }`; `settle` owns
-`{ writes?, reads?, goTo?, verify?, observability?, progress?, evidence?, onReturn? }`; `principal` owns
-`{ mayInvoke?, decisionOwner?, requiresHumanApproval? }`. `mutate` is required. Calling the returned
-definition directly preserves normal JavaScript behavior. A single invocation does not automatically
-collect `needs` or route/render `produces`. Their kind names are governed at connect; explicit
-`declareSurface`/`surfacesFor` queries match kinds and record channel gaps, and `requestInput` records
-which surfaces collect its kind. A walk can explicitly carry a declared `produces` value to a later
-step. The `needs`/`produces` schema slots do not automatically validate or connect that dataflow;
-payload validation belongs to the action's `inputSchema` and supported adapter, not to those slots.
+The exact declaration shape is `actionCard(id, facts)` and
+`defineAction(card, { mutate, settle?: { progress?, evidence?, onReturn? }, invocation?: 'host' })`.
+`facts` is the map's own vocabulary: `{ does, input?, when?, enabledWhen?, blockedBecause?, writes?, reads?,
+goTo?, verify?, observability?, confirm?, humanDecides?, principalPolicy?, freshness?, concurrency?, role?,
+needs?, produces? }`. Writing one of them on `defineAction` is refused by name, and so is a string id. Pass
+the card itself: a spread copy is not a card. A `binding` is refused on a card, because where a control is
+on screen belongs to each connection's `locators`. On a map, `cards: [a, b]` sits on a page, area, tab, or
+modal and adds nothing to the card; the card keeps its own name there. One card on several pages is one
+action, listed directly on each page, none of which may have a `when`. An action with no `defineAction`
+button can stay in place under `actions:`.
 
-Every definition authors one invocation mode; the runtime never guesses it from `Function.length`:
+`mutate` is required. Calling the returned definition directly preserves normal JavaScript behavior. A
+single invocation does not automatically collect `needs` or route/render `produces`. Their kind names are
+governed at connect; explicit `declareSurface`/`surfacesFor` queries match kinds and record channel gaps,
+and `requestInput` records which surfaces collect its kind. A walk can explicitly carry a declared
+`produces` value to a later step. The `needs`/`produces` schema slots do not automatically validate or
+connect that dataflow; payload validation belongs to the card's `input` and supported adapter, not to those
+slots. An offer or snapshot shows card and proof read together as `definition.contract`:
+`{ does, invocation, inputSchema?, guard?, settle?, principal?, needs?, produces?, role? }`.
 
-- `inputless` — direct/broker invocation has no payload slot; offers use `inputMode: 'none'`.
-- `scalar` — exactly one deliberate payload slot. A live `input` reader produces a `bound` offer;
-  otherwise a declared `inputSchema` produces an `open` offer whose caller must supply one slot.
-  `require-active` requires enforcement; disclosure mode exposes unsupported formats as unvalidated
-  metadata. Explicit `undefined` is a slot; omission is not. An unbound scalar with no schema is
-  withheld.
-- `host` — only `invokeContinuation()` records the exact application listener; it is never offered.
+The card's `input` decides how the function is called; it is never guessed from `Function.length`:
+
+- `input: 'none'` — no payload slot (`invocation: 'inputless'`); offers use `inputMode: 'none'`.
+- a schema, or no `input` — exactly one deliberate payload slot (`invocation: 'scalar'`). A live `input`
+  reader produces a `bound` offer; otherwise a declared schema produces an `open` offer whose caller must
+  supply one slot. `require-active` requires enforcement; disclosure mode exposes unsupported formats as
+  unvalidated metadata. Explicit `undefined` is a slot; omission is not. An unbound action with no schema
+  is withheld.
+- `invocation: 'host'` on the definition — only `invokeContinuation()` records the exact application
+  listener; it is never offered. Not allowed with a schema, which would never be checked.
 
 The runtime enforces synchronous `.safeParse`/`.parse` schemas. Plain JSON Schema needs an
 application `inputSchemaAdapter`; strict activation rejects a schema it cannot enforce, while
@@ -678,9 +686,10 @@ application `inputSchemaAdapter`; strict activation rejects a schema it cannot e
 the exact payload and never replace it with parser output.
 
 This framework-neutral runtime has no application-state port or approval journal.
-`require-active` therefore rejects `guard.when`, `guard.enabledWhen`, `settle.verify`, and
-`principal.requiresHumanApproval`; disclosure mode carries them without claiming enforcement.
-`principal.mayInvoke` is different: it is always enforced before offer enumeration evaluates any
+`require-active` therefore refuses to connect a card that asks for `when`, `enabledWhen`, `verify`,
+`concurrency`, `freshness`, `confirm`, or `principalPolicy.requiresHumanApproval`; disclosure mode carries
+them without claiming enforcement, and a runtime joined to a session takes them all.
+`principalPolicy.mayInvoke` is different: it is always enforced before offer enumeration evaluates any
 live enabled, busy, input, or schema reader, and is checked again at invocation.
 
 Only `runtime.forPrincipal(principal).offers()` and authority for that same principal's
@@ -726,9 +735,8 @@ not turn a performed invocation into a failure or an unverified effect into veri
 
 **Joined to a session:** `createActionRuntime({ session })` makes each act on a connected control one
 row in both records. Without it the session never hears of the press, and an agent can repeat the work
-even under `concurrency: { mode: 'once' }`. The definition id is the map's action id in full (page and
-action, like `team.invite`), `node` is a place that offers it, and a list row needs `instance`; anything
-else throws at `connectAction`. The agent acts only through the session (`fire()` / `do_action`), which
+even under `concurrency: { mode: 'once' }`. The button must bring the very card the map lists, `node` is a
+place that lists it, and a list row needs `instance`; anything else throws at `connectAction`. The agent acts only through the session (`fire()` / `do_action`), which
 runs the live control: `forPrincipal('agent')`, `invokedBy: 'agent'` and `beginWalk(runtime, 'agent')`
 throw. Set `invokedBy: 'user'` on controls a person presses. Several copies of a button stay known, and
 closing one leaves the others working. Copies with an `instance` are called by name; copies without one

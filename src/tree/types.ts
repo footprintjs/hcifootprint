@@ -17,6 +17,7 @@
  * - `repeats` — a template node with runtime instance keys (one parameterized
  *               action for N cards, never N actions).
  */
+import type { ActionCard } from '../card/types.js';
 import type { WhereFilter } from 'footprintjs';
 import type {
   Binding,
@@ -297,8 +298,16 @@ export interface NodeDef {
    * honestly marked enumeration:'mounted-window'.
    */
   instances?: (state: Record<string, unknown>) => string[];
-  /** The controls on this node. */
+  /** The controls on this node, described in place. A control with a live button of its own goes under `cards`. */
   actions?: Record<string, ActionDef>;
+  /**
+   * The controls on this node that are described on a card. The card says
+   * everything, so the map adds nothing: `cards: [invite, close]`.
+   *
+   * A card keeps its own name wherever it is listed, and one listed on several
+   * pages is one action.
+   */
+  cards?: readonly ActionCard[];
 }
 
 export interface ModalDef extends NodeDef {
@@ -462,6 +471,8 @@ export interface NavigationGraph<Paths extends string = string> {
   nodes: Record<string, MapNode>;
   /** Qualified action id → the node path(s) it lives on (root actions list their pages). */
   actionNodes: Record<string, string[]>;
+  /** Action id → the card it was described on, for the actions that have one. */
+  cards: Readonly<Record<string, ActionCard>>;
   /** Create a live interaction session; `Paths` carries the typed node paths through. */
   createSession(opts?: InteractionSessionOptions): InteractionSession<Paths>;
   /**

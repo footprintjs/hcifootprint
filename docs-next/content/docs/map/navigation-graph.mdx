@@ -39,7 +39,10 @@ const session = graph.createSession(); // an InteractionSession
   - `areas` — coexist (AND);
   - `tabs` — at most one shown (a prior, NOT a statechart);
   - `modals` — overlay; a shown blocking modal masks sibling tools (`blocks: false` = popover).
-- `tools` — leaf actions. A tool's fields:
+- `cards` — the actions on this node that are described [on a card](doc:live-bindings#one-card-per-action):
+  `cards: [invite, close]`. The card says everything, so the map adds nothing. An action goes on a card
+  when it has a live button made with `defineAction`.
+- `actions` — leaf actions described in place. A tool's fields:
   - `does` (required) — one authored sentence. It is BOTH your label and the tool description
     the LLM reads, and it is a source-code literal, never runtime text (the injection
     firewall).

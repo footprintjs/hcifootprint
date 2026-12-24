@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -10,9 +11,7 @@ const completions: Completion[] = ['microtask', 'authored-sync', 'async'];
 
 function returning<T>(value: T, completion: Completion, errors: unknown[] = []) {
   const runtime = createActionRuntime();
-  const action = defineAction('history.return', {
-    does: 'Return the application value',
-    invocation: 'inputless',
+  const action = defineAction(actionCard('history.return', { does: 'Return the application value', input: 'none' }), {
     ...(completion === 'authored-sync'
       ? { settle: { onReturn: () => undefined } }
       : {}),
@@ -84,10 +83,7 @@ describe('action history captures data without changing application outcomes', (
     const value = { version: 1 };
     let release!: (result: typeof value) => void;
     const runtime = createActionRuntime();
-    const action = defineAction('history.deferred', {
-      does: 'Return a later value', invocation: 'inputless',
-      mutate: () => new Promise<typeof value>(resolve => { release = resolve; }),
-    });
+    const action = defineAction(actionCard('history.deferred', { does: 'Return a later value', input: 'none' }), { mutate: () => new Promise<typeof value>(resolve => { release = resolve; }) });
     const connection = connectAction(runtime, action, { node: 'history' });
     const invocation = connection.invoke();
     expect(runtime.transitionFor(invocation.transition)?.invocationStatus).toBe('pending');
@@ -122,10 +118,7 @@ describe('action history captures data without changing application outcomes', (
   it.each(['throw', 'reject'] as const)('captures a plain %s error but keeps the original failure outcome', async mode => {
     const error = { code: 'UNAVAILABLE', detail: { attempts: [1] } };
     const runtime = createActionRuntime();
-    const action = defineAction('history.failure', {
-      does: 'Fail with a data error', invocation: 'inputless',
-      mutate: () => { if (mode === 'throw') throw error; return Promise.reject(error); },
-    });
+    const action = defineAction(actionCard('history.failure', { does: 'Fail with a data error', input: 'none' }), { mutate: () => { if (mode === 'throw') throw error; return Promise.reject(error); } });
     const connection = connectAction(runtime, action, { node: 'history' });
     const invocation = connection.invoke();
     const outcome = await invocation.whenInvoked;
@@ -163,9 +156,7 @@ describe('action history captures data without changing application outcomes', (
   it('preserves opaque thrown Error identity in both the outcome and history', async () => {
     const error = new Error('same error');
     const runtime = createActionRuntime();
-    const action = defineAction('history.opaque-error', {
-      does: 'Throw the original error', invocation: 'inputless', mutate: () => { throw error; },
-    });
+    const action = defineAction(actionCard('history.opaque-error', { does: 'Throw the original error', input: 'none' }), { mutate: () => { throw error; } });
     const invocation = connectAction(runtime, action, { node: 'history' }).invoke();
     const outcome = await invocation.whenInvoked;
     if (outcome.status !== 'failed') throw new Error('The handler must fail.');
@@ -188,9 +179,7 @@ describe('action history captures data without changing application outcomes', (
   it('keeps host-continuation outcomes raw while capturing their plain historical data', async () => {
     const value = { listener: 'before' };
     const runtime = createActionRuntime();
-    const action = defineAction('history.host', {
-      does: 'Observe a host callback', invocation: 'host', mutate: () => 'not called',
-    });
+    const action = defineAction(actionCard('history.host', { does: 'Observe a host callback' }), { invocation: 'host', mutate: () => 'not called' });
     const connection = connectAction(runtime, action, { node: 'history' });
     const invocation = connection.invokeContinuation(() => value);
     const outcome = await invocation.whenInvoked;
@@ -228,10 +217,7 @@ describe('action history captures data without changing application outcomes', (
     const error = { code: 'APP_FAILED', get detail(): never { reads++; throw captureError; } };
     const errors: unknown[] = [];
     const runtime = createActionRuntime();
-    const action = defineAction('history.uncapturable-error', {
-      does: 'Fail with an unreadable data error', invocation: 'inputless',
-      mutate: () => { if (mode === 'throw') throw error; return Promise.reject(error); },
-    });
+    const action = defineAction(actionCard('history.uncapturable-error', { does: 'Fail with an unreadable data error', input: 'none' }), { mutate: () => { if (mode === 'throw') throw error; return Promise.reject(error); } });
     const invocation = connectAction(runtime, action, { node: 'history', onInvocationError: failure => { errors.push(failure); } }).invoke();
     const outcome = await invocation.whenInvoked;
     if (outcome.status !== 'failed') throw new Error('Capture must not change failure.');
@@ -248,9 +234,7 @@ describe('action history captures data without changing application outcomes', (
     const captureError = new Error('capture failed');
     const value = { get detail(): never { throw captureError; } };
     const runtime = createActionRuntime();
-    const action = defineAction('history.bad-diagnostic', {
-      does: 'Return despite a broken diagnostic sink', invocation: 'inputless', mutate: () => value,
-    });
+    const action = defineAction(actionCard('history.bad-diagnostic', { does: 'Return despite a broken diagnostic sink', input: 'none' }), { mutate: () => value });
     const invocation = connectAction(runtime, action, {
       node: 'history', onInvocationError: () => { throw new Error('sink failed'); },
     }).invoke();
@@ -262,9 +246,7 @@ describe('action history captures data without changing application outcomes', (
     const captureError = Object.create(null) as object;
     const value = { get detail(): never { throw captureError; } };
     const runtime = createActionRuntime();
-    const action = defineAction('history.diagnostic-reentry', {
-      does: 'Record an unreadable return', invocation: 'inputless', mutate: () => value,
-    });
+    const action = defineAction(actionCard('history.diagnostic-reentry', { does: 'Record an unreadable return', input: 'none' }), { mutate: () => value });
     let reported: unknown;
     let during: unknown;
     const invocation = connectAction(runtime, action, {
@@ -287,9 +269,7 @@ describe('action history captures data without changing application outcomes', (
     expect(returnedRow.produced).toBeUndefined();
     expect(returnedRow).not.toHaveProperty('captureFailure');
     const runtime = createActionRuntime();
-    const action = defineAction('history.undefined-error', {
-      does: 'Throw undefined', invocation: 'inputless', mutate: () => { throw undefined; },
-    });
+    const action = defineAction(actionCard('history.undefined-error', { does: 'Throw undefined', input: 'none' }), { mutate: () => { throw undefined; } });
     const invocation = connectAction(runtime, action, { node: 'history' }).invoke();
     await invocation.whenInvoked;
     const errorRow = runtime.transitionFor(invocation.transition)!;
@@ -302,8 +282,7 @@ describe('action history captures data without changing application outcomes', (
     const value = { status: 'before' };
     let judged: unknown;
     const runtime = createActionRuntime();
-    const action = defineAction('history.return-judge', {
-      does: 'Judge the original return', invocation: 'inputless',
+    const action = defineAction(actionCard('history.return-judge', { does: 'Judge the original return', input: 'none' }), {
       settle: { onReturn: outcome => {
         if (outcome.status === 'performed') { judged = outcome.produced; value.status = 'judge changed it'; }
         return undefined;

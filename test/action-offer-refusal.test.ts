@@ -3,8 +3,7 @@ import * as hci from '../src/index.js';
 
 function setup() {
   let calls = 0;
-  const action = hci.defineAction('orders.refusal-proof', {
-    does: 'Read the selected order', invocation: 'scalar',
+  const action = hci.defineAction(hci.actionCard('orders.refusal-proof', { does: 'Read the selected order' }), {
     mutate: (input: { id: string }) => { calls++; return input.id; },
   });
   const runtime = hci.createActionRuntime();
@@ -91,8 +90,7 @@ describe('machine-readable offer refusal before any invocation', () => {
   });
   it('an application throwing the same class remains a failed invocation after admission', async () => {
     let calls = 0;
-    const action = hci.defineAction('orders.handler-threw', {
-      does: 'Keep admission separate from handler errors', invocation: 'inputless',
+    const action = hci.defineAction(hci.actionCard('orders.handler-threw', { does: 'Keep admission separate from handler errors', input: 'none' }), {
       mutate: () => { calls++; throw new hci.ActionOfferRefusal('ACTION_OFFER_STALE', 'Application threw'); },
     });
     const runtime = hci.createActionRuntime();

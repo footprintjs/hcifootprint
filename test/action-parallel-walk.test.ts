@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { beginWalk, connectAction, createActionRuntime, defineAction } from '../src/index.js';
+import { beginWalk, connectAction, createActionRuntime, actionCard, defineAction } from '../src/index.js';
 import type {
   ActionParallelStep, ActionPlanManifest, ActionPlanRow, ActionRuntime,
   ActionWalk, ActionWalkWithParallel, DefinedAction,
@@ -13,7 +13,7 @@ function deferred() {
 }
 
 function connected(runtime: ActionRuntime, id: string, mutate: () => unknown, node = 'parallel') {
-  const action = defineAction(id, { does: id, invocation: 'inputless', mutate });
+  const action = defineAction(actionCard(id, { does: id, input: 'none' }), { mutate });
   const connection = connectAction(runtime, action, { node });
   return { action, connection };
 }
@@ -28,11 +28,11 @@ describe('parallel plans admit independent actions before any dispatch', () => {
     const runtime = createActionRuntime();
     let calls = 0;
     const first = connected(runtime, 'parallel.first', () => { calls++; });
-    const forbidden = defineAction('parallel.forbidden', {
-      does: 'Must be admitted before any work starts', invocation: 'inputless',
-      principal: kind === 'decision' ? { decisionOwner: 'human' } : { mayInvoke: ['human'] },
-      mutate: () => { calls++; },
-    });
+    const forbidden = defineAction(actionCard('parallel.forbidden', {
+      does: 'Must be admitted before any work starts',
+      input: 'none',
+      principalPolicy: kind === 'decision' ? { decisionOwner: 'human' } : { mayInvoke: ['human'] },
+    }), { mutate: () => { calls++; } });
     connectAction(runtime, forbidden, { node: 'elsewhere' });
     const walk = beginWalk(runtime, 'agent');
     await expect(walk.parallel([{ action: first.action }, { action: forbidden }])).rejects.toThrow(
@@ -45,10 +45,11 @@ describe('parallel plans admit independent actions before any dispatch', () => {
 
   it('the owning human can admit the same human-owned action', async () => {
     const runtime = createActionRuntime();
-    const action = defineAction('parallel.human-choice', {
-      does: 'The human owns this decision', invocation: 'inputless',
-      principal: { decisionOwner: 'human' }, mutate: () => 'chosen',
-    });
+    const action = defineAction(actionCard('parallel.human-choice', {
+      does: 'The human owns this decision',
+      input: 'none',
+      principalPolicy: { decisionOwner: 'human' },
+    }), { mutate: () => 'chosen' });
     connectAction(runtime, action, { node: 'choice' });
     expect((await beginWalk(runtime, 'user').parallel([{ action }])).completed).toBe(true);
   });
@@ -56,10 +57,11 @@ describe('parallel plans admit independent actions before any dispatch', () => {
   it('carry is rejected before any dispatch, even when its producer declares an output', async () => {
     const runtime = createActionRuntime();
     let calls = 0;
-    const producer = defineAction('parallel.producer', {
-      does: 'Has an output, but this is not a serial plan', invocation: 'inputless',
-      produces: { kind: 'parallel.output' }, mutate: () => { calls++; return 'value'; },
-    });
+    const producer = defineAction(actionCard('parallel.producer', {
+      does: 'Has an output, but this is not a serial plan',
+      input: 'none',
+      produces: { kind: 'parallel.output' },
+    }), { mutate: () => { calls++; return 'value'; } });
     connectAction(runtime, producer, { node: 'parallel' });
     const walk = beginWalk(runtime, 'agent');
     await expect(unchecked(walk, [{ action: producer }, { action: producer, carry: { from: 0 } }]))
@@ -188,11 +190,7 @@ describe('parallel invocation scheduling and manifests', () => {
 
   it('uses invocation receipts even when bounded history has already evicted every transition', async () => {
     const runtime = createActionRuntime({ history: { keep: 0 } });
-    const action = defineAction('parallel.evicted', {
-      does: 'Finish the declared effect as well as the invocation', invocation: 'inputless',
-      settle: { writes: ['saved'], onReturn: () => ({ status: 'verified', evidence: 'saved' }) },
-      mutate: () => 'done',
-    });
+    const action = defineAction(actionCard('parallel.evicted', { does: 'Finish the declared effect as well as the invocation', input: 'none', writes: ['saved'] }), { settle: { onReturn: () => ({ status: 'verified', evidence: 'saved' }) }, mutate: () => 'done' });
     connectAction(runtime, action, { node: 'parallel', coverage: 'verifiable' });
     const manifest = await beginWalk(runtime, 'agent').parallel([{ action }, { action }]);
     expect(runtime.transitions()).toEqual([]);
@@ -232,7 +230,7 @@ describe('each dispatch uses current offers, inputs and application availability
   it('the app can explicitly gate an inactive page, and a prior synchronous action changes that live gate', async () => {
     const runtime = createActionRuntime();
     let activePage = 'second', bCalls = 0;
-    const b = defineAction('parallel.page-gated', { does: 'Only on the active page', invocation: 'inputless', mutate: () => { bCalls++; } });
+    const b = defineAction(actionCard('parallel.page-gated', { does: 'Only on the active page', input: 'none' }), { mutate: () => { bCalls++; } });
     connectAction(runtime, b, { node: 'second', enabled: () => activePage === 'second' });
     const a = connected(runtime, 'parallel.navigate', () => { activePage = 'first'; }, 'first');
     const manifest = await beginWalk(runtime, 'agent').parallel([{ action: a.action }, { action: b }]);
@@ -243,7 +241,7 @@ describe('each dispatch uses current offers, inputs and application availability
   it('an offer reader throwing at dispatch becomes one refused row and the queue continues', async () => {
     const runtime = createActionRuntime();
     let broken = false, cCalls = 0;
-    const b = defineAction('parallel.offer-throws', { does: 'A reader that stops working', invocation: 'inputless', mutate: () => 'must not run' });
+    const b = defineAction(actionCard('parallel.offer-throws', { does: 'A reader that stops working', input: 'none' }), { mutate: () => 'must not run' });
     connectAction(runtime, b, { node: 'parallel', enabled: () => { if (broken) throw new Error('fresh offer reader failed'); return true; } });
     const a = connected(runtime, 'parallel.break-reader', () => { broken = true; });
     const c = connected(runtime, 'parallel.after-reader-error', () => { cCalls++; });
@@ -256,13 +254,12 @@ describe('each dispatch uses current offers, inputs and application availability
   it('validates each open payload with the real action schema while other independent inputs proceed', async () => {
     const runtime = createActionRuntime();
     const seen: number[] = [];
-    const action = defineAction('parallel.schema', {
-      does: 'Accept a number', invocation: 'scalar',
-      inputSchema: { safeParse: (value: unknown) => typeof value === 'number'
+    const action = defineAction(actionCard('parallel.schema', {
+      does: 'Accept a number',
+      input: { safeParse: (value: unknown) => typeof value === 'number'
         ? { success: true as const, data: value }
         : { success: false as const, error: { issues: [{ message: 'Expected a number' }] } } },
-      mutate: (value: number) => { seen.push(value); },
-    });
+    }), { mutate: (value: number) => { seen.push(value); } });
     connectAction(runtime, action, { node: 'parallel' });
     const manifest = await beginWalk(runtime, 'agent').parallel([{ action, input: 'wrong' }, { action, input: 7 }]);
     expect(manifest.rows.map(row => row.status)).toEqual(['ran', 'ran']); // the schema refusal owns a real L1 transition
@@ -273,10 +270,10 @@ describe('each dispatch uses current offers, inputs and application availability
 
   it('ambiguous bindings and a missing open payload refuse independently; a named instance still runs', async () => {
     const runtime = createActionRuntime();
-    const action = defineAction('parallel.instance', {
-      does: 'Act on a known row', invocation: 'scalar',
-      inputSchema: { safeParse: (value: unknown) => ({ success: true as const, data: value }) }, mutate: (value: unknown) => value,
-    });
+    const action = defineAction(actionCard('parallel.instance', {
+      does: 'Act on a known row',
+      input: { safeParse: (value: unknown) => ({ success: true as const, data: value }) },
+    }), { mutate: (value: unknown) => value });
     connectAction(runtime, action, { node: 'rows', instance: 'one' });
     connectAction(runtime, action, { node: 'rows', instance: 'two' });
     const manifest = await beginWalk(runtime, 'agent').parallel([
@@ -305,11 +302,10 @@ describe('each dispatch uses current offers, inputs and application availability
     const firstGate = deferred();
     const first = connected(runtime, 'parallel.snapshot-first', () => firstGate.promise);
     let observed: unknown;
-    const take = defineAction('parallel.snapshot-input', {
-      does: 'Use the planned input', invocation: 'scalar',
-      inputSchema: { safeParse: (value: unknown) => ({ success: true as const, data: value }) },
-      mutate: (value: unknown) => { observed = value; },
-    });
+    const take = defineAction(actionCard('parallel.snapshot-input', {
+      does: 'Use the planned input',
+      input: { safeParse: (value: unknown) => ({ success: true as const, data: value }) },
+    }), { mutate: (value: unknown) => { observed = value; } });
     connectAction(runtime, take, { node: 'parallel', instance: 'original' });
     let wrongCalls = 0;
     const wrong = connected(runtime, 'parallel.snapshot-wrong', () => { wrongCalls++; });
@@ -394,9 +390,7 @@ describe('parallel interruption and reentrancy', () => {
       if (walk && !asked) { asked = true; walk.interrupt({ by: 'user', reason: 'Stop before B dispatches' }); }
     };
     const a = connected(runtime, 'parallel.reader-stop-a', () => { aCalls++; return task.promise; });
-    const b = defineAction('parallel.reader-stop-b', {
-      does: 'Select a bound input without beginning the action', invocation: 'scalar', mutate: (_value: string) => { bCalls++; },
-    });
+    const b = defineAction(actionCard('parallel.reader-stop-b', { does: 'Select a bound input without beginning the action' }), { mutate: (_value: string) => { bCalls++; } });
     connectAction(runtime, b, {
       node: 'parallel',
       enabled: () => { if (reader === 'enabled') stop(); return true; },
@@ -469,9 +463,7 @@ describe('the existing serial turn boundaries remain unchanged', () => {
     const events: string[] = [];
     let enabled = true;
     const a = connected(runtime, 'parallel.serial-timing-a', () => { events.push('A'); });
-    const b = defineAction('parallel.serial-timing-b', {
-      does: 'Still enabled at its original turn', invocation: 'inputless', mutate: () => { events.push('B'); },
-    });
+    const b = defineAction(actionCard('parallel.serial-timing-b', { does: 'Still enabled at its original turn', input: 'none' }), { mutate: () => { events.push('B'); } });
     connectAction(runtime, b, { node: 'parallel', enabled: () => enabled });
     const running = beginWalk(runtime, 'agent').run([{ action: a.action }, { action: b }], {
       onRow: row => { events.push(`row${row.step}:${row.status}`); },
@@ -487,11 +479,10 @@ describe('the existing serial turn boundaries remain unchanged', () => {
 
   it('publishes a synchronous protocol refusal before the serial caller continues', async () => {
     const runtime = createActionRuntime();
-    const action = defineAction('parallel.serial-missing-payload', {
-      does: 'An open call requires a payload', invocation: 'scalar',
-      inputSchema: { safeParse: (value: unknown) => ({ success: true as const, data: value }) },
-      mutate: (value: unknown) => value,
-    });
+    const action = defineAction(actionCard('parallel.serial-missing-payload', {
+      does: 'An open call requires a payload',
+      input: { safeParse: (value: unknown) => ({ success: true as const, data: value }) },
+    }), { mutate: (value: unknown) => value });
     connectAction(runtime, action, { node: 'parallel' });
     const events: string[] = [];
     const running = beginWalk(runtime, 'agent').run([{ action }], { onRow: () => { events.push('row'); } });
@@ -524,9 +515,8 @@ describe('progress and effect evidence stay on their own rails', () => {
     const task = deferred();
     const observedStages: string[] = [];
     let reportSaved: (() => void) | undefined;
-    const action = defineAction('parallel.progress', {
-      does: 'Write with declared progress', invocation: 'inputless',
-      settle: { writes: ['saved'], progress: { stages: ['working', 'finished'] } },
+    const action = defineAction(actionCard('parallel.progress', { does: 'Write with declared progress', input: 'none', writes: ['saved'] }), {
+      settle: { progress: { stages: ['working', 'finished'] } },
       mutate: lifecycle => {
         lifecycle?.reportProgress('working');
         return task.promise.then(() => { lifecycle?.reportProgress('finished'); return 'invoked'; });

@@ -3,6 +3,7 @@ import {
   beginWalk,
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -16,10 +17,11 @@ import {
 describe('walk admission — checked from declarations, before anything runs', () => {
   it('an agent may not pre-plan a decision it does not own — refused at plan time, with nothing executed', async () => {
     let performed = 0;
-    const choose = defineAction('walk.human-owned', {
+    const choose = defineAction(actionCard('walk.human-owned', {
       does: 'A choice whose owner is the person',
-      invocation: 'inputless',
-      principal: { decisionOwner: 'human' },
+      input: 'none',
+      principalPolicy: { decisionOwner: 'human' },
+    }), {
       mutate: () => {
         performed += 1;
       },
@@ -42,17 +44,8 @@ describe('walk admission — checked from declarations, before anything runs', (
   });
 
   it('a carry must come from a DECLARED output of an earlier step — never both stated and carried', async () => {
-    const bare = defineAction('walk.no-produces', {
-      does: 'Produces nothing on the record',
-      invocation: 'inputless',
-      mutate: () => 'accidental value',
-    });
-    const eats = defineAction('walk.consumer', {
-      does: 'Consumes a payload',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
-      mutate: (value: unknown) => value,
-    });
+    const bare = defineAction(actionCard('walk.no-produces', { does: 'Produces nothing on the record', input: 'none' }), { mutate: () => 'accidental value' });
+    const eats = defineAction(actionCard('walk.consumer', { does: 'Consumes a payload', input: { safeParse: () => ({ success: true as const }) } }), { mutate: (value: unknown) => value });
     const runtime = createActionRuntime();
     connectAction(runtime, bare, { node: 'walk' });
     connectAction(runtime, eats, { node: 'walk' });
@@ -73,12 +66,7 @@ describe('walk admission — checked from declarations, before anything runs', (
   });
 
   it('mayInvoke is refused at plan time rather than at step three of a half-executed screen', async () => {
-    const humanOnly = defineAction('walk.human-only', {
-      does: 'Only a person may fire this',
-      invocation: 'inputless',
-      principal: { mayInvoke: ['human'] },
-      mutate: () => 'done',
-    });
+    const humanOnly = defineAction(actionCard('walk.human-only', { does: 'Only a person may fire this', input: 'none', principalPolicy: { mayInvoke: ['human'] } }), { mutate: () => 'done' });
     const runtime = createActionRuntime();
     connectAction(runtime, humanOnly, { node: 'walk' });
     await expect(
@@ -90,17 +78,13 @@ describe('walk admission — checked from declarations, before anything runs', (
 describe('walk execution — every step re-derives its own truth', () => {
   it('chains three steps, carrying a declared output, into one completed manifest', async () => {
     const seen: string[] = [];
-    const find = defineAction('walk.find', {
+    const find = defineAction(actionCard('walk.find', {
       does: 'Find the subject',
-      invocation: 'inputless',
+      input: 'none',
       produces: { kind: 'walk.subject' },
-      mutate: () => 'subject-57',
-      settle: { writes: ['walk.subject'] },
-    });
-    const open = defineAction('walk.open', {
-      does: 'Open what was found',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
+      writes: ['walk.subject'],
+    }), { mutate: () => 'subject-57' });
+    const open = defineAction(actionCard('walk.open', { does: 'Open what was found', input: { safeParse: () => ({ success: true as const }) } }), {
       mutate: (subject: string) => {
         seen.push(`open:${subject}`);
         return subject;
@@ -134,23 +118,11 @@ describe('walk execution — every step re-derives its own truth', () => {
 
   it('a guard that stopped holding mid-plan is a refused ROW, the rest never-reached — and the manifest never throws', async () => {
     const runtime = createActionRuntime();
-    const second = defineAction('walk.second', {
-      does: 'The step whose surface vanishes',
-      invocation: 'inputless',
-      mutate: () => 'never',
-    });
+    const second = defineAction(actionCard('walk.second', { does: 'The step whose surface vanishes', input: 'none' }), { mutate: () => 'never' });
     const secondConnection = connectAction(runtime, second, { node: 'walk' });
-    const first = defineAction('walk.first', {
-      does: 'Running this withdraws the next step',
-      invocation: 'inputless',
-      mutate: () => secondConnection.disconnect(),
-    });
+    const first = defineAction(actionCard('walk.first', { does: 'Running this withdraws the next step', input: 'none' }), { mutate: () => secondConnection.disconnect() });
     connectAction(runtime, first, { node: 'walk' });
-    const third = defineAction('walk.third', {
-      does: 'Never reached',
-      invocation: 'inputless',
-      mutate: () => 'never',
-    });
+    const third = defineAction(actionCard('walk.third', { does: 'Never reached', input: 'none' }), { mutate: () => 'never' });
     connectAction(runtime, third, { node: 'walk' });
 
     const walk = beginWalk(runtime, 'agent');
@@ -179,11 +151,7 @@ describe('walk execution — every step re-derives its own truth', () => {
   });
 
   it('two live bindings without an instance is a refusal naming them — a plan never guesses', async () => {
-    const focus = defineAction('walk.focus', {
-      does: 'Focus one row',
-      invocation: 'inputless',
-      mutate: () => 'focused',
-    });
+    const focus = defineAction(actionCard('walk.focus', { does: 'Focus one row', input: 'none' }), { mutate: () => 'focused' });
     const runtime = createActionRuntime();
     connectAction(runtime, focus, { node: 'rows', instance: 'row-1' });
     connectAction(runtime, focus, { node: 'rows', instance: 'row-2' });
@@ -230,11 +198,7 @@ describe('walk execution — every step re-derives its own truth', () => {
       ],
     ];
     for (const [index, [thrown, words]] of cases.entries()) {
-      const action = defineAction(`walk.unprintable-${String(index)}`, {
-        does: 'Its enabled reader throws when the step fires',
-        invocation: 'inputless',
-        mutate: () => 'done',
-      });
+      const action = defineAction(actionCard(`walk.unprintable-${String(index)}`, { does: 'Its enabled reader throws when the step fires', input: 'none' }), { mutate: () => 'done' });
       const runtime = createActionRuntime();
       let reads = 0;
       connectAction(runtime, action, {
@@ -253,17 +217,11 @@ describe('walk execution — every step re-derives its own truth', () => {
   });
 
   it('payload laws are refused rows in the offer mode vocabulary, not guesses', async () => {
-    const openAction = defineAction('walk.open-needs-payload', {
+    const openAction = defineAction(actionCard('walk.open-needs-payload', {
       does: 'An open offer needs its one payload',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
-      mutate: (value: string) => value,
-    });
-    const boundAction = defineAction('walk.bound-owns-input', {
-      does: 'A bound offer captured its input at mint',
-      invocation: 'scalar',
-      mutate: (value: string) => value,
-    });
+      input: { safeParse: () => ({ success: true as const }) },
+    }), { mutate: (value: string) => value });
+    const boundAction = defineAction(actionCard('walk.bound-owns-input', { does: 'A bound offer captured its input at mint' }), { mutate: (value: string) => value });
     const runtime = createActionRuntime();
     connectAction(runtime, openAction, { node: 'walk' });
     connectAction(runtime, boundAction, {
@@ -292,9 +250,7 @@ describe('the breakable walk — the human door, with the reason on the record',
     const runtime = createActionRuntime();
     const seen: string[] = [];
     let walkRef: { interrupt(input: { by: 'user'; reason: string }): boolean };
-    const first = defineAction('break.first', {
-      does: 'The person presses stop while this step is running',
-      invocation: 'inputless',
+    const first = defineAction(actionCard('break.first', { does: 'The person presses stop while this step is running', input: 'none' }), {
       mutate: () => {
         // In-flight self-interrupt — the hardest timing: the break arrives
         // DURING a step. It must not tear this transition; it takes effect
@@ -303,11 +259,7 @@ describe('the breakable walk — the human door, with the reason on the record',
         seen.push('first ran to completion');
       },
     });
-    const second = defineAction('break.second', {
-      does: 'Never reached once the person has spoken',
-      invocation: 'inputless',
-      mutate: () => seen.push('second must not run'),
-    });
+    const second = defineAction(actionCard('break.second', { does: 'Never reached once the person has spoken', input: 'none' }), { mutate: () => seen.push('second must not run') });
     connectAction(runtime, first, { node: 'break' });
     connectAction(runtime, second, { node: 'break' });
 
@@ -344,9 +296,7 @@ describe('the breakable walk — the human door, with the reason on the record',
   it('an interrupt armed BEFORE the run is consumed at step zero — the intent stands', async () => {
     const runtime = createActionRuntime();
     let performed = 0;
-    const step = defineAction('break.armed-early', {
-      does: 'Must not run at all',
-      invocation: 'inputless',
+    const step = defineAction(actionCard('break.armed-early', { does: 'Must not run at all', input: 'none' }), {
       mutate: () => {
         performed += 1;
       },
@@ -375,11 +325,7 @@ describe('the breakable walk — the human door, with the reason on the record',
 
   it('a throwing onRow listener never changes what the walk does or records', async () => {
     const runtime = createActionRuntime();
-    const fine = defineAction('break.listener-proof', {
-      does: 'Runs regardless of a broken observer',
-      invocation: 'inputless',
-      mutate: () => 'done',
-    });
+    const fine = defineAction(actionCard('break.listener-proof', { does: 'Runs regardless of a broken observer', input: 'none' }), { mutate: () => 'done' });
     connectAction(runtime, fine, { node: 'break' });
     const manifest = await beginWalk(runtime, 'agent').run(
       [{ action: fine }],

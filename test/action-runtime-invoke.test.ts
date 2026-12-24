@@ -4,6 +4,7 @@ import {
   actionDefinitionOf,
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
   isDefinedAction,
   type ActionInputSchemaAdapter,
@@ -18,10 +19,9 @@ describe('action runtime invocation broker', () => {
     let reads = 0;
     let validations = 0;
     const seen: string[] = [];
-    const archive = defineAction('orders.archive-runtime', {
+    const archive = defineAction(actionCard('orders.archive-runtime', {
       does: 'Archive the selected order',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         safeParse(value: unknown) {
           validations += 1;
           return {
@@ -36,8 +36,7 @@ describe('action runtime invocation broker', () => {
           };
         },
       },
-      mutate: ({ orderId }: { orderId: string }) => seen.push(orderId),
-    });
+    }), { mutate: ({ orderId }: { orderId: string }) => seen.push(orderId) });
     const runtime = createActionRuntime();
     connectAction(runtime, archive, {
       node: 'orders',
@@ -91,12 +90,7 @@ describe('action runtime invocation broker', () => {
 
   it('invokes an open offer without retaining the application connection', async () => {
     const seen: string[] = [];
-    const choose = defineAction('orders.choose-runtime', {
-      does: 'Choose an order',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
-      mutate: ({ orderId }: { orderId: string }) => seen.push(orderId),
-    });
+    const choose = defineAction(actionCard('orders.choose-runtime', { does: 'Choose an order', input: { safeParse: () => ({ success: true as const }) } }), { mutate: ({ orderId }: { orderId: string }) => seen.push(orderId) });
     const runtime = createActionRuntime();
     connectAction(runtime, choose, {
       node: 'orders',
@@ -127,9 +121,7 @@ describe('action runtime invocation broker', () => {
   it('rejects stale, foreign, and forged offers before input or handler code runs', () => {
     let reads = 0;
     let calls = 0;
-    const action = defineAction('offers.exact-runtime', {
-      does: 'Run exactly once selected',
-      invocation: 'scalar',
+    const action = defineAction(actionCard('offers.exact-runtime', { does: 'Run exactly once selected' }), {
       mutate: (_value: string) => {
         calls += 1;
       },
@@ -169,12 +161,7 @@ describe('action runtime invocation broker', () => {
 
   it('requires one deliberate open payload slot while preserving explicit undefined', async () => {
     const received: Array<string | undefined> = [];
-    const optional = defineAction('input.optional-runtime', {
-      does: 'Run with optional input',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
-      mutate: (value: string | undefined) => received.push(value),
-    });
+    const optional = defineAction(actionCard('input.optional-runtime', { does: 'Run with optional input', input: { safeParse: () => ({ success: true as const }) } }), { mutate: (value: string | undefined) => received.push(value) });
     const runtime = createActionRuntime();
     connectAction(runtime, optional, { node: 'input' });
     const offer = runtime.forPrincipal('system').offers(optional)[0]!;
@@ -198,11 +185,7 @@ describe('action runtime invocation broker', () => {
     let inputReads = 0;
     let enabledReads = 0;
     let busyReads = 0;
-    const action = defineAction('facts.publish-runtime', {
-      does: 'Publish committed facts',
-      invocation: 'scalar',
-      mutate: (_value: string) => undefined,
-    });
+    const action = defineAction(actionCard('facts.publish-runtime', { does: 'Publish committed facts' }), { mutate: (_value: string) => undefined });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'facts',
@@ -239,11 +222,7 @@ describe('action runtime invocation broker', () => {
   });
 
   it('records host continuations as host input rather than inventing a payload', () => {
-    const action = defineAction('host.continuation-runtime', {
-      does: 'Run the host listener',
-      invocation: 'host',
-      mutate: (_left: string, _right: number): string => 'definition',
-    });
+    const action = defineAction(actionCard('host.continuation-runtime', { does: 'Run the host listener' }), { invocation: 'host', mutate: (_left: string, _right: number): string => 'definition' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, { node: 'host' });
     const invocation = connection.invokeContinuation(() => 'host');
@@ -258,11 +237,7 @@ describe('action runtime invocation broker', () => {
 
   it('withholds an unschematized unbound scalar while retaining its direct door', async () => {
     const seen: string[] = [];
-    const action = defineAction('scalar.undeclared-runtime', {
-      does: 'Run an undeclared scalar',
-      invocation: 'scalar',
-      mutate: (value: string) => seen.push(value),
-    });
+    const action = defineAction(actionCard('scalar.undeclared-runtime', { does: 'Run an undeclared scalar' }), { mutate: (value: string) => seen.push(value) });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, { node: 'scalar' });
 
@@ -276,13 +251,14 @@ describe('action runtime invocation broker', () => {
 
   it('carries needs and produces without activating channel behavior in Layer 1', async () => {
     let calls = 0;
-    const action = defineAction('channels.inert-runtime', {
+    const action = defineAction(actionCard('channels.inert-runtime', {
       does: 'Run while channel declarations remain metadata',
-      invocation: 'inputless',
+      input: 'none',
       needs: {
         subject: { kind: 'order', from: 'selection' },
       },
       produces: { kind: 'archive-receipt' },
+    }), {
       mutate: () => {
         calls += 1;
         return 'done';
@@ -308,16 +284,12 @@ describe('action runtime invocation broker', () => {
   it('records handler throws and rejections as failed, never refused', async () => {
     const thrown = new Error('synchronous handler failure');
     const rejected = new Error('asynchronous handler failure');
-    const throws = defineAction('handler.throws-runtime', {
-      does: 'Throw synchronously',
-      invocation: 'inputless',
+    const throws = defineAction(actionCard('handler.throws-runtime', { does: 'Throw synchronously', input: 'none' }), {
       mutate: () => {
         throw thrown;
       },
     });
-    const rejects = defineAction('handler.rejects-runtime', {
-      does: 'Reject asynchronously',
-      invocation: 'inputless',
+    const rejects = defineAction(actionCard('handler.rejects-runtime', { does: 'Reject asynchronously', input: 'none' }), {
       mutate: async () => {
         throw rejected;
       },
@@ -353,16 +325,8 @@ describe('action runtime invocation broker', () => {
   });
 
   it('refuses to retype canonical offers through a different same-id callable', () => {
-    const canonical = defineAction('identity.same-id-runtime', {
-      does: 'Run the canonical action',
-      invocation: 'scalar',
-      mutate: (value: string) => value.length,
-    });
-    const lookalike = defineAction('identity.same-id-runtime', {
-      does: 'Pretend this id returns a string',
-      invocation: 'inputless',
-      mutate: () => 'wrong',
-    });
+    const canonical = defineAction(actionCard('identity.same-id-runtime', { does: 'Run the canonical action' }), { mutate: (value: string) => value.length });
+    const lookalike = defineAction(actionCard('identity.same-id-runtime', { does: 'Pretend this id returns a string', input: 'none' }), { mutate: () => 'wrong' });
     const runtime = createActionRuntime();
     connectAction(runtime, canonical, {
       node: 'identity',
@@ -375,16 +339,8 @@ describe('action runtime invocation broker', () => {
   });
 
   it('requires the exact structured definition ref for binding and offer lookup', () => {
-    const canonical = defineAction('identity.exact-ref-runtime', {
-      does: 'Run the canonical action',
-      invocation: 'inputless',
-      mutate: () => undefined,
-    });
-    const lookalike = defineAction('identity.exact-ref-runtime', {
-      does: 'Carry the same authored id under another identity',
-      invocation: 'inputless',
-      mutate: () => undefined,
-    });
+    const canonical = defineAction(actionCard('identity.exact-ref-runtime', { does: 'Run the canonical action', input: 'none' }), { mutate: () => undefined });
+    const lookalike = defineAction(actionCard('identity.exact-ref-runtime', { does: 'Carry the same authored id under another identity', input: 'none' }), { mutate: () => undefined });
     const runtime = createActionRuntime();
     connectAction(runtime, canonical, { node: 'identity' });
     const exact = actionDefinitionOf(canonical)!.ref;
@@ -401,11 +357,7 @@ describe('action runtime invocation broker', () => {
   });
 
   it('requires exact binding and transition refs across runtime generations', async () => {
-    const action = defineAction('identity.exact-runtime-refs', {
-      does: 'Keep runtime-local capabilities exact',
-      invocation: 'inputless',
-      mutate: () => 'done',
-    });
+    const action = defineAction(actionCard('identity.exact-runtime-refs', { does: 'Keep runtime-local capabilities exact', input: 'none' }), { mutate: () => 'done' });
     const firstRuntime = createActionRuntime();
     const secondRuntime = createActionRuntime();
     const first = connectAction(firstRuntime, action, {
@@ -456,12 +408,12 @@ describe('action input schema enforcement', () => {
     let observed:
       | ActionInvocation<void, 'schema.direct-refusal-runtime'>
       | undefined;
-    const action = defineAction('schema.direct-refusal-runtime', {
+    const action = defineAction(actionCard('schema.direct-refusal-runtime', {
       does: 'Refuse invalid direct input before the handler starts',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         safeParse: () => ({ success: false as const, error: 'invalid input' }),
       },
+    }), {
       mutate: (_value: string) => {
         calls += 1;
       },
@@ -495,15 +447,15 @@ describe('action input schema enforcement', () => {
 
   it('enforces a JSON input schema in strict mode before an open handler runs', async () => {
     let calls = 0;
-    const search = defineAction('search.schema-runtime', {
+    const search = defineAction(actionCard('search.schema-runtime', {
       does: 'Search the catalogue',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         type: 'object',
         properties: { query: { type: 'string' } },
         required: ['query'],
         additionalProperties: false,
       },
+    }), {
       mutate: ({ query }: { query: string }) => {
         calls += 1;
         return query;
@@ -582,20 +534,20 @@ describe('action input schema enforcement', () => {
 
   it('requires an adapter for non-parseable schemas unless disclosure is explicit', async () => {
     let calls = 0;
-    const action = defineAction('json.disclosure-runtime', {
+    const action = defineAction(actionCard('json.disclosure-runtime', {
       does: 'Carry a JSON schema',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         type: 'object',
         properties: { value: { type: 'string' } },
       },
+    }), {
       mutate: (_value: { value: string }) => {
         calls += 1;
       },
     });
     const strict = createActionRuntime();
     expect(() => connectAction(strict, action, { node: 'json' })).toThrow(
-      /inputSchema.*inputSchemaAdapter/,
+      /asks for input,.*inputSchemaAdapter/,
     );
     expect(strict.bindings()).toEqual([]);
 
@@ -617,10 +569,9 @@ describe('action input schema enforcement', () => {
 
   it('withholds a bound offer whose captured input fails its validator', () => {
     let calls = 0;
-    const action = defineAction('bound.schema-runtime', {
+    const action = defineAction(actionCard('bound.schema-runtime', {
       does: 'Run valid bound input',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         safeParse(value: unknown) {
           return {
             success: value === 'valid',
@@ -628,6 +579,7 @@ describe('action input schema enforcement', () => {
           };
         },
       },
+    }), {
       mutate: (_value: string) => {
         calls += 1;
       },
@@ -656,12 +608,12 @@ describe('action input schema enforcement', () => {
   it('uses parser schemas as gates without replacing the exact caller value', async () => {
     const exact = { query: 'boots' };
     let received: unknown;
-    const action = defineAction('parser.schema-runtime', {
+    const action = defineAction(actionCard('parser.schema-runtime', {
       does: 'Use the caller value',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         parse: (_value: unknown) => ({ query: 'transformed' }),
       },
+    }), {
       mutate: (value: { query: string }) => {
         received = value;
       },
@@ -685,12 +637,7 @@ describe('action input schema enforcement', () => {
         return { success: false as const, error: 'original validator' };
       },
     };
-    const selfValidated = defineAction('schema.captured-validator-runtime', {
-      does: 'Use the registered validator',
-      invocation: 'scalar',
-      inputSchema: validatorSchema,
-      mutate: (_value: string) => undefined,
-    });
+    const selfValidated = defineAction(actionCard('schema.captured-validator-runtime', { does: 'Use the registered validator', input: validatorSchema }), { mutate: (_value: string) => undefined });
     const validatorRuntime = createActionRuntime();
     connectAction(validatorRuntime, selfValidated, { node: 'validator' });
     Reflect.deleteProperty(validatorSchema, 'safeParse');
@@ -727,12 +674,7 @@ describe('action input schema enforcement', () => {
     });
     adapter.supports = () => false;
     adapter.validate = () => ({ valid: true as const });
-    const adapted = defineAction('schema.captured-adapter-runtime', {
-      does: 'Use the registered schema adapter',
-      invocation: 'scalar',
-      inputSchema: { type: 'string' },
-      mutate: (_value: string) => undefined,
-    });
+    const adapted = defineAction(actionCard('schema.captured-adapter-runtime', { does: 'Use the registered schema adapter', input: { type: 'string' } }), { mutate: (_value: string) => undefined });
     connectAction(adapterRuntime, adapted, { node: 'adapter' });
     const adapterOffer = adapterRuntime
       .forPrincipal('system')
@@ -753,12 +695,12 @@ describe('action input schema enforcement', () => {
 
   it('rejects async schema validators as refused input without running the handler', async () => {
     let calls = 0;
-    const action = defineAction('parser.async-runtime', {
+    const action = defineAction(actionCard('parser.async-runtime', {
       does: 'Reject an async parser',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         parse: async (_value: unknown) => ({ valid: true }),
       },
+    }), {
       mutate: (_value: string) => {
         calls += 1;
       },
@@ -782,17 +724,15 @@ describe('action input schema enforcement', () => {
 
   it('fails closed when schema code changes the binding during mint or invoke', () => {
     let boundConnection!: { disconnect(): void };
-    const bound = defineAction('schema.reentrant-bound-runtime', {
+    const bound = defineAction(actionCard('schema.reentrant-bound-runtime', {
       does: 'Validate bound input',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         safeParse: (_value: unknown) => {
           boundConnection.disconnect();
           return { success: true };
         },
       },
-      mutate: (_value: string) => undefined,
-    });
+    }), { mutate: (_value: string) => undefined });
     const boundRuntime = createActionRuntime();
     boundConnection = connectAction(boundRuntime, bound, {
       node: 'schema',
@@ -806,15 +746,15 @@ describe('action input schema enforcement', () => {
 
     let calls = 0;
     let openConnection!: { touch(): void };
-    const open = defineAction('schema.reentrant-open-runtime', {
+    const open = defineAction(actionCard('schema.reentrant-open-runtime', {
       does: 'Validate caller input',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         safeParse: (_value: unknown) => {
           openConnection.touch();
           return { success: true };
         },
       },
+    }), {
       mutate: (_value: string) => {
         calls += 1;
       },
@@ -834,10 +774,7 @@ describe('action input schema enforcement', () => {
 
   it('lets an exact scalar slot interpret explicit undefined as a default', async () => {
     const received: string[] = [];
-    const action = defineAction('input.default-runtime', {
-      does: 'Run defaulted input',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
+    const action = defineAction(actionCard('input.default-runtime', { does: 'Run defaulted input', input: { safeParse: () => ({ success: true as const }) } }), {
       mutate: (value: string | undefined) => {
         received.push(value ?? 'default');
       },
@@ -858,12 +795,7 @@ describe('action input schema enforcement', () => {
     const runWithoutInput: () => void = function () {
       arity = arguments.length;
     };
-    const action = defineAction('none.schema-runtime', {
-      does: 'Run without input',
-      invocation: 'inputless',
-      inputSchema: 'none',
-      mutate: runWithoutInput,
-    });
+    const action = defineAction(actionCard('none.schema-runtime', { does: 'Run without input', input: 'none' }), { mutate: runWithoutInput });
     const runtime = createActionRuntime();
     connectAction(runtime, action, { node: 'none' });
     const offer = runtime.forPrincipal('system').offers(action)[0]!;
@@ -886,12 +818,7 @@ describe('action input schema enforcement', () => {
     let enabledReads = 0;
     let busyReads = 0;
     const seen: string[] = [];
-    const action = defineAction('principal.human-only-runtime', {
-      does: 'Perform a human-only action',
-      invocation: 'scalar',
-      principal: { mayInvoke: ['human'] },
-      mutate: (value: string) => seen.push(value),
-    });
+    const action = defineAction(actionCard('principal.human-only-runtime', { does: 'Perform a human-only action', principalPolicy: { mayInvoke: ['human'] } }), { mutate: (value: string) => seen.push(value) });
     const runtime = createActionRuntime();
     connectAction(runtime, action, {
       node: 'principal',
@@ -959,12 +886,10 @@ describe('action input schema enforcement', () => {
   it('mints distinct principal offers over one retained bound input generation', async () => {
     let reads = 0;
     const seen: string[] = [];
-    const action = defineAction('principal.shared-input-runtime', {
+    const action = defineAction(actionCard('principal.shared-input-runtime', {
       does: 'Use one committed value through either permitted reader',
-      invocation: 'scalar',
-      principal: { mayInvoke: ['human', 'agent'] },
-      mutate: (value: string) => seen.push(value),
-    });
+      principalPolicy: { mayInvoke: ['human', 'agent'] },
+    }), { mutate: (value: string) => seen.push(value) });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'principal',
@@ -1003,10 +928,11 @@ describe('action input schema enforcement', () => {
 
   it('records an application-owned direct occurrence as unknown without weakening the broker gate', async () => {
     let calls = 0;
-    const action = defineAction('principal.direct-runtime', {
+    const action = defineAction(actionCard('principal.direct-runtime', {
       does: 'Require an explicit human reader',
-      invocation: 'inputless',
-      principal: { mayInvoke: ['human'] },
+      input: 'none',
+      principalPolicy: { mayInvoke: ['human'] },
+    }), {
       mutate: () => {
         calls += 1;
       },
@@ -1030,12 +956,11 @@ describe('action input schema enforcement', () => {
   });
 
   it('does not let disclosure mode weaken a declared principal gate', () => {
-    const action = defineAction('principal.disclosure-runtime', {
+    const action = defineAction(actionCard('principal.disclosure-runtime', {
       does: 'Remain human-only under disclosure mode',
-      invocation: 'inputless',
-      principal: { mayInvoke: ['human'] },
-      mutate: () => undefined,
-    });
+      input: 'none',
+      principalPolicy: { mayInvoke: ['human'] },
+    }), { mutate: () => undefined });
     const runtime = createActionRuntime({
       contractActivation: 'disclosure',
     });
@@ -1058,12 +983,11 @@ describe('late settlement is kept, marked late, and reopens nothing', () => {
   const authority = { kind: 'cancelled', reason: 'operator stopped waiting' } as const;
 
   it('a verified arriving after abandoned is recorded as a claim — and the terminal stands', async () => {
-    const action = defineAction('late.verified-after-abandoned', {
+    const action = defineAction(actionCard('late.verified-after-abandoned', {
       does: 'Prove late evidence survives without reopening the terminal',
-      invocation: 'inputless',
-      mutate: () => 'done',
-      settle: { writes: ['late.subject'] },
-    });
+      input: 'none',
+      writes: ['late.subject'],
+    }), { mutate: () => 'done' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'late',
@@ -1098,12 +1022,11 @@ describe('late settlement is kept, marked late, and reopens nothing', () => {
   });
 
   it('a snapshot taken before any late arrival carries NO lateSettlements — absence, not an empty list', async () => {
-    const action = defineAction('late.absent-not-empty', {
+    const action = defineAction(actionCard('late.absent-not-empty', {
       does: 'An empty list would claim "we watched and none came"',
-      invocation: 'inputless',
-      mutate: () => 'done',
-      settle: { writes: ['late.subject'] },
-    });
+      input: 'none',
+      writes: ['late.subject'],
+    }), { mutate: () => 'done' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'late',

@@ -45,6 +45,9 @@ export type { MCPToolDescription } from 'footprintjs';
 // Versioned Action Binding Protocol: one callable definition, many live
 // bindings, and structured identities for every join. This is the deliberate
 // v2 surface; the independent graph/session registration API remains supported.
+// One card per action: described once, listed by a map, given a function by a definition.
+export { actionCard, isActionCard } from './card/card.js';
+export type { ActionCard, ActionCardFacts, ActionCardInput, ActionChannel } from './card/types.js';
 export {
   actionDefinitionOf,
   defineAction,
@@ -97,7 +100,6 @@ export type {
   OpenActionOffer,
   PrincipalActionPort,
   ActionProgress,
-  ActionProgressDeclaration,
   ActionProgressObservation,
   ActionProgressSnapshot,
   ActionOfferRef,
@@ -106,10 +108,7 @@ export type {
   ActionTransitionRef,
   ActionTransitionQuery,
   ActionHistoryPolicy,
-  ActionEvidenceDeclaration,
-  ActionReturnOutcome,
   ActionSettlementCapability,
-  ActionSettleContract,
   BindingCoverage,
   BindingProjection,
   ConnectActionOptions,
@@ -117,6 +116,13 @@ export type {
   HumanReporting,
   ReadonlyActionDefinitionContract,
 } from './action/types.js';
+export type {
+  ActionProgressDeclaration,
+  ActionProof,
+  ActionEvidenceDeclaration,
+  ActionReturnOutcome,
+  ActionSettleContract,
+} from './action/settle-types.js';
 export type {
   ActionHostAdapter,
   ActionHostContext,
