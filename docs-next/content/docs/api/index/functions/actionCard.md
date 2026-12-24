@@ -132,3 +132,31 @@ What it does, takes and changes, and who may do it.
 ### Returns
 
 [`ActionCard`](/api/index/type-aliases/ActionCard)\<`Id`, `undefined`\>
+
+## Call Signature
+
+> **actionCard**\<`Id`\>(`id`, `facts`): [`ActionCard`](/api/index/type-aliases/ActionCard)\<`Id`\>
+
+Defined in: [src/card/card.ts:87](https://github.com/footprintjs/hcifootprint/blob/main/src/card/card.ts#L87)
+
+Facts read from data, where the code cannot see what the action takes.
+
+### Type Parameters
+
+#### Id
+
+`Id` *extends* `string`
+
+### Parameters
+
+#### id
+
+`Id`
+
+#### facts
+
+[`ActionCardFacts`](/api/index/interfaces/ActionCardFacts)
+
+### Returns
+
+[`ActionCard`](/api/index/type-aliases/ActionCard)\<`Id`\>

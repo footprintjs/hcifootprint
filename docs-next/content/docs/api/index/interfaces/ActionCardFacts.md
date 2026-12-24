@@ -312,7 +312,7 @@ The kind of value the action hands back.
 
 ### reads?
 
-> `optional` **reads?**: `string`[]
+> `optional` **reads?**: readonly `string`[]
 
 Defined in: [src/tree/types.ts:114](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L114)
 
@@ -380,7 +380,7 @@ Availability guard over projected state (AND-composed with every ancestor `when`
 
 ### writes?
 
-> `optional` **writes?**: `string`[]
+> `optional` **writes?**: readonly `string`[]
 
 Defined in: [src/tree/types.ts:100](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L100)
 
