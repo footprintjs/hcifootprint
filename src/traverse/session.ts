@@ -724,7 +724,7 @@ export class Session {
    * that proves nothing executed). Populated exclusively for once-actions, so
    * a session that declared none holds an empty ledger and pays nothing.
    */
-  readonly #onceReceipts = new OnceLedger();
+  readonly #onceReceipts = new OnceLedger(() => this.#transitions.length);
   /** The one open journey frame (v0: one at a time). */
   #frame: JourneyFrame | null = null;
   /**
@@ -2830,7 +2830,7 @@ export class Session {
     // Exactly this door: a schema-bearing action is untouched ('' is a real
     // value there — clearing a field), and an action that declared no input at
     // all is untouched too, because the library cannot know and does not guess.
-    if (this.takesNoInput(aff)) {
+    if (this.inputless(aff, opts.instance)) {
       const check = checkNoInput(opts.payload);
       if (!check.ok) {
         this.recordRejection(affordanceId, "PAYLOAD_INVALID", source);
@@ -3375,7 +3375,7 @@ export class Session {
     // only by a REFUSED settlement, the one fact that proves nothing executed.
     // `asOfIndex` is the ledger length WITH this fire's own row already pushed:
     // person-acted evidence must sit strictly after the occurrence, so its own
-    // row never reopens it. Where a function runs, it moves to where that ended.
+    // row never reopens it. Where a function runs, it moves to where its press ended.
     if (aff.concurrency?.mode === "once") {
       this.#onceReceipts.note({
         ...flight,
@@ -3751,7 +3751,7 @@ export class Session {
     if (handler === undefined) return;
     const pendingEntry = this.#pending.find((p) => p.record.id === record.id);
     if (pendingEntry) pendingEntry.handlerInFlight = true;
-    this.#onceReceipts.began(record.id);
+    this.#onceReceipts.began(record.id, this.#invokingRecordId);
     void Promise.resolve()
       .then(() => {
         this.#invokingRecordId = record.id;
@@ -3794,7 +3794,7 @@ export class Session {
      */
     returnedToTheApp = false,
   ): void {
-    this.#onceReceipts.ended(record.id, this.#transitions.length);
+    this.#onceReceipts.ended(record.id);
     const affordanceId = declared.id;
     const aff = this.spec.affordances[affordanceId];
     // A handler that FAILED BY RETURNING takes the throw's path, exactly —
@@ -3885,7 +3885,7 @@ export class Session {
     affordanceId: string,
     error: unknown,
   ): void {
-    this.#onceReceipts.ended(record.id, this.#transitions.length);
+    this.#onceReceipts.ended(record.id);
     this.#handleHandlerFailure(record, error);
     this.#warn(
       `hcifootprint: handler for '${affordanceId}' threw: ${String(error)}`,
@@ -4535,7 +4535,7 @@ export class Session {
   }
 
   /** Asked by the fire, the approval card and the approval check, so the three cannot disagree. */
-  protected takesNoInput(aff: Affordance | undefined): boolean {
+  protected inputless(aff: Affordance | undefined, _instance?: string): boolean {
     return aff?.noInput === true;
   }
 
@@ -4574,7 +4574,7 @@ export class Session {
     call.filed?.(record.id);
     const entry = this.#pending.find((p) => p.record.id === record.id);
     if (entry) entry.handlerInFlight = true;
-    this.#onceReceipts.began(record.id);
+    this.#onceReceipts.began(record.id, this.#invokingRecordId);
     // The same attribution window #invokeHandler opens: an updateState() the
     // app's function makes inline lands on THIS record rather than being
     // FIFO-matched to a neighbour.
@@ -6323,7 +6323,7 @@ export class Session {
     const aff = this.spec.affordances[affordanceId];
     // ONE normalization for both sides of the later comparison — the reason a
     // click-only control asked with input '' and fired with nothing still matches.
-    const input = normalizeInput(opts?.input, this.takesNoInput(aff));
+    const input = normalizeInput(opts?.input, this.inputless(aff, opts?.instance));
     // The card is assembled from what the caller handed us; the BINDING is a copy
     // the caller cannot reach (bound-input.ts). Same value, two jobs, and they
     // must not be the same object: a caller holding its own reference could
@@ -6421,7 +6421,7 @@ export class Session {
     opts?: { input?: unknown; instance?: string },
   ): string | undefined {
     const aff = this.spec.affordances[affordanceId];
-    const input = normalizeInput(opts?.input, this.takesNoInput(aff));
+    const input = normalizeInput(opts?.input, this.inputless(aff, opts?.instance));
     let unanswered: string | undefined;
     let answered: string | undefined;
     for (const ask of this.#openAsks.values()) {
@@ -7064,7 +7064,7 @@ export class Session {
       ...(opts.instance !== undefined ? { instance: opts.instance } : {}),
       // The same helper the ask used — parity is what keeps a click-only control
       // from refusing its own legitimate approval.
-      input: normalizeInput(opts.payload, this.takesNoInput(aff)),
+      input: normalizeInput(opts.payload, this.inputless(aff, opts.instance)),
       openAsks: this.#openAsks,
       rowFor: (askId) => this.#approvalRows.get(askId),
       standingGrants: this.#standingGrants,

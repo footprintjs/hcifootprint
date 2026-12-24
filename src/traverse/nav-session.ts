@@ -1091,11 +1091,11 @@ export class InteractionSession<Paths extends string = string> extends Session {
   }
 
   /** A live control that takes nothing says so for its action, as `input: 'none'` on the map does. */
-  protected override takesNoInput(aff: Affordance | undefined): boolean {
-    return (
-      super.takesNoInput(aff) ||
-      (aff !== undefined && this.#joined.takesNothing(aff.id))
-    );
+  protected override inputless(aff: Affordance | undefined, instance?: string): boolean {
+    if (aff === undefined) return false;
+    if (super.inputless(aff)) return true;
+    // A list row speaks for itself; any other name is a copy of the one control.
+    return [this.#registryKey(aff.id, instance), aff.id].some((key) => this.#joined.takesNothing(key));
   }
 
   protected override pageMoved(): void {

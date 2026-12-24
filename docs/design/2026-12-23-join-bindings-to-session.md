@@ -122,6 +122,10 @@ files, and
   also while the action's own function was running. A person's Save whose function pressed Filter opened
   Save again, and the agent repeated it. This changes the rule for every session, not only a joined one,
   and the owner decided it: a person who really acts meanwhile has to act once more afterwards.
+- **Everything one press sets off is one piece of work.** "Invite and close" pressed two buttons, and
+  the second one opened the first again. Functions started inside a running one now share its ending, and
+  an ending is read only when the code running at that moment is done, which covers a plain click handler
+  that presses two buttons. The owner decided this too.
 - **One place says that an action takes no input.** The fire turned a blank into nothing and the
   approval card kept it, so an approved call was refused every time. The card, the approval check and
   the fire now ask the same method, and a definition that takes nothing answers it for its action.
@@ -141,14 +145,16 @@ files, and
   its input and does not have this limit.
 - A button that calls `connection.invoke()` from its own `onClick` while the page watcher runs, with
   no `projectBinding`, is counted by both.
-- A function that presses a button after an `await`. Only a press made before its first `await` can be
+- A press made after an `await`, or from a timer. Only a press made before the first `await` can be
   recognised as part of the same act. A later one is filed under that button's own `invokedBy`. If that
-  is a person, it does not open the running action again, but it opens other `once` actions that had
-  already finished. Inside a function, call the definition itself (`invite()`) and not
-  `connection.invoke()`.
+  is a person, it opens every `once` action whose work had already ended.
+- A definition called directly (`invite()`) files nothing, so `once` does not count it.
+- A `once` button that only the page watcher sees. Another connected button the same click presses opens
+  it again, because the Session did not run the first and cannot know that the two belong together.
 - A press the Session refuses to file (rule 1) does not close `once`. `contextful()` has the same limit.
 - A control in a closed dialog that stays mounted counts as on screen until the app calls
-  `session.setVisible(node, false)`, as with `registerActions`.
+  `session.setVisible(node, false)`, as with `registerActions`. A press in a part still marked hidden is
+  refused, so the app says `true` again when it opens.
 - With `once` counted per instance or per input, each named copy counts on its own.
 - An action that needs a recorded approval, on a control that brings its own input: refused unless the
   agent sends that same input, because the person must see what they approve.

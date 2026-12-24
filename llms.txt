@@ -732,13 +732,18 @@ else throws at `connectAction`. The agent acts only through the session (`fire()
 runs the live control: `forPrincipal('agent')`, `invokedBy: 'agent'` and `beginWalk(runtime, 'agent')`
 throw. Set `invokedBy: 'user'` on controls a person presses. Several copies of a button stay known, and
 closing one leaves the others working. Copies with an `instance` are called by name; copies without one
-must be known to send the same input, or the call is refused `PAYLOAD_INVALID`. Inside an action's
-function call another definition directly (`invite()`), never `connection.invoke()`: after an `await`
-that is filed under the connection's `invokedBy`, and as a person's act it opens other finished `once`
-actions again. A press the session refuses (guard, input, wrong page, behind an open dialog) still runs
-the app's function; it is a gap, not a row, and `once` does not count it. A connected control counts as
-on screen: call `session.setVisible(node, false)` for a closed dialog that stays mounted. With
-`watchPage` running, project the control (`watch.projectBinding`) or one press writes two rows. Do not
+must be known to send the same input, or the call is refused `PAYLOAD_INVALID`. When an action's
+function needs another action's work, press its connection (`connection.invoke()`) before the first
+`await`, always for a `once` action. Calling the definition directly (`invite()`) files nothing, so an
+agent can repeat it. Everything one press sets off counts as one piece of work, and `once` opens again
+only when a person acts after all of it ended. A press after an `await` or from a timer is filed under
+its own `invokedBy`; as a person's act it opens `once` actions that had ended, so make it earlier or
+press through `runtime.forPrincipal('system')`. A press the session refuses (guard, input, wrong page,
+behind an open dialog, hidden part) still runs the app's function; it is a gap, not a row, and `once`
+does not count it. A connected control counts as on screen: for a dialog that stays mounted call
+`session.setVisible(node, false)` when it closes and `true` when it opens. With `watchPage` running,
+project the control (`watch.projectBinding`) or one press writes two rows, and connect every button that
+has a `once` action. Do not
 also register a handler for the same action. `ActionTransitionSnapshot.sessionTransitionId` names the session row. An
 effect settled later on the binding is not forwarded; use `session.observeEffect(sessionTransitionId, …)`.
 

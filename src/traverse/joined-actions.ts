@@ -154,9 +154,10 @@ export class JoinedActions {
     return this.#anyCopyOf(actionId)?.definition;
   }
 
-  /** Has a live control said that this action takes no input? */
-  takesNothing(actionId: string): boolean {
-    return this.#anyCopyOf(actionId)?.takesNothing === true;
+  /** Is this registry key served by a live control that takes no input? */
+  takesNothing(key: string): boolean {
+    const [copy] = this.#rows.get(key)?.copies ?? [];
+    return copy?.takesNothing === true;
   }
 
   /** The names an action's runnable copies answer to, in the order they arrived. */

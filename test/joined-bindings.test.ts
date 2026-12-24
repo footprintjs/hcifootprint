@@ -521,6 +521,33 @@ describe('a button that presses another button', () => {
     },
   );
 
+  it('one press that invites and then filters is one piece of work', async () => {
+    const { runtime, agent } = team();
+    let sent = 0;
+    const invite = connectAction(runtime, inputless('team.invite', () => void (sent += 1)), pressed);
+    const filter = connectAction(runtime, inputless('team.filter', () => undefined), pressed);
+    const both = connectAction(runtime, inputless('team.sort', () => {
+      invite.invoke();
+      filter.invoke();
+    }), pressed);
+    await both.invoke().whenInvoked;
+    await tick();
+    expect([word(await agent('team.invite')), sent]).toEqual(['DUPLICATE_EXECUTION', 1]);
+    await filter.invoke().whenInvoked;
+    expect(word(await agent('team.invite'))).toBe('RAN');
+  });
+
+  it('calling a definition directly is the app’s own work: no session hears of it', async () => {
+    const { runtime, fired, agent } = team();
+    let sent = 0;
+    const invite = inputless('team.invite', () => void (sent += 1));
+    connectAction(runtime, invite, pressed);
+    invite();
+    await tick();
+    expect(fired()).toEqual([]);
+    expect([word(await agent('team.invite')), sent]).toEqual(['RAN', 2]);
+  });
+
   it('the agent’s own act does not open itself again by pressing a person’s button after a wait', async () => {
     const { runtime, agent } = team();
     let sent = 0;
@@ -744,6 +771,31 @@ describe('several live copies: never lost, never guessed between', () => {
     expect([word(await agent('team.filter')), ran]).toEqual(['RAN', 1]);
   });
 
+  it('the agent gets the button it asked for, beside another action’s button', async () => {
+    const { runtime, agent } = team();
+    const ran: string[] = [];
+    for (const id of ['team.filter', 'team.sort', 'team.group']) {
+      connectAction(runtime, inputless(id, () => void ran.push(id)), pressed);
+    }
+    for (const id of ['team.filter', 'team.group', 'team.sort']) await agent(id);
+    expect(ran).toEqual(['team.filter', 'team.group', 'team.sort']);
+  });
+
+  it('a list row that takes no input says nothing about another row’s handler', async () => {
+    const { session, runtime, agent } = team();
+    connectAction(runtime, inputless('team.rows.remove', () => undefined), {
+      ...pressed, node: 'team.rows', instance: 'ada',
+    });
+    const got: unknown[] = [];
+    session.registerActions('team.rows' as never, {
+      instance: 'bo',
+      handlers: { remove: (input: unknown) => void got.push(input) },
+    } as never);
+    expect(word(await agent('team.rows.remove', { instance: 'bo', payload: 'top' }))).toBe('RAN');
+    expect(word(await agent('team.rows.remove', { instance: 'ada', payload: 'top' }))).toBe('PAYLOAD_INVALID');
+    expect(got).toEqual(['top']);
+  });
+
   it('two different functions for one action are refused where the developer is looking', () => {
     const { session, runtime } = team();
     connectAction(runtime, inputless('team.filter', () => 'one'), pressed);
@@ -932,6 +984,15 @@ describe('a person’s yes is about the input that runs', () => {
     expect(port.call('team.do_action', { ...call, confirm: true })).not.toMatchObject({ ok: true });
     await tick();
     expect(ran).toBe(1);
+  });
+
+  it('a button called by its name takes no input either', async () => {
+    const { runtime, agent } = team();
+    let sorted = 0;
+    connectAction(runtime, inputless('team.sort', () => void (sorted += 1)), { ...pressed, instance: 'toolbar' });
+    expect(word(await agent('team.sort', { instance: 'toolbar', payload: 'top' }))).toBe('PAYLOAD_INVALID');
+    expect(word(await agent('team.sort', { instance: 'toolbar' }))).toBe('RAN');
+    expect(sorted).toBe(1);
   });
 });
 

@@ -45,8 +45,8 @@ export interface PerformedReceipt extends Flight {
   /**
    * The transition-ledger position at which this occurrence was OVER — the first
    * index whose rows are after it. Person-acted evidence must sit at or past it.
-   * Infinity while its function runs: a press filed meanwhile may be that
-   * function's own work, and nothing on the row can prove that it is not.
+   * Infinity while the press it belongs to goes on: what is filed meanwhile may
+   * be that press's own work, and nothing on the row can prove that it is not.
    */
   readonly asOfIndex: number;
 }
@@ -73,6 +73,12 @@ export const HOW_TO_REPEAT_UNKNOWN =
   '(session.reject(priorTransitionId), or observeEffect with status refused), or when a person ' +
   'acts on the screen.';
 
+/** One press and every function it set off. It is over when the last of them has ended. */
+interface Press {
+  running: number;
+  readonly transitionIds: string[];
+}
+
 /**
  * The settled occurrences of every `mode: 'once'` action in one session.
  * Scanned, not keyed, for single-flight.ts's stated reason: the matcher stays
@@ -84,20 +90,47 @@ export class OnceLedger {
   readonly #receipts = new Map<string, PerformedReceipt>();
   /** Ids of receipts a refusal erased. Kept, because that refusal can prove wrong. */
   readonly #erased = new Set<string>();
+  /** The press each running function belongs to, by the row that function is filed on. */
+  readonly #running = new Map<string, Press>();
+  readonly #rowsSoFar: () => number;
+
+  constructor(rowsSoFar: () => number) {
+    this.#rowsSoFar = rowsSoFar;
+  }
 
   /** File the occurrence. Minted at fire time; a refusal erases it later. */
   note(receipt: PerformedReceipt): void {
     this.#receipts.set(receipt.transitionId, receipt);
   }
 
-  /** Its function started: nothing filed from here on is a person asking for it again. */
-  began(transitionId: string): void {
+  /**
+   * A function started. Nothing filed from here on is a person asking for it
+   * again, until the press is over. One started by a function that is still
+   * running (`within`) is part of that function's press.
+   */
+  began(transitionId: string, within: string | null): void {
+    const outer = within === null ? undefined : this.#running.get(within);
+    const press = outer ?? { running: 0, transitionIds: [] };
+    press.running += 1;
+    press.transitionIds.push(transitionId);
+    this.#running.set(transitionId, press);
     this.#overAt(transitionId, Infinity);
   }
 
-  /** Its function ended: whatever a person does from `asOfIndex` on came after it. */
-  ended(transitionId: string, asOfIndex: number): void {
-    this.#overAt(transitionId, asOfIndex);
+  /**
+   * A function ended. Once the whole press has, what a person does next came
+   * after it. The end is read when the code running now is done: one click
+   * handler can press two buttons in a row, and a person cannot.
+   */
+  ended(transitionId: string): void {
+    const press = this.#running.get(transitionId);
+    if (press === undefined) return;
+    this.#running.delete(transitionId);
+    press.running -= 1;
+    if (press.running > 0) return;
+    void Promise.resolve().then(() => {
+      for (const id of press.transitionIds) this.#overAt(id, this.#rowsSoFar());
+    });
   }
 
   #overAt(transitionId: string, asOfIndex: number): void {

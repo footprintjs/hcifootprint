@@ -373,6 +373,134 @@ describe('once — what happens while the work runs is not a person asking for i
   });
 });
 
+describe('once — everything one press sets off is one piece of work', () => {
+  /** Three wrapped buttons. `tidy` runs `work`, which may press the other two. */
+  function desk(work: (press: { save: () => void; filter: () => unknown }) => unknown, filtering?: () => unknown) {
+    const session = buildNavigationGraph('desk', {
+      pages: {
+        list: {
+          actions: {
+            save: { does: 'Save the note', concurrency: { mode: 'once' } },
+            filter: { does: 'Filter the list' },
+            tidy: { does: 'Save the note and tidy up' },
+          },
+        },
+      },
+    }).createSession({ node: 'list', onWarn: () => undefined });
+    const save = contextful(() => undefined, {});
+    const filter = contextful(() => filtering?.(), {});
+    const tidy = contextful(() => work({ save, filter }), {});
+    session.registerActions('list', { handlers: { save, filter, tidy } });
+    const agent = (id = 'list.save'): string => {
+      const fired = session.fire(id, { source: 'agent' });
+      return fired.ok ? 'RAN' : fired.reason;
+    };
+    return { save, filter, tidy, agent };
+  }
+
+  it('one press that saves and then filters does not open the save again', async () => {
+    const { tidy, filter, agent } = desk(({ save, filter: press }) => {
+      save();
+      press();
+    });
+    tidy();
+    await tick();
+    expect(agent()).toBe('DUPLICATE_EXECUTION');
+    filter();
+    expect(agent()).toBe('RAN');
+  });
+
+  it('the same where nobody wrapped the function that presses both', async () => {
+    const { save, filter, agent } = desk(() => undefined);
+    const onClick = (): void => {
+      save();
+      filter();
+    };
+    onClick();
+    await tick();
+    expect(agent()).toBe('DUPLICATE_EXECUTION');
+    filter();
+    expect(agent()).toBe('RAN');
+  });
+
+  it.each(['a person', 'the agent'])('it stays closed until the whole press of %s has ended', async (who) => {
+    const { until, finish } = held();
+    const { tidy, filter, agent } = desk(async ({ save, filter: press }) => {
+      save();
+      await tick();
+      press();
+      await until;
+    });
+    if (who === 'a person') void tidy();
+    else expect(agent('list.tidy')).toBe('RAN');
+    await tick();
+    await tick();
+    filter();
+    expect(agent()).toBe('DUPLICATE_EXECUTION');
+    finish();
+    await tick();
+    expect(agent()).toBe('DUPLICATE_EXECUTION');
+    filter();
+    expect(agent()).toBe('RAN');
+  });
+
+  it('work it set off counts too, when that outlives the function that started it', async () => {
+    const { until, finish } = held();
+    let waits = 0;
+    const { tidy, filter, agent } = desk(
+      ({ save, filter: press }) => {
+        save();
+        press();
+      },
+      () => (waits++ === 0 ? until : undefined),
+    );
+    tidy();
+    await tick();
+    filter();
+    expect(agent()).toBe('DUPLICATE_EXECUTION');
+    finish();
+    await tick();
+    filter();
+    expect(agent()).toBe('RAN');
+  });
+});
+
+describe('once — an answer given twice ends a function once', () => {
+  it('so the rest of the press still has to end', async () => {
+    const { until, finish } = held();
+    const session = buildNavigationGraph('desk', {
+      pages: {
+        list: {
+          actions: {
+            save: { does: 'Save the note', concurrency: { mode: 'once' } },
+            filter: { does: 'Filter the list' },
+            tidy: { does: 'Save the note and tidy up' },
+          },
+        },
+      },
+    }).createSession({ node: 'list', onWarn: () => undefined });
+    let filters = 0;
+    const save = contextful(() => undefined, {});
+    const filter = contextful(() => (filters++ === 0 ? until : undefined), {});
+    // Not a real promise: nothing stops the app's own object from answering twice.
+    const tidy = contextful(() => {
+      save();
+      void filter();
+      return { then: (answer: (value: unknown) => void) => [answer(1), answer(1)] };
+    }, {});
+    session.registerActions('list', { handlers: { save, filter, tidy } });
+    const agent = () => session.fire('list.save', { source: 'agent' });
+    tidy();
+    await tick();
+    void filter();
+    expect(agent()).toMatchObject({ ok: false, reason: 'DUPLICATE_EXECUTION' });
+    finish();
+    await tick();
+    void filter();
+    expect(agent()).toMatchObject({ ok: true });
+  });
+});
+
 describe('once — the scopes are the same words as single-flight', () => {
   it("under 'instance', another card is another occurrence — and the record now says which card", async () => {
     const { session } = till({ concurrency: { mode: 'once', scope: 'instance' } });

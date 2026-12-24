@@ -167,7 +167,8 @@ suppressions can never disagree about identity. They differ only in window:
 - **`mode: 'once'`** keeps the window open PAST settlement: one EXECUTED
   occurrence per scope for the session (`DUPLICATE_EXECUTION`, receipt in
   hand). It reopens only when a **person acts on the screen** after that
-  occurrence ENDED (what is filed while its function runs may be its own work)
+  occurrence ENDED, with everything the same press set off (what is filed
+  meanwhile may be its own work)
   — and the repeat then FIRES carrying `FireResult.repeated` (report,
   don't refuse: the field lesson a consumer's hand-rolled version paid for).
   A REFUSED first occurrence minted nothing; an `'unobservable'` one counts,

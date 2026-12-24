@@ -404,17 +404,23 @@ port.call('team.do_action', { action: 'team.invite' });
   `invokedBy: 'agent'` throw on a joined runtime, and so does `beginWalk(runtime, 'agent')`.
 - **Say who presses.** Without `invokedBy` the act is filed as `unknown`. It still counts for `once`,
   but only a person's act opens `once` again.
-- **`connection.invoke()` speaks for whoever `invokedBy` names.** Call it where that person acts. When
-  one action's function needs another action's work, call the definition itself (`invite()`). A button
-  your function presses before its first `await` is filed under whoever asked for the running act. One
-  pressed later is filed under its own `invokedBy`. Neither opens `once` again for the action that is
-  running. A late one filed as a person's does open **other** `once` actions that had already finished.
+- **When one action's function needs another action's work, press its connection** (`toolbar.invoke()`)
+  if that work has to be counted, and always for a `once` action. Calling the definition itself
+  (`invite()`) runs the work and files nothing: the session does not hear of it, and an agent can do it
+  again. That is fine for work nobody needs to count.
+- **Everything one press sets off is one piece of work.** That is what one click handler presses, and
+  what a connected function presses before its first `await`. It is filed under whoever asked for the
+  act, and `once` can open again only when all of it has ended.
+- **A press made later stands on its own.** After an `await`, or from a timer, it is filed under its own
+  `invokedBy`. If that names a person, it opens every `once` action whose work had already ended. Make
+  such presses before the first `await`, or through `runtime.forPrincipal('system')`.
 - **A press the session refuses still runs your function.** It is on the session's gap record, not on a
   row, and `once` does not count it. That is a press while the action's guard is closed, with input the
-  map does not accept, before the router has reported the page, or behind an open dialog.
+  map does not accept, before the router has reported the page, behind an open dialog, or in a part the
+  app has marked hidden.
 - **Connecting a control says that its part of the page is on screen**, as `registerActions` does. For
-  a dialog that stays mounted while closed, call `session.setVisible('team.dialog', false)`. Otherwise
-  everything behind it counts as covered.
+  a dialog that stays mounted while closed, call `session.setVisible('team.dialog', false)` when it
+  closes and `true` when it opens. Otherwise everything behind it counts as covered.
 - **Copies are never guessed between.** Copies connected with an `instance` are listed on the row, and
   the caller names one. Copies without one are treated as the same control only when they are known to
   send the same input. If they are not, the call is refused, and the caller can send the input of the
@@ -428,7 +434,8 @@ port.call('team.do_action', { action: 'team.invite' });
   control's own input itself, because a person approves the input they were shown.
 - **With the page watcher running, project the control.** `watch.projectBinding({ binding, element })`
   tells the watcher that the connection reports this press. Without it, an `onClick` that calls
-  `connection.invoke()` writes two rows for one press.
+  `connection.invoke()` writes two rows for one press. Connect every button that has a `once` action: if
+  only the watcher sees it, another connected button pressed by the same click opens it again.
 
 `runtime.transitionFor(ref)?.sessionTransitionId` names the session row for the same act. An effect
 you settle on the binding after its function returned is not passed on by itself. Hand it over with
