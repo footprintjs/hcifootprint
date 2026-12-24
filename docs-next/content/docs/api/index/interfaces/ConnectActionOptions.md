@@ -4,7 +4,7 @@ title: ConnectActionOptions<Input, Output, Id>
 
 # Interface: ConnectActionOptions\<Input, Output, Id\>
 
-Defined in: [src/action/types.ts:357](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L357)
+Defined in: [src/action/types.ts:366](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L366)
 
 Facts supplied when opening one live binding.
 
@@ -32,7 +32,7 @@ Facts supplied when opening one live binding.
 
 > `readonly` `optional` **busy?**: () => `string` \| `undefined`
 
-Defined in: [src/action/types.ts:344](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L344)
+Defined in: [src/action/types.ts:353](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L353)
 
 #### Returns
 
@@ -48,7 +48,7 @@ Defined in: [src/action/types.ts:344](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **coverage?**: [`BindingCoverage`](/api/index/type-aliases/BindingCoverage)
 
-Defined in: [src/action/types.ts:345](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L345)
+Defined in: [src/action/types.ts:354](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L354)
 
 #### Inherited from
 
@@ -60,7 +60,7 @@ Defined in: [src/action/types.ts:345](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **enabled?**: () => `boolean` \| `undefined`
 
-Defined in: [src/action/types.ts:343](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L343)
+Defined in: [src/action/types.ts:352](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L352)
 
 #### Returns
 
@@ -76,7 +76,7 @@ Defined in: [src/action/types.ts:343](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **humanReporting?**: [`HumanReporting`](/api/index/type-aliases/HumanReporting)
 
-Defined in: [src/action/types.ts:347](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L347)
+Defined in: [src/action/types.ts:356](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L356)
 
 #### Inherited from
 
@@ -88,7 +88,7 @@ Defined in: [src/action/types.ts:347](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **input?**: () => `Input`
 
-Defined in: [src/action/types.ts:342](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L342)
+Defined in: [src/action/types.ts:351](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L351)
 
 Live value reader. Direct connection invocation reads it at invocation;
 a principal port's `offers()` reads and retains it while minting an exact
@@ -109,7 +109,7 @@ The definition-side payload shape is `inputSchema`.
 
 > `readonly` `optional` **instance?**: `string`
 
-Defined in: [src/action/types.ts:363](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L363)
+Defined in: [src/action/types.ts:372](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L372)
 
 ***
 
@@ -117,7 +117,7 @@ Defined in: [src/action/types.ts:363](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **invokedBy?**: `"agent"` \| `"system"` \| `"user"`
 
-Defined in: [src/action/types.ts:384](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L384)
+Defined in: [src/action/types.ts:393](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L393)
 
 Who invokes THIS connection through its direct doors (`invoke`,
 `invokeContinuation`). Declared, never inferred: `humanReporting` says
@@ -133,7 +133,7 @@ one uses the principal port (`runtime.forPrincipal`), which stamps its own.
 
 > `readonly` `optional` **locators?**: readonly [`Binding`](/api/index/type-aliases/Binding)[]
 
-Defined in: [src/action/types.ts:346](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L346)
+Defined in: [src/action/types.ts:355](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L355)
 
 #### Inherited from
 
@@ -145,7 +145,7 @@ Defined in: [src/action/types.ts:346](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **node**: `string`
 
-Defined in: [src/action/types.ts:362](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L362)
+Defined in: [src/action/types.ts:371](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L371)
 
 ***
 
@@ -153,7 +153,7 @@ Defined in: [src/action/types.ts:362](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **onInvocation?**: (`invocation`, `settlement`) => `void` \| `PromiseLike`\<`void`\>
 
-Defined in: [src/action/types.ts:369](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L369)
+Defined in: [src/action/types.ts:378](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L378)
 
 Observe every invocation without pretending a host listener returns the
 action mutation's output. Core does not own the host callback type, so its
@@ -179,7 +179,7 @@ host branch is deliberately `unknown`; framework bindings may refine it.
 
 > `readonly` `optional` **onInvocationError?**: (`error`) => `void` \| `PromiseLike`\<`void`\>
 
-Defined in: [src/action/types.ts:374](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L374)
+Defined in: [src/action/types.ts:383](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L383)
 
 Optional sink for observer failures; neither observer can replace app behavior.
 

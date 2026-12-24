@@ -4,7 +4,7 @@ title: ActionProgressDeclaration<Stages>
 
 # Interface: ActionProgressDeclaration\<Stages\>
 
-Defined in: [src/action/types.ts:109](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L109)
+Defined in: [src/action/types.ts:118](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L118)
 
 Ordered progress vocabulary for one transition.
 
@@ -20,7 +20,7 @@ Ordered progress vocabulary for one transition.
 
 > `readonly` `optional` **required?**: `boolean`
 
-Defined in: [src/action/types.ts:114](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L114)
+Defined in: [src/action/types.ts:123](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L123)
 
 A started invocation that reports no stage closes with unmet integrity.
 
@@ -30,4 +30,4 @@ A started invocation that reports no stage closes with unmet integrity.
 
 > `readonly` **stages**: `Stages`
 
-Defined in: [src/action/types.ts:112](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L112)
+Defined in: [src/action/types.ts:121](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L121)

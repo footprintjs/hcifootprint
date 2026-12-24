@@ -1,46 +1,27 @@
-import type { Binding, Principal } from '../atom/types.js';
+import type { Principal } from '../atom/types.js';
 import {
   ActionRegistry,
   type ActionHandler,
   type BindingRegistration,
 } from '../registry/registry.js';
 import { takesNoInput } from '../traverse/expects.js';
-import { checkPrincipalPolicy } from '../traverse/principal-policy.js';
 import { attributionOf } from '../traverse/attribution.js';
 import { actionDefinitionOf } from './definition.js';
-import { COVERAGE_RANK, NO_BINDINGS } from './stored.js';
+import { COVERAGE_RANK } from './stored.js';
 import type {
-  AttachedFacts,
   CachedOffer,
-  MutableBindingFacts,
   RuntimeBindingInvoker,
   StoredTransition,
   TransitionEffectContract,
 } from './stored.js';
 import { createTransitionProgress } from './progress-ledger.js';
-import type { TransitionProgress } from './progress-ledger.js';
-import { INVOCATION_OBSERVER_CAPTURE, withObserverCapture } from './observer-capture.js';
+import { withObserverCapture } from './observer-capture.js';
 import { readBusy, readEnabled, snapshotBindingFacts } from './binding-facts.js';
-import { snapshotAbandonmentAuthority, snapshotTransition } from './settlement.js';
-import {
-  cloneDeclaration,
-  freezeBinding,
-  freezeBindings,
-  snapshotDeclaration,
-} from './declarations.js';
+import { snapshotDeclaration } from './declarations.js';
 import { assertPrincipal, verdictForPrincipal } from './principals.js';
 import {
-  assertContractActivation,
-  assertHumanReporting,
-  assertOptionalReader,
-  hasEvidenceBearingSettlement,
-} from './authoring.js';
-import {
   ActionInputValidationError,
-  captureInputValidationSchema,
-  isSelfValidatingSchema,
   isThenable,
-  resolveInputValidation,
   silenceRejectedThenable,
   validateActionInput,
 } from './input-validation.js';
@@ -69,6 +50,8 @@ import {
   type DeclaredContextHandle,
 } from './declared-context.js';
 import { buildConnection, type ConnectionCore } from './connection-builder.js';
+import { assertNotAgent, readSession } from './session-seat.js';
+import type { ActionSession } from '../traverse/joined-actions.js';
 import { SurfaceBoard } from './surface-board.js';
 import { RequestDesk } from './request.js';
 import type { InputRequestHandle, InputRequestSnapshot, RequestChoice } from './request.js';
@@ -81,26 +64,17 @@ import type {
   ActionRuntime,
   ActionRuntimeOptions,
   ActionBindingSnapshot,
-  ActionBindingUpdate,
   ActionConnection,
   ActionContractActivation,
-  ActionAbandonmentAuthority,
-  ActionLateSettlement,
   ActionEffectSettlement,
   ActionEffectSettlementInput,
   ActionInvocation,
   ActionInvocationInput,
   ActionInvocationSettlement,
   ActionInvocationMode,
-  ActionObservedInvocation,
-  ActionLifecycle,
-  ActionProgress,
-  ActionProgressObservation,
-  ActionProgressSnapshot,
   ActionInputRef,
   ActionInputSchemaAdapter,
   ActionInputSource,
-  ActionInputValidationDisposition,
   ActionOffer,
   ActionOfferRef,
   ActionHistoryPolicy,
@@ -109,10 +83,8 @@ import type {
   ActionTransitionRef,
   ActionTransitionSnapshot,
   BindingCoverage,
-  BindingProjection,
   ConnectActionOptions,
   DefinedAction,
-  HumanReporting,
   PrincipalActionPort,
   ReadonlyActionDefinitionContract,
 } from './types.js';
@@ -245,6 +217,7 @@ function readHistoryKeep(history: ActionHistoryPolicy | undefined): number | und
 }
 
 class DefaultActionRuntime implements ActionRuntime {
+  readonly #session: ActionSession | undefined;
   readonly #contractActivation: ActionContractActivation;
   readonly #inputSchemaAdapter: ActionInputSchemaAdapter | undefined;
   readonly #kinds: KindCatalog | undefined;
@@ -271,6 +244,7 @@ class DefaultActionRuntime implements ActionRuntime {
         `hcifootprint: invalid contractActivation '${String(activation)}'; expected require-active or disclosure.`,
       );
     }
+    this.#session = readSession(options.session);
     const inputSchemaAdapter = options.inputSchemaAdapter;
     const adapterSupports = inputSchemaAdapter?.supports;
     const adapterValidate = inputSchemaAdapter?.validate;
@@ -324,6 +298,9 @@ class DefaultActionRuntime implements ActionRuntime {
     // The builder's whole seam, spelled out — a capability not on this
     // object is one buildConnection provably does not use.
     this.#core = Object.freeze({
+      session: this.#session,
+      link: (transition, sessionTransitionId) =>
+        this.#ledger.link(transition, sessionTransitionId),
       registry: this.#registry,
       definitions: this.#definitions,
       definitionRecords: this.#definitionRecords,
@@ -409,6 +386,7 @@ class DefaultActionRuntime implements ActionRuntime {
 
   forPrincipal<P extends Principal>(principal: P): PrincipalActionPort<P> {
     assertPrincipal(principal, 'forPrincipal()');
+    assertNotAgent(this.#session, principal, 'forPrincipal()');
     const invoke = ((offer: ActionOffer, ...input: unknown[]) =>
       this.#invokeOffer(
         principal,

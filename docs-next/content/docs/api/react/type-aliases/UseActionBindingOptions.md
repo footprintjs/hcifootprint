@@ -38,6 +38,14 @@ Explicit fallback when coverage belongs to the call site rather than the adapter
 
 > `readonly` `optional` **instance?**: `string`
 
+### invokedBy?
+
+> `readonly` `optional` **invokedBy?**: [`ConnectActionOptions`](/api/index/interfaces/ConnectActionOptions)\<`Input`, `ActionOutput`, `Id`\>\[`"invokedBy"`\]
+
+Who this control's own listener speaks for — `'user'` for an ordinary
+button. Declared, never inferred; omitted, its invocations are filed
+`'unknown'` (see `ConnectActionOptions.invokedBy`).
+
 ### node
 
 > `readonly` **node**: `string`

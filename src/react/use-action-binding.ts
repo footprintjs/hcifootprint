@@ -60,6 +60,12 @@ export type UseActionBindingOptions<
   /** Explicit fallback when coverage belongs to the call site rather than the adapter. */
   readonly coverage?: BindingCoverage;
   /**
+   * Who this control's own listener speaks for — `'user'` for an ordinary
+   * button. Declared, never inferred; omitted, its invocations are filed
+   * `'unknown'` (see `ConnectActionOptions.invokedBy`).
+   */
+  readonly invokedBy?: ConnectActionOptions<Input, ActionOutput, Id>['invokedBy'];
+  /**
    * A deliberate ref-identity key for props that change descendant resolution,
    * projected coverage, or locators. Ordinary props do not reattach.
    */
@@ -265,7 +271,7 @@ export function useActionBinding<
     );
   }
   const projector = options.projector ?? null;
-  const { attachmentKey, coverage, instance, node } = options;
+  const { attachmentKey, coverage, instance, invokedBy, node } = options;
 
   // One opaque owner per ref identity. It owns both the callback ref and the
   // listener middleware, so a stale composed callback can never report through
@@ -279,6 +285,7 @@ export function useActionBinding<
       node,
       instance,
       coverage,
+      invokedBy,
       hasInput,
       hasAvailabilityKey,
       attachmentKey,
@@ -307,6 +314,9 @@ export function useActionBinding<
       onInvocation: options.onInvocation,
       onInvocationError: options.onInvocationError,
     };
+    // Before anything is published below: a runtime joined to a session asks the
+    // readers as it hears, and they answer from this render.
+    latest.current = rendered;
     const current = held.current;
     let nextHeld = current;
     let publishedRevision = false;
@@ -357,7 +367,6 @@ export function useActionBinding<
       };
     }
     if (nextHeld !== current) held.current = nextHeld;
-    latest.current = rendered;
   });
 
   const invocation = useCallback(
@@ -499,6 +508,7 @@ export function useActionBinding<
         node,
         ...(instance !== undefined ? { instance } : {}),
         coverage: bindingCoverage,
+        ...(invokedBy !== undefined ? { invokedBy } : {}),
         ...(resolved.locators !== undefined
           ? { locators: resolved.locators }
           : {}),

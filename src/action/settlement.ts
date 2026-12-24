@@ -74,6 +74,9 @@ export function snapshotTransition(
       ? { progress: stored.progress.snapshot() }
       : {}),
     attribution: stored.attribution,
+    ...(stored.sessionTransitionId !== undefined
+      ? { sessionTransitionId: stored.sessionTransitionId }
+      : {}),
   });
 }
 

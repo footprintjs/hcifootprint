@@ -5,7 +5,7 @@
 
 <!-- hcifootprint:metadata:start -->
 <!-- Generated from package.json by npm run docs:agents:sync. -->
-> Package: `hcifootprint` 5.4.0.
+> Package: `hcifootprint` 5.5.0.
 > Node.js: `>=22`.
 > Public imports (7): `hcifootprint`, `hcifootprint/mcp`, `hcifootprint/webmcp`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`.
 <!-- hcifootprint:metadata:end -->
@@ -581,7 +581,8 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
 ## 2A. Callable Action Binding — one definition, exact live controls
 
 This is a framework-neutral surface beside the graph/Session API. It does not create a Session
-affordance or MCP tool automatically. Use it when a framework adapter, interaction broker, test, or
+affordance or MCP tool automatically. Where the action is also on the graph, make the runtime with
+`createActionRuntime({ session })` (see "Joined to a session" below). Use this surface when a framework adapter, interaction broker, test, or
 developer tool must address and invoke the exact mounted instance.
 
 Root runtime exports: `defineAction`, `actionDefinitionOf`, `isDefinedAction`,
@@ -722,6 +723,20 @@ not turn a performed invocation into a failure or an unverified effect into veri
 `not-started` after preflight refusal, then `closed` with exact `declared`/`observed`/`unreported`.
 `unreported` is declared minus observed stages. `required: true` plus no observation produces silent
 `integrity: 'unmet'`; progress instrumentation never replaces the handler result.
+
+**Joined to a session:** `createActionRuntime({ session })` makes each act on a connected control one
+row in both records. Without it the session never hears of the press, and an agent can repeat the work
+even under `concurrency: { mode: 'once' }`. The definition id is the map's action id in full (page and
+action, like `team.invite`), `node` is a place that offers it, and a list row needs `instance`; anything
+else throws at `connectAction`. The agent acts only through the session (`fire()` / `do_action`), which
+runs the live control: `forPrincipal('agent')`, `invokedBy: 'agent'` and `beginWalk(runtime, 'agent')`
+throw. Set `invokedBy: 'user'` on controls a person presses. Several copies of a button stay known, and
+closing one leaves the others working. Copies with an `instance` are called by name; copies without one
+must be known to send the same input, or the call is refused `PAYLOAD_INVALID`. Inside an action's
+function call another definition directly (`invite()`), never `connection.invoke()`: after an `await`
+that is filed under the connection's `invokedBy`, and a person's act opens `once` again. Do not also register a
+handler for the same action. `ActionTransitionSnapshot.sessionTransitionId` names the session row. An
+effect settled later on the binding is not forwarded; use `session.observeEffect(sessionTransitionId, …)`.
 
 **Continuing across actions:** `beginWalk(runtime, 'agent')` admits a known sequential plan,
 re-reads each live offer at that step, and invokes through the same principal port. An explicit

@@ -29,7 +29,9 @@ import type { HumanReporting, ReadonlyActionDefinitionContract, ActionInputValid
 import type { BindingRegistration } from '../registry/registry.js';
 import type { AttachedFacts, MutableBindingFacts } from './stored.js';
 
-export function readEnabled(row: BindingRegistration): boolean | undefined {
+export function readEnabled(
+  row: Pick<BindingRegistration, 'binding' | 'readEnabled'> & Partial<Pick<BindingRegistration, 'enabled'>>,
+): boolean | undefined {
   const value = row.readEnabled === undefined ? row.enabled : row.readEnabled();
   if (value !== undefined && typeof value !== 'boolean') {
     throw new TypeError(
@@ -39,7 +41,9 @@ export function readEnabled(row: BindingRegistration): boolean | undefined {
   return value;
 }
 
-export function readBusy(row: BindingRegistration): string | undefined {
+export function readBusy(
+  row: Pick<BindingRegistration, 'binding' | 'busy' | 'readBusy'>,
+): string | undefined {
   const value = row.readBusy === undefined ? row.busy : row.readBusy();
   if (value !== undefined && typeof value !== 'string') {
     throw new TypeError(

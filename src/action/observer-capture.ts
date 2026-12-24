@@ -25,3 +25,43 @@ export function withObserverCapture<
   return observer;
 }
 
+/** The observer generation to use for one invocation, taken before the application runs. */
+export function captureObserver<Observer extends (...args: any[]) => unknown>(
+  observer: Observer | undefined,
+  onCaptureError: (error: unknown) => void = () => undefined,
+): Observer | undefined {
+  if (observer === undefined) return undefined;
+  const capture = (
+    observer as Observer & {
+      readonly [INVOCATION_OBSERVER_CAPTURE]?: () => Observer | undefined;
+    }
+  )[INVOCATION_OBSERVER_CAPTURE];
+  if (capture === undefined) return observer;
+  try {
+    const captured = capture();
+    if (captured === undefined || typeof captured === 'function') {
+      return captured;
+    }
+    onCaptureError(
+      new TypeError(
+        'hcifootprint: an invocation observer capture must return a callback or undefined.',
+      ),
+    );
+  } catch (error) {
+    onCaptureError(error);
+  }
+  return undefined;
+}
+
+/** Tell the app's own error sink. An instrumentation failure never replaces the application result. */
+export function reportObserverError(
+  errorSink: ((error: unknown) => unknown) | undefined,
+  error: unknown,
+): void {
+  if (errorSink === undefined) return;
+  try {
+    void Promise.resolve(errorSink(error)).catch(() => undefined);
+  } catch {
+    // The sink itself failed, and there is nowhere further to report that.
+  }
+}

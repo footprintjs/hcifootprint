@@ -31,6 +31,7 @@ import { takesNoInput } from '../traverse/expects.js';
 import type { HumanReporting, ReadonlyActionDefinitionContract, ActionDefinitionRef, ActionLifecycle, ActionInputSource } from './types.js';
 import type { BindingRegistration } from '../registry/registry.js';
 import type { ActionInputSchemaAdapter, ActionInputSchemaContext, ActionInputValidationDisposition, ActionInputSchemaResult } from './types.js';
+import type { EvidenceContract } from './stored.js';
 
 export class ActionInputValidationError extends TypeError {
   readonly code = 'ACTION_INPUT_INVALID' as const;
@@ -245,6 +246,25 @@ export function evidenceCheckFor(
       { cause: verdict.issues },
     );
   };
+}
+
+/** A binding's evidence contract: the kind, plus the settle-time schema gate
+ *  when this runtime can enforce the kind's catalog schema. */
+export function evidenceContractFor(
+  binding: ActionBindingRef,
+  kind: string,
+  schema: unknown,
+  inputSchemaAdapter: ActionInputSchemaAdapter | undefined,
+  disposition: ActionInputValidationDisposition,
+): EvidenceContract {
+  const check = evidenceCheckFor(
+    binding,
+    kind,
+    schema,
+    inputSchemaAdapter,
+    disposition,
+  );
+  return Object.freeze({ kind, ...(check !== undefined ? { check } : {}) });
 }
 
 export function isThenable(value: unknown): value is PromiseLike<unknown> {

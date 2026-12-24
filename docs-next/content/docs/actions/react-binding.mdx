@@ -143,6 +143,10 @@ useActionBinding(runtime, archiveOrder, props, buttonAdapter, {
 });
 ```
 
+Pass `invokedBy: 'user'` when only a person can cause the host event. On a runtime
+[joined to a session](doc:live-bindings#join-live-controls-to-a-session) that is what files the press
+under the person, and it is what lets a person open a `once` action again.
+
 `inputKey` is the opaque semantic generation of everything the reader can observe. Keep it stable
 while the reader means the same payload and change it whenever props or closed-over store state can
 change that payload. It is required with `input`, forbidden without it, compared with `Object.is`,

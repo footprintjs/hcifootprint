@@ -6,7 +6,7 @@ title: useActionBinding
 
 > **useActionBinding**\<`F`, `Id`, `Mode`, `Props`, `Host`, `Interactive`, `ValueElement`, `This`, `EventArgs`, `HostResult`, `ComposedProps`\>(`runtime`, `definition`, `props`, `adapter`, `options`): [`UseActionBindingResult`](/api/react/interfaces/UseActionBindingResult)\<`Host`, `ComposedProps`, `Id`\>
 
-Defined in: [src/react/use-action-binding.ts:168](https://github.com/footprintjs/hcifootprint/blob/main/src/react/use-action-binding.ts#L168)
+Defined in: [src/react/use-action-binding.ts:174](https://github.com/footprintjs/hcifootprint/blob/main/src/react/use-action-binding.ts#L174)
 
 Connect a callable action to one committed React host.
 

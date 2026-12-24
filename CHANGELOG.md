@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 
+## [5.5.0] - 2026-12-23
+
+### Added
+
+- **Live controls can be joined to the session.** `createActionRuntime({ session })`
+  makes every connection on that runtime write one act in both records. Until now a
+  press on a control made with `connectAction` left no row in the session, so an agent
+  could not see it and could do the same work again, even with `concurrency: { mode:
+  'once' }`. The definition's id must be the map's action id in full, and `node` a place
+  that offers it; anything else is refused at `connectAction`.
+- The agent acts through the session (`fire()`, `do_action`), and the session runs the
+  exact live control. On a joined runtime `forPrincipal('agent')` and `invokedBy:
+  'agent'` are refused.
+- Two copies of one button both stay known. When one closes, the other still works and
+  its presses are still recorded. Copies connected with an `instance` are served by
+  name. Copies without one are interchangeable only when they are known to send the same
+  input; otherwise the call is refused, never guessed.
+- `sessionTransitionId` on an action transition names the session row for the same act.
+- `invokedBy` on `useActionBinding`, passed to `connectAction`.
+
+A runtime made without `session` behaves as before.
+
+Known limits:
+
+- A person's quick double press still runs the app's function twice.
+- A `connection.invoke()` made by another action's function after an `await` is filed
+  under that connection's `invokedBy`. If that is a person, it opens `once` again. Call
+  the definition itself there instead.
+- A press seen by a page listener has an unknown input, so `once` counted per input
+  refuses the agent every input until a person acts again.
+- An effect settled on the binding after its function returned is not passed on. Hand it
+  over with `session.observeEffect(sessionTransitionId, ...)`.
+
 ## [5.4.0] - 2026-12-23
 
 ### Added

@@ -4,7 +4,7 @@ title: ActionHistoryPolicy
 
 # Interface: ActionHistoryPolicy
 
-Defined in: [src/action/types.ts:845](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L845)
+Defined in: [src/action/runtime-options.ts:45](https://github.com/footprintjs/hcifootprint/blob/main/src/action/runtime-options.ts#L45)
 
 How much settled history the runtime keeps. `keep` counts FULLY settled
 transitions (both rails terminal); past it the oldest are released, the
@@ -17,4 +17,4 @@ released.
 
 > `readonly` **keep**: `number`
 
-Defined in: [src/action/types.ts:846](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L846)
+Defined in: [src/action/runtime-options.ts:46](https://github.com/footprintjs/hcifootprint/blob/main/src/action/runtime-options.ts#L46)

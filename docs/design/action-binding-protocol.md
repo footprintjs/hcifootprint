@@ -10,7 +10,9 @@ proof.
 Binding-specific expansion through the legacy Session/MCP serving surfaces is a
 separate compatibility phase. Their existing graph, string-id, and serving
 behavior remains a distinct API; the rules below describe only callable Action
-Bindings.
+Bindings. The first bridge between the two is
+[2026-12-23-join-bindings-to-session.md](2026-12-23-join-bindings-to-session.md):
+a runtime given a session records each act in both.
 
 ## North-star promise
 

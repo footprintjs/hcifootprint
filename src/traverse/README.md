@@ -178,6 +178,31 @@ identity is the approval gate's own canonical rendering, and both verdicts ride
 the served row (`heldByPriorFire` / `alreadyPerformed`, action scope only) so a
 serving layer never sends a person to approve a fire about to be turned away.
 
+## joined-actions.ts — the live copies of a control, and the one place that chooses
+
+A runtime made with `createActionRuntime({ session })` seats every connection here
+through `joinAction()`. The list keeps ALL live copies of an action, where the
+registry keeps one handler, so closing the newest never loses the older.
+
+- **An act is a report; a request is gated.** A press the control saw is filed by
+  `reportAct` and the app's function always runs. A `fire()` asks `choose()` for a
+  copy and gets that copy or a refusal.
+- **Never guess between copies.** Named copies are called by name. Unnamed ones are
+  one control only when `same-input.ts` can prove they would send the same input;
+  "cannot tell" is refused, as it is for an approval.
+- **Who acts inside a run is whoever asked for it.** `actor()` names them, so a button
+  the agent's act presses is never a person's press, which would open `once` again.
+- **Only the copies on this page answer.** An action offered on several pages can have
+  copies on each; `pageMoved()` republishes the row when the cursor moves.
+- **Unknown input is said, not filled in.** A listener's input is unknown here, so
+  nothing validates it, the row claims none, and a repeat check that compares input
+  treats it as possibly the same.
+- **A control's own input never reaches the row**, nor a refusal's message.
+
+`instances.ts` answers which names a call can choose from, for list rows and for
+named copies. `registry-key.ts`, `held-value.ts` and `mount-options.ts` are helpers
+and option types that the two session files share.
+
 ## Answering with a value: `tryJourneyPlan()`
 
 `commitJourney()` returns `{ok:false, reason:'UNKNOWN_JOURNEY', known}` while

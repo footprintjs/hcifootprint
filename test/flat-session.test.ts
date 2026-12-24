@@ -254,3 +254,17 @@ describe('position on a graph with no container tree', () => {
     expect(here).not.toHaveProperty('lookingAt');
   });
 });
+
+describe('moving between pages, on a graph with no container tree', () => {
+  it('serves the actions of the page it moved to, and no longer those it left', () => {
+    const spec = buildNavigationGraph('desk', {
+      pages: {
+        compose: { actions: { send: { does: 'Send the message' } } },
+        inbox: { actions: { open: { does: 'Open a message' } } },
+      },
+    }).spec;
+    const session = new Session(spec, { node: 'compose', state: {}, onWarn: () => undefined });
+    session.sync('inbox');
+    expect(session.available().edges.map((e) => e.affordanceId)).toEqual(['inbox.open']);
+  });
+});
