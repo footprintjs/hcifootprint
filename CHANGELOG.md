@@ -2,6 +2,40 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A root-level action no longer runs a function from a page it is not offered on.**
+  A root-level action has a one-word id and a list of pages (`on`). When a page
+  not on that list used the same word for something of its own, through
+  `registerAction`, `registerActions({ handlers })` or a live store, that function
+  was bound to the root-level action. An agent that fired the root-level action
+  ran it, even when the page had marked it for people only.
+  Such a function, or a `holds` reader, is no longer connected, and a warning says
+  so. The page does not start offering the action either: nothing says whether its
+  code meant the root-level action or one of its own, and `on` left that page out.
+- Switching the action off or marking it busy from such a page (`setEnabled`,
+  `setBusy`, `enabled`, `busy`, or a store row's own) no longer reaches the
+  root-level action.
+- An action named like a built-in object member, such as `constructor`, can be
+  registered after another action was added.
+
+The warning comes once for each place and word. If the page should offer the
+root-level action, add the page to its `on`. If the action is the page's own, put it
+on that page in the map, declare it first with `registerActions({ actions })`, or
+give it another name. For a link to the very page it was registered on, there is
+usually nothing to do.
+
+**Check this when you upgrade.** An app that registered a root-level action's
+function from a page outside `on` must register it on a page that offers it, or it
+no longer runs. An app that switched the action OFF from a page outside `on` must
+switch it off from a page that offers it, or it stays on.
+
+Not changed: on every page in `on`, a function brought by that word in one of those
+three ways runs as the root-level action, in the map's description and under the
+map's rules, whatever description or rules came with it, unless that place has an
+action of its own by that word. An action declared with
+`registerActions({ actions })` is a separate one on any page.
+
 ## [5.4.0] - 2026-12-23
 
 ### Added

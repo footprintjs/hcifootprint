@@ -19,8 +19,8 @@
  * already the library's one mount door and it is framework-free — call it from
  * your own effect. It is not folded in here because a declaration needs the EDGE
  * ID, and that id is the engine's to resolve: `#resolveActionOnNode`
- * (nav-session.ts:414-417) prefers `node.leaf` but falls back to a bare root
- * tool, and neither `registerAction` nor `registerActions` hands the resolved id
+ * (nav-session.ts) prefers `node.leaf` but falls back to a root-level tool
+ * its page offers, and neither `registerAction` nor `registerActions` hands the resolved id
  * back (atom/types.ts — `ActionHandle` carries `node` and `actionId`, never
  * the id). A binding that re-joined `` `${node}.${id}` `` would copy the engine's
  * own qualification into every skin and be silently wrong for a root tool, which

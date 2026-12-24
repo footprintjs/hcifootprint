@@ -177,7 +177,9 @@ Authoring vocabulary (all optional except where noted):
     something different: the library does not know the shape, so it advertises nothing.
   - `binding` — how to reach it on screen (ARIA role + name first); optional (handlers don't need it).
 - Root-level `actions` (multi-attach): one action offered on several pages, each entry needs
-  `on: string | string[]`.
+  `on: string | string[]`. Its name means that action only on those pages. Another page can have an
+  action of its own by the same word: put it on that page in the map, or declare it with
+  `registerActions(path, { actions })`.
 - `journeys` — named multi-step flows. Fields (source: `JourneyDef`): `does` (REQUIRED planner text),
   `steps` (REQUIRED, action ids by qualified path or unambiguous suffix — or the object element
   `{ step: '<name>' }`, which compiles identically and carries nothing else today; it is the ONE
@@ -251,7 +253,8 @@ typed against the graph's node paths. Source: `src/traverse/nav-session.ts`.
 Options:
 
 - `handlers?: Record<string, ActionHandler>` — bind the app's EXISTING functions (by reference) to
-  actions declared on this node. `ActionHandler = (payload?) => unknown | Promise<unknown>`.
+  actions declared on this node, or to a root-level action offered on its page (on any other page
+  nothing is connected and a warning says so). `ActionHandler = (payload?) => unknown | Promise<unknown>`.
 - `actions?: Record<string, RegisteredActionDef>` — declare NEW leaf actions here-and-now (the
   register-with-just-a-description path). `RegisteredActionDef` = an `ActionDef` plus an optional `handler`.
 - `instance?: string` — instance key when registering one card of a `repeats` container (e.g. `'o-123'`).

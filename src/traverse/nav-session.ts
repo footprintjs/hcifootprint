@@ -50,6 +50,7 @@ import {
   validateObservability,
   validatePrincipalPolicy,
 } from "../graph/guards.js";
+import { declaredHere, offeredElsewhere } from "./declared-here.js";
 import { noInputFlag, schemaOf, takesNoInput } from "./expects.js";
 // The two enforcement vocabularies, judged by the modules that own them — so
 // this door and the compiler's door cannot come to accept different words.
@@ -95,7 +96,7 @@ export interface RegisteredActionDef extends ActionDef {
 }
 
 export interface RegisterActionGroupOptions {
-  /** Bind the app's EXISTING handlers (by reference) to actions declared on this node. */
+  /** Bind the app's EXISTING handlers (by reference) to actions declared on this node, or root-level ones its page offers. */
   handlers?: Record<string, ActionHandler>;
   /** Declare new leaf actions here-and-now (the register-with-just-a-description path). */
   actions?: Record<string, RegisteredActionDef>;
@@ -152,6 +153,7 @@ type NodeGate =
 export class InteractionSession<Paths extends string = string> extends Session {
   readonly #map: NavigationGraph;
   readonly #presence = new PresenceIndex();
+  readonly #toldElsewhere = new Set<string>();
   /** Deepest node evidenced by sync()/fire(). Registration NEVER writes this. */
   #focusPath: string;
   /**
@@ -288,7 +290,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
 
     const owner = Symbol(path);
     const group = this.nextGroupId(`mount:${path}`);
-    const declaredHere: string[] = [];
+    const added: string[] = [];
 
     // 1. Mount-declared leaf actions go into the overlay FIRST so handler
     //    resolution below (and every later lookup) sees them — read through the
@@ -303,12 +305,13 @@ export class InteractionSession<Paths extends string = string> extends Session {
         group,
         opts?.instance,
       );
-      if (qualifiedId) declaredHere.push(qualifiedId);
+      if (qualifiedId) added.push(qualifiedId);
     }
 
     // 2. Bind existing app handlers (by reference) to declared actions.
     for (const [name, handler] of Object.entries(opts?.handlers ?? {})) {
       const qualifiedId = this.#resolveActionOnNode(path, name);
+      if (qualifiedId === null) continue;
       const enabled =
         opts?.enabled?.[name] ?? opts?.enabled?.[qualifiedId] ?? true;
       // Through the SAME door a later flip takes, so a label that mounts and a
@@ -334,7 +337,8 @@ export class InteractionSession<Paths extends string = string> extends Session {
     //    key the served row looks up — so `{ send: … }` and `{ 'compose.send': … }`
     //    are the same declaration, and an unknown name is refused by name.
     for (const [name, read] of Object.entries(opts?.holds ?? {})) {
-      this.registerHolds(this.#resolveActionOnNode(path, name), group, read);
+      const qualifiedId = this.#resolveActionOnNode(path, name);
+      if (qualifiedId !== null) this.registerHolds(qualifiedId, group, read);
     }
 
     // 4. Presence + optional initial visibility signal.
@@ -356,12 +360,12 @@ export class InteractionSession<Paths extends string = string> extends Session {
       presenceHandle.release();
       this.unregisterGroup(group);
       let removedAny = false;
-      for (const qualifiedId of declaredHere) {
+      for (const qualifiedId of added) {
         const stack = this.#dynamic.get(qualifiedId);
-        /* v8 ignore next -- unreachable: every id in declaredHere was filed into #dynamic by THIS owner, the `released` latch above makes this loop run once per handle, and another owner's release only deletes a stack it was alone in. So the stack is always still there to filter. */
+        /* v8 ignore next -- unreachable: every id in `added` was filed into #dynamic by THIS owner, the `released` latch above makes this loop run once per handle, and another owner's release only deletes a stack it was alone in. So the stack is always still there to filter. */
         if (!stack) continue;
         const remaining = stack.filter((entry) => entry.owner !== owner);
-        /* v8 ignore else -- the "nothing was mine" arm is unreachable: this owner filed every id in declaredHere itself and the `released` latch lets it release them once, so the filter always drops exactly its own entry. The comparison is what keeps a release that changed nothing from invalidating the merged spec. */
+        /* v8 ignore else -- the "nothing was mine" arm is unreachable: this owner filed every id in `added` itself and the `released` latch lets it release them once, so the filter always drops exactly its own entry. The comparison is what keeps a release that changed nothing from invalidating the merged spec. */
         if (remaining.length !== stack.length) {
           if (remaining.length === 0) this.#dynamic.delete(qualifiedId);
           else this.#dynamic.set(qualifiedId, remaining);
@@ -378,20 +382,16 @@ export class InteractionSession<Paths extends string = string> extends Session {
       // Map a leaf/qualified actionId to its registry key (instance-aware).
       setEnabled: (actionId: string, enabled: boolean) => {
         const qualifiedId = this.#resolveActionOnNode(path, actionId);
-        this.setActionEnabled(
-          this.#registryKey(qualifiedId, opts?.instance),
-          enabled,
-        );
+        if (qualifiedId === null) return;
+        this.setActionEnabled(this.#registryKey(qualifiedId, opts?.instance), enabled);
       },
       // The same key mapping, deliberately: a card of a repeats container says
       // busy about ITSELF, and it must land on that card's registration rather
       // than on the base id every other card shares.
       setBusy: (actionId: string, busy: string | undefined) => {
         const qualifiedId = this.#resolveActionOnNode(path, actionId);
-        this.setActionBusy(
-          this.#registryKey(qualifiedId, opts?.instance),
-          busy,
-        );
+        if (qualifiedId === null) return;
+        this.setActionBusy(this.#registryKey(qualifiedId, opts?.instance), busy);
       },
       unregister,
     };
@@ -399,21 +399,17 @@ export class InteractionSession<Paths extends string = string> extends Session {
 
   /**
    * Register ONE action on a node (convenience over registerActions). `def`
-   * either binds an existing declared action (`{ handler }`) or declares a new
-   * leaf here (`{ does, handler }`). Returns a single-action handle.
+   * binds an action declared here or offered on this page (`{ handler }`), or declares a
+   * new leaf (`{ does, handler }`). A word only other pages offer is left out, with a warning.
    */
   registerAction(
     path: Paths,
     actionId: string,
     def: RegisteredActionDef & { handler: ActionHandler },
   ): ActionHandle {
-    // 'declared' covers BOTH node-scoped actions ('path.actionId') and root/
-    // multi-attach actions (bare 'actionId' offered on this page) — bind the handler
-    // to the existing action; only declare a NEW leaf when neither exists.
-    const declared =
-      this.spec.affordances[`${path}.${actionId}`] !== undefined ||
-      this.spec.affordances[actionId] !== undefined;
-    const group = declared
+    // Declare a NEW leaf only where nothing in the map goes by this name.
+    const node = this.#requireNode(path);
+    const group = declaredHere(this.spec.affordances, node, actionId) !== undefined
       ? this.registerActions(path, { handlers: { [actionId]: def.handler } })
       : this.registerActions(path, { actions: { [actionId]: def } });
     return {
@@ -671,16 +667,20 @@ export class InteractionSession<Paths extends string = string> extends Session {
     return qualifiedId;
   }
 
-  #resolveActionOnNode(path: string, name: string): string {
-    const qualified = `${path}.${name}`;
-    if (this.spec.affordances[qualified]) return qualified;
-    if (this.spec.affordances[name]) return name; // already-qualified id or root action
+  /** `null`: only other pages offer it, and the app has been told, once for each node and name. */
+  #resolveActionOnNode(path: string, name: string): string | null {
+    const { affordances } = this.spec;
+    const node = this.#map.nodes[path];
+    const declared = declaredHere(affordances, node, name);
+    if (declared === null && !this.#toldElsewhere.has(`${path}.${name}`)) {
+      this.#toldElsewhere.add(`${path}.${name}`);
+      this.warn(offeredElsewhere(affordances, node, name));
+    }
+    if (declared !== undefined) return declared;
     throw new Error(
       `hcifootprint: mount('${path}') binds unknown action '${name}' — declare it in the navigation ` +
-        `graph (or pass it in registerActions({actions})). Known here: ${Object.keys(
-          this.spec.affordances,
-        )
-          .filter((id) => id.startsWith(`${path}.`) || !id.includes("."))
+        `graph (or pass it in registerActions({actions})). Known here: ${Object.keys(affordances)
+          .filter((id) => id.startsWith(`${path}.`) || (!id.includes(".") && affordances[id].on.includes(node.page)))
           .join(", ")}.`,
     );
   }
