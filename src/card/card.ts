@@ -83,6 +83,8 @@ export function actionCard<const Id extends string>(
   id: Id,
   facts: ActionCardFacts & { input?: undefined },
 ): ActionCard<Id, undefined>;
+/** Facts read from data, where the code cannot see what the action takes. */
+export function actionCard<const Id extends string>(id: Id, facts: ActionCardFacts): ActionCard<Id>;
 export function actionCard(id: string, facts: ActionCardFacts): ActionCard {
   if (typeof id !== 'string' || id.trim() === '') {
     throw new TypeError('hcifootprint: actionCard() needs a name, for example actionCard(\'team.invite\', { … }).');

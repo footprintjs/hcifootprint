@@ -7,6 +7,7 @@ import {
   actionCard,
   defineAction,
   type ActionCard,
+  type ActionCardFacts,
   type ActionDef,
   type ActionBindingUpdate,
   type ActionDefinitionContract,
@@ -331,6 +332,12 @@ defineAction(open_, { mutate(this: { prefix: string }, value: string) { return `
 defineAction(checked, { invocation: 'host', mutate: (_left: string, _right: number) => undefined });
 defineAction(plain, { invocation: 'host', mutate: (_event: unknown) => undefined });
 
+// A card built from data may be listed on a map. A button must know what its function is given.
+declare const fromData: ActionCardFacts;
+const dynamic = actionCard('types.dynamic', fromData);
+buildNavigationGraph('types', { pages: { home: { cards: [dynamic] } } });
+// @ts-expect-error the card does not say whether its function is given anything
+defineAction(dynamic, { mutate: () => undefined });
 // @ts-expect-error every card says what its action does
 actionCard('types.silent', { input: 'none' });
 // @ts-expect-error a typo is refused, not carried

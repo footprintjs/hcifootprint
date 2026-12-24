@@ -80,6 +80,15 @@ the proof, in one place (`card-contract.ts`).
 `test/action-card.test.ts` states the rules. `test/coverage-action-card.test.ts` holds a card to each law,
 at both doors. `test/joined-bindings.test.ts` runs every rule of a joined runtime with cards.
 
+It was also tried by hand on throwaway copies, which are not checked in:
+
+- a small React app in a real browser, plain and in strict mode: one card on two pages, a name that starts
+  with neither page, list rows, and an action only a person may do;
+- a demo shop whose map and buttons had described the same actions in different words and with different
+  inputs. Moved to cards, its page was clicked in a real browser and an agent's acts were made beside it;
+- an app with buttons and no map, and an app with a map and no cards. Their own tests gave the same result
+  before and after.
+
 ## Parked, and not decided here
 
 When an action marked "only once" opens again. It belongs to the design this one is stacked on, and it must
