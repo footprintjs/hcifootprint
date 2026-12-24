@@ -182,6 +182,10 @@ describe('defineAction — one card, one function, exact callable behavior', () 
       { ...real.contract, does: 'Something the card does not say' },
       { ...real.contract, invocation: 'sometimes' },
       { ...real.contract, settle: { progress: { stages: [] } } },
+      { ...real.contract, settle: { progress: ['queued'] } },
+      { ...real.contract, settle: { progress: { stages: ['queued'], order: 'strict' } } },
+      { ...real.contract, settle: { evidence: ['receipt'] } },
+      { ...real.contract, settle: { evidence: { kind: 'receipt', schema: {} } } },
       { ...real.contract, settle: { evidence: { kind: '' } } },
     ]) {
       expect(isDefinedAction(carrying({ contract: Object.freeze(contract) })), JSON.stringify(contract)).toBe(false);
