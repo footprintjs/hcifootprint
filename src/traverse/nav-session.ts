@@ -55,6 +55,7 @@ import { noInputFlag, schemaOf, takesNoInput } from "./expects.js";
 import { validateFreshness } from "./freshness.js";
 import { instanceKey, instanceRefusal, mountedWindow, rowsOf } from "./instances.js";
 import type { InstanceExistence } from "./instances.js";
+import { declaredHere } from "./declared-here.js";
 import { JoinedActions, chosenCopy, joinFault, handledTwice, withoutOwnInput } from "./joined-actions.js";
 import type { JoinedCopy, JoinedSeat } from "./joined-actions.js";
 import { validateConcurrency } from "./single-flight.js";
@@ -377,13 +378,8 @@ export class InteractionSession<Paths extends string = string> extends Session {
     actionId: string,
     def: RegisteredActionDef & { handler: ActionHandler },
   ): ActionHandle {
-    // 'declared' covers BOTH node-scoped actions ('path.actionId') and root/
-    // multi-attach actions (bare 'actionId' offered on this page) — bind the handler
-    // to the existing action; only declare a NEW leaf when neither exists.
-    const declared =
-      this.spec.affordances[`${path}.${actionId}`] !== undefined ||
-      this.spec.affordances[actionId] !== undefined;
-    const group = declared
+    // Bind to the action this name already means here; declare a NEW leaf only when it means none.
+    const group = this.#declaredHere(path, actionId)
       ? this.registerActions(path, { handlers: { [actionId]: def.handler } })
       : this.registerActions(path, { actions: { [actionId]: def } });
     return {
@@ -418,6 +414,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
       );
     }
     if (super.spec.affordances[qualifiedId]) {
+      this.#declaredHere(path, name); // refuses a card listed elsewhere
       // Declared-wins precedence: the central declaration is the audited one.
       this.warn(
         `hcifootprint: mount('${path}') re-declares '${qualifiedId}' — the declared action wins; ` +
@@ -641,16 +638,19 @@ export class InteractionSession<Paths extends string = string> extends Session {
     return qualifiedId;
   }
 
+  #declaredHere(path: string, name: string): string | undefined {
+    return declaredHere({ cards: this.#map.cards, actions: this.spec.affordances, pathsOf: (id) => this.#pathsOf(id) }, path, name);
+  }
+
   #resolveActionOnNode(path: string, name: string): string {
-    const qualified = `${path}.${name}`;
-    if (this.spec.affordances[qualified]) return qualified;
-    if (this.spec.affordances[name]) return name; // already-qualified id or root action
+    const declared = this.#declaredHere(path, name);
+    if (declared) return declared;
     throw new Error(
       `hcifootprint: mount('${path}') binds unknown action '${name}' — declare it in the navigation ` +
         `graph (or pass it in registerActions({actions})). Known here: ${Object.keys(
           this.spec.affordances,
         )
-          .filter((id) => id.startsWith(`${path}.`) || !id.includes("."))
+          .filter((id) => this.#map.cards[id] ? this.#pathsOf(id).includes(path) : id.startsWith(`${path}.`) || !id.includes("."))
           .join(", ")}.`,
     );
   }
@@ -1049,6 +1049,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
     const fault = joinFault(copy, {
       nodes: this.#map.nodes,
       actions: this.spec.affordances,
+      cards: this.#map.cards,
       places: this.#pathsOf(actionId),
       serving: this.#joined.definitionOf(actionId),
       handled: !this.#joined.holds(key) && this.registry.handlerFor(key) !== undefined,
@@ -1088,14 +1089,6 @@ export class InteractionSession<Paths extends string = string> extends Session {
       handler: (payload) =>
         copy.perform({ principal, payload, transitionId: this.invoking()!.id }),
     };
-  }
-
-  /** A live control that takes nothing says so for its action, as `input: 'none'` on the map does. */
-  protected override inputless(aff: Affordance | undefined, instance?: string): boolean {
-    if (aff === undefined) return false;
-    if (super.inputless(aff)) return true;
-    // A list row speaks for itself; any other name is a copy of the one control.
-    return [this.#registryKey(aff.id, instance), aff.id].some((key) => this.#joined.takesNothing(key));
   }
 
   protected override pageMoved(): void {

@@ -21,7 +21,7 @@ The example below uses a fixed local archive and records an open request; it mak
 network call. Replace those application functions with the ones your app already owns.
 
 ```ts twoslash
-import { beginWalk, connectAction, createActionRuntime, defineAction } from 'hcifootprint';
+import { actionCard, beginWalk, connectAction, createActionRuntime, defineAction } from 'hcifootprint';
 import type { ActionLifecycle } from 'hcifootprint';
 const archive = { mostRecent: async (_kind: string) => 'run-42' };
 const view = { open: (ref: string) => ({ requestedRun: ref }) };
@@ -34,10 +34,17 @@ const runIdSchema = {
 };
 // ---cut---
 
-const findRun = defineAction('runs.find', {
+const findRunCard = actionCard('runs.find', {
   does: 'Find the most recent zone-redundancy run',
-  invocation: 'inputless',
+  input: 'none',
   produces: { kind: 'run.ref' },
+});
+const openRunCard = actionCard('runs.open', {
+  does: 'Request that one run opens on screen',
+  input: runIdSchema,
+});
+
+const findRun = defineAction(findRunCard, {
   settle: { progress: { stages: ['searching', 'found'], required: true } },
   mutate: async (lifecycle?: ActionLifecycle) => {
     lifecycle?.reportProgress('searching');
@@ -46,12 +53,7 @@ const findRun = defineAction('runs.find', {
     return ref;
   },
 });
-const openRun = defineAction('runs.open', {
-  does: 'Request that one run opens on screen',
-  invocation: 'scalar',
-  inputSchema: runIdSchema,
-  mutate: (ref: string) => view.open(ref),
-});
+const openRun = defineAction(openRunCard, { mutate: (ref: string) => view.open(ref) });
 
 const runtime = createActionRuntime();
 connectAction(runtime, findRun, {
@@ -121,16 +123,20 @@ This checked example uses fixed local values and makes no network or model calls
 use the same background label: their independence comes from the application functions, not the label.
 
 ```ts twoslash
-import { beginWalk, connectAction, createActionRuntime, defineAction } from 'hcifootprint';
+import { actionCard, beginWalk, connectAction, createActionRuntime, defineAction } from 'hcifootprint';
 
-const readOrders = defineAction('summary.read-orders', {
+const readOrdersCard = actionCard('summary.read-orders', {
   does: 'Read the order count from the local snapshot',
-  invocation: 'inputless',
+  input: 'none',
+});
+const readStockCard = actionCard('summary.read-stock', {
+  does: 'Read the stock count from the independent local snapshot',
+  input: 'none',
+});
+const readOrders = defineAction(readOrdersCard, {
   mutate: async () => ({ orders: 12 }),
 });
-const readStock = defineAction('summary.read-stock', {
-  does: 'Read the stock count from the independent local snapshot',
-  invocation: 'inputless',
+const readStock = defineAction(readStockCard, {
   mutate: async () => ({ stock: 7 }),
 });
 

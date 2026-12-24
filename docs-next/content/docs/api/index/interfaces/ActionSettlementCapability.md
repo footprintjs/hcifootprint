@@ -4,7 +4,7 @@ title: ActionSettlementCapability<Id>
 
 # Interface: ActionSettlementCapability\<Id\>
 
-Defined in: [src/action/types.ts:360](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L360)
+Defined in: [src/action/types.ts:256](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L256)
 
 The only connection authority exposed to an invocation observer.
 
@@ -20,7 +20,7 @@ The only connection authority exposed to an invocation observer.
 
 > `readonly` **binding**: [`ActionBindingRef`](/api/index/interfaces/ActionBindingRef)\<`Id`\>
 
-Defined in: [src/action/types.ts:361](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L361)
+Defined in: [src/action/types.ts:257](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L257)
 
 ## Methods
 
@@ -28,7 +28,7 @@ Defined in: [src/action/types.ts:361](https://github.com/footprintjs/hcifootprin
 
 > **settle**(`settlement`): [`ActionEffectSettlement`](/api/index/type-aliases/ActionEffectSettlement)\<`Id`\>
 
-Defined in: [src/action/types.ts:362](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L362)
+Defined in: [src/action/types.ts:258](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L258)
 
 #### Parameters
 

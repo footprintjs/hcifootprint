@@ -76,7 +76,7 @@ export function joinedCopy(control: SeatedControl): JoinedCopy {
     node: binding.node,
     ...(binding.instance === undefined ? {} : { instance: binding.instance }),
     definition: definition as ActionHandler,
-    takesNothing: invocation === 'inputless',
+    card: record.card,
     performable: () =>
       invocation !== 'host' &&
       COVERAGE_RANK[attached()?.coverage ?? base.coverage] >= COVERAGE_RANK.executable,

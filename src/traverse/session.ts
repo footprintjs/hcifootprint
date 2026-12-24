@@ -168,7 +168,7 @@ import { evaluateGuard } from "./guard-eval.js";
 import type { GuardEvaluation } from "./guard-eval.js";
 import { copyRecord } from "./record-copy.js";
 import { redactFields } from "./redact-fields.js";
-import { checkNoInput } from "./payload-shape.js";
+import { checkNoInput, unjudgedLimits } from "./payload-shape.js";
 import type { ContextAssist, DirectCall } from "./direct-call.js";
 import { validatePayload } from "./validate-payload.js";
 import { gestureHref } from "./gesture-href.js";
@@ -206,7 +206,7 @@ import type { ActionHandler } from "../registry/registry.js";
 import { baseActionId, registrationMark } from "./registry-key.js";
 import { canonicalHoldsKey, describeKind, emptyBoxFor } from "./held-value.js";
 import { chosenCopy, sameAct } from "./joined-actions.js";
-import type { ActInput, ReportedAct } from "./joined-actions.js";
+import type { ActInput, EnforcedLimits, ReportedAct } from "./joined-actions.js";
 
 /** The exact executable selected before a transition becomes observable. */
 export interface ResolvedInvocation {
@@ -1106,6 +1106,11 @@ export class Session {
    */
   requiresHumanApprovalFrom(principal: Principal): boolean {
     return this.#holdsFiresFrom(principal);
+  }
+
+  /** @internal A button whose card asks for more than this is refused where it is connected. */
+  enforces(): EnforcedLimits {
+    return { declaredApproval: this.#enforcePrincipals && this.#holdsFiresFrom("agent"), uncheckedInput: this.#checkPayloadShape ? unjudgedLimits : () => ["checkPayloadShape is off"] };
   }
 
   /**
@@ -2830,7 +2835,7 @@ export class Session {
     // Exactly this door: a schema-bearing action is untouched ('' is a real
     // value there — clearing a field), and an action that declared no input at
     // all is untouched too, because the library cannot know and does not guess.
-    if (this.inputless(aff, opts.instance)) {
+    if (aff.noInput) {
       const check = checkNoInput(opts.payload);
       if (!check.ok) {
         this.recordRejection(affordanceId, "PAYLOAD_INVALID", source);
@@ -4532,11 +4537,6 @@ export class Session {
   /** The row whose handler is running at this instant, if one is. */
   protected invoking(): TransitionRecord | undefined {
     return this.#transitions.find((t) => t.id === this.#invokingRecordId);
-  }
-
-  /** Asked by the fire, the approval card and the approval check, so the three cannot disagree. */
-  protected inputless(aff: Affordance | undefined, _instance?: string): boolean {
-    return aff?.noInput === true;
   }
 
   /** The cursor is on another page. The tree layer's live copies follow it. */
@@ -6323,7 +6323,7 @@ export class Session {
     const aff = this.spec.affordances[affordanceId];
     // ONE normalization for both sides of the later comparison — the reason a
     // click-only control asked with input '' and fired with nothing still matches.
-    const input = normalizeInput(opts?.input, this.inputless(aff, opts?.instance));
+    const input = normalizeInput(opts?.input, aff?.noInput === true);
     // The card is assembled from what the caller handed us; the BINDING is a copy
     // the caller cannot reach (bound-input.ts). Same value, two jobs, and they
     // must not be the same object: a caller holding its own reference could
@@ -6421,7 +6421,7 @@ export class Session {
     opts?: { input?: unknown; instance?: string },
   ): string | undefined {
     const aff = this.spec.affordances[affordanceId];
-    const input = normalizeInput(opts?.input, this.inputless(aff, opts?.instance));
+    const input = normalizeInput(opts?.input, aff?.noInput === true);
     let unanswered: string | undefined;
     let answered: string | undefined;
     for (const ask of this.#openAsks.values()) {
@@ -7064,7 +7064,7 @@ export class Session {
       ...(opts.instance !== undefined ? { instance: opts.instance } : {}),
       // The same helper the ask used — parity is what keeps a click-only control
       // from refusing its own legitimate approval.
-      input: normalizeInput(opts.payload, this.inputless(aff, opts.instance)),
+      input: normalizeInput(opts.payload, aff.noInput === true),
       openAsks: this.#openAsks,
       rowFor: (askId) => this.#approvalRows.get(askId),
       standingGrants: this.#standingGrants,

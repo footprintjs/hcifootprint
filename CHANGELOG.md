@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+### Changed (breaking)
+
+- **An action is described once, on a card.** `actionCard(id, facts)` holds everything true of the
+  action. A map lists it (`cards: [invite]`), and `defineAction(invite, { mutate })` gives it a function.
+  Until now a map and a definition each described the action, and nothing noticed when they disagreed: the
+  agent could read one sentence while the button did another thing.
+- `defineAction` takes a card and not a name. What it used to repeat is refused by name, with where it goes:
+  `does`, `guard`, `principal`, `needs`, `produces` and `role` go on the card; `inputSchema` is the card's
+  `input`; `writes`, `reads`, `goTo`, `verify` and `observability` move out of `settle` to the card.
+  `settle` keeps `progress`, `evidence` and `onReturn`. There is no compatibility form.
+- `invocation: 'inputless'` and `'scalar'` are gone. The card's `input: 'none'` means the function takes
+  nothing; anything else means one payload. `invocation: 'host'` stays.
+- **On a runtime joined to a session, a button brings the very card the map lists.** Another card under the
+  same name is refused, and so is a button for an action the map describes under `actions:`.
+- A runtime without a session refuses a card that asks for `concurrency`, `freshness` or `confirm`, as it
+  already did for `when`, `enabledWhen`, `verify` and `requiresHumanApproval`. A joined runtime leaves them to
+  its session, which reads the same card. It still refuses `requiresHumanApproval` when the session was made
+  without `enforcePrincipalPolicy` and `requireHumanApproval`, and a plain JSON Schema that limits more than a
+  session checks (keys and simple types; not `enum`, `maximum`, `pattern` or `items`) when the runtime has no
+  `inputSchemaAdapter`.
+- A function registered under a short name never runs under a card listed somewhere else, on another page or in
+  another part of the same one. A whole name such as `'notes.save'` is taken at its word.
+
+Maps that describe their actions under `actions:`, and give them functions with `registerActions` or a live
+store, do not change.
+
+### Added
+
+- `actionCard`, `isActionCard`, `cards:` on a page, area, tab or modal, and `graph.cards`.
+- One card can be listed on several pages, and it is one action.
+
+### Known limits
+
+- The page watcher does not recognise a card's button that nobody connected, because a card does not say
+  where a control is on screen. An action that needs a `binding` stays under `actions:`.
+
 ## [5.5.0] - 2026-12-23
 
 ### Added

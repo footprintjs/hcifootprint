@@ -6,4 +6,4 @@ title: ActionEffectSettlementInput
 
 > **ActionEffectSettlementInput** = \{ `evidence`: `unknown`; `status`: `"verified"`; \} \| \{ `reason`: `unknown`; `status`: `"refused"`; \} \| \{ `authority`: [`ActionAbandonmentAuthority`](/api/index/type-aliases/ActionAbandonmentAuthority); `status`: `"abandoned"`; \}
 
-Defined in: [src/action/types.ts:455](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L455)
+Defined in: [src/action/types.ts:351](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L351)

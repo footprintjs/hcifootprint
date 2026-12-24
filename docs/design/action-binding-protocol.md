@@ -16,8 +16,8 @@ a runtime given a session records each act in both.
 
 ## North-star promise
 
-Developers declare an application action once. HCIFootprint binds that
-definition to each live control. A broker reads and invokes offers only through
+Developers describe an application action once, on [its card](2026-12-24-one-card-per-action.md), and give
+it a function. HCIFootprint binds that definition to each live control. A broker reads and invokes offers only through
 an explicit principal-scoped port, the runtime records the exact offer and
 invocation, and verified effect evidence is accepted only when the definition
 authored an evidence-bearing settlement contract and the exact binding was
@@ -70,43 +70,26 @@ invoking the other cannot cross handlers, inputs, or cleanup.
 
 ## Callable action definitions
 
-The v2 declaration is exactly
-`defineAction(id, { does, invocation, inputSchema?, guard?, settle?, principal?, needs?, produces?, role?, mutate })`.
-This grouped contract deliberately replaces the earlier 1.x callable-binding
-surface and belongs to the next npm major; removed draft names are not retained
-as compatibility aliases. The independent graph/Session API is unchanged.
-Meaning and behavior live in the same authored record, while runtime reachability
-still belongs to live bindings:
+An action is described on its card, and the declaration is exactly
+`defineAction(card, { mutate, settle?: { progress?, evidence?, onReturn? }, invocation?: 'host' })`.
+Removed names are refused by name and are not compatibility aliases. A card carries the navigation
+graph's own action vocabulary, so a graph lists it as it is; see
+[One card per action](2026-12-24-one-card-per-action.md) for the rules. Runtime reachability still
+belongs to live bindings:
 
 ```ts
-const archiveOrder = defineAction('orders.archive', {
+const archiveCard = actionCard('orders.archive', {
   does: 'Archive this order',
-  invocation: 'scalar',
-  inputSchema: orderIdSchema,
-  guard: {
-    when: { page: { eq: 'orders' } },
-    enabledWhen: { selection: { eq: 'one' } },
-    blockedBecause: {
-      says: 'Select exactly one order.',
-      clearedBy: 'user',
-    },
-  },
-  settle: {
-    writes: ['orders.archived'],
-    reads: ['orders.selection'],
-    verify: archiveEvidence,
-    progress: {
-      stages: ['requesting', 'persisted'],
-      required: true,
-    },
-  },
-  principal: {
-    mayInvoke: ['human', 'agent'],
-    decisionOwner: 'either',
-  },
+  input: orderIdSchema,
+  writes: ['orders.archived'],
+  reads: ['orders.selection'],
+  principalPolicy: { mayInvoke: ['human', 'agent'], decisionOwner: 'either' },
   needs: { subject: { kind: 'order', from: 'selection' } },
   produces: { kind: 'archive-receipt' },
   role: 'action',
+});
+const archiveOrder = defineAction(archiveCard, {
+  settle: { progress: { stages: ['requesting', 'persisted'], required: true } },
   mutate: async (orderId: string, lifecycle) => {
     lifecycle?.reportProgress('requesting');
     const receipt = await api.archive(orderId);
@@ -116,11 +99,10 @@ const archiveOrder = defineAction('orders.archive', {
 });
 ```
 
-`guard`, `settle`, and `principal` are phase-owned groups rather than flat
-aliases. A guard describes pre-invocation availability, settlement describes
-post-invocation evidence and progress, and principal describes authority and
-decision ownership. `mutate` is required and remains the exact ordinary
-callable. It is deliberately not copied into the frozen branded contract.
+`mutate` is required and remains the exact ordinary callable. It is deliberately not copied into the
+frozen branded record. The record carries the card, and `contract`: the card and the proof read
+together, grouped by phase. `guard` is availability before an invocation, `settle` is evidence and
+progress after it starts, and `principal` is authority and decision ownership.
 
 Calling the returned definition directly has the same arguments, `this`,
 return value, thrown value, and thenable behavior as calling `mutate`.
@@ -130,38 +112,35 @@ runtime may supply the optional final `ActionLifecycle` parameter on managed
 invocation; an ordinary direct JavaScript call receives no lifecycle unless the
 caller deliberately supplies one.
 
-The callable definition names its payload declaration `inputSchema`. Live
-connections and framework bindings name their live value reader `input`.
-Direct connection invocation reads that reader at invocation time; offer
-minting reads and retains it once for the bound offer generation. Keeping those
-names distinct prevents a schema from being mistaken for a current value
-source. The legacy navigation-graph `ActionDef.input` spelling
-remains unchanged; this distinction belongs only to the callable Action Binding
-surface.
+A card names its payload declaration `input`, as the navigation graph does. Live connections and framework
+bindings use `input` for something else: a reader of the value a control holds now. Direct connection
+invocation reads it at invocation time; offer minting reads and retains it once for the bound offer
+generation. `contract.inputSchema` is the card's `input` on an offer, where both appear together.
 
-Every definition declares `invocation: 'inputless' | 'scalar' | 'host'`.
-`inputless` and `scalar` are direct/broker shapes; scalar means exactly one
-deliberate payload slot. `host` is available only through
-`invokeContinuation()`, preserving receiver and multi-argument listener
-semantics. This mode is frozen branded metadata. The runtime never infers it
-from mutable and lossy `Function.length`.
+The card's `input` decides the invocation mode. With `'none'` it is `inputless`; otherwise it is
+`scalar`, which means exactly one deliberate payload slot. Both are direct/broker shapes. A definition may
+say `invocation: 'host'` instead: it is available only through `invokeContinuation()`, preserving receiver
+and multi-argument listener semantics, and it is refused with a schema, which would never be checked. The
+mode is frozen branded metadata. The runtime never infers it from mutable and lossy `Function.length`.
 
 `needs` and `produces` are accepted as inert, kind-based declarations for the
 future Channels layer. Layer 1 validates and freezes them but performs no kind
 matching, UI selection, input collection, output routing, or degradation.
 
-The framework-neutral runtime can enforce a self-validating or adapter-backed
-`inputSchema`, and it always enforces `principal.mayInvoke`. It has no
-application-state or authoritative-evidence port with which to evaluate
-`guard.when`, `guard.enabledWhen`, or `settle.verify`; strict activation rejects
-those clauses, while disclosure mode carries them without pretending they ran.
-It likewise cannot enforce `principal.requiresHumanApproval` in strict mode.
-`principal.decisionOwner`, `guard.blockedBecause`, settlement declarations
-other than `verify`, and `needs`/`produces` are disclosure. These limits are a
-runtime truth, not a limitation on what another integration may activate.
+On its own, the framework-neutral runtime can enforce a self-validating or adapter-backed `input`, and it
+always enforces `principalPolicy.mayInvoke`. It has no application state, no evidence port, no approval
+journal and no record of earlier acts, so strict activation refuses a card that asks for `when`,
+`enabledWhen`, `verify`, `concurrency`, `freshness`, `confirm`, or
+`principalPolicy.requiresHumanApproval`, while disclosure mode carries them without pretending they ran. A
+runtime joined to a session leaves them to it, because the session reads the same card. It still refuses
+`requiresHumanApproval` when that session was not told to enforce it, and a plain JSON Schema that limits more
+than keys and simple types unless the runtime has an `inputSchemaAdapter`.
+`principalPolicy.decisionOwner`, `blockedBecause`, the effect declarations other than `verify`, and
+`needs`/`produces` are disclosure. These limits are a runtime truth, not a limitation on what another
+integration may activate.
 
 The brand owns a frozen authored record and the structured definition
-reference. Plain declaration containers, including a plain `inputSchema`, are
+reference. Plain declaration containers, including a plain `input` schema, are
 detached and frozen. Functions and opaque validator capabilities retain
 application identity/state and are explicitly a trust boundary rather than
 immutable data. The inert channel `schema` slots likewise remain opaque for the
@@ -172,10 +151,9 @@ lookalikes as definitions. The brand is a cross-copy capability marker, not a
 cryptographic forge-resistance boundary; frozen records are still validated
 before recognition.
 
-The symbol is `hcifootprint.action-definition.v2`. Its suffix versions the
-in-process branded-record shape, not the npm major. This callable Action
-Binding shape names the definition-side field `inputSchema`; navigation
-`ActionDef.input` remains a separate graph declaration spelling.
+The symbols are `hcifootprint.action-definition.v3` and `hcifootprint.action-card.v1`. Their suffixes
+version the in-process record shapes, not the npm major. A v3 record carries its card; a v2 record, whose
+facts were its own, is not read as one.
 
 ### Invariant: JavaScript behavior is preserved
 
@@ -235,9 +213,9 @@ effect as not attempted, and permits collection of the fully terminal record.
 ### Invariant: verification requires authored evidence and live coverage
 
 `verified` has two independent gates. The definition must author at least one
-evidence-bearing settlement clause: nonempty `settle.writes`, `settle.goTo`,
-`settle.verify`, or `settle.observability` other than `unobservable`. The exact
-invocation must also run from `verifiable` coverage. `settle.reads` names
+evidence-bearing settlement clause: the card's nonempty `writes`, `goTo`,
+`verify`, or `observability` other than `unobservable`. The exact
+invocation must also run from `verifiable` coverage. `reads` names
 dependencies and `settle.progress` records execution; neither can prove the
 effect. Missing either gate rejects the verified verdict without consuming the
 transition's effect terminal.
@@ -317,9 +295,9 @@ active | disclosure-only | unresolved | inert
   guarantee it will not operate.
 
 The pure `checkActionContracts` projection diagnoses the activation checks its
-environment model can substantiate: `guard.when` and `guard.enabledWhen`
-availability keys, declarative `settle.verify` keys, the runtime posture for a
-function-valued `settle.verify`, principal gates, requested binding coverage,
+environment model can substantiate: `when` and `enabledWhen`
+availability keys, declarative `verify` keys, the runtime posture for a
+function-valued `verify`, principal gates, requested binding coverage,
 high-effect verification paths, and required interactive hosts. It does not
 turn diagnostics into enforcement and it does not own an approval workflow.
 `report.ok` means every check the projection emitted is active or intentionally
@@ -338,10 +316,9 @@ synchronous `.safeParse`/`.parse` validator. A plain JSON Schema (or another
 format without its own checker) becomes active only through the runtime's
 synchronous `inputSchemaAdapter`; the adapter gates execution but never replaces
 the exact application payload with a parser transformation. Strict activation
-rejects `guard.when`, `guard.enabledWhen`, `settle.verify`,
-`principal.requiresHumanApproval`, and an unsupported `inputSchema`: this
-runtime has no application-state, evidence, or approval port for those clauses.
-It does not reject `principal.mayInvoke`; that policy is always enforced before
+refuses the facts listed under "Callable action definitions", and an unsupported
+`input`: this runtime has nothing to hold to them with.
+It does not reject `principalPolicy.mayInvoke`; that policy is always enforced before
 offer enumeration reads any live enabled, busy, or input reader, and is checked
 again at invocation. `guard.blockedBecause` and
 `principal.decisionOwner` remain descriptive. A caller may explicitly construct

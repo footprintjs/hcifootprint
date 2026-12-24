@@ -7,6 +7,8 @@
  * looking, not three layers later.
  * @internal
  */
+import type { ActionCard } from '../card/types.js';
+import type { EnforcedLimits } from '../traverse/joined-actions.js';
 import type {
   ActionAbandonmentAuthority,
   ActionBindingRef,
@@ -74,39 +76,63 @@ export function hasEvidenceBearingSettlement(
   );
 }
 
+/**
+ * A card may ask for things only a session does: judge state, wait for an
+ * approval, refuse a repeat. On its own, a runtime says what it cannot do. A
+ * joined runtime leaves them to its session, except a limit that session does
+ * not enforce: a button nobody holds back is refused, never connected.
+ */
 export function assertContractActivation(
-  definitionId: string,
-  contract: ReadonlyActionDefinitionContract,
+  card: ActionCard,
   activation: ActionContractActivation,
+  enforced: EnforcedLimits | undefined,
   inputValidation: ActionInputValidationDisposition,
   /** The `settle.evidence` kind whose catalog schema this runtime can only
    *  carry for disclosure — undefined when it is enforced or absent. */
   evidenceDisclosureKind?: string,
 ): void {
   if (activation === 'disclosure') return;
-  const clauses: string[] = [];
-  if (contract.guard?.when !== undefined) clauses.push('guard.when');
-  if (contract.guard?.enabledWhen !== undefined) {
-    clauses.push('guard.enabledWhen');
+  const needsApproval = card.principalPolicy?.requiresHumanApproval === true;
+  const unchecked = inputValidation === 'disclosure';
+  if (enforced !== undefined) {
+    const past = unchecked ? enforced.uncheckedInput(card.input) : [];
+    const loose = [
+      ...(needsApproval && !enforced.declaredApproval ? ['principalPolicy.requiresHumanApproval'] : []),
+      ...(past.length > 0 ? [`input (${past.join(', ')})`] : []),
+    ];
+    if (loose.length > 0) throw new Error(notEnforced(card.id, loose));
   }
-  if (inputValidation === 'disclosure') {
-    clauses.push('inputSchema');
-  }
-  if (contract.settle?.verify !== undefined) {
-    clauses.push('settle.verify');
-  }
+  const facts = enforced === undefined ? sessionFacts(card, needsApproval, unchecked) : [];
   if (evidenceDisclosureKind !== undefined) {
-    clauses.push(
-      `settle.evidence (the catalog schema of kind '${evidenceDisclosureKind}')`,
-    );
+    facts.push(`settle.evidence (the catalog schema of kind '${evidenceDisclosureKind}')`);
   }
-  if (contract.principal?.requiresHumanApproval === true) {
-    clauses.push('principal.requiresHumanApproval');
-  }
-  if (clauses.length === 0) return;
+  if (facts.length === 0) return;
   throw new Error(
-    `hcifootprint: action definition '${definitionId}' has enforceable contract clause(s) ${clauses.join(', ')} that this framework-neutral runtime cannot activate. Provide inputSchemaAdapter for a schema format without its own validator, use the graph Session surface for state/approval clauses, or createActionRuntime({ contractActivation: 'disclosure' }) to opt in visibly to metadata-only behavior.`,
+    `hcifootprint: action '${card.id}' asks for ${facts.join(', ')}, which this framework-neutral runtime cannot activate. ` +
+      `Join it to a session, createActionRuntime({ session }), and the session holds to the card. For an input or evidence ` +
+      `schema without its own validator, provide inputSchemaAdapter. Or createActionRuntime({ contractActivation: 'disclosure' }) ` +
+      `to opt in visibly to metadata-only behavior.`,
   );
+}
+
+function notEnforced(actionId: string, limits: readonly string[]): string {
+  return (
+    `hcifootprint: action '${actionId}' asks for ${limits.join(', ')}, which its session does not enforce. ` +
+    `An agent could act past it. For requiresHumanApproval, create the session with { enforcePrincipalPolicy: true, ` +
+    `requireHumanApproval: true }. For input, a session checks only the keys and simple types of a plain JSON Schema: ` +
+    `give the card a validator of its own, or the runtime an inputSchemaAdapter. Or createActionRuntime({ session, ` +
+    `contractActivation: 'disclosure' }) to say that the limit is only information.`
+  );
+}
+
+function sessionFacts(card: ActionCard, needsApproval: boolean, unchecked: boolean): string[] {
+  const facts: string[] = (['when', 'enabledWhen', 'verify', 'concurrency', 'freshness'] as const).filter(
+    (fact) => card[fact] !== undefined,
+  );
+  if (card.confirm === true) facts.push('confirm');
+  if (needsApproval) facts.push('principalPolicy.requiresHumanApproval');
+  if (unchecked) facts.push('input');
+  return facts;
 }
 
 /** Capture the validator method once for this binding generation. */

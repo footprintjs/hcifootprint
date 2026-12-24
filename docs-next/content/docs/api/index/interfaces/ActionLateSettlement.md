@@ -4,7 +4,7 @@ title: ActionLateSettlement
 
 # Interface: ActionLateSettlement
 
-Defined in: [src/action/types.ts:691](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L691)
+Defined in: [src/action/types.ts:587](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L587)
 
 A settlement that arrived after this transition's terminal was already
 decided — kept and marked late, never adopted and never silently dropped.
@@ -23,7 +23,7 @@ never one.
 
 > `readonly` **claimed**: `string`
 
-Defined in: [src/action/types.ts:693](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L693)
+Defined in: [src/action/types.ts:589](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L589)
 
 The status the late caller claimed — a quotation, not a verdict.
 
@@ -33,6 +33,6 @@ The status the late caller claimed — a quotation, not a verdict.
 
 > `readonly` `optional` **payload?**: `unknown`
 
-Defined in: [src/action/types.ts:695](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L695)
+Defined in: [src/action/types.ts:591](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L591)
 
 The evidence or reason it carried, snapshotted; absent when it carried none.

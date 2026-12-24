@@ -6,7 +6,7 @@ title: defineJourneyMap
 
 > `const` **defineJourneyMap**: \<`Def`\>(`id`, `rawDef`) => [`NavigationGraph`](/api/index/interfaces/NavigationGraph)\<[`NodePathsOf`](/api/index/type-aliases/NodePathsOf)\<`Def`\>\> = `buildNavigationGraph`
 
-Defined in: [src/tree/appmap.ts:459](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/appmap.ts#L459)
+Defined in: [src/tree/appmap.ts:421](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/appmap.ts#L421)
 
 THE OFFICIAL VOCABULARY (1.10.0): you declare the JourneyMap; the session is the
 Walker; the recording carries both.

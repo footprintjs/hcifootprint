@@ -35,8 +35,8 @@ export interface JoinedCopy {
   readonly instance?: string;
   /** The app's one function for this action. Every copy of it carries the same one. */
   readonly definition: ActionHandler;
-  /** The definition takes nothing, so its action does too. */
-  readonly takesNothing: boolean;
+  /** The card its definition was made from. The map has to list this very one. */
+  readonly card: object;
   /** False for a control only its own listener can run: recorded, never called. */
   performable(): boolean;
   enabled(): boolean | undefined;
@@ -87,6 +87,15 @@ export interface JoinedSeat {
 /** What a runtime needs from the session it is joined to. */
 export interface ActionSession {
   joinAction(copy: JoinedCopy): JoinedSeat;
+  /** Which limits this session really enforces, where that depends on how it was made or on the schema. */
+  enforces(): EnforcedLimits;
+}
+
+export interface EnforcedLimits {
+  /** An action that declares `requiresHumanApproval` waits for a recorded one. */
+  readonly declaredApproval: boolean;
+  /** What a plain JSON Schema limits and this session would let past, in words for a developer. */
+  uncheckedInput(schema: unknown): readonly string[];
 }
 
 /** How one row of live copies shows up in the session's registry. */
@@ -152,12 +161,6 @@ export class JoinedActions {
   /** The definition already serving this action here, if any copy of it is live. */
   definitionOf(actionId: string): ActionHandler | undefined {
     return this.#anyCopyOf(actionId)?.definition;
-  }
-
-  /** Is this registry key served by a live control that takes no input? */
-  takesNothing(key: string): boolean {
-    const [copy] = this.#rows.get(key)?.copies ?? [];
-    return copy?.takesNothing === true;
   }
 
   /** The names an action's runnable copies answer to, in the order they arrived. */
@@ -284,6 +287,8 @@ export class JoinedActions {
 export interface JoinSite {
   readonly nodes: Readonly<Record<string, Pick<MapNode, 'repeats'>>>;
   readonly actions: Readonly<Record<string, unknown>>;
+  /** The cards the map lists, by action. */
+  readonly cards: Readonly<Record<string, object>>;
   /** Every node that offers this action. */
   readonly places: readonly string[];
   /** The definition already serving it here. */
@@ -304,9 +309,21 @@ export function joinFault(copy: JoinedCopy, site: JoinSite): string | undefined 
   }
   if (!Object.hasOwn(site.actions, actionId)) {
     return (
-      `the session's map has no action '${actionId}'. A definition on a joined runtime carries the map's own ` +
-      `action id, in full. The map has: ${Object.keys(site.actions).join(', ')}. ` +
+      `the session's map has no action '${actionId}'. List its card on the map, under cards: of the place that ` +
+      `offers it. The map has: ${Object.keys(site.actions).join(', ')}. ` +
       `A control that is not on the map belongs on a runtime made without a session.`
+    );
+  }
+  if (site.cards[actionId] === undefined) {
+    return (
+      `the map describes '${actionId}' in place, under actions:, and this button brings a card for it. That is two ` +
+      `descriptions of one action. List the card on the map instead, under cards:, and remove the other.`
+    );
+  }
+  if (site.cards[actionId] !== copy.card) {
+    return (
+      `the map lists another card named '${actionId}'. Two cards under one name could say different things. ` +
+      `Make the card once with actionCard(), and use that one on the map and in defineAction().`
     );
   }
   if (!site.places.includes(node)) {

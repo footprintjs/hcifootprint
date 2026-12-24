@@ -1,4 +1,4 @@
-import { buildNavigationGraph, connectAction, createActionRuntime, defineAction } from 'hcifootprint';
+import { buildNavigationGraph, connectAction, createActionRuntime, actionCard, defineAction } from 'hcifootprint';
 import type { ActionRuntime, WhereFilter } from 'hcifootprint';
 import { mcpServer } from 'hcifootprint/mcp';
 import type { McpServerOptions } from 'hcifootprint/mcp';
@@ -23,7 +23,7 @@ const graph = buildNavigationGraph('typed-cohort', { pages: { home: { actions: {
 const session = graph.createSession({ node: 'home', state: { enabled: true, saved: false } });
 const records: CommitBundle[] = session.commitLog();
 const runtime: ActionRuntime = createActionRuntime();
-const action = defineAction('typed.capture', { does: 'Capture', invocation: 'scalar', mutate: (value: string) => value });
+const action = defineAction(actionCard('typed.capture', { does: 'Capture' }), { mutate: (value: string) => value });
 const connection = connectAction(runtime, action, { node: 'home' });
 const pending = connection.invoke('typed-input');
 const mcpOptions: McpServerOptions = { settleWithinMs: 0 };

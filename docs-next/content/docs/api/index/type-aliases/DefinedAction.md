@@ -6,7 +6,7 @@ title: DefinedAction<F, Id, Mode>
 
 > **DefinedAction**\<`F`, `Id`, `Mode`\> = `F` & `object`
 
-Defined in: [src/action/types.ts:320](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L320)
+Defined in: [src/action/types.ts:216](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L216)
 
 A callable carrying an action-definition identity. The marker is type-only;
 runtime recognition uses a non-enumerable `Symbol.for` property.

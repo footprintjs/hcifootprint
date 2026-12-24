@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -22,9 +23,7 @@ describe('a transition forgotten from inside its own closing publication', () =>
     const runtime = createActionRuntime({ history: { keep: 1 } });
 
     let finish!: (value: string) => void;
-    const slow = defineAction('coverage.forget-in-close', {
-      does: 'Write the record later',
-      invocation: 'scalar',
+    const slow = defineAction(actionCard('coverage.forget-in-close', { does: 'Write the record later' }), {
       settle: { progress: { stages: ['queued'] } },
       mutate: (_id: string) =>
         new Promise<string>((resolve) => {
@@ -52,11 +51,7 @@ describe('a transition forgotten from inside its own closing publication', () =>
     expect(forgotten).toEqual([true]);
     expect(runtime.transitionFor(first.transition)).toBeUndefined();
 
-    const quick = defineAction('coverage.forget-in-close.next', {
-      does: 'Write the record now',
-      invocation: 'inputless',
-      mutate: () => 'written',
-    });
+    const quick = defineAction(actionCard('coverage.forget-in-close.next', { does: 'Write the record now', input: 'none' }), { mutate: () => 'written' });
     const quickConnection = connectAction(runtime, quick, {
       node: 'quick',
       coverage: 'verifiable',

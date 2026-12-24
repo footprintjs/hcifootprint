@@ -147,7 +147,7 @@ a secret, a customer's name, or the payload into one.
 
 ### decisionOwner?
 
-> `optional` **decisionOwner?**: `"human"` \| `"agent"` \| `"either"`
+> `optional` **decisionOwner?**: `"agent"` \| `"human"` \| `"either"`
 
 Defined in: [src/atom/types.ts:1883](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1883)
 

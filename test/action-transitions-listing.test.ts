@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
   type ActionTransitionRef,
 } from '../src/index.js';
@@ -11,18 +12,8 @@ import {
  * retained row, oldest INVOCATION first; `history: { keep }` releases the
  * oldest fully settled rows and never a pending one.
  */
-const refetch = defineAction('panel.refetch-listing', {
-  does: 'Re-run the series over the chosen range',
-  invocation: 'scalar',
-  settle: { writes: ['panel.rows'] },
-  mutate: (range: string) => range,
-});
-const release = defineAction('panel.release-listing', {
-  does: 'Stop the chosen range riding the next question',
-  invocation: 'scalar',
-  settle: { writes: ['panel.range'] },
-  mutate: (range: string) => range,
-});
+const refetch = defineAction(actionCard('panel.refetch-listing', { does: 'Re-run the series over the chosen range', writes: ['panel.rows'] }), { mutate: (range: string) => range });
+const release = defineAction(actionCard('panel.release-listing', { does: 'Stop the chosen range riding the next question', writes: ['panel.range'] }), { mutate: (range: string) => range });
 
 function verifiable(runtime = createActionRuntime()) {
   const a = connectAction(runtime, refetch, {
@@ -127,11 +118,7 @@ describe('runtime.transitions()', () => {
     expect(() => runtime.transitions({ definition: (() => 1) as never })).toThrow(
       /not created by defineAction/,
     );
-    const twin = defineAction('panel.refetch-listing', {
-      does: 'A second callable with the same id',
-      invocation: 'scalar',
-      mutate: (range: string) => range,
-    });
+    const twin = defineAction(actionCard('panel.refetch-listing', { does: 'A second callable with the same id' }), { mutate: (range: string) => range });
     expect(() => runtime.transitions({ definition: twin })).toThrow(
       /belongs to another callable/,
     );
@@ -171,12 +158,7 @@ describe('history: { keep }', () => {
   it('counts a row once both rails close, whichever closes last', async () => {
     const runtime = createActionRuntime({ history: { keep: 0 } });
     let finish!: (value: string) => void;
-    const slow = defineAction('panel.slow-listing', {
-      does: 'Refetch slowly',
-      invocation: 'inputless',
-      settle: { writes: ['panel.rows'] },
-      mutate: () => new Promise<string>((resolve) => (finish = resolve)),
-    });
+    const slow = defineAction(actionCard('panel.slow-listing', { does: 'Refetch slowly', input: 'none', writes: ['panel.rows'] }), { mutate: () => new Promise<string>((resolve) => (finish = resolve)) });
     const connection = connectAction(runtime, slow, {
       node: 'panel',
       coverage: 'verifiable',

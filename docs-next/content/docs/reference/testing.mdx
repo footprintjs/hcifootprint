@@ -187,9 +187,9 @@ Every checked contract receives one disposition:
 - `unresolved` — the supplied snapshots do not contain enough evidence to decide;
 - `inert` — complete snapshots prove that a declaration which looks enforceable cannot operate.
 
-`guard.when` and `guard.enabledWhen` are checked against availability-stage state producers;
-declarative `settle.verify` is checked against settlement-stage producers. A function-valued
-`settle.verify` is never executed by this pure projection. Instead,
+A card's `when` and `enabledWhen` are checked against availability-stage state producers;
+a declarative `verify` is checked against settlement-stage producers. A function-valued
+`verify` is never executed by this pure projection. Instead,
 `runtime.predicateVerification` states whether the selected environment has an operative predicate
 executor; it is required in a complete runtime snapshot and may be omitted from a partial one.
 

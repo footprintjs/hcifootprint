@@ -1,9 +1,13 @@
-/** Compile-time laws for the grouped v2 action declaration and scoped runtime. */
+/** Compile-time laws for the action card, its definition, and scoped runtime. */
 import {
   actionDefinitionOf,
+  buildNavigationGraph,
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
+  type ActionCard,
+  type ActionCardFacts,
   type ActionDef,
   type ActionBindingUpdate,
   type ActionDefinitionContract,
@@ -18,6 +22,7 @@ import {
   type ActionSettleContract,
   type ActionTransitionSnapshot,
   type BoundActionOffer,
+  type DefinedAction,
   type InputlessActionOffer,
   type OpenActionOffer,
   type PrincipalActionPort,
@@ -29,11 +34,7 @@ const agentPort = runtime.forPrincipal('agent');
 const _typedAgentPort: PrincipalActionPort<'agent'> = agentPort;
 const _agentLiteral: 'agent' = agentPort.principal;
 
-const scalar = defineAction('types.scalar', {
-  does: 'Run a scalar action',
-  invocation: 'scalar',
-  mutate: (value: string) => value.length,
-});
+const scalar = defineAction(actionCard('types.scalar', { does: 'Run a scalar action' }), { mutate: (value: string) => value.length });
 const ambiguousInputOptions: ConnectActionOptions<string> = {
   node: 'types',
   input: () => 'value',
@@ -111,11 +112,15 @@ agentPort.invoke(boundScalarOffer, 'replacement');
 // @ts-expect-error an open action needs a caller payload
 agentPort.invoke(openScalarOffer);
 
-const zero = defineAction('types.zero', {
-  does: 'Run without input',
-  invocation: 'inputless',
-  mutate: () => undefined,
-});
+// An app's own helper, with the lists it was handed. They may be read-only, on a card and on a map alike.
+function changes<Input>(id: string, keys: readonly string[], run: (input: Input) => number) {
+  buildNavigationGraph('types', { pages: { home: { actions: { edit: { does: 'Edit', writes: keys, reads: keys } } } } });
+  return defineAction(actionCard(id, { does: 'Change what the keys name', writes: keys, reads: keys }), { mutate: run });
+}
+const changed: DefinedAction<(input: string) => number, string, 'scalar'> = changes<string>('types.changes', ['a'], (input) => input.length);
+void changed;
+
+const zero = defineAction(actionCard('types.zero', { does: 'Run without input', input: 'none' }), { mutate: () => undefined });
 zero();
 // @ts-expect-error inputless callables have no explicit undefined form
 zero(undefined);
@@ -132,11 +137,7 @@ agentPort.invoke(inputlessOffer);
 // @ts-expect-error an inputless offer has no explicit undefined form
 agentPort.invoke(inputlessOffer, undefined);
 
-const many = defineAction('types.many', {
-  does: 'Run a listener with several arguments',
-  invocation: 'host',
-  mutate: (left: string, right: number) => `${left}:${right}`,
-});
+const many = defineAction(actionCard('types.many', { does: 'Run a listener with several arguments' }), { invocation: 'host', mutate: (left: string, right: number) => `${left}:${right}` });
 const _hostResult: string = many('left', 1);
 const manyConnection = connectAction(runtime, many, { node: 'types' });
 // @ts-expect-error direct runtime invocation cannot discard host arguments
@@ -175,8 +176,7 @@ agentPort.invoke(userOpenOffer, 'value');
 // @ts-expect-error an inputless user capability cannot cross into agent authority
 agentPort.invoke(userInputlessOffer);
 
-const receiver = defineAction('types.receiver', {
-  does: 'Run a receiver-sensitive listener',
+const receiver = defineAction(actionCard('types.receiver', { does: 'Run a receiver-sensitive listener' }), {
   invocation: 'host',
   mutate(this: { prefix: string }, value: string) {
     return `${this.prefix}:${value}`;
@@ -188,9 +188,7 @@ receiverConnection.invokeContinuation(() =>
   receiver.call({ prefix: 'safe' }, 'value'),
 );
 
-const progressScalar = defineAction('types.progress-scalar', {
-  does: 'Run a scalar action with declared progress',
-  invocation: 'scalar',
+const progressScalar = defineAction(actionCard('types.progress-scalar', { does: 'Run a scalar action with declared progress' }), {
   settle: { progress: { stages: ['started', 'stored'], required: true } },
   mutate: (value: string, lifecycle) => {
     lifecycle?.reportProgress('started');
@@ -203,9 +201,7 @@ const _progressResult: number = progressScalar('value');
 // @ts-expect-error lifecycle is a runtime-owned capability, not app input
 progressScalar('value', undefined);
 
-const progressInputless = defineAction('types.progress-inputless', {
-  does: 'Run an inputless action with declared progress',
-  invocation: 'inputless',
+const progressInputless = defineAction(actionCard('types.progress-inputless', { does: 'Run an inputless action with declared progress', input: 'none' }), {
   settle: { progress: { stages: ['done'] } },
   mutate: (lifecycle) => {
     lifecycle?.reportProgress('done');
@@ -230,65 +226,35 @@ const _settleFragment: ActionSettleContract = {
   progress: _progressFragment,
 };
 
-defineAction('types.empty-guard', {
-  does: 'Reject empty guard',
-  // @ts-expect-error an empty guard matches no legal invocation overload
-  invocation: 'inputless',
-  // @ts-expect-error a present guard group must author at least one clause
-  guard: {},
-  mutate: () => undefined,
-});
-
-defineAction('types.empty-settle', {
-  does: 'Reject empty settle',
-  // @ts-expect-error an empty settle matches no legal invocation overload
-  invocation: 'inputless',
+defineAction(actionCard('types.empty-settle', { does: 'Reject empty settle', input: 'none' }), {
   // @ts-expect-error a present settle group must author at least one clause
   settle: {},
   mutate: () => undefined,
 });
 
-defineAction('types.empty-principal', {
-  does: 'Reject empty principal',
-  // @ts-expect-error an empty principal matches no legal invocation overload
-  invocation: 'inputless',
-  // @ts-expect-error a present principal group must author at least one clause
-  principal: {},
-  mutate: () => undefined,
-});
+// @ts-expect-error scalar payload omission is protocol misuse
+defineAction(actionCard('types.optional-scalar', { does: 'Reject an optional scalar payload slot' }), { mutate: (_value?: string) => undefined });
 
-defineAction('types.optional-scalar', {
-  does: 'Reject an optional scalar payload slot',
-  // @ts-expect-error scalar payload omission is protocol misuse
-  invocation: 'scalar',
-  mutate: (_value?: string) => undefined,
-});
-
-defineAction('types.optional-progress-scalar', {
-  does: 'Reject optional scalar progress',
-  // @ts-expect-error an optional scalar slot matches no legal invocation overload
-  invocation: 'scalar',
-  // @ts-expect-error progress does not change scalar payload requiredness
+defineAction(actionCard('types.optional-progress-scalar', { does: 'Reject optional scalar progress' }), {
+  // @ts-expect-error scalar payload omission is protocol misuse, with progress too
   settle: { progress: { stages: ['started'] } },
   mutate: (_value?: string, lifecycle?: ActionLifecycle) =>
     lifecycle?.reportProgress('started'),
 });
 
-const scalarUndefined = defineAction('types.required-undefined-scalar', {
-  does: 'Accept undefined only through a deliberate payload slot',
-  invocation: 'scalar',
-  mutate: (_value: string | undefined) => undefined,
-});
+const scalarUndefined = defineAction(actionCard('types.required-undefined-scalar', { does: 'Accept undefined only through a deliberate payload slot' }), { mutate: (_value: string | undefined) => undefined });
 scalarUndefined(undefined);
 // @ts-expect-error a required undefined-capable slot still cannot be omitted
 scalarUndefined();
 
-const readonlyDefinition = defineAction('types.readonly', {
+const readonlyDefinition = defineAction(actionCard('types.readonly', {
   does: 'Expose immutable grouped declaration metadata',
-  invocation: 'inputless',
-  guard: { when: { ready: { eq: true } } },
-  settle: { writes: ['state.value'], progress: { stages: ['saved'] } },
-  principal: { mayInvoke: ['human'] },
+  input: 'none',
+  when: { ready: { eq: true } },
+  writes: ['state.value'],
+  principalPolicy: { mayInvoke: ['human'] },
+}), {
+  settle: { progress: { stages: ['saved'] } },
   mutate: (_lifecycle?: ActionLifecycle<'types.readonly'>) => undefined,
 });
 const contract = actionDefinitionOf(readonlyDefinition)!.contract;
@@ -304,12 +270,7 @@ contract.mutate;
 const inputSchema = {
   safeParse: (_value: unknown) => ({ success: true as const }),
 };
-const schemaDefined = defineAction('types.input-schema', {
-  does: 'Use a declared input schema',
-  invocation: 'scalar',
-  inputSchema,
-  mutate: (value: string) => value,
-});
+const schemaDefined = defineAction(actionCard('types.input-schema', { does: 'Use a declared input schema', input: inputSchema }), { mutate: (value: string) => value });
 const schemaContract = actionDefinitionOf(schemaDefined)!.contract;
 schemaContract.inputSchema;
 // @ts-expect-error definitions separate schema from a live input reader
@@ -336,98 +297,55 @@ const _invalidHostProgressContract: ActionDefinitionContract = {
   settle: { progress: { stages: ['started'] } },
 };
 
-defineAction(
-  'types.legacy-three-args',
-  { does: 'Old contract', invocation: 'inputless' },
-  // @ts-expect-error the old three-argument declaration surface is gone
-  () => undefined,
-);
+const plain = actionCard('types.plain', { does: 'Take nothing', input: 'none' });
+const open_ = actionCard('types.open', { does: 'Take one payload nobody described' });
+const checked = actionCard('types.checked', { does: 'Take one checked payload', input: inputSchema });
+const _cards: readonly ActionCard[] = [plain, open_, checked];
+const _plainId: 'types.plain' = plain.id;
 
-defineAction('types.flat-guard', {
-  does: 'Reject flat v1 fields',
-  // @ts-expect-error guards live under guard
-  invocation: 'inputless',
-  when: { ready: { eq: true } },
-  mutate: () => undefined,
-});
+// @ts-expect-error a name is not a card: the old declaration surface is gone
+defineAction('types.legacy', { does: 'Old contract', invocation: 'inputless', mutate: () => undefined });
+// @ts-expect-error a plain object that looks like a card is not one
+defineAction({ id: 'types.copied', does: 'Copied' }, { mutate: () => undefined });
+// @ts-expect-error a definition cannot say what the action does; its card has
+defineAction(plain, { does: 'Say it again', mutate: () => undefined });
+// @ts-expect-error a definition cannot say what the action changes; its card has
+defineAction(plain, { settle: { writes: ['state.value'] }, mutate: () => undefined });
+// @ts-expect-error a definition cannot say who may act; its card has
+defineAction(plain, { principalPolicy: { mayInvoke: ['human'] }, mutate: () => undefined });
+// @ts-expect-error only 'host' may be said here; the card's input says the rest
+defineAction(plain, { invocation: 'inputless', mutate: () => undefined });
 
-defineAction('types.flat-settle', {
-  does: 'Reject flat v1 settlement fields',
-  // @ts-expect-error effect declarations live under settle
-  invocation: 'inputless',
-  writes: ['state.value'],
-  mutate: () => undefined,
-});
+// @ts-expect-error a card that takes nothing has no slot for a payload
+defineAction(plain, { mutate: (_value: string) => undefined });
+// @ts-expect-error a card that does not say input: 'none' expects one payload slot
+defineAction(open_, { mutate: () => undefined });
+// @ts-expect-error a card with a schema expects one payload slot
+defineAction(checked, { mutate: () => undefined });
+// @ts-expect-error multi-argument listeners must use host invocation
+defineAction(open_, { mutate: (_left: string, _right: number) => undefined });
+// @ts-expect-error receiver-sensitive listeners must use host invocation
+defineAction(open_, { mutate(this: { prefix: string }, value: string) { return `${this.prefix}:${value}`; } });
+// @ts-expect-error a listener receives its own arguments, so a card's schema would never be checked
+defineAction(checked, { invocation: 'host', mutate: (_left: string, _right: number) => undefined });
+defineAction(plain, { invocation: 'host', mutate: (_event: unknown) => undefined });
 
-defineAction('types.flat-principal', {
-  does: 'Reject the v1 principal field',
-  // @ts-expect-error principal policy lives under principal
-  invocation: 'inputless',
-  principalPolicy: { mayInvoke: ['human'] },
-  mutate: () => undefined,
-});
-
-defineAction(
-  'types.missing-invocation',
-  // @ts-expect-error every callable definition authors an invocation mode
-  { does: 'Reject inferred invocation', mutate: () => undefined },
-);
-
-defineAction('types.inputless-with-slot', {
-  does: 'Reject an inputless positional slot',
-  // @ts-expect-error no progress declaration means no lifecycle slot
-  invocation: 'inputless',
-  mutate: (_value: string) => undefined,
-});
-
-defineAction('types.scalar-without-slot', {
-  does: 'Reject a scalar without a slot',
-  // @ts-expect-error scalar actions expose exactly one application payload slot
-  invocation: 'scalar',
-  mutate: () => undefined,
-});
-
-defineAction('types.scalar-with-several-slots', {
-  does: 'Reject a scalar listener shape',
-  // @ts-expect-error multi-argument listeners must use host invocation
-  invocation: 'scalar',
-  mutate: (_left: string, _right: number) => undefined,
-});
-
-defineAction('types.scalar-with-receiver', {
-  does: 'Reject a receiver-sensitive scalar',
-  // @ts-expect-error receiver-sensitive listeners must use host invocation
-  invocation: 'scalar',
-  mutate(this: { prefix: string }, value: string) {
-    return `${this.prefix}:${value}`;
-  },
-});
-
-defineAction('types.inputless-with-schema', {
-  does: 'Reject a payload schema on an inputless action',
-  // @ts-expect-error inputless actions may only use the explicit none marker
-  invocation: 'inputless',
-  // @ts-expect-error the schema itself contradicts inputless mode
-  inputSchema,
-  mutate: () => undefined,
-});
-
-defineAction('types.scalar-with-none', {
-  does: 'Reject the none marker on a scalar action',
-  // @ts-expect-error scalar actions cannot declare the no-input marker
-  invocation: 'scalar',
-  // @ts-expect-error the none marker itself contradicts scalar mode
-  inputSchema: 'none',
-  mutate: (_value: string) => undefined,
-});
-
-defineAction('types.host-with-schema', {
-  does: 'Reject a broker schema on a host listener',
-  invocation: 'host',
-  // @ts-expect-error host continuations preserve arguments instead of schemas
-  inputSchema,
-  mutate: (_left: string, _right: number) => undefined,
-});
+// A card built from data may be listed on a map. A button must know what its function is given.
+declare const fromData: ActionCardFacts;
+const dynamic = actionCard('types.dynamic', fromData);
+buildNavigationGraph('types', { pages: { home: { cards: [dynamic] } } });
+// @ts-expect-error the card does not say whether its function is given anything
+defineAction(dynamic, { mutate: () => undefined });
+// @ts-expect-error every card says what its action does
+actionCard('types.silent', { input: 'none' });
+// @ts-expect-error a typo is refused, not carried
+actionCard('types.typo', { does: 'Save', wirtes: ['state.value'] });
+// @ts-expect-error where a control is on screen belongs to each live button
+actionCard('types.located', { does: 'Save', binding: { kind: 'element', role: 'button', name: 'Save' } });
+// @ts-expect-error a card has no function
+actionCard('types.with-function', { does: 'Save', mutate: () => undefined });
+// @ts-expect-error a card cannot be changed after it is made
+plain.does = 'Something else';
 
 const _legacyGraphAction = {
   does: 'Graph declarations keep their independent v1 vocabulary',
@@ -466,11 +384,7 @@ useActionBinding(runtime, zero, {}, zeroAdapter, {
   input: () => undefined,
 });
 
-const asyncAction = defineAction('types.independent-host-result', {
-  does: 'Keep action and host callback outputs independent',
-  invocation: 'inputless',
-  mutate: async () => 42,
-});
+const asyncAction = defineAction(actionCard('types.independent-host-result', { does: 'Keep action and host callback outputs independent', input: 'none' }), { mutate: async () => 42 });
 connectAction(runtime, asyncAction, {
   node: 'types',
   onInvocation(invocation) {
@@ -533,12 +447,8 @@ interface RefetchReplyForTypes {
 }
 // Output is inferred from an annotated mutate whatever the key order: the
 // verdict is written BEFORE mutate here, and still sees the reply type.
-defineAction('types.on-return-order', {
-  does: 'Refetch and judge the reply',
-  invocation: 'scalar',
-  settle: {
-    evidence: { kind: 'types.dataset' },
-    onReturn: (outcome) => {
+defineAction(actionCard('types.on-return-order', { does: 'Refetch and judge the reply' }), {
+  settle: { evidence: { kind: 'types.dataset' }, onReturn: (outcome) => {
       if (outcome.status === 'failed') {
         return { status: 'refused', reason: String(outcome.error) };
       }
@@ -548,26 +458,20 @@ defineAction('types.on-return-order', {
       return outcome.produced.status === 'refetched'
         ? { status: 'verified', evidence: outcome.produced }
         : undefined;
-    },
-  },
+    } },
   mutate: (_range: string): RefetchReplyForTypes => ({ status: 'refetched' }),
 });
 // An async mutate's verdict sees the awaited value.
-defineAction('types.on-return-async', {
-  does: 'Refetch asynchronously',
-  invocation: 'inputless',
-  settle: {
-    onReturn: (outcome) =>
+defineAction(actionCard('types.on-return-async', { does: 'Refetch asynchronously', input: 'none' }), {
+  settle: { onReturn: (outcome) =>
       outcome.status === 'performed' && outcome.produced > 0
         ? { status: 'refused', reason: 'nothing to prove' }
-        : undefined,
-  },
+        : undefined },
   mutate: async () => 3,
 });
-defineAction('types.on-return-host', {
-  does: 'Press',
+defineAction(actionCard('types.on-return-host', { does: 'Press' }), {
   invocation: 'host',
-  // @ts-expect-error a host continuation runs the listener, not mutate — no return to judge
+  // @ts-expect-error a host listener has no return of the definition's to judge
   settle: { onReturn: () => undefined },
   mutate: (_event: unknown) => undefined,
 });

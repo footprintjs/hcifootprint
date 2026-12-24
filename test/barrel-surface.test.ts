@@ -29,6 +29,8 @@ import * as barrel from '../src/index.js';
 // served from the root until the 3.0 subpath decision, and splitting one
 // feature's types across two doors would be worse. No new runtime value —
 // `declareContext` and `transitions` are methods on the runtime.
+// One card per action, deliberate: `actionCard` and `isActionCard`. A map and a
+// button hold the same card, so both import it from the same place.
 const ROOT_VALUE_EXPORTS = [
   'ActionTransitionQuery',
   'ActionHistoryPolicy',
@@ -40,6 +42,8 @@ const ROOT_VALUE_EXPORTS = [
   'DeclaredContextHandle',
   'DeclaredContextSkip',
   'REQUEST_LIFECYCLE',
+  'actionCard',
+  'isActionCard',
   'declareLifecycle',
   'ActionAbandonmentAuthority',
   'ActionAttachment',
@@ -47,6 +51,10 @@ const ROOT_VALUE_EXPORTS = [
   'ActionBindingSnapshot',
   'ActionBindingUpdate',
   'ActionCapture',
+  'ActionCard',
+  'ActionCardFacts',
+  'ActionCardInput',
+  'ActionChannel',
   'ActionConnection',
   'ActionContractActivation',
   'ActionDef',
@@ -93,6 +101,7 @@ const ROOT_VALUE_EXPORTS = [
   'ActionProgressDeclaration',
   'ActionProgressObservation',
   'ActionProgressSnapshot',
+  'ActionProof',
   'ActionRegistry',
   'ActionRuntime',
   'ActionRuntimeOptions',

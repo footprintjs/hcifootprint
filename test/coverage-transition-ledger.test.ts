@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -12,12 +13,7 @@ import {
  */
 
 async function invoked() {
-  const action = defineAction('ledger.cover', {
-    does: 'Record one transition to settle',
-    invocation: 'inputless',
-    mutate: () => 'done',
-    settle: { writes: ['ledger.subject'] },
-  });
+  const action = defineAction(actionCard('ledger.cover', { does: 'Record one transition to settle', input: 'none', writes: ['ledger.subject'] }), { mutate: () => 'done' });
   const runtime = createActionRuntime();
   const connection = connectAction(runtime, action, {
     node: 'ledger',

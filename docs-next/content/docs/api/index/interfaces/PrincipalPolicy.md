@@ -35,7 +35,7 @@ an integrator owns it.
 
 ### decisionOwner?
 
-> `optional` **decisionOwner?**: `"human"` \| `"agent"` \| `"either"`
+> `optional` **decisionOwner?**: `"agent"` \| `"human"` \| `"either"`
 
 Defined in: [src/atom/types.ts:735](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L735)
 

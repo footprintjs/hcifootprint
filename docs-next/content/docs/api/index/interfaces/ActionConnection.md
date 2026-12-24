@@ -4,7 +4,7 @@ title: ActionConnection<F, Id, HasInputReader, Mode>
 
 # Interface: ActionConnection\<F, Id, HasInputReader, Mode\>
 
-Defined in: [src/action/types.ts:766](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L766)
+Defined in: [src/action/types.ts:662](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L662)
 
 ## Type Parameters
 
@@ -30,7 +30,7 @@ Defined in: [src/action/types.ts:766](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **binding**: [`ActionBindingRef`](/api/index/interfaces/ActionBindingRef)\<`Id`\>
 
-Defined in: [src/action/types.ts:773](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L773)
+Defined in: [src/action/types.ts:669](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L669)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [src/action/types.ts:773](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **definition**: [`ActionDefinitionRef`](/api/index/interfaces/ActionDefinitionRef)\<`Id`\>
 
-Defined in: [src/action/types.ts:772](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L772)
+Defined in: [src/action/types.ts:668](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L668)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: [src/action/types.ts:772](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **invoke**: [`ActionInvoke`](/api/index/type-aliases/ActionInvoke)\<`F`, `Id`, `HasInputReader`, `Mode`\>
 
-Defined in: [src/action/types.ts:791](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L791)
+Defined in: [src/action/types.ts:687](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L687)
 
 ## Methods
 
@@ -54,7 +54,7 @@ Defined in: [src/action/types.ts:791](https://github.com/footprintjs/hcifootprin
 
 > **attach**(`projection`): [`ActionAttachment`](/api/index/interfaces/ActionAttachment)
 
-Defined in: [src/action/types.ts:774](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L774)
+Defined in: [src/action/types.ts:670](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L670)
 
 #### Parameters
 
@@ -72,7 +72,7 @@ Defined in: [src/action/types.ts:774](https://github.com/footprintjs/hcifootprin
 
 > **disconnect**(): `void`
 
-Defined in: [src/action/types.ts:804](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L804)
+Defined in: [src/action/types.ts:700](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L700)
 
 #### Returns
 
@@ -84,7 +84,7 @@ Defined in: [src/action/types.ts:804](https://github.com/footprintjs/hcifootprin
 
 > **invokeContinuation**\<`HostResult`\>(`continuation`): [`ActionInvocation`](/api/index/interfaces/ActionInvocation)\<`Awaited`\<`HostResult`\>, `Id`, `"host-continuation"`\>
 
-Defined in: [src/action/types.ts:797](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L797)
+Defined in: [src/action/types.ts:693](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L693)
 
 Open an invocation around a host listener continuation. The definition's
 implementation is not also called: the continuation is this occurrence's
@@ -112,7 +112,7 @@ exact application behavior, so listener composition remains one act.
 
 > **settle**(`transition`, `settlement`): [`ActionEffectSettlement`](/api/index/type-aliases/ActionEffectSettlement)\<`Id`\>
 
-Defined in: [src/action/types.ts:800](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L800)
+Defined in: [src/action/types.ts:696](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L696)
 
 #### Parameters
 
@@ -134,7 +134,7 @@ Defined in: [src/action/types.ts:800](https://github.com/footprintjs/hcifootprin
 
 > **touch**(): `void`
 
-Defined in: [src/action/types.ts:790](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L790)
+Defined in: [src/action/types.ts:686](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L686)
 
 Publish a new committed fact generation when stable readers changed meaning.
 
@@ -148,7 +148,7 @@ Publish a new committed fact generation when stable readers changed meaning.
 
 > **update**\<`Update`\>(`update`): `void`
 
-Defined in: [src/action/types.ts:775](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L775)
+Defined in: [src/action/types.ts:671](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L671)
 
 #### Type Parameters
 

@@ -15,44 +15,55 @@ import {
   buildNavigationGraph,
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
   serveToAgent,
 } from '../src/index.js';
-import type { FireResult, InteractionSessionOptions } from '../src/index.js';
+import type { ActionCard, FireResult, InteractionSessionOptions } from '../src/index.js';
 import { watchPage } from '../src/sensor/index.js';
 import { desk, el, humanClick, mountDesk, settle } from './sensor-fixture.js';
 
 const tick = (ms = 3): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
-/** One page of ordinary controls, and one list whose rows repeat. */
-function team(options: InteractionSessionOptions = {}) {
+/** Every action in these tests, described once. The `-by` ones take a payload nobody has described. */
+const text = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] };
+const none = { input: 'none' } as const;
+const CARDS = {
+  'team.invite': actionCard('team.invite', { does: 'Invite a teammate', ...none, concurrency: { mode: 'once' } }),
+  'team.filter': actionCard('team.filter', { does: 'Filter the list', ...none }),
+  'team.archive': actionCard('team.archive', { does: 'Archive everything', ...none, confirm: true }),
+  'team.sort': actionCard('team.sort', { does: 'Sort the list', ...none, writes: ['order'] }),
+  'team.group': actionCard('team.group', { does: 'Group the list', ...none, writes: ['order'] }),
+  'team.open-settings': actionCard('team.open-settings', { does: 'Open the settings', ...none, goTo: 'settings' }),
+  'team.export': actionCard('team.export', { does: 'Export the list', ...none, concurrency: { mode: 'once', scope: 'instance' } }),
+  'team.rows.remove': actionCard('team.rows.remove', { does: 'Remove this teammate', ...none }),
+  'team.dialog.close': actionCard('team.dialog.close', { does: 'Close the dialog', ...none }),
+  'settings.reset': actionCard('settings.reset', { does: 'Reset the settings', ...none }),
+} as const;
+const PAYLOAD_CARDS = {
+  'team.save-note': actionCard('team.save-note', { does: 'Save the note', input: text, concurrency: { mode: 'once', scope: 'payload' } }),
+  'team.filter-by': actionCard('team.filter-by', { does: 'Filter the list by one word' }),
+  'team.archive-as': actionCard('team.archive-as', { does: 'Archive everything under a name', confirm: true }),
+  'team.rows.remove-by': actionCard('team.rows.remove-by', { does: 'Remove the teammate you name' }),
+  refresh: actionCard('refresh', { does: 'Refresh this page' }),
+} as const;
+
+/** One page of ordinary controls, and one list whose rows repeat. `instead` lists other cards under the same names. */
+function team(options: InteractionSessionOptions = {}, instead: readonly ActionCard[] = []) {
   const warnings: string[] = [];
+  const cards = (...ids: string[]): ActionCard[] =>
+    ids.map((id) => instead.find((card) => card.id === id) ?? ({ ...CARDS, ...PAYLOAD_CARDS } as Record<string, ActionCard>)[id]!);
   const session = buildNavigationGraph('team', {
     pages: {
       team: {
-        actions: {
-          invite: { does: 'Invite a teammate', concurrency: { mode: 'once' } },
-          'save-note': {
-            does: 'Save the note',
-            input: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
-            concurrency: { mode: 'once', scope: 'payload' },
-          },
-          filter: { does: 'Filter the list' },
-          archive: { does: 'Archive everything', confirm: true },
-          sort: { does: 'Sort the list', writes: ['order'] },
-          group: { does: 'Group the list', writes: ['order'] },
-          'open-settings': { does: 'Open the settings', goTo: 'settings' },
-          export: { does: 'Export the list', concurrency: { mode: 'once', scope: 'instance' } },
-        },
-        areas: {
-          rows: { repeats: true, does: 'One row per teammate', actions: { remove: { does: 'Remove this teammate' } } },
-        },
-        modals: { dialog: { does: 'A dialog over the page', actions: { close: { does: 'Close the dialog' } } } },
+        cards: cards('team.invite', 'team.save-note', 'team.filter', 'team.filter-by', 'team.archive', 'team.archive-as',
+          'team.sort', 'team.group', 'team.open-settings', 'team.export', 'refresh'),
+        areas: { rows: { repeats: true, does: 'One row per teammate', cards: cards('team.rows.remove', 'team.rows.remove-by') } },
+        modals: { dialog: { does: 'A dialog over the page', cards: cards('team.dialog.close') } },
       },
-      settings: { actions: { reset: { does: 'Reset the settings' } } },
+      settings: { cards: cards('settings.reset', 'refresh') },
     },
-    actions: { refresh: { does: 'Refresh this page', on: ['team', 'settings'] } },
-  } as never).createSession({ node: 'team', onWarn: (message) => warnings.push(message), ...options });
+  }).createSession({ node: 'team', onWarn: (message) => warnings.push(message), ...options });
   const fired = () => session.transitions().filter((row) => row.cause.kind === 'fired');
   const agent = async (id: string, extra: object = {}): Promise<FireResult> => {
     const result = session.fire(id, { source: 'agent', ...extra });
@@ -64,10 +75,9 @@ function team(options: InteractionSessionOptions = {}) {
 
 const word = (result: FireResult): string => (result.ok ? 'RAN' : result.reason);
 const pressed = { node: 'team', coverage: 'executable', invokedBy: 'user' } as const;
-const inputless = (id: string, mutate: () => unknown) =>
-  defineAction(id, { does: id, invocation: 'inputless', mutate });
-const scalar = <T,>(id: string, mutate: (input: T) => unknown) =>
-  defineAction(id, { does: id, invocation: 'scalar', mutate });
+const inputless = (id: keyof typeof CARDS, mutate: () => unknown) => defineAction(CARDS[id], { mutate });
+const scalar = <T,>(id: keyof typeof PAYLOAD_CARDS, mutate: (input: T) => unknown) =>
+  defineAction(PAYLOAD_CARDS[id], { mutate });
 
 describe('a person’s press reaches the agent’s record', () => {
   it('the older button is pressed and the newer one closes: the agent does not repeat the work', async () => {
@@ -176,17 +186,6 @@ describe('a person’s press reaches the agent’s record', () => {
     expect(session.gaps()).toEqual([]);
   });
 
-  it('a listener on a button that takes no input is judged like the button itself', async () => {
-    const { session, runtime, fired } = team();
-    const button = connectAction(runtime, inputless('team.save-note', () => undefined), pressed);
-    button.invokeContinuation(() => undefined);
-    button.invoke();
-    await tick();
-    // The map says this action needs a note, so the session refuses both.
-    expect(fired()).toEqual([]);
-    expect(session.gaps().map((gap) => gap.rejectionReason)).toEqual(['PAYLOAD_INVALID', 'PAYLOAD_INVALID']);
-  });
-
   it('an offer taken by a person through their own port is a report too', async () => {
     const { runtime, fired } = team();
     const invite = inputless('team.invite', () => undefined);
@@ -230,7 +229,7 @@ describe('a person’s press reaches the agent’s record', () => {
 
   it('a call refused before the function started is not an act', async () => {
     const { runtime, fired } = team();
-    const connection = connectAction(runtime, scalar<string>('team.filter', () => undefined), {
+    const connection = connectAction(runtime, scalar<string>('team.filter-by', () => undefined), {
       ...pressed,
       input: () => { throw new Error('not ready'); },
     });
@@ -378,15 +377,15 @@ describe('the agent has one door, and it runs the live button', () => {
     const session = buildNavigationGraph('team', {
       pages: { team: { areas: { rows: {
         repeats: true, does: 'One row per teammate', instances: (state: { people?: string[] }) => state.people ?? [],
-        actions: { remove: { does: 'Remove this teammate' } },
+        cards: [PAYLOAD_CARDS['team.rows.remove-by']],
       } } } },
-    } as never).createSession({ node: 'team', onWarn: () => undefined });
+    }).createSession({ node: 'team', onWarn: () => undefined });
     session.updateState({ people: ['ada', 'bo'] });
-    connectAction(createActionRuntime({ session }), scalar<string>('team.rows.remove', (who) => who), {
+    connectAction(createActionRuntime({ session }), scalar<string>('team.rows.remove-by', (who) => who), {
       ...pressed, node: 'team.rows', instance: 'ada', input: () => 'ada',
     });
-    expect(word(session.fire('team.rows.remove', { source: 'agent', instance: 'bo' }))).toBe('STILL_MOUNTING');
-    expect(word(session.fire('team.rows.remove', { source: 'agent', instance: 'ada' }))).toBe('RAN');
+    expect(word(session.fire('team.rows.remove-by', { source: 'agent', instance: 'bo' }))).toBe('STILL_MOUNTING');
+    expect(word(session.fire('team.rows.remove-by', { source: 'agent', instance: 'ada' }))).toBe('RAN');
   });
 
   it('an action offered on two pages is answered by the page the person is on', async () => {
@@ -443,25 +442,19 @@ describe('the agent has one door, and it runs the live button', () => {
   });
 
   it('names the row even where history keeps nothing', async () => {
-    const { session, fired } = team();
+    const card = actionCard('team.invite', { does: 'Invite', input: 'none', writes: ['invites'] });
+    const { session, fired } = team({}, [card]);
     const runtime = createActionRuntime({ session, history: { keep: 0 } });
-    const invite = defineAction('team.invite', {
-      does: 'Invite', invocation: 'inputless', mutate: () => undefined,
-      settle: { writes: ['invites'], onReturn: () => ({ status: 'verified', evidence: 'sent' }) },
-    });
+    const invite = defineAction(card, { mutate: () => undefined, settle: { onReturn: () => ({ status: 'verified', evidence: 'sent' }) } });
     await connectAction(runtime, invite, { ...pressed, coverage: 'verifiable' }).invoke().whenInvoked;
     expect(runtime.transitions()).toHaveLength(0);
     expect(fired()).toHaveLength(1);
   });
 
-  it('keeps the definition’s own word on who may press', async () => {
-    const { runtime, fired, agent } = team();
-    const invite = defineAction('team.invite', {
-      does: 'Invite',
-      invocation: 'inputless',
-      principal: { mayInvoke: ['human'] },
-      mutate: () => undefined,
-    });
+  it('keeps the card’s word on who may press, whether or not the session enforces it', async () => {
+    const card = actionCard('team.invite', { does: 'Invite', input: 'none', principalPolicy: { mayInvoke: ['human'] } });
+    const { runtime, fired, agent } = team({}, [card]);
+    const invite = defineAction(card, { mutate: () => undefined });
     connectAction(runtime, invite, pressed);
     expect(await agent('team.invite')).toMatchObject({
       ok: false, reason: 'PRINCIPAL_NOT_ALLOWED', required: ['human'], attempted: 'agent',
@@ -480,14 +473,14 @@ describe('the agent has one door, and it runs the live button', () => {
     expect(sent).toBe(0);
   });
 
-  it('a definition that refuses the input settles the agent’s row as refused', async () => {
-    const { session, runtime } = team();
-    const filter = defineAction('team.filter', {
+  it('a validator that changes its mind between the two checks settles the agent’s row as refused', async () => {
+    let checks = 0;
+    const card = actionCard('team.filter', {
       does: 'Filter',
-      invocation: 'scalar',
-      inputSchema: { parse: (value: unknown) => { if (value !== 'mine') throw new Error('unknown filter'); return value; } },
-      mutate: (_input: string) => undefined,
+      input: { parse: (value: unknown) => { if ((checks += 1) > 1) throw new Error('unknown filter'); return value; } },
     });
+    const { session, runtime } = team({}, [card]);
+    const filter = defineAction(card, { mutate: (_input: string) => undefined });
     connectAction(runtime, filter, pressed);
     const result = session.fire('team.filter', { source: 'agent', payload: 'theirs' });
     if (!result.ok) throw new Error(result.reason);
@@ -599,41 +592,41 @@ describe('several live copies: never lost, never guessed between', () => {
 
   it('named copies are listed on the row and called by name', async () => {
     const { session, runtime, agent } = team();
-    const filter = scalar<string>('team.filter', (which) => which);
+    const filter = scalar<string>('team.filter-by', (which) => which);
     connectAction(runtime, filter, { ...pressed, instance: 'mine', input: () => 'mine' });
     connectAction(runtime, filter, { ...pressed, instance: 'late', input: () => 'late' });
 
-    const row = session.available().edges.find((e) => e.affordanceId === 'team.filter');
+    const row = session.available().edges.find((e) => e.affordanceId === 'team.filter-by');
     expect(row).toMatchObject({ instances: ['mine', 'late'], instancesTotal: 2, enumeration: 'mounted-window' });
-    expect(await agent('team.filter')).toMatchObject({
+    expect(await agent('team.filter-by')).toMatchObject({
       ok: false, reason: 'INSTANCE_REQUIRED', instances: ['mine', 'late'], instancesTotal: 2,
     });
-    expect(await agent('team.filter', { instance: 'old' })).toMatchObject({
+    expect(await agent('team.filter-by', { instance: 'old' })).toMatchObject({
       ok: false, reason: 'INSTANCE_UNKNOWN', verdict: 'unsupported',
     });
-    expect(await agent('team.filter', { instance: 'mine' })).toMatchObject({ ok: true, transition: { produced: 'mine' } });
+    expect(await agent('team.filter-by', { instance: 'mine' })).toMatchObject({ ok: true, transition: { produced: 'mine' } });
   });
 
   it('unnamed copies that would do different work are refused, not picked', async () => {
     const { runtime, agent, fired } = team();
-    const filter = scalar<string>('team.filter', (which) => which);
+    const filter = scalar<string>('team.filter-by', (which) => which);
     connectAction(runtime, filter, { ...pressed, input: () => 'mine' });
     connectAction(runtime, filter, { ...pressed, input: () => 'late' });
-    const refused = await agent('team.filter');
+    const refused = await agent('team.filter-by');
     expect(refused).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
     expect(refused).toMatchObject({ issues: expect.stringContaining('2 live controls') });
     expect(JSON.stringify(refused)).not.toContain('late');
     expect(fired()).toHaveLength(0);
     // Sending the input of the one it means is not a guess.
-    expect(await agent('team.filter', { payload: 'late' })).toMatchObject({ ok: true, transition: { produced: 'late' } });
+    expect(await agent('team.filter-by', { payload: 'late' })).toMatchObject({ ok: true, transition: { produced: 'late' } });
   });
 
   it('unnamed copies that would send the same input are one control', async () => {
     const { runtime, agent } = team();
-    const filter = scalar<{ by: string }>('team.filter', (which) => which.by);
+    const filter = scalar<{ by: string }>('team.filter-by', (which) => which.by);
     connectAction(runtime, filter, { ...pressed, input: () => ({ by: 'name' }) });
     connectAction(runtime, filter, { ...pressed, input: () => ({ by: 'name' }) });
-    expect(await agent('team.filter')).toMatchObject({ ok: true, transition: { produced: 'name' } });
+    expect(await agent('team.filter-by')).toMatchObject({ ok: true, transition: { produced: 'name' } });
   });
 
   it('copies are one control only when that can be proved', async () => {
@@ -644,27 +637,27 @@ describe('several live copies: never lost, never guessed between', () => {
     ];
     for (const [one, other, expected] of cases) {
       const { runtime, agent } = team();
-      const filter = scalar<unknown>('team.filter', () => undefined);
+      const filter = scalar<unknown>('team.filter-by', () => undefined);
       for (const input of [one, other]) connectAction(runtime, filter, { ...pressed, input: () => input });
-      expect(word(await agent('team.filter'))).toBe(expected);
+      expect(word(await agent('team.filter-by'))).toBe(expected);
     }
   });
 
   it('a copy that cannot be read keeps the question open, even beside one that can', async () => {
     const { session, runtime, agent } = team();
-    const filter = scalar<string>('team.filter', (which) => which);
+    const filter = scalar<string>('team.filter-by', (which) => which);
     connectAction(runtime, filter, { ...pressed, input: () => { throw new Error('not ready'); } });
     connectAction(runtime, filter, { ...pressed, input: () => 'mine' });
-    expect(word(await agent('team.filter'))).toBe('PAYLOAD_INVALID');
-    expect(session.gaps().at(-1)).toMatchObject({ affordanceId: 'team.filter', rejectionReason: 'PAYLOAD_INVALID' });
-    expect(await agent('team.filter', { payload: 'mine' })).toMatchObject({ ok: true, transition: { produced: 'mine' } });
+    expect(word(await agent('team.filter-by'))).toBe('PAYLOAD_INVALID');
+    expect(session.gaps().at(-1)).toMatchObject({ affordanceId: 'team.filter-by', rejectionReason: 'PAYLOAD_INVALID' });
+    expect(await agent('team.filter-by', { payload: 'mine' })).toMatchObject({ ok: true, transition: { produced: 'mine' } });
   });
 
   it('a control that brings its own input refuses a different one', async () => {
     const { runtime, agent } = team();
     let ran = 0;
-    connectAction(runtime, scalar<string>('team.filter', () => void (ran += 1)), { ...pressed, input: () => 'mine' });
-    expect(await agent('team.filter', { payload: 'theirs' })).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+    connectAction(runtime, scalar<string>('team.filter-by', () => void (ran += 1)), { ...pressed, input: () => 'mine' });
+    expect(await agent('team.filter-by', { payload: 'theirs' })).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
     expect(ran).toBe(0);
   });
 
@@ -688,12 +681,12 @@ describe('several live copies: never lost, never guessed between', () => {
     const { runtime, agent } = team();
     let ran = 0;
     const heard: unknown[] = [];
-    connectAction(runtime, scalar<string>('team.filter', () => void (ran += 1)), {
+    connectAction(runtime, scalar<string>('team.filter-by', () => void (ran += 1)), {
       ...pressed,
       input: () => { throw new Error('not ready'); },
       onInvocationError: (error) => void heard.push(error),
     });
-    expect(await agent('team.filter')).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+    expect(await agent('team.filter-by')).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
     expect(ran).toBe(0);
     expect(heard).toEqual([new Error('not ready')]);
   });
@@ -702,8 +695,8 @@ describe('several live copies: never lost, never guessed between', () => {
     const { session, runtime } = team();
     let text = 'first';
     const ran: string[] = [];
-    connectAction(runtime, scalar<string>('team.filter', (input) => void ran.push(input)), { ...pressed, input: () => text });
-    const result = session.fire('team.filter', { source: 'agent' });
+    connectAction(runtime, scalar<string>('team.filter-by', (input) => void ran.push(input)), { ...pressed, input: () => text });
+    const result = session.fire('team.filter-by', { source: 'agent' });
     text = 'second';
     if (!result.ok) throw new Error(result.reason);
     await result.whenSettled;
@@ -712,15 +705,15 @@ describe('several live copies: never lost, never guessed between', () => {
 
   it('a list row is called by its key, and runs that row', async () => {
     const { session, runtime, agent } = team();
-    const remove = scalar<string>('team.rows.remove', (who) => who);
+    const remove = scalar<string>('team.rows.remove-by', (who) => who);
     const rows = ['ada', 'bo'].map((who) =>
       connectAction(runtime, remove, { ...pressed, node: 'team.rows', instance: who, input: () => who }),
     );
-    expect(session.available().edges.find((e) => e.affordanceId === 'team.rows.remove')?.instances).toEqual(['ada', 'bo']);
-    expect(word(await agent('team.rows.remove'))).toBe('INSTANCE_REQUIRED');
-    expect(await agent('team.rows.remove', { instance: 'ada' })).toMatchObject({ ok: true, transition: { produced: 'ada' } });
+    expect(session.available().edges.find((e) => e.affordanceId === 'team.rows.remove-by')?.instances).toEqual(['ada', 'bo']);
+    expect(word(await agent('team.rows.remove-by'))).toBe('INSTANCE_REQUIRED');
+    expect(await agent('team.rows.remove-by', { instance: 'ada' })).toMatchObject({ ok: true, transition: { produced: 'ada' } });
     rows[0]!.disconnect();
-    expect(session.available().edges.find((e) => e.affordanceId === 'team.rows.remove')?.instances).toEqual(['bo']);
+    expect(session.available().edges.find((e) => e.affordanceId === 'team.rows.remove-by')?.instances).toEqual(['bo']);
   });
 
   it('a named copy beside an unnamed one is said out loud: nobody can call the unnamed one', () => {
@@ -744,13 +737,13 @@ describe('several live copies: never lost, never guessed between', () => {
   it('is called by the name the row shows, where the app’s own name needed cleaning', async () => {
     const { session, runtime, agent } = team();
     let on = true;
-    const remove = scalar<string>('team.rows.remove', (who) => who);
+    const remove = scalar<string>('team.rows.remove-by', (who) => who);
     connectAction(runtime, remove, { ...pressed, node: 'team.rows', instance: 'a\nda', input: () => 'ada', enabled: () => on });
-    const [shown] = session.available().edges.find((e) => e.affordanceId === 'team.rows.remove')?.instances ?? [];
+    const [shown] = session.available().edges.find((e) => e.affordanceId === 'team.rows.remove-by')?.instances ?? [];
     expect(shown).toBe('ada');
-    expect(await agent('team.rows.remove', { instance: shown })).toMatchObject({ ok: true, transition: { produced: 'ada' } });
+    expect(await agent('team.rows.remove-by', { instance: shown })).toMatchObject({ ok: true, transition: { produced: 'ada' } });
     on = false;
-    expect(word(await agent('team.rows.remove', { instance: shown }))).toBe('TOOL_DISABLED');
+    expect(word(await agent('team.rows.remove-by', { instance: shown }))).toBe('TOOL_DISABLED');
   });
 
   it('a person’s press is filed whether or not its control has a name', async () => {
@@ -774,26 +767,11 @@ describe('several live copies: never lost, never guessed between', () => {
   it('the agent gets the button it asked for, beside another action’s button', async () => {
     const { runtime, agent } = team();
     const ran: string[] = [];
-    for (const id of ['team.filter', 'team.sort', 'team.group']) {
+    for (const id of ['team.filter', 'team.sort', 'team.group'] as const) {
       connectAction(runtime, inputless(id, () => void ran.push(id)), pressed);
     }
     for (const id of ['team.filter', 'team.group', 'team.sort']) await agent(id);
     expect(ran).toEqual(['team.filter', 'team.group', 'team.sort']);
-  });
-
-  it('a list row that takes no input says nothing about another row’s handler', async () => {
-    const { session, runtime, agent } = team();
-    connectAction(runtime, inputless('team.rows.remove', () => undefined), {
-      ...pressed, node: 'team.rows', instance: 'ada',
-    });
-    const got: unknown[] = [];
-    session.registerActions('team.rows' as never, {
-      instance: 'bo',
-      handlers: { remove: (input: unknown) => void got.push(input) },
-    } as never);
-    expect(word(await agent('team.rows.remove', { instance: 'bo', payload: 'top' }))).toBe('RAN');
-    expect(word(await agent('team.rows.remove', { instance: 'ada', payload: 'top' }))).toBe('PAYLOAD_INVALID');
-    expect(got).toEqual(['top']);
   });
 
   it('two different functions for one action are refused where the developer is looking', () => {
@@ -890,7 +868,7 @@ describe('on, off and busy come from the live controls', () => {
 
   it('a control only a listener can run is recorded for the person and closed to the agent', async () => {
     const { runtime, fired, agent } = team();
-    const filter = defineAction('team.filter', { does: 'Filter', invocation: 'host', mutate: (_a: string, _b: string) => undefined });
+    const filter = defineAction(CARDS['team.filter'], { invocation: 'host', mutate: (_a: string, _b: string) => undefined });
     const connection = connectAction(runtime, filter, pressed);
     connection.invokeContinuation(() => undefined);
     await tick();
@@ -954,13 +932,13 @@ describe('input is never claimed or disclosed beyond what is known', () => {
   it('a person approving an action sees its input: a control’s own input the agent did not send stays closed', async () => {
     const { session, runtime } = team({ requireHumanApproval: true });
     let ran = 0;
-    connectAction(runtime, scalar<string>('team.archive', () => void (ran += 1)), { ...pressed, input: () => 'everything' });
-    const { askId } = session.confirmAsk('team.archive', { source: 'agent', input: undefined });
+    connectAction(runtime, scalar<string>('team.archive-as', () => void (ran += 1)), { ...pressed, input: () => 'everything' });
+    const { askId } = session.confirmAsk('team.archive-as', { source: 'agent', input: undefined });
     session.approveAsk(askId, { by: 'ada' });
-    expect(session.fire('team.archive', { source: 'agent', askId })).toMatchObject({ ok: false, reason: 'APPROVAL_MISMATCH' });
-    const seen = session.confirmAsk('team.archive', { source: 'agent', input: 'everything' });
+    expect(session.fire('team.archive-as', { source: 'agent', askId })).toMatchObject({ ok: false, reason: 'APPROVAL_MISMATCH' });
+    const seen = session.confirmAsk('team.archive-as', { source: 'agent', input: 'everything' });
     session.approveAsk(seen.askId, { by: 'ada' });
-    const result = session.fire('team.archive', { source: 'agent', askId: seen.askId, payload: 'everything' });
+    const result = session.fire('team.archive-as', { source: 'agent', askId: seen.askId, payload: 'everything' });
     expect(word(result)).toBe('RAN');
     await tick();
     expect(ran).toBe(1);
@@ -1014,13 +992,15 @@ describe('names match exactly, and a mistake is refused at connect', () => {
   const nothing = () => undefined;
   it.each([
     ['an action the map does not have', 'team.invit', { node: 'team' }, /no action 'team\.invit'/],
-    ['a short name', 'invite', { node: 'team' }, /no action 'invite'/],
+    ['another card under the same name', 'team.invite', { node: 'team' }, /another card named 'team\.invite'/],
     ['a place the map does not have', 'team.invite', { node: 'tem' }, /unknown node 'tem'/],
     ['a place that does not offer it', 'team.invite', { node: 'settings' }, /'settings' does not offer/],
     ['a list row without its key', 'team.rows.remove', { node: 'team.rows' }, /needs an instance/],
-  ])('%s', (_name, id, where, says) => {
+  ])('%s', (name, id, where, says) => {
     const { session, runtime } = team();
-    expect(() => connectAction(runtime, inputless(id, nothing), { ...pressed, ...where })).toThrow(says);
+    const listed = (CARDS as Record<string, ActionCard<string, 'none'>>)[id];
+    const card = listed === undefined || name.startsWith('another card') ? actionCard(id, { does: id, input: 'none' }) : listed;
+    expect(() => connectAction(runtime, defineAction(card, { mutate: nothing }), { ...pressed, ...where })).toThrow(says);
     expect(runtime.bindings()).toHaveLength(0);
     expect(session.available().edges.some((edge) => edge.materialized)).toBe(false);
   });
@@ -1031,15 +1011,21 @@ describe('names match exactly, and a mistake is refused at connect', () => {
 });
 
 describe('one act, one row — with the page watcher running', () => {
+  const sendCard = actionCard('inbox.send', { does: 'Send', input: 'none', concurrency: { mode: 'once' } });
+  /** The desk's page, with its Send button described on a card. */
+  const deskOnCards = () =>
+    buildNavigationGraph('desk', { pages: { inbox: { cards: [sendCard] } } }).createSession({ node: 'inbox', onWarn: () => undefined });
+
   it('the watcher stands down for a joined button, and the join writes the row', async () => {
-    const { session, surface } = mountDesk();
+    const { surface } = mountDesk();
+    const session = deskOnCards();
     const button = el('button', { text: 'Send' });
     surface.mount(button);
     const watch = watchPage(session, { root: surface });
     const runtime = createActionRuntime({ session });
     const connection = connectAction(
       runtime,
-      inputless(desk.send, () => undefined),
+      defineAction(sendCard, { mutate: () => undefined }),
       { node: 'inbox', coverage: 'executable', invokedBy: 'user' },
     );
     watch.projectBinding({ binding: connection.binding, element: button });
@@ -1054,30 +1040,18 @@ describe('one act, one row — with the page watcher running', () => {
     watch.stop();
   });
 
-  it('a button the watcher was not told about writes two rows, and the agent is still refused', async () => {
+  it('a button the watcher was not told about still writes one row', async () => {
     const { surface } = mountDesk();
-    const session = buildNavigationGraph('desk', {
-      pages: {
-        inbox: {
-          actions: {
-            send: {
-              does: 'Send',
-              binding: { kind: 'element', locator: { role: 'button', name: 'Send' }, actuation: 'click' },
-              concurrency: { mode: 'once' },
-            },
-          },
-        },
-      },
-    }).createSession({ node: 'inbox', onWarn: () => undefined });
+    const session = deskOnCards();
     const button = el('button', { text: 'Send' });
     surface.mount(button);
     const watch = watchPage(session, { root: surface });
-    const send = inputless('inbox.send', () => undefined);
+    const send = defineAction(sendCard, { mutate: () => undefined });
     const connection = connectAction(createActionRuntime({ session }), send, { ...pressed, node: 'inbox' });
     button.addEventListener('click', () => void connection.invoke());
     humanClick(button);
     await settle();
-    expect(session.transitions().filter((row) => row.cause.affordanceId === 'inbox.send')).toHaveLength(2);
+    expect(session.transitions().filter((row) => row.cause.affordanceId === 'inbox.send')).toHaveLength(1);
     expect(word(session.fire('inbox.send', { source: 'agent' }))).toBe('DUPLICATE_EXECUTION');
     watch.stop();
   });
@@ -1086,12 +1060,12 @@ describe('one act, one row — with the page watcher running', () => {
 describe('through the agent’s own tools', () => {
   it('whats_here shows the names, and do_action takes one', async () => {
     const { session, runtime } = team();
-    const filter = scalar<string>('team.filter', (which) => which);
+    const filter = scalar<string>('team.filter-by', (which) => which);
     connectAction(runtime, filter, { ...pressed, instance: 'mine', input: () => 'mine' });
     connectAction(runtime, filter, { ...pressed, instance: 'late', input: () => 'late' });
     const port = serveToAgent(session);
     expect(JSON.stringify(port.call('team.whats_here', {}))).toContain('"instances":["mine","late"]');
-    const done = port.call('team.do_action', { action: 'team.filter', instance: 'late' });
+    const done = port.call('team.do_action', { action: 'team.filter-by', instance: 'late' });
     expect(done).toMatchObject({ ok: true });
     await tick();
     expect(runtime.transitions().map((row) => row.ref.binding.instance)).toEqual(['late']);
@@ -1103,7 +1077,7 @@ describe('without the option nothing changes', () => {
     const { session, fired } = team();
     const warn = vi.fn();
     const runtime = createActionRuntime();
-    const invite = inputless('any-name', () => 1);
+    const invite = defineAction(actionCard('any-name', { does: 'Anything', input: 'none' }), { mutate: () => 1 });
     const connection = connectAction(runtime, invite, { ...pressed, node: 'anywhere' });
     await connection.invoke().whenInvoked;
     const port = runtime.forPrincipal('agent');

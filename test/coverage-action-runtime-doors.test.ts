@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  actionCard,
   connectAction,
   createActionRuntime,
   defineAction,
@@ -15,11 +16,7 @@ import {
  */
 
 function inputlessAction(id: string, mutate: () => unknown = () => "ok") {
-  return defineAction(id, {
-    does: "Refresh the list",
-    invocation: "inputless",
-    mutate,
-  });
+  return defineAction(actionCard(id, { does: "Refresh the list", input: "none" }), { mutate });
 }
 
 function invokeLoose(
@@ -383,9 +380,7 @@ describe("a snapshot is taken from one stable generation, or not at all", () => 
 describe("settle.onReturn with declared progress", () => {
   it("a synchronous return hands back the progress channel, already closed", () => {
     const verdicts: unknown[] = [];
-    const action = defineAction("return.progress", {
-      does: "Write the record",
-      invocation: "inputless",
+    const action = defineAction(actionCard("return.progress", { does: "Write the record", input: "none" }), {
       settle: {
         progress: { stages: ["written"] },
         onReturn: (outcome) => {

@@ -6,7 +6,7 @@ title: ActionInvoke<F, Id, HasInputReader, Mode>
 
 > **ActionInvoke**\<`F`, `Id`, `HasInputReader`, `Mode`\> = `Mode` *extends* `"host"` ? `never` : `Mode` *extends* `"inputless"` ? () => [`ActionInvocation`](/api/index/interfaces/ActionInvocation)\<`Awaited`\<`ReturnType`\<`F`\>\>, `Id`, `"mutation"`\> : `Mode` *extends* `"scalar"` ? `HasInputReader` *extends* `true` ? () => [`ActionInvocation`](/api/index/interfaces/ActionInvocation)\<`Awaited`\<`ReturnType`\<`F`\>\>, `Id`, `"mutation"`\> : (`input`) => [`ActionInvocation`](/api/index/interfaces/ActionInvocation)\<`Awaited`\<`ReturnType`\<`F`\>\>, `Id`, `"mutation"`\> : `never`
 
-Defined in: [src/action/types.ts:749](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L749)
+Defined in: [src/action/types.ts:645](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L645)
 
 Direct invocation is intentionally a scalar-payload door. Host listeners
 with a receiver or several arguments use `invokeContinuation`, which keeps

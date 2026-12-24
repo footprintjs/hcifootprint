@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
   type ActionEffectSettlementInput,
   type ActionProgress,
@@ -21,12 +22,8 @@ function progressOf(invocation: {
 describe('action progress — one transition owns one lifecycle', () => {
   it('replays synchronous progress and closes with declared, observed, and unreported stages', async () => {
     let finish!: () => void;
-    const action = defineAction('progress.replay', {
-      does: 'Write the queued record',
-      invocation: 'scalar',
-      settle: {
-        progress: { stages: ['queued', 'written'] },
-      },
+    const action = defineAction(actionCard('progress.replay', { does: 'Write the queued record' }), {
+      settle: { progress: { stages: ['queued', 'written'] } },
       mutate: (_recordId: string, lifecycle) => {
         if (lifecycle === undefined) {
           throw new Error(
@@ -80,12 +77,8 @@ describe('action progress — one transition owns one lifecycle', () => {
 
   it('reports an undeclared stage as instrumentation without replacing the handler result', async () => {
     const observerErrors: unknown[] = [];
-    const action = defineAction('progress.unknown-stage', {
-      does: 'Report an application stage',
-      invocation: 'scalar',
-      settle: {
-        progress: { stages: ['queued', 'written'] },
-      },
+    const action = defineAction(actionCard('progress.unknown-stage', { does: 'Report an application stage' }), {
+      settle: { progress: { stages: ['queued', 'written'] } },
       mutate: (_recordId: string, lifecycle) => {
         if (lifecycle === undefined) {
           throw new Error(
@@ -132,12 +125,8 @@ describe('action progress — one transition owns one lifecycle', () => {
     let finish!: () => void;
     const listenerFailure = new Error('listener failed');
     const observerErrors: unknown[] = [];
-    const action = defineAction('progress.listener-failure', {
-      does: 'Publish progress despite one broken listener',
-      invocation: 'scalar',
-      settle: {
-        progress: { stages: ['queued', 'written'] },
-      },
+    const action = defineAction(actionCard('progress.listener-failure', { does: 'Publish progress despite one broken listener' }), {
+      settle: { progress: { stages: ['queued', 'written'] } },
       mutate: (_recordId: string, lifecycle) => {
         if (lifecycle === undefined) {
           throw new Error(
@@ -195,12 +184,8 @@ describe('action progress — one transition owns one lifecycle', () => {
       }
     >();
     const failure = new Error('mutation failed');
-    const action = defineAction('progress.terminal-publication', {
-      does: 'Publish terminal progress atomically',
-      invocation: 'scalar',
-      settle: {
-        progress: { stages: ['started'] },
-      },
+    const action = defineAction(actionCard('progress.terminal-publication', { does: 'Publish terminal progress atomically' }), {
+      settle: { progress: { stages: ['started'] } },
       mutate: (key: string, lifecycle) => {
         if (lifecycle === undefined) {
           throw new Error(
@@ -256,12 +241,8 @@ describe('action progress — one transition owns one lifecycle', () => {
   it('serializes reentrant progress reports for every subscriber', async () => {
     let report!: (stage: 'first' | 'second') => void;
     let finish!: () => void;
-    const action = defineAction('progress.reentrant-publication', {
-      does: 'Publish progress in one order for every subscriber',
-      invocation: 'inputless',
-      settle: {
-        progress: { stages: ['first', 'second'] },
-      },
+    const action = defineAction(actionCard('progress.reentrant-publication', { does: 'Publish progress in one order for every subscriber', input: 'none' }), {
+      settle: { progress: { stages: ['first', 'second'] } },
       mutate: (lifecycle) => {
         if (lifecycle === undefined) {
           throw new Error(
@@ -307,15 +288,13 @@ describe('action progress — one transition owns one lifecycle', () => {
 
   it('marks a preflight schema refusal not-started rather than all-unreported', async () => {
     let calls = 0;
-    const action = defineAction('progress.preflight-refusal', {
+    const action = defineAction(actionCard('progress.preflight-refusal', {
       does: 'Validate before starting progress',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         safeParse: () => ({ success: false as const, error: 'invalid' }),
       },
-      settle: {
-        progress: { stages: ['queued', 'written'], required: true },
-      },
+    }), {
+      settle: { progress: { stages: ['queued', 'written'], required: true } },
       mutate: (_recordId: string, _lifecycle) => {
         calls += 1;
         return 'must-not-run';
@@ -344,12 +323,8 @@ describe('action progress — one transition owns one lifecycle', () => {
   });
 
   it('records unmet required progress without replacing a successful handler result', async () => {
-    const action = defineAction('progress.required', {
-      does: 'Complete an action with required progress',
-      invocation: 'scalar',
-      settle: {
-        progress: { stages: ['queued', 'written'], required: true },
-      },
+    const action = defineAction(actionCard('progress.required', { does: 'Complete an action with required progress' }), {
+      settle: { progress: { stages: ['queued', 'written'], required: true } },
       mutate: (_recordId: string, _lifecycle) => 'handler-result',
     });
     const runtime = createActionRuntime();
@@ -394,11 +369,7 @@ describe('action abandonment — explicit authority closes the effect rail', () 
   it.each(authorities)(
     'accepts the explicit $kind abandonment authority',
     async (authority) => {
-      const action = defineAction(`abandonment.${authority.kind}`, {
-        does: 'Open an abandonable transition',
-        invocation: 'inputless',
-        mutate: () => 'handler-result',
-      });
+      const action = defineAction(actionCard(`abandonment.${authority.kind}`, { does: 'Open an abandonable transition', input: 'none' }), { mutate: () => 'handler-result' });
       const runtime = createActionRuntime();
       const connection = connectAction(runtime, action, {
         node: 'abandonment',
@@ -428,12 +399,11 @@ describe('action abandonment — explicit authority closes the effect rail', () 
   );
 
   it('rejects a future deadline without consuming the effect terminal', async () => {
-    const action = defineAction('abandonment.future-deadline', {
+    const action = defineAction(actionCard('abandonment.future-deadline', {
       does: 'Keep waiting until the declared deadline elapses',
-      invocation: 'inputless',
-      settle: { writes: ['abandonment.persisted'] },
-      mutate: () => 'handler-result',
-    });
+      input: 'none',
+      writes: ['abandonment.persisted'],
+    }), { mutate: () => 'handler-result' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'abandonment',
@@ -463,11 +433,7 @@ describe('action abandonment — explicit authority closes the effect rail', () 
   });
 
   it('captures evidence sources once without consulting a custom iterator', async () => {
-    const action = defineAction('abandonment.sources-snapshot', {
-      does: 'Retain the exact exhausted evidence sources',
-      invocation: 'inputless',
-      mutate: () => 'handler-result',
-    });
+    const action = defineAction(actionCard('abandonment.sources-snapshot', { does: 'Retain the exact exhausted evidence sources', input: 'none' }), { mutate: () => 'handler-result' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'abandonment',
@@ -516,12 +482,7 @@ describe('action abandonment — explicit authority closes the effect rail', () 
   });
 
   it('keeps the first terminal when verified evidence arrives after abandonment', async () => {
-    const action = defineAction('abandonment.first-terminal', {
-      does: 'Keep one effect answer',
-      invocation: 'inputless',
-      settle: { writes: ['abandonment.written'] },
-      mutate: () => 'handler-result',
-    });
+    const action = defineAction(actionCard('abandonment.first-terminal', { does: 'Keep one effect answer', input: 'none', writes: ['abandonment.written'] }), { mutate: () => 'handler-result' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'abandonment',
@@ -549,9 +510,7 @@ describe('action abandonment — explicit authority closes the effect rail', () 
 
   it('does not treat attachment cleanup or disconnect as abandonment', async () => {
     let finish!: () => void;
-    const action = defineAction('abandonment.disconnect', {
-      does: 'Outlive the live binding',
-      invocation: 'inputless',
+    const action = defineAction(actionCard('abandonment.disconnect', { does: 'Outlive the live binding', input: 'none' }), {
       mutate: () =>
         new Promise<string>((resolve) => {
           finish = () => resolve('handler-result');
@@ -600,11 +559,7 @@ describe('action abandonment — explicit authority closes the effect rail', () 
   });
 
   it('requires an explicit authority for abandonment', async () => {
-    const action = defineAction('abandonment.authority-required', {
-      does: 'Require abandonment authority',
-      invocation: 'inputless',
-      mutate: () => 'handler-result',
-    });
+    const action = defineAction(actionCard('abandonment.authority-required', { does: 'Require abandonment authority', input: 'none' }), { mutate: () => 'handler-result' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'abandonment',

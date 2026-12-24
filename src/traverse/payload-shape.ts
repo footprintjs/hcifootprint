@@ -61,6 +61,12 @@ const MAX_DEPTH = 2;
  */
 const UNJUDGED_KEYWORDS = ['$ref', 'allOf', 'anyOf', 'oneOf', 'enum', 'format', 'pattern'] as const;
 
+/** Keywords that describe and limit nothing, so nothing is lost by not judging them. */
+const DESCRIBING_KEYWORDS = new Set([
+  '$schema', '$id', '$anchor', '$comment', '$defs', 'definitions',
+  'title', 'description', 'default', 'examples', 'deprecated', 'readOnly', 'writeOnly',
+]);
+
 function isPlainObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -128,6 +134,8 @@ function declaredProperties(schema: JsonObject): Map<string, unknown> {
 function givenEntries(payload: JsonObject): Map<string, unknown> {
   return new Map(Object.entries(payload).filter(([, value]) => value !== undefined));
 }
+
+const JUDGED_TYPES = new Set<unknown>(['string', 'number', 'integer', 'boolean', 'array', 'object', 'null']);
 
 /** One declared primitive type against one runtime value. Unknown declarations are not judged. */
 function matchesDeclaredType(declared: unknown, value: unknown): boolean {
@@ -296,5 +304,62 @@ function collectDefects(
       if (unexpected.length > MAX_LISTED_KEYS) shown.push('…');
       defects.push(`${unexpected.length === 1 ? 'unexpected key' : 'unexpected keys'} ${shown.join(', ')}`);
     }
+  }
+}
+
+/**
+ * The limits in this schema that {@link checkJsonShape} lets a payload past,
+ * each by its place and keyword: `role.enum`, `age.maximum`. Nothing here is
+ * judged against a payload. It is how a button that needs all of its schema
+ * checked finds out that part of it would not be.
+ *
+ * AN ALLOW-LIST. A keyword this file has never heard of is reported, because
+ * "not known" and "harmless" are different answers.
+ */
+export function unjudgedLimits(schema: unknown): string[] {
+  const found: string[] = [];
+  if (isPlainObject(schema)) {
+    const walked = schema['type'] === 'object' || (schema['type'] === undefined && isPlainObject(schema['properties']));
+    collectUnjudged(schema, walked, '', 1, found);
+  }
+  return found;
+}
+
+/** `walked`: does {@link collectDefects} look inside this level, or only at its type? */
+function collectUnjudged(schema: JsonObject, walked: boolean, path: string, depth: number, found: string[]): void {
+  for (const [keyword, stated] of Object.entries(schema)) {
+    if (stated === undefined || DESCRIBING_KEYWORDS.has(keyword) || judges(keyword, stated, walked, depth)) continue;
+    found.push(`${path}${keyword}`);
+  }
+  if (!walked) return;
+  for (const [key, property] of declaredProperties(schema)) {
+    if (property === true) continue;
+    if (!isPlainObject(property)) found.push(`${path}${key}`);
+    else {
+      const inside = depth < MAX_DEPTH && isPlainObject(property['properties']);
+      collectUnjudged(property, inside, `${path}${key}.`, depth + 1, found);
+    }
+  }
+}
+
+/** `true`, `{}`, or words alone: "anything at all". */
+function limitsNothing(schema: unknown): boolean {
+  return schema === true || (isPlainObject(schema) && Object.keys(schema).every((keyword) => DESCRIBING_KEYWORDS.has(keyword)));
+}
+
+function judges(keyword: string, stated: unknown, walked: boolean, depth: number): boolean {
+  switch (keyword) {
+    case 'type':
+      return (walked || depth > 1) && JUDGED_TYPES.has(stated);
+    case 'properties':
+      return walked && isPlainObject(stated);
+    case 'required':
+      return walked && Array.isArray(stated) && stated.every((key) => typeof key === 'string');
+    case 'additionalProperties':
+      return limitsNothing(stated) || (walked && stated === false);
+    case 'items':
+      return limitsNothing(stated);
+    default:
+      return false;
   }
 }

@@ -56,6 +56,7 @@ element. The hook opens one binding only after the ref commits; render itself re
 ```tsx
 import type { MouseEvent } from 'react';
 import {
+  actionCard,
   composeActionInvocation,
   createActionRuntime,
   defineAction,
@@ -65,12 +66,12 @@ import {
 import { useActionBinding } from 'hcifootprint/react';
 
 const runtime = createActionRuntime();
-const save = defineAction('draft.save', {
+const saveCard = actionCard('draft.save', {
   does: 'Save the draft',
-  invocation: 'inputless',
-  settle: { writes: ['draft.savedRevision'] },
-  mutate: () => saveDraft(),
+  input: 'none',
+  writes: ['draft.savedRevision'],
 });
+const save = defineAction(saveCard, { mutate: () => saveDraft() });
 
 interface SaveProps {
   disabled: boolean;
@@ -130,9 +131,8 @@ unobserved false→true or busy→idle round trip can never revive an old offer.
 `availabilityKey` to an adapter with neither `readEnabled` nor `readBusy` throws because that key
 would name no runtime fact.
 
-When a callable definition declares an allowed payload shape, it names that declaration
-`inputSchema`; the hook's `input: (props) => value` instead makes this live control own a bound
-payload. Supply `inputKey` with it:
+A card's `input` says what payload the action allows. The hook's `input: (props) => value` is something
+else: it makes this live control own a bound payload. Supply `inputKey` with it:
 
 ```tsx
 useActionBinding(runtime, archiveOrder, props, buttonAdapter, {
@@ -167,14 +167,16 @@ without rereading it. Recreating a port for the principal is equivalent. A faile
 disconnects the binding, so an instrumentation failure cannot leave an old offer pointing at new
 committed props.
 
-Parseable `inputSchema` declarations are enforced directly. Other formats such as plain JSON Schema
+A card's `input` that can parse is enforced directly. Other formats such as plain JSON Schema
 need the runtime's synchronous `inputSchemaAdapter`; disclosure mode is the explicit metadata-only
 alternative. See [Live bindings](doc:live-bindings) for the bound/open/none offer modes and adapter
-example. That page also lists the grouped `guard`, `settle`, and `principal` contracts. In this
-framework-neutral runtime, strict activation rejects `guard.when`, `guard.enabledWhen`,
-`settle.verify`, and `principal.requiresHumanApproval` because no state, evidence, or approval port
-exists here; disclosure carries them without claiming enforcement. `principal.mayInvoke` is always
-enforced before live readers run.
+example. That page also lists what a card may say, and which of it a runtime needs a
+[session](doc:live-bindings#join-live-controls-to-a-session) for: `when`, `enabledWhen`, `verify`,
+`concurrency`, `freshness`, `confirm`, and `principalPolicy.requiresHumanApproval`. On its own, a strict
+runtime refuses to connect a card that asks for one of those; disclosure carries them without claiming
+enforcement. Joined to a session, it still refuses an approval that session was not told to enforce, and a
+plain JSON Schema that limits more than keys and simple types.
+`principalPolicy.mayInvoke` is always enforced before live readers run.
 
 Coverage is a fail-closed boundary. The hook connects and projects sensor ownership only
 for explicit `executable` or `verifiable` coverage. Missing, `identity`, or `semantic`
@@ -208,11 +210,11 @@ and narrows `whenInvoked` to the corresponding result. The React adapter supplie
 type; the action definition supplies the mutation type. A void `onClick` may therefore support an
 async action without either result being widened or misreported as the other.
 
-The capability accepts `status: 'verified'` only when two independent facts agree: the definition
-authored nonempty `settle.writes`, `settle.goTo`, `settle.verify`, or observable
-`settle.observability`, and that exact invocation ran with `verifiable` live coverage. Reads,
+The capability accepts `status: 'verified'` only when two independent facts agree: the card declares
+`writes`, `goTo`, `verify`, or an observable `observability`, or the definition declares
+`settle.evidence`; and that exact invocation ran with `verifiable` live coverage. Reads,
 progress stages, and `observability: 'unobservable'` do not establish an evidence contract. The
-example above satisfies both gates with `writes` on the definition and `verifiable` from the adapter.
+example above satisfies both gates with `writes` on the card and `verifiable` from the adapter.
 
 If the definition declares `settle.progress`, brokered or direct definition invocation receives its
 transition-owned lifecycle and may report declared stages. Closed progress records exact

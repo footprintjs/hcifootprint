@@ -4,7 +4,7 @@ title: NavigationGraph<Paths>
 
 # Interface: NavigationGraph\<Paths\>
 
-Defined in: [src/tree/types.ts:453](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L453)
+Defined in: [src/tree/types.ts:275](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L275)
 
 ## Type Parameters
 
@@ -18,9 +18,19 @@ Defined in: [src/tree/types.ts:453](https://github.com/footprintjs/hcifootprint/
 
 > **actionNodes**: `Record`\<`string`, `string`[]\>
 
-Defined in: [src/tree/types.ts:464](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L464)
+Defined in: [src/tree/types.ts:286](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L286)
 
 Qualified action id → the node path(s) it lives on (root actions list their pages).
+
+***
+
+### cards
+
+> **cards**: `Readonly`\<`Record`\<`string`, [`ActionCard`](/api/index/type-aliases/ActionCard)\>\>
+
+Defined in: [src/tree/types.ts:288](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L288)
+
+Action id → the card it was described on, for the actions that have one.
 
 ***
 
@@ -28,7 +38,7 @@ Qualified action id → the node path(s) it lives on (root actions list their pa
 
 > **id**: `string`
 
-Defined in: [src/tree/types.ts:454](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L454)
+Defined in: [src/tree/types.ts:276](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L276)
 
 ***
 
@@ -36,7 +46,7 @@ Defined in: [src/tree/types.ts:454](https://github.com/footprintjs/hcifootprint/
 
 > **nodes**: `Record`\<`string`, [`MapNode`](/api/index/interfaces/MapNode)\>
 
-Defined in: [src/tree/types.ts:462](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L462)
+Defined in: [src/tree/types.ts:284](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L284)
 
 Every node by path — pages included.
 
@@ -46,7 +56,7 @@ Every node by path — pages included.
 
 > **spec**: [`NavigationGraphSpec`](/api/index/interfaces/NavigationGraphSpec)
 
-Defined in: [src/tree/types.ts:460](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L460)
+Defined in: [src/tree/types.ts:282](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L282)
 
 The flat projection: a Session-compatible NavigationGraphSpec whose affordance
 ids are qualified dot paths and whose guards are the composed root→leaf
@@ -58,7 +68,7 @@ chains. A plain Session runs on it unchanged; InteractionSession adds the tree.
 
 > **createSession**(`opts?`): [`InteractionSession`](/api/index/classes/InteractionSession)\<`Paths`\>
 
-Defined in: [src/tree/types.ts:466](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L466)
+Defined in: [src/tree/types.ts:290](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L290)
 
 Create a live interaction session; `Paths` carries the typed node paths through.
 
@@ -78,7 +88,7 @@ Create a live interaction session; `Paths` carries the typed node paths through.
 
 > **requiredStateKeys**(): `string`[]
 
-Defined in: [src/tree/types.ts:481](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L481)
+Defined in: [src/tree/types.ts:305](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L305)
 
 The sorted, deduped set of state keys every guard in this graph reads —
 across ALL action `when`s, container-node `when`s, and journey preconditions,

@@ -4,6 +4,7 @@ import {
   connectAction,
   createActionRuntime,
   declareKinds,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -54,12 +55,11 @@ describe('declareKinds — teams own contributions, the runtime owns the merge',
 
 describe('connect-time enforcement — fail where the developer is looking', () => {
   it('an unknown kind is refused at connect, in the catalog vocabulary', () => {
-    const analyse = defineAction('kinds.analyse', {
+    const analyse = defineAction(actionCard('kinds.analyse', {
       does: 'Needs a subject the catalog has never heard of',
-      invocation: 'inputless',
+      input: 'none',
       needs: { subject: { kind: 'arary' } },
-      mutate: () => 'done',
-    });
+    }), { mutate: () => 'done' });
     const runtime = createActionRuntime({
       kinds: declareKinds({ array: {} }),
     });
@@ -79,18 +79,8 @@ describe('connect-time enforcement — fail where the developer is looking', () 
       describe: (kind: string) =>
         kind === 'array' ? { kind: 'array' } : undefined,
     };
-    const one = defineAction('kinds.one', {
-      does: 'First consumer of array',
-      invocation: 'inputless',
-      needs: { subject: { kind: 'array' } },
-      mutate: () => 1,
-    });
-    const two = defineAction('kinds.two', {
-      does: 'Second consumer of array',
-      invocation: 'inputless',
-      produces: { kind: 'array' },
-      mutate: () => 2,
-    });
+    const one = defineAction(actionCard('kinds.one', { does: 'First consumer of array', input: 'none', needs: { subject: { kind: 'array' } } }), { mutate: () => 1 });
+    const two = defineAction(actionCard('kinds.two', { does: 'Second consumer of array', input: 'none', produces: { kind: 'array' } }), { mutate: () => 2 });
     const runtime = createActionRuntime({ kinds: catalog });
     connectAction(runtime, one, { node: 'kinds' });
     connectAction(runtime, two, { node: 'kinds' });
@@ -106,13 +96,12 @@ describe('connect-time enforcement — fail where the developer is looking', () 
   });
 
   it('no catalog mounted is a VISIBLE state, never a silent pass', () => {
-    const free = defineAction('kinds.ungoverned', {
+    const free = defineAction(actionCard('kinds.ungoverned', {
       does: 'Declares kinds with nobody governing them',
-      invocation: 'inputless',
+      input: 'none',
       needs: { subject: { kind: 'array' } },
       produces: { kind: 'analysis.summary' },
-      mutate: () => 'done',
-    });
+    }), { mutate: () => 'done' });
     const runtime = createActionRuntime();
     connectAction(runtime, free, { node: 'kinds' });
 
@@ -128,18 +117,8 @@ describe('connect-time enforcement — fail where the developer is looking', () 
 
   it('a governed walk still chains — L2 pays nothing for governance', async () => {
     const catalog = declareKinds({ 'walk.subject': { revision: 1 } });
-    const find = defineAction('kinds.find', {
-      does: 'Find the subject',
-      invocation: 'inputless',
-      produces: { kind: 'walk.subject' },
-      mutate: () => 'S-9',
-    });
-    const open = defineAction('kinds.open', {
-      does: 'Open what was found',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
-      mutate: (subject: string) => `opened:${subject}`,
-    });
+    const find = defineAction(actionCard('kinds.find', { does: 'Find the subject', input: 'none', produces: { kind: 'walk.subject' } }), { mutate: () => 'S-9' });
+    const open = defineAction(actionCard('kinds.open', { does: 'Open what was found', input: { safeParse: () => ({ success: true as const }) } }), { mutate: (subject: string) => `opened:${subject}` });
     const runtime = createActionRuntime({ kinds: catalog });
     connectAction(runtime, find, { node: 'kinds' });
     connectAction(runtime, open, { node: 'kinds' });

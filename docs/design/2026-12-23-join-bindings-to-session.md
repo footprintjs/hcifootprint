@@ -4,6 +4,10 @@ Status: **DRAFT — built on branch `feat/join-bindings-to-session`, not release
 5.4.0. Every "today" line below was read off the code or run. "What building changed" near the end
 records where the first design was wrong.
 
+> [One card per action](2026-12-24-one-card-per-action.md) replaces the first half of rule 6 and the last
+> point of "What building changed". A button now brings the map's own card, so there are no two names to
+> match, and whether an action takes input is said once, on the card.
+
 ## The problem, in one example
 
 A page has two **Invite** buttons: one in the toolbar, one in a menu. Both are connected with
@@ -25,7 +29,7 @@ One option:
 ```ts
 const session = graph.createSession({ node: 'team' });
 const runtime = createActionRuntime({ session });
-const invite = defineAction('team.invite', { /* the map's action id, in full */ });
+const invite = defineAction(inviteCard, { mutate: sendInvite }); // the card the map lists
 
 connectAction(runtime, invite, { node: 'team', instance: 'toolbar', invokedBy: 'user', coverage: 'executable' });
 connectAction(runtime, invite, { node: 'team', instance: 'menu',    invokedBy: 'user', coverage: 'executable' });
@@ -56,10 +60,10 @@ Without the option nothing changes.
      A copy that brings its own `input` is read, and if two copies would send different input, the
      call is refused `PAYLOAD_INVALID`. A caller may send the input of the one it means.
    - Copies that are switched off are left out. If all are off, the call is refused `TOOL_DISABLED`.
-6. **The names must match exactly.** The definition's id must be the map's action id and `node` must be
-   a place on the map that offers it. Anything else is refused at `connectAction`, not discovered
-   later. A list row must be connected with its `instance`. Nothing splits or completes an id.
-7. **The definition's own limits still hold.** An action defined as `mayInvoke: ['human']` is refused to
+6. **The button brings the map's own card**, and `node` must be a place on the map that lists it.
+   Anything else is refused at `connectAction`, not discovered later. A list row must be connected with
+   its `instance`. Nothing splits or completes an id.
+7. **The card's own limits still hold.** An action whose card says `mayInvoke: ['human']` is refused to
    the agent (`PRINCIPAL_NOT_ALLOWED`) even though the Session is the one asking.
 8. **The two rows name each other.** `runtime.transitionFor(ref).sessionTransitionId` is the Session
    row for the same act. The Session row is the authority on the outcome.
@@ -127,15 +131,14 @@ files, and
   an ending is read only when the code running at that moment is done, which covers a plain click handler
   that presses two buttons. The owner decided this too.
 - **One place says that an action takes no input.** The fire turned a blank into nothing and the
-  approval card kept it, so an approved call was refused every time. The card, the approval check and
-  the fire now ask the same method, and a definition that takes nothing answers it for its action.
+  approval card kept it, so an approved call was refused every time. The approval card, the approval
+  check and the fire now all read it from the action's own description.
 
 ## Not in this version
 
 - **Later proof does not travel by itself.** If a binding settles its effect after the function
   returned, the app can hand it over with `session.observeEffect(sessionTransitionId, …)`. Doing it
   automatically could close a row before the app's own state report arrives, and lose that evidence.
-- Declaring map actions from definitions, or enforcing a definition's guards through the Session.
 - Each part saying what it shows right now (the next idea worth borrowing from vizfootprint).
 - Agent plans (`beginWalk`) on a joined runtime: they use the agent port, which rule 2 closes.
 - Stopping a person's own quick double press. The app's function runs both times, as today.
@@ -143,14 +146,13 @@ files, and
 - A press on a page listener blocks more than it must. Its input is unknown, so with `once` counted
   per input the agent is refused every input until a person acts again. `connection.invoke()` knows
   its input and does not have this limit.
-- A button that calls `connection.invoke()` from its own `onClick` while the page watcher runs, with
-  no `projectBinding`, is counted by both.
 - A press made after an `await`, or from a timer. Only a press made before the first `await` can be
   recognised as part of the same act. A later one is filed under that button's own `invokedBy`. If that
   is a person, it opens every `once` action whose work had already ended.
 - A definition called directly (`invite()`) files nothing, so `once` does not count it.
-- A `once` button that only the page watcher sees. Another connected button the same click presses opens
-  it again, because the Session did not run the first and cannot know that the two belong together.
+- A `once` action described in place whose button only the page watcher sees. Another connected button
+  the same click presses opens it again, because the Session did not run the first and cannot know that
+  the two belong together.
 - A press the Session refuses to file (rule 1) does not close `once`. `contextful()` has the same limit.
 - A control in a closed dialog that stays mounted counts as on screen until the app calls
   `session.setVisible(node, false)`, as with `registerActions`. A press in a part still marked hidden is
@@ -169,7 +171,7 @@ Each line is a test that fails without the change:
 3. A failure and a lost reply reach the Session from a person's press.
 4. Two copies with different input: the agent is refused, then names one and that one runs.
 5. The agent cannot reach a joined control by the binding port.
-6. The page watcher and a joined button write one row for one press, not two.
+6. The page watcher and a joined button write one act for one press, not two.
 7. A runtime without `session` behaves exactly as in 5.4.0.
 
 The tests are `test/joined-bindings.test.ts` and `test/joined-react.test.ts`.

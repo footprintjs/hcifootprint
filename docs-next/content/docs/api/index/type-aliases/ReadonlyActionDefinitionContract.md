@@ -6,7 +6,7 @@ title: ReadonlyActionDefinitionContract
 
 > **ReadonlyActionDefinitionContract** = `DeepReadonly`\<[`ActionDefinitionContract`](/api/index/type-aliases/ActionDefinitionContract)\>
 
-Defined in: [src/action/types.ts:287](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L287)
+Defined in: [src/action/types.ts:180](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L180)
 
 The declaration view exposed by a defined action. Functions and opaque
 validators keep their identity; declaration-shaped containers are readonly.

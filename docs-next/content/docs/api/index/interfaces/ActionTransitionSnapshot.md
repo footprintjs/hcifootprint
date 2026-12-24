@@ -4,7 +4,7 @@ title: ActionTransitionSnapshot
 
 # Interface: ActionTransitionSnapshot
 
-Defined in: [src/action/types.ts:698](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L698)
+Defined in: [src/action/types.ts:594](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L594)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/action/types.ts:698](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **attribution**: [`Attribution`](/api/index/interfaces/Attribution)
 
-Defined in: [src/action/types.ts:735](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L735)
+Defined in: [src/action/types.ts:631](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L631)
 
 Who this invocation is filed under, and what that claim is worth. Present
 on every snapshot — "nobody claimed it" is information. A principal port
@@ -26,7 +26,7 @@ integrator's word); neither gives basis and principal `'unknown'`.
 
 > `readonly` `optional` **authority?**: [`ActionAbandonmentAuthority`](/api/index/type-aliases/ActionAbandonmentAuthority)
 
-Defined in: [src/action/types.ts:722](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L722)
+Defined in: [src/action/types.ts:618](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L618)
 
 ***
 
@@ -34,7 +34,7 @@ Defined in: [src/action/types.ts:722](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **captureFailure?**: `"produced"` \| `"error"`
 
-Defined in: [src/action/types.ts:716](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L716)
+Defined in: [src/action/types.ts:612](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L612)
 
 This historical field could not be captured and is omitted. The actual
 capture error is routed to `onInvocationError`; application status and the
@@ -46,7 +46,7 @@ original `whenInvoked` outcome are unchanged. No mutable fallback is stored.
 
 > `readonly` **coverage**: [`BindingCoverage`](/api/index/type-aliases/BindingCoverage)
 
-Defined in: [src/action/types.ts:701](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L701)
+Defined in: [src/action/types.ts:597](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L597)
 
 ***
 
@@ -54,7 +54,7 @@ Defined in: [src/action/types.ts:701](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **effectStatus**: `"refused"` \| `"verified"` \| `"abandoned"` \| `"unverified"`
 
-Defined in: [src/action/types.ts:703](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L703)
+Defined in: [src/action/types.ts:599](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L599)
 
 ***
 
@@ -62,7 +62,7 @@ Defined in: [src/action/types.ts:703](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **error?**: `unknown`
 
-Defined in: [src/action/types.ts:710](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L710)
+Defined in: [src/action/types.ts:606](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L606)
 
 Plain data is captured like `produced`; opaque errors retain identity.
 
@@ -72,7 +72,7 @@ Plain data is captured like `produced`; opaque errors retain identity.
 
 > `readonly` `optional` **evidence?**: `unknown`
 
-Defined in: [src/action/types.ts:717](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L717)
+Defined in: [src/action/types.ts:613](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L613)
 
 ***
 
@@ -80,7 +80,7 @@ Defined in: [src/action/types.ts:717](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **evidenceKind?**: `string`
 
-Defined in: [src/action/types.ts:720](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L720)
+Defined in: [src/action/types.ts:616](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L616)
 
 Present exactly when the definition declared `settle.evidence` and the
  effect verified: the governed kind `evidence` is a value of.
@@ -91,7 +91,7 @@ Present exactly when the definition declared `settle.evidence` and the
 
 > `readonly` **input**: [`ActionInvocationInput`](/api/index/type-aliases/ActionInvocationInput)
 
-Defined in: [src/action/types.ts:700](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L700)
+Defined in: [src/action/types.ts:596](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L596)
 
 ***
 
@@ -99,7 +99,7 @@ Defined in: [src/action/types.ts:700](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **invocationStatus**: `"performed"` \| `"failed"` \| `"refused"` \| `"pending"`
 
-Defined in: [src/action/types.ts:702](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L702)
+Defined in: [src/action/types.ts:598](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L598)
 
 ***
 
@@ -107,7 +107,7 @@ Defined in: [src/action/types.ts:702](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **lateSettlements?**: readonly [`ActionLateSettlement`](/api/index/interfaces/ActionLateSettlement)[]
 
-Defined in: [src/action/types.ts:727](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L727)
+Defined in: [src/action/types.ts:623](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L623)
 
 Settlements that arrived after the terminal, in arrival order. Absent
  when none did — an empty list would claim "we watched and none came",
@@ -119,7 +119,7 @@ Settlements that arrived after the terminal, in arrival order. Absent
 
 > `readonly` `optional` **produced?**: `unknown`
 
-Defined in: [src/action/types.ts:708](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L708)
+Defined in: [src/action/types.ts:604](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L604)
 
 Plain records/arrays captured at completion; opaque values retain identity.
 Execution's original value remains on `whenInvoked`, not this historical view.
@@ -130,7 +130,7 @@ Execution's original value remains on `whenInvoked`, not this historical view.
 
 > `readonly` `optional` **progress?**: [`ActionProgressSnapshot`](/api/index/type-aliases/ActionProgressSnapshot)
 
-Defined in: [src/action/types.ts:723](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L723)
+Defined in: [src/action/types.ts:619](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L619)
 
 ***
 
@@ -138,7 +138,7 @@ Defined in: [src/action/types.ts:723](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **reason?**: `unknown`
 
-Defined in: [src/action/types.ts:721](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L721)
+Defined in: [src/action/types.ts:617](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L617)
 
 ***
 
@@ -146,7 +146,7 @@ Defined in: [src/action/types.ts:721](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **ref**: [`ActionTransitionRef`](/api/index/interfaces/ActionTransitionRef)
 
-Defined in: [src/action/types.ts:699](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L699)
+Defined in: [src/action/types.ts:595](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L595)
 
 ***
 
@@ -154,7 +154,7 @@ Defined in: [src/action/types.ts:699](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **sessionTransitionId?**: `string`
 
-Defined in: [src/action/types.ts:741](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L741)
+Defined in: [src/action/types.ts:637](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L637)
 
 The Session's row for this same act: `session.settlementOf(id)` is the
 authority on how it ended. Absent on a runtime made without `session`, and

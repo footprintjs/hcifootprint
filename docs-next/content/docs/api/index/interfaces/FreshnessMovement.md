@@ -18,7 +18,7 @@ wrong.
 
 ### axis
 
-> **axis**: `"guard"` \| `"writes"` \| `"reads"` \| `"position"`
+> **axis**: `"writes"` \| `"reads"` \| `"guard"` \| `"position"`
 
 Defined in: [src/atom/types.ts:1553](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1553)
 

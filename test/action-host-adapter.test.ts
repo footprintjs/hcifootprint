@@ -11,6 +11,7 @@ import {
 import {
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
 } from '../src/index.js';
 
@@ -22,8 +23,7 @@ describe('framework-neutral action host adapters', () => {
   it('joins a composed host listener to one protocol invocation without executing the definition twice', async () => {
     const runtime = createActionRuntime();
     let calls = 0;
-    const action = defineAction('orders.archive', {
-      does: 'Archive the order',
+    const action = defineAction(actionCard('orders.archive', { does: 'Archive the order' }), {
       invocation: 'host',
       mutate: function (
         this: {
@@ -72,12 +72,8 @@ describe('framework-neutral action host adapters', () => {
   it('keeps mutation progress and lifecycle arguments out of host continuations', async () => {
     const runtime = createActionRuntime();
     let mutationCalls = 0;
-    const action = defineAction('orders.host-progress-boundary', {
-      does: 'Record an occurrence without changing its host callback',
-      invocation: 'inputless',
-      settle: {
-        progress: { stages: ['started'], required: true },
-      },
+    const action = defineAction(actionCard('orders.host-progress-boundary', { does: 'Record an occurrence without changing its host callback', input: 'none' }), {
+      settle: { progress: { stages: ['started'], required: true } },
       mutate: (lifecycle) => {
         mutationCalls += 1;
         lifecycle?.reportProgress('started');

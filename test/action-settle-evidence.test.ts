@@ -4,6 +4,7 @@ import {
   connectAction,
   createActionRuntime,
   declareKinds,
+  actionCard,
   defineAction,
   type ActionInputSchemaAdapter,
 } from '../src/index.js';
@@ -33,9 +34,7 @@ const datasetSchema = {
 };
 
 function refetchAction(id = 'panel.refetch-evidence') {
-  return defineAction(id, {
-    does: 'Re-run the series over the chosen range and open the new dataset',
-    invocation: 'scalar',
+  return defineAction(actionCard(id, { does: 'Re-run the series over the chosen range and open the new dataset' }), {
     settle: { evidence: { kind: 'panel.dataset-version' } },
     mutate: (range: string) => ({ status: 'refetched' as const, range }),
   });
@@ -80,12 +79,7 @@ describe('settle.evidence — declaration', () => {
 
   it('stamps no evidenceKind when the definition did not declare it, or the effect did not verify', async () => {
     const runtime = createActionRuntime();
-    const plain = defineAction('panel.plain-evidence', {
-      does: 'Write the range',
-      invocation: 'scalar',
-      settle: { writes: ['panel.range'] },
-      mutate: (range: string) => range,
-    });
+    const plain = defineAction(actionCard('panel.plain-evidence', { does: 'Write the range', writes: ['panel.range'] }), { mutate: (range: string) => range });
     const a = connectAction(runtime, plain, { node: 'panel', coverage: 'verifiable' });
     const b = connectAction(runtime, refetchAction(), {
       node: 'panel',
@@ -103,33 +97,27 @@ describe('settle.evidence — declaration', () => {
   });
 
   it('refuses malformed declarations at defineAction', () => {
+    const refetch = actionCard('panel.bad', { does: 'Refetch' });
     const base = {
-      does: 'Refetch',
-      invocation: 'scalar' as const,
       mutate: (range: string) => range,
     };
     expect(() =>
-      defineAction('panel.bad-1', { ...base, settle: { evidence: { kind: '' } } }),
+      defineAction(refetch, { ...base, settle: { evidence: { kind: '' } } }),
     ).toThrow(/settle\.evidence\.kind must be a non-empty kind string/);
     expect(() =>
-      defineAction('panel.bad-2', {
+      defineAction(refetch, {
         ...base,
         settle: { evidence: { kind: 'k', schema: {} } as never },
       }),
     ).toThrow(/unknown field 'schema'/);
     expect(() =>
-      defineAction('panel.bad-3', { ...base, settle: { evidence: 'k' as never } }),
+      defineAction(refetch, { ...base, settle: { evidence: 'k' as never } }),
     ).toThrow(/must be a plain authored object/);
   });
 
   it('freezes the declaration with the rest of the contract', () => {
     const authored = { kind: 'panel.dataset-version' };
-    const action = defineAction('panel.frozen-evidence', {
-      does: 'Refetch',
-      invocation: 'scalar',
-      settle: { evidence: authored },
-      mutate: (range: string) => range,
-    });
+    const action = defineAction(actionCard('panel.frozen-evidence', { does: 'Refetch' }), { settle: { evidence: authored }, mutate: (range: string) => range });
     const declared = actionDefinitionOf(action).contract.settle?.evidence;
     expect(declared).toEqual({ kind: 'panel.dataset-version' });
     expect(declared).not.toBe(authored);
@@ -501,12 +489,7 @@ describe('settle.evidence — the governed value is detached before it is checke
 
   it('leaves evidence of an action with no settle.evidence exactly as before (opaque values by identity)', async () => {
     const runtime = createActionRuntime();
-    const plain = defineAction('panel.plain-opaque', {
-      does: 'Write the range',
-      invocation: 'scalar',
-      settle: { writes: ['panel.range'] },
-      mutate: (range: string) => range,
-    });
+    const plain = defineAction(actionCard('panel.plain-opaque', { does: 'Write the range', writes: ['panel.range'] }), { mutate: (range: string) => range });
     const connection = connectAction(runtime, plain, {
       node: 'panel',
       coverage: 'verifiable',

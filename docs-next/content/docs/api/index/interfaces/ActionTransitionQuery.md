@@ -4,7 +4,7 @@ title: ActionTransitionQuery
 
 # Interface: ActionTransitionQuery
 
-Defined in: [src/action/types.ts:812](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L812)
+Defined in: [src/action/types.ts:708](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L708)
 
 Which transitions to list — every filter optional, all of them ANDed.
 `definition` takes the two forms `offers()` accepts; `binding` matches the
@@ -16,7 +16,7 @@ exact ref object; `instance` compares the opaque string, never parses it.
 
 > `readonly` `optional` **binding?**: [`ActionBindingRef`](/api/index/interfaces/ActionBindingRef)\<`string`\>
 
-Defined in: [src/action/types.ts:814](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L814)
+Defined in: [src/action/types.ts:710](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L710)
 
 ***
 
@@ -24,7 +24,7 @@ Defined in: [src/action/types.ts:814](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **definition?**: [`ActionDefinitionRef`](/api/index/interfaces/ActionDefinitionRef)\<`string`\> \| [`DefinedAction`](/api/index/type-aliases/DefinedAction)\<(...`args`) => `any`, `string`, [`ActionInvocationMode`](/api/index/type-aliases/ActionInvocationMode)\>
 
-Defined in: [src/action/types.ts:813](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L813)
+Defined in: [src/action/types.ts:709](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L709)
 
 ***
 
@@ -32,7 +32,7 @@ Defined in: [src/action/types.ts:813](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **effectStatus?**: `"refused"` \| `"verified"` \| `"abandoned"` \| `"unverified"` \| readonly (`"refused"` \| `"verified"` \| `"abandoned"` \| `"unverified"`)[]
 
-Defined in: [src/action/types.ts:819](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L819)
+Defined in: [src/action/types.ts:715](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L715)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: [src/action/types.ts:819](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **instance?**: `string`
 
-Defined in: [src/action/types.ts:815](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L815)
+Defined in: [src/action/types.ts:711](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L711)
 
 ***
 
@@ -48,4 +48,4 @@ Defined in: [src/action/types.ts:815](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **invocationStatus?**: `"performed"` \| `"failed"` \| `"refused"` \| `"pending"` \| readonly (`"performed"` \| `"failed"` \| `"refused"` \| `"pending"`)[]
 
-Defined in: [src/action/types.ts:816](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L816)
+Defined in: [src/action/types.ts:712](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L712)

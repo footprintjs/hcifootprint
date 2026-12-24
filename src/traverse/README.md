@@ -144,6 +144,10 @@ key: what cannot be evaluated is never reported as false, because a wrong
 rejection blocks an action the app would have accepted and the caller has no
 appeal.
 
+`unjudgedLimits` names what is declined, so a button that needs all of its schema
+checked can be refused where it is connected. It is an allow-list: a keyword this
+file has never heard of is reported.
+
 Messages are built from KEY NAMES and TYPE NAMES only — never values — and both
 the count and the length of the names shown are capped, because a received shape
 renders what the CALLER sent. `issues` rides `FireResult` to the caller and into
@@ -180,12 +184,20 @@ identity is the approval gate's own canonical rendering, and both verdicts ride
 the served row (`heldByPriorFire` / `alreadyPerformed`, action scope only) so a
 serving layer never sends a person to approve a fire about to be turned away.
 
+## declared-here.ts — whose action a name means
+
+Code registers a function on a node under a short name. This decides which declared action that name means
+there. A card has a name of its own, so it can carry the very name another page would give an action; a
+function registered on that other page is refused rather than run under the card's description.
+
 ## joined-actions.ts — the live copies of a control, and the one place that chooses
 
 A runtime made with `createActionRuntime({ session })` seats every connection here
 through `joinAction()`. The list keeps ALL live copies of an action, where the
 registry keeps one handler, so closing the newest never loses the older.
 
+- **A button brings the card its map lists.** `joinFault()` compares the two objects. Another
+  card under the same name, or an action the map describes in place, is refused.
 - **An act is a report; a request is gated.** A press the control saw is filed by
   `reportAct` and the app's function always runs. A `fire()` asks `choose()` for a
   copy and gets that copy or a refusal.

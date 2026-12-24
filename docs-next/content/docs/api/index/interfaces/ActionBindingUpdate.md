@@ -4,7 +4,7 @@ title: ActionBindingUpdate<Input>
 
 # Interface: ActionBindingUpdate\<Input\>
 
-Defined in: [src/action/types.ts:344](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L344)
+Defined in: [src/action/types.ts:240](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L240)
 
 Mutable committed facts for one stable connection identity.
 
@@ -24,7 +24,7 @@ Mutable committed facts for one stable connection identity.
 
 > `readonly` `optional` **busy?**: () => `string` \| `undefined`
 
-Defined in: [src/action/types.ts:353](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L353)
+Defined in: [src/action/types.ts:249](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L249)
 
 #### Returns
 
@@ -36,7 +36,7 @@ Defined in: [src/action/types.ts:353](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **coverage?**: [`BindingCoverage`](/api/index/type-aliases/BindingCoverage)
 
-Defined in: [src/action/types.ts:354](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L354)
+Defined in: [src/action/types.ts:250](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L250)
 
 ***
 
@@ -44,7 +44,7 @@ Defined in: [src/action/types.ts:354](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **enabled?**: () => `boolean` \| `undefined`
 
-Defined in: [src/action/types.ts:352](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L352)
+Defined in: [src/action/types.ts:248](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L248)
 
 #### Returns
 
@@ -56,7 +56,7 @@ Defined in: [src/action/types.ts:352](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **humanReporting?**: [`HumanReporting`](/api/index/type-aliases/HumanReporting)
 
-Defined in: [src/action/types.ts:356](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L356)
+Defined in: [src/action/types.ts:252](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L252)
 
 ***
 
@@ -64,7 +64,7 @@ Defined in: [src/action/types.ts:356](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **input?**: () => `Input`
 
-Defined in: [src/action/types.ts:351](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L351)
+Defined in: [src/action/types.ts:247](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L247)
 
 Live value reader. Direct connection invocation reads it at invocation;
 a principal port's `offers()` reads and retains it while minting an exact
@@ -81,4 +81,4 @@ The definition-side payload shape is `inputSchema`.
 
 > `readonly` `optional` **locators?**: readonly [`Binding`](/api/index/type-aliases/Binding)[]
 
-Defined in: [src/action/types.ts:355](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L355)
+Defined in: [src/action/types.ts:251](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L251)

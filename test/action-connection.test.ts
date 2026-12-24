@@ -3,6 +3,7 @@ import {
   actionDefinitionOf,
   connectAction,
   createActionRuntime,
+  actionCard,
   defineAction,
   type ActionRuntime,
   type ActionConnection,
@@ -59,11 +60,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
         onInvocationError: changing('onInvocationError', () => undefined, 42),
       },
     );
-    const action = defineAction('options.snapshot', {
-      does: 'Use one options snapshot',
-      invocation: 'scalar',
-      mutate: (value: string) => value,
-    });
+    const action = defineAction(actionCard('options.snapshot', { does: 'Use one options snapshot' }), { mutate: (value: string) => value });
     const runtime = createActionRuntime();
     const connection = Reflect.apply(connectAction, undefined, [
       runtime,
@@ -109,12 +106,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
   it('keeps simultaneous instances independently addressable without string recovery', async () => {
     const calls: string[] = [];
-    const archive = defineAction('orders.archive', {
-      does: 'Archive this order',
-      invocation: 'scalar',
-      settle: {
-        writes: ['orders.openIds'],
-      },
+    const archive = defineAction(actionCard('orders.archive', { does: 'Archive this order', writes: ['orders.openIds'] }), {
       mutate: ({ orderId }: { orderId: string }) => {
         calls.push(orderId);
         return { archived: orderId };
@@ -162,11 +154,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
   it('reads the newest committed input lazily without replacing binding identity', async () => {
     const seen: string[] = [];
-    const send = defineAction('compose.send', {
-      does: 'Send the message',
-      invocation: 'scalar',
-      mutate: ({ message }: { message: string }) => seen.push(message),
-    });
+    const send = defineAction(actionCard('compose.send', { does: 'Send the message' }), { mutate: ({ message }: { message: string }) => seen.push(message) });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, send, {
       node: 'compose',
@@ -183,14 +171,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('keeps invocation completion and authoritative effect settlement on separate rails', async () => {
-    const save = defineAction('draft.save', {
-      does: 'Save the draft',
-      invocation: 'inputless',
-      settle: {
-        writes: ['draft.saved'],
-      },
-      mutate: () => 'handler-complete',
-    });
+    const save = defineAction(actionCard('draft.save', { does: 'Save the draft', input: 'none', writes: ['draft.saved'] }), { mutate: () => 'handler-complete' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, save, {
       node: 'draft',
@@ -226,9 +207,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
   it('records invocation failure without laundering it into an effect verdict', async () => {
     const error = new Error('API unavailable');
-    const fail = defineAction('draft.fail', {
-      does: 'Fail to save',
-      invocation: 'inputless',
+    const fail = defineAction(actionCard('draft.fail', { does: 'Fail to save', input: 'none' }), {
       mutate: () => {
         throw error;
       },
@@ -254,12 +233,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
     const pending = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const action = defineAction('draft.publish', {
-      does: 'Publish the draft',
-      invocation: 'inputless',
-      settle: { observability: 'external' },
-      mutate: () => pending,
-    });
+    const action = defineAction(actionCard('draft.publish', { does: 'Publish the draft', input: 'none', observability: 'external' }), { mutate: () => pending });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'draft',
@@ -288,11 +262,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('offers only executable bindings and joins an invocation to the exact offer', async () => {
-    const action = defineAction('orders.archive', {
-      does: 'Archive this order',
-      invocation: 'inputless',
-      mutate: () => 'done',
-    });
+    const action = defineAction(actionCard('orders.archive', { does: 'Archive this order', input: 'none' }), { mutate: () => 'done' });
     const runtime = createActionRuntime();
     const identityOnly = connectAction(runtime, action, {
       node: 'orders.rows',
@@ -332,11 +302,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('distinguishes absence from disabledness', () => {
-    const action = defineAction('orders.archive', {
-      does: 'Archive',
-      invocation: 'inputless',
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('orders.archive', { does: 'Archive', input: 'none' }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const disabled = connectAction(runtime, action, {
       node: 'orders',
@@ -355,11 +321,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('uses token-owned attachments and projects locators from the surviving binding', () => {
-    const action = defineAction('orders.archive', {
-      does: 'Archive',
-      invocation: 'inputless',
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('orders.archive', { does: 'Archive', input: 'none' }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, { node: 'orders' });
     const first = connection.attach({
@@ -399,12 +361,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
     const pending = new Promise<string>((resolve) => {
       release = resolve;
     });
-    const action = defineAction('jobs.run', {
-      does: 'Run the job',
-      invocation: 'inputless',
-      settle: { writes: ['jobs.status'] },
-      mutate: () => pending,
-    });
+    const action = defineAction(actionCard('jobs.run', { does: 'Run the job', input: 'none', writes: ['jobs.status'] }), { mutate: () => pending });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'jobs',
@@ -432,11 +389,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
   it('reuses offers for unchanged facts and rejects every stale revision', async () => {
     const seen: string[] = [];
-    const action = defineAction('orders.archive', {
-      does: 'Archive the order',
-      invocation: 'scalar',
-      mutate: ({ id }: { id: string }) => seen.push(id),
-    });
+    const action = defineAction(actionCard('orders.archive', { does: 'Archive the order' }), { mutate: ({ id }: { id: string }) => seen.push(id) });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'orders',
@@ -491,9 +444,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
   it('fails closed on invalid coverage at connect, update, and attach', () => {
     let calls = 0;
-    const action = defineAction('coverage.run', {
-      does: 'Run',
-      invocation: 'inputless',
+    const action = defineAction(actionCard('coverage.run', { does: 'Run', input: 'none' }), {
       mutate: () => {
         calls += 1;
       },
@@ -519,10 +470,9 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('enforces inputSchema independently from the live input reader', () => {
-    const action = defineAction('search.run', {
+    const action = defineAction(actionCard('search.run', {
       does: 'Search the catalogue',
-      invocation: 'scalar',
-      inputSchema: {
+      input: {
         safeParse: (value: unknown) => ({
           success:
             typeof value === 'object' &&
@@ -534,8 +484,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
             ).query === 'string',
         }),
       },
-      mutate: (input: { query: string }) => input.query,
-    });
+    }), { mutate: (input: { query: string }) => input.query });
     const strict = createActionRuntime();
     expect(() =>
       connectAction(strict, action, {
@@ -556,12 +505,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('validates and snapshots settlement evidence before resolving the effect rail', async () => {
-    const action = defineAction('jobs.finish', {
-      does: 'Finish the job',
-      invocation: 'inputless',
-      settle: { writes: ['jobs.finishedIds'] },
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('jobs.finish', { does: 'Finish the job', input: 'none', writes: ['jobs.finishedIds'] }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'jobs',
@@ -606,12 +550,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('preserves an own __proto__ evidence key without surfacing inherited claims', () => {
-    const action = defineAction('effect.prototype-key', {
-      does: 'Snapshot a prototype-named evidence field',
-      invocation: 'inputless',
-      settle: { observability: 'external' },
-      mutate: () => undefined,
-    });
+    const action = defineAction(actionCard('effect.prototype-key', { does: 'Snapshot a prototype-named evidence field', input: 'none', observability: 'external' }), { mutate: () => undefined });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'effect',
@@ -639,16 +578,8 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('retains canonical definition identity for the whole runtime generation', () => {
-    const first = defineAction('shared.run', {
-      does: 'Run',
-      invocation: 'inputless',
-      mutate: () => 'first',
-    });
-    const second = defineAction('shared.run', {
-      does: 'Run',
-      invocation: 'inputless',
-      mutate: () => 'second',
-    });
+    const first = defineAction(actionCard('shared.run', { does: 'Run', input: 'none' }), { mutate: () => 'first' });
+    const second = defineAction(actionCard('shared.run', { does: 'Run', input: 'none' }), { mutate: () => 'second' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, first, { node: 'shared' });
     connection.disconnect();
@@ -663,11 +594,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
     const readZeroArity: () => void = function () {
       arities.push(arguments.length);
     };
-    const zero = defineAction('arity.zero', {
-      does: 'Read arity',
-      invocation: 'inputless',
-      mutate: readZeroArity,
-    });
+    const zero = defineAction(actionCard('arity.zero', { does: 'Read arity', input: 'none' }), { mutate: readZeroArity });
     const runtime = createActionRuntime();
     const zeroConnection = connectAction(runtime, zero, { node: 'arity' });
     const offer = runtime
@@ -687,12 +614,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
         ...(value !== undefined ? { value } : {}),
       });
     };
-    const optional = defineAction('arity.optional', {
-      does: 'Read an optional input',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
-      mutate: readOptionalArity,
-    });
+    const optional = defineAction(actionCard('arity.optional', { does: 'Read an optional input', input: { safeParse: () => ({ success: true as const }) } }), { mutate: readOptionalArity });
     const optionalWithReader = connectAction(runtime, optional, {
       node: 'arity',
       input: () => 'reader',
@@ -717,12 +639,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('can explicitly release fully settled transition history', async () => {
-    const action = defineAction('history.run', {
-      does: 'Run',
-      invocation: 'inputless',
-      settle: { writes: ['history.lastRun'] },
-      mutate: () => 'done',
-    });
+    const action = defineAction(actionCard('history.run', { does: 'Run', input: 'none', writes: ['history.lastRun'] }), { mutate: () => 'done' });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'history',
@@ -768,11 +685,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('rejects verified evidence when the definition declares no settlement evidence', () => {
-    const action = defineAction('effect.undeclared-evidence', {
-      does: 'Run without an evidence contract',
-      invocation: 'inputless',
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('effect.undeclared-evidence', { does: 'Run without an evidence contract', input: 'none' }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'effect',
@@ -789,12 +702,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('does not treat progress as settlement evidence', () => {
-    const action = defineAction('effect.progress-only', {
-      does: 'Report progress without an evidence contract',
-      invocation: 'inputless',
-      settle: { progress: { stages: ['running'] } },
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('effect.progress-only', { does: 'Report progress without an evidence contract', input: 'none' }), { settle: { progress: { stages: ['running'] } }, mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'effect',
@@ -811,15 +719,13 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it.each([
-    ['reads-only', { reads: ['effect.input'] } as const],
+    ['reads-only', { reads: ['effect.input'] }],
     ['unobservable', { observability: 'unobservable' } as const],
   ])('does not treat %s settlement metadata as evidence', (suffix, settle) => {
-    const action = defineAction(`effect.${suffix}`, {
-      does: 'Run without an observable effect contract',
-      invocation: 'inputless',
-      settle,
-      mutate: () => 1,
-    });
+    const action = defineAction(
+      actionCard(`effect.${suffix}`, { does: 'Run without an observable effect contract', input: 'none', ...settle }),
+      { mutate: () => 1 },
+    );
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'effect',
@@ -836,12 +742,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('accepts verified evidence with an authored evidence contract and verifiable coverage', async () => {
-    const action = defineAction('effect.verifiable', {
-      does: 'Run a verifiable effect',
-      invocation: 'inputless',
-      settle: { writes: ['effect.result'] },
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('effect.verifiable', { does: 'Run a verifiable effect', input: 'none', writes: ['effect.result'] }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'effect',
@@ -858,12 +759,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('accepts verified evidence when navigation is the authored evidence contract', () => {
-    const action = defineAction('effect.navigation-verifiable', {
-      does: 'Navigate to the receipt',
-      invocation: 'inputless',
-      settle: { goTo: 'receipt' },
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('effect.navigation-verifiable', { does: 'Navigate to the receipt', input: 'none', goTo: 'receipt' }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'effect',
@@ -880,12 +776,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('accepts verified evidence when a postcondition is the authored evidence contract', () => {
-    const action = defineAction('effect.postcondition-verifiable', {
-      does: 'Persist the result',
-      invocation: 'inputless',
-      settle: { verify: { saved: { eq: true } } },
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('effect.postcondition-verifiable', { does: 'Persist the result', input: 'none', verify: { saved: { eq: true } } }), { mutate: () => 1 });
     const runtime = createActionRuntime({
       contractActivation: 'disclosure',
     });
@@ -904,12 +795,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('requires verifiable coverage even with an authored evidence contract', async () => {
-    const action = defineAction('effect.run', {
-      does: 'Run the effect',
-      invocation: 'inputless',
-      settle: { writes: ['effect.result'] },
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('effect.run', { does: 'Run the effect', input: 'none', writes: ['effect.result'] }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'effect',
@@ -932,12 +818,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('claims settlement before reading getters and snapshots each branch exactly once', () => {
-    const action = defineAction('effect.snapshot', {
-      does: 'Snapshot evidence',
-      invocation: 'inputless',
-      settle: { observability: 'external' },
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('effect.snapshot', { does: 'Snapshot evidence', input: 'none', observability: 'external' }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'effect',
@@ -985,12 +866,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
   it('releases a failed settlement claim so the transition remains settleable', () => {
     const failure = new Error('evidence getter failed');
-    const action = defineAction('effect.retry', {
-      does: 'Retry evidence',
-      invocation: 'inputless',
-      settle: { observability: 'external' },
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('effect.retry', { does: 'Retry evidence', input: 'none', observability: 'external' }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'effect',
@@ -1016,11 +892,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
   it('invalidates an offer when disabledness is observed before returning true again', () => {
     let enabled = true;
-    const action = defineAction('offer.run', {
-      does: 'Run the offer',
-      invocation: 'inputless',
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('offer.run', { does: 'Run the offer', input: 'none' }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'offer',
@@ -1042,11 +914,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   it('invalidates an offer when touch publishes transient disabledness', () => {
     let enabled = true;
     const readEnabled = () => enabled;
-    const action = defineAction('offer.transient', {
-      does: 'Run the transient offer',
-      invocation: 'inputless',
-      mutate: () => 1,
-    });
+    const action = defineAction(actionCard('offer.transient', { does: 'Run the transient offer', input: 'none' }), { mutate: () => 1 });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'offer',
@@ -1075,9 +943,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
       false,
       'inputless'
     >;
-    const directAction = defineAction('race.direct', {
-      does: 'Run directly',
-      invocation: 'inputless',
+    const directAction = defineAction(actionCard('race.direct', { does: 'Run directly', input: 'none' }), {
       mutate: () => {
         directCalls += 1;
       },
@@ -1102,11 +968,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
       'inputless'
     >;
     const offeredRuntime = createActionRuntime();
-    const offeredAction = defineAction('race.offer', {
-      does: 'Expose an offer',
-      invocation: 'inputless',
-      mutate: () => undefined,
-    });
+    const offeredAction = defineAction(actionCard('race.offer', { does: 'Expose an offer', input: 'none' }), { mutate: () => undefined });
     offered = connectAction(offeredRuntime, offeredAction, {
       node: 'race',
       busy: () => {
@@ -1125,9 +987,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
       'scalar'
     >;
     const inputRuntime = createActionRuntime();
-    const inputAction = defineAction('race.input', {
-      does: 'Read committed input',
-      invocation: 'scalar',
+    const inputAction = defineAction(actionCard('race.input', { does: 'Read committed input' }), {
       mutate: (_value: string) => {
         inputCalls += 1;
       },
@@ -1161,11 +1021,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
       false,
       'inputless'
     >;
-    const action = defineAction('race.snapshot', {
-      does: 'Inspect the binding',
-      invocation: 'inputless',
-      mutate: () => undefined,
-    });
+    const action = defineAction(actionCard('race.snapshot', { does: 'Inspect the binding', input: 'none' }), { mutate: () => undefined });
     const runtime = createActionRuntime();
     connection = connectAction(runtime, action, {
       node: 'race',
@@ -1192,11 +1048,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
   it('rejects removing an established input reader and keeps it invokable', async () => {
     const seen: string[] = [];
-    const action = defineAction('input.stable', {
-      does: 'Use stable input',
-      invocation: 'scalar',
-      mutate: (value: string) => seen.push(value),
-    });
+    const action = defineAction(actionCard('input.stable', { does: 'Use stable input' }), { mutate: (value: string) => seen.push(value) });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'input',
@@ -1230,11 +1082,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
       kind: 'programmatic' as const,
       provider: 'stable',
     };
-    const action = defineAction('update.atomic', {
-      does: 'Keep the committed projection',
-      invocation: 'inputless',
-      mutate: () => undefined,
-    });
+    const action = defineAction(actionCard('update.atomic', { does: 'Keep the committed projection', input: 'none' }), { mutate: () => undefined });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'atomic',
@@ -1265,11 +1113,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
   });
 
   it('does not publish an attachment when its projection disconnects the binding', () => {
-    const action = defineAction('attach.atomic', {
-      does: 'Attach an exact host projection',
-      invocation: 'inputless',
-      mutate: () => undefined,
-    });
+    const action = defineAction(actionCard('attach.atomic', { does: 'Attach an exact host projection', input: 'none' }), { mutate: () => undefined });
     const runtime = createActionRuntime();
     let connection!: ActionConnection<
       () => undefined,
@@ -1295,8 +1139,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
   it('fails closed instead of dropping positional arguments from untyped direct calls', () => {
     const received: unknown[][] = [];
-    const action = defineAction('arity.several', {
-      does: 'Run a host listener with several arguments',
+    const action = defineAction(actionCard('arity.several', { does: 'Run a host listener with several arguments' }), {
       invocation: 'host',
       mutate: (left: string, right: number) => {
         received.push([left, right, 2]);
@@ -1321,11 +1164,7 @@ describe('connectAction — one definition, many exact live bindings', () => {
 
 describe('a stale-offer refusal is re-orientation, not a dead end', () => {
   it('names the CURRENT offer when the binding still serves one', async () => {
-    const action = defineAction('orders.reorient', {
-      does: 'Re-orient the slow caller instead of stranding it',
-      invocation: 'scalar',
-      mutate: ({ id }: { id: string }) => id,
-    });
+    const action = defineAction(actionCard('orders.reorient', { does: 'Re-orient the slow caller instead of stranding it' }), { mutate: ({ id }: { id: string }) => id });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'orders',
@@ -1347,11 +1186,7 @@ describe('a stale-offer refusal is re-orientation, not a dead end', () => {
   });
 
   it('says the binding stopped serving when nothing current exists — a different sentence from a forgery', async () => {
-    const action = defineAction('orders.withdrawn', {
-      does: 'A withdrawn surface is not a forged offer',
-      invocation: 'scalar',
-      mutate: ({ id }: { id: string }) => id,
-    });
+    const action = defineAction(actionCard('orders.withdrawn', { does: 'A withdrawn surface is not a forged offer' }), { mutate: ({ id }: { id: string }) => id });
     const runtime = createActionRuntime();
     const connection = connectAction(runtime, action, {
       node: 'orders',

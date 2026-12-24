@@ -64,7 +64,7 @@ export function verdictForPrincipal(
 /**
  * A connection's declared caller, checked ONCE where the developer is looking.
  * The contract is frozen and the principal fixed, so one verdict at connect is
- * sound; without it `invokedBy` would be a door past `principal.mayInvoke`.
+ * sound; without it `invokedBy` would be a door past `principalPolicy.mayInvoke`.
  * `'unknown'` is refused: absence already says it, and one fact gets one way
  * to be said.
  */
