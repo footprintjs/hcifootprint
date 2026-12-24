@@ -4,7 +4,7 @@ title: InteractionSession<Paths>
 
 # Class: InteractionSession\<Paths\>
 
-Defined in: [src/traverse/nav-session.ts:152](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L152)
+Defined in: [src/traverse/nav-session.ts:153](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L153)
 
 ## Extends
 
@@ -22,7 +22,7 @@ Defined in: [src/traverse/nav-session.ts:152](https://github.com/footprintjs/hci
 
 > **new InteractionSession**\<`Paths`\>(`map`, `opts?`, `liveSources?`): `InteractionSession`\<`Paths`\>
 
-Defined in: [src/traverse/nav-session.ts:194](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L194)
+Defined in: [src/traverse/nav-session.ts:195](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L195)
 
 #### Parameters
 
@@ -56,7 +56,7 @@ Live graph sources to attach to THIS session (createSession passes the graph's).
 
 > **get** **focus**(): `string`
 
-Defined in: [src/traverse/nav-session.ts:740](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L740)
+Defined in: [src/traverse/nav-session.ts:737](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L737)
 
 ##### Returns
 
@@ -70,7 +70,7 @@ Defined in: [src/traverse/nav-session.ts:740](https://github.com/footprintjs/hci
 
 > **get** **focusHistory**(): readonly `FocusMove`[]
 
-Defined in: [src/traverse/nav-session.ts:988](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L988)
+Defined in: [src/traverse/nav-session.ts:985](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L985)
 
 The focus moves of this session, oldest first.
 
@@ -109,7 +109,7 @@ The compiled graph's id (namespaces MCP tool names).
 
 > **get** **lookingAt**(): `string` \| `null`
 
-Defined in: [src/traverse/nav-session.ts:1315](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L1315)
+Defined in: [src/traverse/nav-session.ts:1312](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L1312)
 
 The deeper place, for whoever is SERVING rather than printing: the observed
 focus when it is below the page, and null when the page is the whole
@@ -641,7 +641,7 @@ The same door, speaking as the app itself.
 
 > **available**(): [`AvailableSlice`](/api/index/interfaces/AvailableSlice)
 
-Defined in: [src/traverse/nav-session.ts:933](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L933)
+Defined in: [src/traverse/nav-session.ts:930](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L930)
 
 #### Returns
 
@@ -1020,7 +1020,7 @@ audit sink like gaps(); it grows for the session's life.
 
 > **contextBrief**(`opts?`): [`ContextBrief`](/api/index/interfaces/ContextBrief)
 
-Defined in: [src/traverse/nav-session.ts:1325](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L1325)
+Defined in: [src/traverse/nav-session.ts:1322](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L1322)
 
 Token-lean, prompt-ready session context for the next chat turn: current
 position, the open frame, and who did what since `sinceVersion` (the
@@ -1226,7 +1226,7 @@ with no principal argument to lie with.
 
 > **detachSources**(): `void`
 
-Defined in: [src/traverse/nav-session.ts:227](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L227)
+Defined in: [src/traverse/nav-session.ts:228](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L228)
 
 Release every live-source binding this session's graph attached (the
 counterpart of `sources: [fromLiveStore(...)]`). Idempotent: the ledger is
@@ -1267,7 +1267,7 @@ Why an affordance is (or is not) available right now — per-condition evidence.
 
 > **fire**(`affordanceId`, `opts?`): [`FireResult`](/api/index/type-aliases/FireResult)
 
-Defined in: [src/traverse/nav-session.ts:992](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L992)
+Defined in: [src/traverse/nav-session.ts:989](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L989)
 
 Returned transition records are LIVE views — settlement updates them in
 place. `effectStatus` is the opposite: a reading taken at return time, and
@@ -1747,7 +1747,7 @@ the work was done.
 
 > **observeFocus**(`path`, `opts?`): `void`
 
-Defined in: [src/traverse/nav-session.ts:1283](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L1283)
+Defined in: [src/traverse/nav-session.ts:1280](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L1280)
 
 THE OBSERVATION DOOR: report which tab, area or modal on THIS page the
 reader is looking at, without moving the walker.
@@ -2154,11 +2154,11 @@ here, as 2.6.1 left it out; the bundle's `readKeys` still names it.
 
 > **registerAction**(`path`, `actionId`, `def`): [`ActionHandle`](/api/index/interfaces/ActionHandle)
 
-Defined in: [src/traverse/nav-session.ts:405](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L405)
+Defined in: [src/traverse/nav-session.ts:406](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L406)
 
 Register ONE action on a node (convenience over registerActions). `def`
-either binds an existing declared action (`{ handler }`) or declares a new
-leaf here (`{ does, handler }`). Returns a single-action handle.
+either binds an action declared here or offered on this page (`{ handler }`)
+or declares a new leaf (`{ does, handler }`). Returns a single-action handle.
 
 #### Parameters
 
@@ -2184,7 +2184,7 @@ leaf here (`{ does, handler }`). Returns a single-action handle.
 
 > **registerActions**(`path`, `opts?`): [`ActionGroupHandle`](/api/index/interfaces/ActionGroupHandle)
 
-Defined in: [src/traverse/nav-session.ts:273](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L273)
+Defined in: [src/traverse/nav-session.ts:274](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L274)
 
 Register a component's handlers/actions ON a node when it renders. You never
 name a group — this RETURNS an ActionGroupHandle that is the identity (with a
@@ -2617,7 +2617,7 @@ it) held the id and had no way to learn the truth.
 
 > **setVisible**(`path`, `visible`): `void`
 
-Defined in: [src/traverse/nav-session.ts:705](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L705)
+Defined in: [src/traverse/nav-session.ts:702](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L702)
 
 #### Parameters
 
@@ -2639,7 +2639,7 @@ Defined in: [src/traverse/nav-session.ts:705](https://github.com/footprintjs/hci
 
 > **show**(`path`): `void`
 
-Defined in: [src/traverse/nav-session.ts:712](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L712)
+Defined in: [src/traverse/nav-session.ts:709](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L709)
 
 Show a node; for a tab this also hides its tab siblings (at most one shown).
 
@@ -2677,7 +2677,7 @@ Detached snapshot of the projected state (live state is immutable-after-swap; ne
 
 > **sync**(`observedNode`, `opts?`): [`SyncResult`](/api/index/type-aliases/SyncResult)
 
-Defined in: [src/traverse/nav-session.ts:1190](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L1190)
+Defined in: [src/traverse/nav-session.ts:1187](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L1187)
 
 Sync pages; observe the deeper place. `sync()` moves the walker and decides
 what is served; `observeFocus()` says which tab or area the reader is in.
