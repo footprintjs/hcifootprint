@@ -201,6 +201,54 @@ describe('a function registered on another page', () => {
     expect(ran).toEqual([]);
   });
 
+  it('nor under a card in another part of the same page, whatever part that is', async () => {
+    const [, bare] = cards as [ActionCard, ActionCard];
+    const places = ['notes', 'notes.members', 'notes.members.inner', 'notes.files', 'notes.log', 'notes.ask', 'team'] as const;
+    const at = (home: string, path: string) => (home === path ? { cards: [bare] } : {});
+    for (const home of places) {
+      const pages = {
+        notes: {
+          ...at(home, 'notes'),
+          areas: { members: { ...at(home, 'notes.members'), areas: { inner: at(home, 'notes.members.inner') } }, files: at(home, 'notes.files') },
+          tabs: { log: at(home, 'notes.log') },
+          modals: { ask: at(home, 'notes.ask') },
+        },
+        team: at(home, 'team'),
+      };
+      for (const other of places) {
+        if (other === home) continue;
+        const start = () => buildNavigationGraph('app', { pages }).createSession({ node: home.split('.')[0], onWarn: () => undefined } as never);
+        const byRow = start();
+        live(() => [{ node: other, name: 'invite', ...cancel }]).attach(byRow);
+        const byHand = start();
+        byHand.registerAction(other as never, 'invite', cancel);
+        for (const session of [byRow, byHand]) {
+          expect(word(session.fire('invite', { source: 'agent' })), `card on ${home}, function on ${other}`).not.toBe('RAN');
+        }
+        expect(() => start().registerActions(other as never, { handlers: { invite: cancel.handler } })).toThrow(/unknown action 'invite'/);
+      }
+    }
+    await tick();
+    expect(ran).toEqual([]);
+  });
+
+  it('an action the map describes for a page is still reached from an area of that page', () => {
+    const session = buildNavigationGraph('app', {
+      pages: { notes: { areas: { bar: {} } }, team: {} },
+      actions: { print: { does: 'Print the page', on: ['notes', 'team'] } },
+    }).createSession({ node: 'notes', onWarn: () => undefined });
+    session.registerActions('notes.bar', { handlers: { print: () => undefined } });
+    expect(word(session.fire('print', { source: 'agent' }))).toBe('RAN');
+  });
+
+  it('and a mistyped name is answered with the names that do work there', () => {
+    const session = buildNavigationGraph('app', { pages: { notes: { cards }, team: { actions: { leave: { does: 'Leave' } } } } })
+      .createSession({ node: 'notes', onWarn: () => undefined });
+    const typo = (path: 'notes' | 'team') => () => session.registerActions(path, { handlers: { invte: () => undefined } });
+    expect(typo('team')).toThrow(/unknown action 'invte'.*Known here: team\.leave\.$/);
+    expect(typo('notes')).toThrow(/unknown action 'invte'.*Known here: team\.invite, invite\.$/);
+  });
+
   it('nor when the clash appears after the session has started', async () => {
     const said: string[] = [];
     const session = open(cards[0] as ActionCard, said);
@@ -450,6 +498,8 @@ describe('what a card is', () => {
     // What z.toJSONSchema() returns: plain data plus one hidden member of the library's own.
     const made = z.toJSONSchema(z.object({ to: z.string() }));
     expect(Object.keys(Object.getOwnPropertyDescriptors(made))).toContain('~standard');
+    const deep = { type: 'object', properties: { to: Object.defineProperty({ type: 'string' }, 'own', { value: 1, enumerable: false }) } };
+    expect(Reflect.ownKeys((actionCard('notes.share', { does: 'Share', input: deep }).input as typeof deep).properties.to)).toEqual(['type']);
     const card = actionCard('notes.share', { does: 'Share the note', input: { ...made, [Symbol('own')]: 1 } });
     const hidden = actionCard('notes.share', { does: 'Share the note', input: made as object });
     for (const { input } of [card, hidden]) {

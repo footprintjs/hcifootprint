@@ -148,7 +148,10 @@ leaves them to its session, which reads the same card. It still refuses `require
 session was made with both `enforcePrincipalPolicy: true` and `requireHumanApproval`, and a plain JSON
 Schema that limits more than a session checks, because an agent could act past either. A session checks
 keys and simple types, two levels deep. For `enum`, `maximum`, `pattern`, or what is inside a list, give the
-runtime an `inputSchemaAdapter` or the card a validator. `blockedBecause`,
+runtime an `inputSchemaAdapter` or the card a validator. A zod schema is a validator, so pass it as it is:
+turned into JSON Schema, even `z.int()` states a minimum and a maximum. A keyword the library does not know
+is refused too, because it cannot tell a label from a limit. Where a plain schema requires nothing, a call
+that sends nothing is accepted, and the function receives `undefined`. `blockedBecause`,
 `principalPolicy.decisionOwner`, `writes`/`reads`/`goTo`/`observability`, and `needs`/`produces` describe
 the action; they do not themselves supply state observations or route values. What a definition declares
 has active runtime rails: `settle.progress` records reported stages, `settle.evidence` gates declared

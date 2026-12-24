@@ -342,11 +342,24 @@ function collectUnjudged(schema: JsonObject, walked: boolean, path: string, dept
   }
 }
 
+/** `true`, `{}`, or words alone: "anything at all". */
+function limitsNothing(schema: unknown): boolean {
+  return schema === true || (isPlainObject(schema) && Object.keys(schema).every((keyword) => DESCRIBING_KEYWORDS.has(keyword)));
+}
+
 function judges(keyword: string, stated: unknown, walked: boolean, depth: number): boolean {
-  if (keyword === 'type') return walked || depth > 1 ? JUDGED_TYPES.has(stated) : false;
-  if (keyword === 'additionalProperties' && stated === true) return true;
-  if (!walked) return false;
-  if (keyword === 'properties') return isPlainObject(stated);
-  if (keyword === 'required') return Array.isArray(stated) && stated.every((key) => typeof key === 'string');
-  return keyword === 'additionalProperties' && stated === false;
+  switch (keyword) {
+    case 'type':
+      return (walked || depth > 1) && JUDGED_TYPES.has(stated);
+    case 'properties':
+      return walked && isPlainObject(stated);
+    case 'required':
+      return walked && Array.isArray(stated) && stated.every((key) => typeof key === 'string');
+    case 'additionalProperties':
+      return limitsNothing(stated) || (walked && stated === false);
+    case 'items':
+      return limitsNothing(stated);
+    default:
+      return false;
+  }
 }

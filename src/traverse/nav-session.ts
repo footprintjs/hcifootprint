@@ -639,7 +639,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
   }
 
   #declaredHere(path: string, name: string): string | undefined {
-    return declaredHere({ map: this.#map, actions: this.spec.affordances, pathsOf: (id) => this.#pathsOf(id) }, path, name);
+    return declaredHere({ cards: this.#map.cards, actions: this.spec.affordances, pathsOf: (id) => this.#pathsOf(id) }, path, name);
   }
 
   #resolveActionOnNode(path: string, name: string): string {
@@ -650,7 +650,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
         `graph (or pass it in registerActions({actions})). Known here: ${Object.keys(
           this.spec.affordances,
         )
-          .filter((id) => id.startsWith(`${path}.`) || (!id.includes(".") && this.#declaredHere(path, id)))
+          .filter((id) => this.#map.cards[id] ? this.#pathsOf(id).includes(path) : id.startsWith(`${path}.`) || !id.includes("."))
           .join(", ")}.`,
     );
   }

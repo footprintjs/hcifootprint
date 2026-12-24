@@ -38,8 +38,9 @@ connectAction(createActionRuntime({ session }), removeNote, { node: 'notes', inv
    changes nothing. A card made by a second installed copy of the package is judged again by the same laws,
    except its `input`: that is the app's own validator or schema, and the map judges it when it lists the card.
 5. **The name is the whole name.** `cards:` adds no page in front of it. One card has one name everywhere,
-   and two cards may not share one. A function registered on a page where the card is not listed cannot take
-   its name, so it never runs under that card's description.
+   and two cards may not share one. A function registered under a short name means a card only where that
+   card is listed. Anywhere else it is refused, or is an action of its own. A whole name the app wrote, such
+   as `'notes.save'`, is taken at its word, as it is for an action described in place.
 6. **One card may be on several pages, and it is one action.** It sits directly on each page, and none of
    them may have a `when`: one action has one answer to whether it is available. Inside an area, tab, or
    modal it can be in one place only.
@@ -52,7 +53,9 @@ connectAction(createActionRuntime({ session }), removeNote, { node: 'notes', inv
    and a plain JSON Schema that says more than a session checks. A session checks keys and simple types two
    levels deep, not `enum`, `maximum`, `pattern`, or what is inside a list. The rest needs an
    `inputSchemaAdapter`, or a card whose `input` can validate itself. Either kind of runtime accepts them when
-   it is made for disclosure only. An action described in place keeps the session's check of keys and types. `confirm` works as it does for an action described in place: `do_action` asks first,
+   it is made for disclosure only. This is a rule about buttons. A function that arrives through
+   `registerActions` or a live store gets the session's check of keys and simple types and no more, whether
+   its action is on a card or described in place. `confirm` works as it does for an action described in place: `do_action` asks first,
    and `fire()` does when the session has `requireHumanApproval`.
 
 An app may use cards with only a map, with only buttons, or with both.

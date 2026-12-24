@@ -22,7 +22,8 @@
   without `enforcePrincipalPolicy` and `requireHumanApproval`, and a plain JSON Schema that limits more than a
   session checks (keys and simple types; not `enum`, `maximum`, `pattern` or `items`) when the runtime has no
   `inputSchemaAdapter`.
-- A function registered on a page cannot take the name of a card listed elsewhere.
+- A function registered under a short name never runs under a card listed somewhere else, on another page or in
+  another part of the same one. A whole name such as `'notes.save'` is taken at its word.
 
 Maps that describe their actions under `actions:`, and give them functions with `registerActions` or a live
 store, do not change.
