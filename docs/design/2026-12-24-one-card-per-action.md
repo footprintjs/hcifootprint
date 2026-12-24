@@ -80,7 +80,7 @@ the proof, in one place (`card-contract.ts`).
 `test/action-card.test.ts` states the rules. `test/coverage-action-card.test.ts` holds a card to each law,
 at both doors. `test/joined-bindings.test.ts` runs every rule of a joined runtime with cards.
 
-It was also tried by hand on throwaway copies, which are not checked in:
+It was also tried on throwaway copies, with scripted clicks, which are not checked in:
 
 - a small React app in a real browser, plain and in strict mode: one card on two pages, a name that starts
   with neither page, list rows, and an action only a person may do;
