@@ -207,6 +207,18 @@ describe('the action-group handle a subclass builds for itself', () => {
     expect(session.handleFor('g2')).not.toHaveProperty('node');
   });
 
+  it('switches its own registration only, not the newer one that covers it', () => {
+    const session = openSession();
+    for (const group of ['page', 'dialog'])
+      session.registerHandlers({ group, handlers: { 'compose.send': () => undefined } });
+    const page = session.handleFor('page');
+    page.setEnabled('compose.send', false);
+    page.setBusy('compose.send', 'Sending…');
+    const row = session.available().edges.find((e) => e.affordanceId === 'compose.send');
+    expect(row?.enabled).not.toBe(false);
+    expect(row).not.toHaveProperty('busy');
+  });
+
   it('wires setEnabled, setBusy and unregister straight through to the session', async () => {
     const session = openSession();
     const mounted = session.registerHandlers({

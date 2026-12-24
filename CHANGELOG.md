@@ -35,9 +35,42 @@ contact was lost or after: `reject`, or an `observeEffect` that nothing contradi
 While it is unknown, outside sources that have said both yes and no are no answer,
 and the app settles it by id with `reject` or `updateState`.
 
-An app gets the new outcome only where it returns the new value, and nothing else
-changes for it. Until now a handler that returned `{ ok: 'unknown' }` had it kept
-as ordinary data on a successful fire. Live action bindings do not read it.
+An app gets the new outcome only where it returns the new value. Until now a
+handler that returned `{ ok: 'unknown' }` had it kept as ordinary data on a
+successful fire. Live action bindings do not read it.
+
+### Fixed
+
+- **A control that two components hold survives when one of them unmounts.** The
+  newer one replaced the older one's handler for good, so when a dialog closed, the
+  button still on the page answered `NOT_MATERIALIZED`. The older one now serves
+  again, with its own handler, enabled and busy state, value reader and declaration.
+- **A handle governs only what its own component mounted.** The handle of a component
+  that was gone, or covered by a newer one, could clear the newer one's busy label or
+  switch it off.
+- An action declared at mount goes through the same checks as one declared in the
+  graph, and is frozen the same way. An empty name, or a `goTo` such as
+  `constructor`, was accepted there, and editing a served row's `binding` changed
+  where the action led.
+- A `registerActions` call that throws leaves nothing behind. The part it had bound
+  before the error stayed live, with no handle to remove it.
+- **A report made from a `transition` listener reaches the fire being announced.** An
+  app that does the work in its own listener and calls `updateState` there reported
+  before the fire had begun to wait, so the fire stayed open for ever. Where a
+  handler is still to run, nothing reported during the announcement is about it.
+- **A second press from a `transition` listener is refused.** While an action was
+  being announced it did not count as in progress yet, so with `single-flight` or
+  `once` a listener that pressed it again ran it twice, whoever had pressed first.
+- **An action the app turns down before its handler starts no longer runs.** A
+  `reject()`, or an `observeEffect` that says `refused`, right after `fire()` reopened
+  `mode: 'once'` while the handler was still about to start, so the action ran and the
+  next press ran it again.
+- **`reject()` on a navigation takes the reader back**, as a failing handler already
+  did. The session went on serving the page the app had just said was never reached.
+  A page the app was seen to arrive at (`sync`) stands, now also when the handler
+  fails afterwards.
+- The README said that a high-effect action always needs a decision a person
+  recorded. That holds only with `requireHumanApproval: true`, and it now says so.
 
 ### Check when you upgrade
 

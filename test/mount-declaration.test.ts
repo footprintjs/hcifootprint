@@ -64,7 +64,7 @@ describe('the mount door enforces the same authoring law as the build door', () 
     const session = open();
     expect(() =>
       session.registerActions('inbox.compose', { actions: { 'send.now': { does: 'Send the message' } } }),
-    ).toThrow(/action 'send\.now' contains a reserved character \(\. \[ \] # \/ \|\)/);
+    ).toThrow(/action: 'send\.now' contains a reserved character \(\. \[ \] # \/ \|\)/);
   });
 
   it("refuses 'leave-journey' here too — the escape tool's name is reserved at every door", () => {
@@ -85,7 +85,7 @@ describe('the mount door enforces the same authoring law as the build door', () 
     const session = open();
     expect(() =>
       session.registerActions('inbox.compose', { actions: { send: { does: 'Send it', when: {} } } }),
-    ).toThrow(/empty when \{\} — omit it/);
+    ).toThrow(/empty when \{\}.*Omit 'when' entirely/);
   });
 
   it('refuses a `goTo` naming a page the graph does not have, at mount time', () => {

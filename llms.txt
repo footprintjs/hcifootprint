@@ -245,7 +245,8 @@ Extends the base `SessionOptions` (source: `src/atom/types.ts`) plus two tree-on
 ### `registerActions(path, opts?)` — `RegisterActionGroupOptions`
 
 Call when a component that renders `path` mounts. You NEVER name a group — this returns an
-`ActionGroupHandle` that IS the identity; hold it and call `.unregister()` on unmount. `path` is
+`ActionGroupHandle` that IS the identity; hold it and call `.unregister()` on unmount. When two
+components hold the same action the newest serves, and the other serves again when it goes. `path` is
 typed against the graph's node paths. Source: `src/traverse/nav-session.ts`.
 
 Options:

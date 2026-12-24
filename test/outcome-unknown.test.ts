@@ -316,6 +316,18 @@ describe('it never takes a neighbour’s report', () => {
 });
 
 describe('fires that commit before the handler runs', () => {
+  it('an action that declares no writes is answered by any report that names it', async () => {
+    const { session, port } = shop();
+    const { id } = ok(session.fire('checkout.finish', { source: 'agent' })).transition;
+    await tick();
+    session.updateState({ note: 'the order page opened' }, { transitionId: id });
+    expect(session.unknownOutcomes()).toEqual([]);
+    expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({
+      outcomeNow: 'committed',
+      effectVerified: 'unobservable',
+    });
+  });
+
   it('a claimed navigation is withdrawn: nobody knows the app left the page', async () => {
     const { session, port } = shop();
     const fired = ok(session.fire('checkout.finish', { source: 'agent' }));
@@ -413,7 +425,8 @@ describe("an answer the app gave before contact was lost counts as if it came af
     await tick();
     const [row] = session.transitions();
     const told = port.call('shop.did_it_work', { transitionId: fired.transition.id });
-    return { row, told, seen, session, press, again: press().ok };
+    // Copied before the second press, which sends events of its own.
+    return { row, told, seen: [...seen], session, press, again: press().ok };
   }
 
   // The flag closes the fire first in every one of these, as done or (with a check) as refused.
