@@ -66,6 +66,8 @@ export interface StoredTransition {
   readonly attribution: Attribution;
   /** Invocation order: the ledger's mint sequence, monotonic per runtime. */
   readonly sequence: number;
+  /** The session's row for this same act, on a runtime joined to one. */
+  sessionTransitionId?: string;
   /** Set once the row is counted as fully settled for the history bound. */
   countedSettled?: boolean;
   /** The definition's `settle.evidence`, with the settle-time schema gate

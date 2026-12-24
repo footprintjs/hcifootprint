@@ -41,14 +41,16 @@ import type {
 } from './types.js';
 import type { ActionHandler, ActionRegistry, BindingRegistration } from '../registry/registry.js';
 import { COVERAGE_RANK, NO_BINDINGS } from './stored.js';
-import type { AttachedFacts, CachedOffer, EvidenceContract, MutableBindingFacts, RuntimeBindingInvoker, TransitionEffectContract } from './stored.js';
+import type { AttachedFacts, CachedOffer, MutableBindingFacts, RuntimeBindingInvoker, TransitionEffectContract } from './stored.js';
 import { assertContractActivation, assertHumanReporting, assertOptionalReader, hasEvidenceBearingSettlement } from './authoring.js';
-import { assertPrincipal, verdictForPrincipal } from './principals.js';
+import { assertInvokedBy, declared } from './principals.js';
+import { assertNotAgent, joinedCopy, reportedRun } from './session-seat.js';
+import type { ActionSession, AdmittedAct } from '../traverse/joined-actions.js';
 import { assertBindingCoverage } from './coverage.js';
 import { readEnabled } from './binding-facts.js';
-import { captureInputValidationSchema, evidenceCheckFor, resolveEvidenceValidation, resolveInputValidation, validateActionInput } from './input-validation.js';
-import { freezeBindings, snapshotDeclaration } from './declarations.js';
-import { INVOCATION_OBSERVER_CAPTURE, withObserverCapture } from './observer-capture.js';
+import { captureInputValidationSchema, evidenceContractFor, resolveEvidenceValidation, resolveInputValidation, validateActionInput } from './input-validation.js';
+import { freezeBindings } from './declarations.js';
+import { captureObserver, reportObserverError } from './observer-capture.js';
 import { takesNoInput } from '../traverse/expects.js';
 
 type FirstParameter<F extends (...args: any[]) => any> =
@@ -56,6 +58,10 @@ type FirstParameter<F extends (...args: any[]) => any> =
 
 /** Everything the builder may do to the runtime — the whole seam, spelled out. */
 export interface ConnectionCore {
+  /** The session every connection here is joined to, if the runtime was given one. */
+  readonly session: ActionSession | undefined;
+  /** Name the session row that recorded the same act. */
+  link(transition: ActionTransitionRef, sessionTransitionId: string): void;
   readonly registry: ActionRegistry;
   readonly definitions: Map<string, DefinedAction>;
   readonly definitionRecords: Map<string, ActionDefinitionRecord>;
@@ -173,6 +179,7 @@ export function buildConnection<
     );
     assertHumanReporting(humanReporting, 'connectAction()');
     assertInvokedBy(record, invokedBy);
+    assertNotAgent(core.session, invokedBy, 'connectAction() invokedBy');
     const initialCoverage = coverage ?? 'executable';
     assertBindingCoverage(initialCoverage, 'connectAction()');
     const validationSchema = captureInputValidationSchema(
@@ -235,7 +242,7 @@ export function buildConnection<
               binding,
               evidenceDeclaration.kind,
               evidenceSchema,
-              core,
+              core.inputSchemaAdapter,
               evidenceValidation,
             ),
           }
@@ -259,6 +266,23 @@ export function buildConnection<
     }
     const definitionTakesNoInput = invocationMode === 'inputless';
 
+    let connected = true;
+    let attachmentSequence = 0;
+    let attachment: AttachedFacts | undefined;
+    const runtime = core;
+    // Before anything is registered: a control the session refuses leaves no trace.
+    const seat = core.session?.joinAction(
+      joinedCopy({
+        binding,
+        definition: definition as unknown as DefinedAction,
+        record,
+        base: base as MutableBindingFacts<unknown>,
+        attached: () => attachment,
+        report: (error) => reportObserverError(onInvocationError, error),
+        perform: (act) => performAdmitted(act),
+      }),
+    );
+
     core.registry.registerBinding(
       binding.bindingId,
       binding,
@@ -281,11 +305,6 @@ export function buildConnection<
     // after every live binding disconnects and while transitions remain.
     core.definitions.set(record.ref.definitionId, definition);
     core.definitionRecords.set(record.ref.definitionId, record);
-
-    let connected = true;
-    let attachmentSequence = 0;
-    let attachment: AttachedFacts | undefined;
-    const runtime = core;
 
     // The registry is private to this runtime, and the ONLY removal of this
     // binding's row is `disconnect`, which clears `connected` first — so a
@@ -318,45 +337,7 @@ export function buildConnection<
       });
       if (forceRevision && !changed) core.registry.touchBinding(binding);
       if (changed || forceRevision) runtime.invalidateOffers(binding);
-    };
-
-    const reportObserverError = (
-      errorSink: typeof onInvocationError,
-      error: unknown,
-    ): void => {
-      if (errorSink === undefined) return;
-      try {
-        void Promise.resolve(errorSink(error)).catch(() => undefined);
-      } catch {
-        // Instrumentation failures never replace the application result.
-      }
-    };
-
-    const captureObserver = <Observer extends (...args: any[]) => unknown>(
-      observer: Observer | undefined,
-      onCaptureError: (error: unknown) => void = () => undefined,
-    ): Observer | undefined => {
-      if (observer === undefined) return undefined;
-      const capture = (
-        observer as Observer & {
-          readonly [INVOCATION_OBSERVER_CAPTURE]?: () => Observer | undefined;
-        }
-      )[INVOCATION_OBSERVER_CAPTURE];
-      if (capture === undefined) return observer;
-      try {
-        const captured = capture();
-        if (captured === undefined || typeof captured === 'function') {
-          return captured;
-        }
-        onCaptureError(
-          new TypeError(
-            'hcifootprint: an invocation observer capture must return a callback or undefined.',
-          ),
-        );
-      } catch (error) {
-        onCaptureError(error);
-      }
-      return undefined;
+      seat?.refresh();
     };
 
     const publishInvocation = <
@@ -404,7 +385,21 @@ export function buildConnection<
         : Exclude<ActionInvocationInput, { readonly source: 'host' }>,
       coverage: BindingCoverage,
       phase: 'handler' | 'preflight' = 'handler',
+      admitted?: AdmittedAct,
     ): ActionInvocation<Output, Id, Behavior> => {
+      let sessionRow = admitted?.transitionId;
+      const actor = admitted?.principal ?? seat?.actor();
+      // A call refused before the function started is not an act.
+      const run =
+        seat === undefined || phase === 'preflight'
+          ? handler
+          : reportedRun(seat, handler, {
+              principal: actor ?? offer?.principal ?? invokedBy ?? 'unknown',
+              // A host listener is using whatever its event carries, which the
+              // control's own reader may not have caught up with.
+              input: behavior === 'mutation' || definitionTakesNoInput ? { known: true, value: input } : { known: false },
+              filed: (transitionId) => (sessionRow = transitionId),
+            });
       const errorSink = captureObserver(onInvocationError);
       const reportInstrumentationError = (error: unknown): void =>
         reportObserverError(errorSink, error);
@@ -414,7 +409,7 @@ export function buildConnection<
       );
       const invocation = runtime.invoke<Output, Id, Behavior>(
         binding,
-        handler,
+        run,
         hasInput,
         input,
         offer,
@@ -425,14 +420,66 @@ export function buildConnection<
         verificationDeclared,
         record.contract.settle?.progress,
         reportInstrumentationError,
-        invokedBy,
+        actor === undefined ? invokedBy : declared(actor),
         effectContract,
       );
+      if (sessionRow !== undefined) runtime.link(invocation.transition, sessionRow);
       return publishInvocation(
         invocation,
         observer,
         reportInstrumentationError,
       );
+    };
+
+    /** A call that throws the schema's refusal of this input, or nothing when it is accepted. */
+    const inputRefusal = (
+      input: unknown,
+      source: 'bound' | 'caller',
+    ): ActionHandler | undefined => {
+      try {
+        validateActionInput(
+          binding,
+          validationSchema,
+          input,
+          source,
+          runtime.inputSchemaAdapter,
+          inputValidation,
+        );
+        return undefined;
+      } catch (error) {
+        return () => {
+          throw error;
+        };
+      }
+    };
+
+    /**
+     * Run a fire the session admitted, on exactly the input it was admitted
+     * with: nothing is read again here, because the gates judged that value.
+     */
+    const performAdmitted = async (act: AdmittedAct): Promise<unknown> => {
+      const registration = assertConnected();
+      const source = registration.input === undefined ? 'caller' : 'bound';
+      const refusal = inputRefusal(act.payload, source);
+      const outcome = await openInvocation(
+        refusal ?? registration.handler,
+        refusal === undefined && !definitionTakesNoInput,
+        act.payload,
+        undefined,
+        'mutation',
+        definitionTakesNoInput
+          ? Object.freeze({ source: 'none', provided: false })
+          : (Object.freeze({
+              source,
+              provided: true,
+              ref: runtime.newInputRef(source),
+            }) as Exclude<ActionInvocationInput, { readonly source: 'host' }>),
+        registration.coverage,
+        refusal === undefined ? 'handler' : 'preflight',
+        act,
+      ).whenInvoked;
+      if (outcome.status === 'performed') return outcome.produced;
+      throw outcome.error;
     };
 
     const invokeSelected = (
@@ -545,19 +592,10 @@ export function buildConnection<
       // minted. Do not execute an application-owned validator a second time at
       // invocation; open and direct doors still validate at their ingress.
       if (selectedOffer?.offer.inputMode !== 'bound') {
-        let validationError: unknown;
-        try {
-          validateActionInput(
-            binding,
-            validationSchema,
-            capturedInput,
-            inputRef?.source === 'bound' ? 'bound' : 'caller',
-            runtime.inputSchemaAdapter,
-            inputValidation,
-          );
-        } catch (error) {
-          validationError = error;
-        }
+        const refusal = inputRefusal(
+          capturedInput,
+          inputRef?.source === 'bound' ? 'bound' : 'caller',
+        );
         try {
           registration = runtime.requireCurrent(
             binding,
@@ -568,11 +606,9 @@ export function buildConnection<
           runtime.invalidateOffers(binding);
           throw error;
         }
-        if (validationError !== undefined) {
+        if (refusal !== undefined) {
           return openInvocation(
-            () => {
-              throw validationError;
-            },
+            refusal,
             false,
             undefined,
             selectedOffer?.offer.ref as ActionOfferRef<Id> | undefined,
@@ -812,6 +848,7 @@ export function buildConnection<
         runtime.invalidateOffers(binding);
         runtime.invokers.delete(binding.bindingId);
         core.registry.unregisterBinding(binding);
+        seat?.leave();
         // A disconnected connection remains a settlement capability for its
         // immutable transitions, but it must not retain framework props through
         // committed reader closures.
@@ -838,49 +875,5 @@ export function buildConnection<
       },
     });
 
-    return Object.freeze(connection);  }
-
-/**
- * A connection's declared caller, checked ONCE where the developer is looking.
- * The contract is frozen and the principal fixed, so one verdict at connect is
- * sound; without it `invokedBy` would be a door past `principal.mayInvoke`.
- * `'unknown'` is refused: absence already says it, and one fact gets one way
- * to be said.
- */
-function assertInvokedBy(
-  record: ActionDefinitionRecord,
-  invokedBy: Principal | undefined,
-): void {
-  if (invokedBy === undefined) return;
-  assertPrincipal(invokedBy, 'connectAction() invokedBy');
-  if (invokedBy === 'unknown') {
-    throw new TypeError(
-      "hcifootprint: connectAction() invokedBy 'unknown' says nothing — omit invokedBy, and direct invocations are filed under 'unknown' already.",
-    );
-  }
-  const verdict = verdictForPrincipal(record.contract, invokedBy);
-  if (!verdict.ok) {
-    throw new Error(
-      `hcifootprint: connectAction() declares invokedBy '${invokedBy}', but action definition '${record.ref.definitionId}' may be invoked only by ${verdict.required.join(', ')}. A connection cannot file its invocations under a principal the definition refuses — connect it for an allowed principal, or offer it through runtime.forPrincipal() to the caller who may.`,
-    );
-  }
-}
-
-/** A binding's evidence contract: the kind, plus the settle-time schema gate
- *  when this runtime can enforce the kind's catalog schema. */
-function evidenceContractFor(
-  binding: ActionBindingRef,
-  kind: string,
-  schema: unknown,
-  core: ConnectionCore,
-  disposition: ReturnType<typeof resolveEvidenceValidation>,
-): EvidenceContract {
-  const check = evidenceCheckFor(
-    binding,
-    kind,
-    schema,
-    core.inputSchemaAdapter,
-    disposition,
-  );
-  return Object.freeze({ kind, ...(check !== undefined ? { check } : {}) });
+    return Object.freeze(connection);
 }

@@ -4,7 +4,7 @@ title: ActionInputRef<Source>
 
 # Interface: ActionInputRef\<Source\>
 
-Defined in: [src/action/types.ts:63](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L63)
+Defined in: [src/action/types.ts:72](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L72)
 
 Auditable identity for one invocation payload without disclosing its value.
 A bound offer and every transition invoked from it carry the same ref.
@@ -21,7 +21,7 @@ A bound offer and every transition invoked from it carry the same ref.
 
 > `readonly` **inputId**: `string`
 
-Defined in: [src/action/types.ts:67](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L67)
+Defined in: [src/action/types.ts:76](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L76)
 
 ***
 
@@ -29,7 +29,7 @@ Defined in: [src/action/types.ts:67](https://github.com/footprintjs/hcifootprint
 
 > `readonly` **kind**: `"action-input"`
 
-Defined in: [src/action/types.ts:66](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L66)
+Defined in: [src/action/types.ts:75](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L75)
 
 ***
 
@@ -37,4 +37,4 @@ Defined in: [src/action/types.ts:66](https://github.com/footprintjs/hcifootprint
 
 > `readonly` **source**: `Source`
 
-Defined in: [src/action/types.ts:68](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L68)
+Defined in: [src/action/types.ts:77](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L77)

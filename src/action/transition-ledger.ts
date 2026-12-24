@@ -61,6 +61,12 @@ export class TransitionLedger {
     this.#rows.set(id, stored);
   }
 
+  /** Name the session row for the same act. A row history already released has nothing to name. */
+  link(transition: ActionTransitionRef, sessionTransitionId: string): void {
+    const stored = this.#rows.get(transition.transitionId);
+    if (stored !== undefined) stored.sessionTransitionId = sessionTransitionId;
+  }
+
   /** Every retained VERIFIED row, oldest invocation first — what a declared
    *  context folds once, at declaration. */
   verifiedRows(): readonly StoredTransition[] {

@@ -66,7 +66,6 @@ import type {
   FireOptions,
   FireResult,
   FireSettlement,
-  FreshnessMovement,
   FreshnessPolicy,
   GapRecord,
   GroundTruth,
@@ -130,7 +129,6 @@ import {
 } from "./offers.js";
 import { AcknowledgementLedger } from "./ack-ledger.js";
 import {
-  DISCLOSE_EVERYTHING,
   demandOf,
   enforcesAnything,
   judgeAcknowledgement,
@@ -168,9 +166,10 @@ import type { UnknownOutcome } from "./unknown-outcomes.js";
 import { actionLabel, briefLine, nodeLabel } from "./brief-line.js";
 import { evaluateGuard } from "./guard-eval.js";
 import type { GuardEvaluation } from "./guard-eval.js";
-import { cloneSafe, copyRecord } from "./record-copy.js";
+import { copyRecord } from "./record-copy.js";
 import { redactFields } from "./redact-fields.js";
 import { checkNoInput } from "./payload-shape.js";
+import type { ContextAssist, DirectCall } from "./direct-call.js";
 import { validatePayload } from "./validate-payload.js";
 import { gestureHref } from "./gesture-href.js";
 import { NO_INPUT, expectsOf } from "./expects.js";
@@ -186,7 +185,6 @@ import {
   writesObserved,
 } from "./attribution.js";
 import {
-  actorKindOf,
   checkPrincipalPolicy,
   needsRecordedApproval,
   principalOfActor,
@@ -204,10 +202,14 @@ import {
 } from "../graph/step-deps.js";
 import { routeBetween, type RouteStep } from "../graph/reach.js";
 import { ActionRegistry } from "../registry/registry.js";
-import type { Registration, ActionHandler } from "../registry/registry.js";
+import type { ActionHandler } from "../registry/registry.js";
+import { baseActionId, registrationMark } from "./registry-key.js";
+import { canonicalHoldsKey, describeKind, emptyBoxFor } from "./held-value.js";
+import { chosenCopy, sameAct } from "./joined-actions.js";
+import type { ActInput, ReportedAct } from "./joined-actions.js";
 
 /** The exact executable selected before a transition becomes observable. */
-interface ResolvedInvocation {
+export interface ResolvedInvocation {
   readonly handler: ActionHandler;
   /** Context declaration captured with the exact executable, before observers run. */
   readonly captureOptions?: ContextfulOptions;
@@ -469,18 +471,6 @@ interface AnchorEntry {
   refs: number;
 }
 
-/** What {@link Session.#contextFire} carries into one fire. See the field. */
-interface ContextAssist {
-  /** The app is invoking its own handler around this fire — hold the settlement open. */
-  direct?: true;
-  /** A listener attributed this row rather than an observation (law 3). */
-  inferred?: true;
-  /** What the RECORD may carry as payload — the allowlist projection, never the raw input. */
-  recordPayload?: unknown;
-  /** The declaration owned by the exact direct-call wrapper, not a registry successor. */
-  captureOptions?: ContextfulOptions;
-}
-
 /**
  * How many by-reference event trails a session keeps. Twenty is "the recent
  * past a person is debugging", and the number is stated here rather than
@@ -734,7 +724,7 @@ export class Session {
    * that proves nothing executed). Populated exclusively for once-actions, so
    * a session that declared none holds an empty ledger and pays nothing.
    */
-  readonly #onceReceipts = new OnceLedger();
+  readonly #onceReceipts = new OnceLedger(() => this.#transitions.length);
   /** The one open journey frame (v0: one at a time). */
   #frame: JourneyFrame | null = null;
   /**
@@ -765,6 +755,8 @@ export class Session {
    * neighbour's fire and the ledger would name the wrong action.
    */
   #invokingActionId: string | null = null;
+  /** What that handler was given. Read only while one is running. */
+  #invokingInput: ActInput = { known: false };
   /**
    * D21 — the one-shot channel a contextful fire opens for itself, read and
    * CLEARED on the first line of `fire()`.
@@ -2838,7 +2830,7 @@ export class Session {
     // Exactly this door: a schema-bearing action is untouched ('' is a real
     // value there — clearing a field), and an action that declared no input at
     // all is untouched too, because the library cannot know and does not guess.
-    if (aff.noInput) {
+    if (this.inputless(aff, opts.instance)) {
       const check = checkNoInput(opts.payload);
       if (!check.ok) {
         this.recordRejection(affordanceId, "PAYLOAD_INVALID", source);
@@ -2855,7 +2847,7 @@ export class Session {
     // wherever it came from, and this gate has always been source-blind: it is
     // where zod ran in 0.3.0, unchanged. Exempting a source here would quietly
     // change what a published zod consumer already gets.
-    if (aff.schema !== undefined) {
+    if (aff.schema !== undefined && assist?.inputUnknown !== true) {
       const validation = validatePayload(
         aff.schema,
         opts.payload,
@@ -2979,7 +2971,7 @@ export class Session {
     //
     // REPORT, DON'T REFUSE, when a person acted since — the field lesson the
     // consumer's hand-rolled version of this check paid for. A user-attributed
-    // transition after the receipt makes the repeat legitimately theirs: it
+    // transition after it ended makes the repeat legitimately theirs: it
     // FIRES, and `repeated` on the result says out loud that it was a knowing
     // second occurrence, with the evidence row and its attribution basis.
     let repeatMark: {
@@ -3256,7 +3248,11 @@ export class Session {
       // it sent that payload through this door itself, under the redaction dial
       // the app already controls.
       payload: redactFields(
-        assist?.direct === true ? assist.recordPayload : opts.payload,
+        assist?.direct === true
+          ? assist.recordPayload
+          : chosenCopy(opts)?.ownInput === true
+            ? undefined
+            : opts.payload,
         this.#redactedFields.payload,
       ),
       // WHICH CARD, on the receipt itself. A record that says what was pressed
@@ -3369,7 +3365,7 @@ export class Session {
       actionId: affordanceId,
       instance: opts.instance,
       render:
-        scopeOf(aff.concurrency) === "payload"
+        scopeOf(aff.concurrency) === "payload" && assist?.inputUnknown !== true
           ? flightRender(opts.payload)
           : undefined,
     };
@@ -3378,8 +3374,8 @@ export class Session {
     // it is the occurrence arriving, not a repeat to gate — and erased later
     // only by a REFUSED settlement, the one fact that proves nothing executed.
     // `asOfIndex` is the ledger length WITH this fire's own row already pushed:
-    // person-acted evidence must sit strictly after the occurrence, so the
-    // occurrence's own row (at asOfIndex - 1) never reopens itself.
+    // person-acted evidence must sit strictly after the occurrence, so its own
+    // row never reopens it. Where a function runs, it moves to where its press ended.
     if (aff.concurrency?.mode === "once") {
       this.#onceReceipts.note({
         ...flight,
@@ -3755,10 +3751,12 @@ export class Session {
     if (handler === undefined) return;
     const pendingEntry = this.#pending.find((p) => p.record.id === record.id);
     if (pendingEntry) pendingEntry.handlerInFlight = true;
+    this.#onceReceipts.began(record.id, this.#invokingRecordId);
     void Promise.resolve()
       .then(() => {
         this.#invokingRecordId = record.id;
         this.#invokingActionId = declared.id;
+        this.#invokingInput = { known: true, value: opts.payload };
         try {
           return handler(opts.payload);
         } finally {
@@ -3796,6 +3794,7 @@ export class Session {
      */
     returnedToTheApp = false,
   ): void {
+    this.#onceReceipts.ended(record.id);
     const affordanceId = declared.id;
     const aff = this.spec.affordances[affordanceId];
     // A handler that FAILED BY RETURNING takes the throw's path, exactly —
@@ -3886,6 +3885,7 @@ export class Session {
     affordanceId: string,
     error: unknown,
   ): void {
+    this.#onceReceipts.ended(record.id);
     this.#handleHandlerFailure(record, error);
     this.#warn(
       `hcifootprint: handler for '${affordanceId}' threw: ${String(error)}`,
@@ -4480,9 +4480,67 @@ export class Session {
       // neighbour's fire and the ledger would name the wrong action.
       invoking: () => this.#invokingActionId === actionId,
       direct: (payload, run) =>
-        this.#directRun(actionId, instance, options, payload, run),
+        this.#directRun({
+          actionId,
+          instance,
+          principal: options.principal ?? "user",
+          payload,
+          assist: {
+            direct: true,
+            recordPayload: projectInput(payload, options),
+            captureOptions: options,
+          },
+          run,
+        }),
     };
   }
+
+  /**
+   * AN ACT A LIVE CONTROL SAW HAPPEN, filed under whoever the control declared.
+   *
+   * The same road as the app calling its own wrapped function, with two
+   * differences the caller cannot blur: the principal is the control's word and
+   * `unknown` when it gave none, and the input is used to compare acts but never
+   * written on the row — no app allowlisted it. Where the control cannot say
+   * what its listener is using, the row claims nothing.
+   */
+  protected reportAct(
+    actionId: string,
+    instance: string | undefined,
+    act: ReportedAct,
+  ): unknown {
+    // This session is running that very control right now, and its function
+    // pressed it: one act, already on the row that is being run. Another list
+    // row, or another input, is another act.
+    const running = this.invoking();
+    const itself = running?.cause.affordanceId === actionId && running.instance === instance;
+    if (itself && sameAct(this.#invokingInput, act.input)) {
+      act.filed(running.id);
+      return act.run();
+    }
+    return this.#directRun({
+      actionId,
+      instance,
+      principal: act.principal,
+      payload: act.input.known ? act.input.value : undefined,
+      assist: { direct: true, ...(act.input.known ? {} : { inputUnknown: true }) },
+      run: act.run,
+      filed: act.filed,
+    });
+  }
+
+  /** The row whose handler is running at this instant, if one is. */
+  protected invoking(): TransitionRecord | undefined {
+    return this.#transitions.find((t) => t.id === this.#invokingRecordId);
+  }
+
+  /** Asked by the fire, the approval card and the approval check, so the three cannot disagree. */
+  protected inputless(aff: Affordance | undefined, _instance?: string): boolean {
+    return aff?.noInput === true;
+  }
+
+  /** The cursor is on another page. The tree layer's live copies follow it. */
+  protected pageMoved(): void {}
 
   /**
    * THE APP CALLING ITS OWN ACTION — the second direction of one declaration.
@@ -4497,38 +4555,33 @@ export class Session {
    * a guard the graph has closed can ledger a rejection but can never stop the
    * app's own button from working. The refusal is on the record either way.
    */
-  #directRun(
-    actionId: string,
-    instance: string | undefined,
-    options: ContextfulOptions,
-    payload: unknown,
-    run: () => unknown,
-  ): unknown {
+  #directRun(call: DirectCall): unknown {
+    const { actionId, instance, payload, run } = call;
     const declared = this.spec.affordances[actionId];
     const result = this.#fireAssisted(
       actionId,
       {
-        source: options.principal ?? "user",
+        source: call.principal,
         // The one canonical door: RECORD, never perform (sensor/types.ts).
         invoke: false,
         payload,
         ...(instance !== undefined ? { instance } : {}),
       },
-      {
-        direct: true,
-        recordPayload: projectInput(payload, options),
-        captureOptions: options,
-      },
+      call.assist,
     );
     if (!result.ok) return run();
     const record = result.transition;
+    call.filed?.(record.id);
     const entry = this.#pending.find((p) => p.record.id === record.id);
     if (entry) entry.handlerInFlight = true;
+    this.#onceReceipts.began(record.id, this.#invokingRecordId);
     // The same attribution window #invokeHandler opens: an updateState() the
     // app's function makes inline lands on THIS record rather than being
     // FIFO-matched to a neighbour.
+    const outer = [this.#invokingRecordId, this.#invokingActionId, this.#invokingInput] as const;
     this.#invokingRecordId = record.id;
     this.#invokingActionId = actionId;
+    this.#invokingInput = call.assist.inputUnknown ? { known: false } : { known: true, value: payload };
     let returned: unknown;
     let thrown: unknown;
     let failed = false;
@@ -4538,8 +4591,9 @@ export class Session {
       failed = true;
       thrown = error;
     }
-    this.#invokingRecordId = null;
-    this.#invokingActionId = null;
+    // Handed back, not cleared: a function that presses another control is still
+    // running when that press returns.
+    [this.#invokingRecordId, this.#invokingActionId, this.#invokingInput] = outer;
     if (failed) {
       this.#invocationFailed(record, actionId, thrown);
       throw thrown; // the app's own error reaches the app, exactly as it did before
@@ -5756,6 +5810,7 @@ export class Session {
     // Empty commit — footprint's own idiom: empty commits are deliberate cursor stops.
     this.#commitDelta(`sync:${observedNode}`, record.id, [], {});
     this.#node = observedNode;
+    this.pageMoved();
     this.#positionReported = true; // this report is what established the new position
     this.#transitions.push(record);
     this.#emitTransition(record);
@@ -6268,7 +6323,7 @@ export class Session {
     const aff = this.spec.affordances[affordanceId];
     // ONE normalization for both sides of the later comparison — the reason a
     // click-only control asked with input '' and fired with nothing still matches.
-    const input = normalizeInput(opts?.input, aff?.noInput === true);
+    const input = normalizeInput(opts?.input, this.inputless(aff, opts?.instance));
     // The card is assembled from what the caller handed us; the BINDING is a copy
     // the caller cannot reach (bound-input.ts). Same value, two jobs, and they
     // must not be the same object: a caller holding its own reference could
@@ -6366,7 +6421,7 @@ export class Session {
     opts?: { input?: unknown; instance?: string },
   ): string | undefined {
     const aff = this.spec.affordances[affordanceId];
-    const input = normalizeInput(opts?.input, aff?.noInput === true);
+    const input = normalizeInput(opts?.input, this.inputless(aff, opts?.instance));
     let unanswered: string | undefined;
     let answered: string | undefined;
     for (const ask of this.#openAsks.values()) {
@@ -7009,7 +7064,7 @@ export class Session {
       ...(opts.instance !== undefined ? { instance: opts.instance } : {}),
       // The same helper the ask used — parity is what keeps a click-only control
       // from refusing its own legitimate approval.
-      input: normalizeInput(opts.payload, aff.noInput === true),
+      input: normalizeInput(opts.payload, this.inputless(aff, opts.instance)),
       openAsks: this.#openAsks,
       rowFor: (askId) => this.#approvalRows.get(askId),
       standingGrants: this.#standingGrants,
@@ -8233,6 +8288,7 @@ export class Session {
         this.#node !== aff.effect.navigatesTo
       ) {
         this.#node = aff.effect.navigatesTo;
+        this.pageMoved();
         // Moved on the app's WORD. Nothing has reported this position, so the
         // router's confirmation — a sync that changes no node — still counts as
         // the first report of it.
@@ -8379,72 +8435,6 @@ export class Session {
 const REDACT_WHOLE: WriteScrub = Object.freeze({ whole: true });
 
 /**
- * The ACTION behind a registry key — `'orders.cancel[o-57]'` → `'orders.cancel'`.
- *
- * A registration is instance-keyed; a DECLARATION is not (one `enabledWhen`
- * greys every card at once), so a question about what the app declared has to
- * ask about the action. `[` is a reserved segment character, so the first one
- * is always the instance suffix and never part of a name.
- */
-function baseActionId(registryKey: string): string {
-  const at = registryKey.indexOf("[");
-  return at === -1 ? registryKey : registryKey.slice(0, at);
-}
-
-/**
- * The id a value reader is filed under, and the id a served row looks it up by.
- *
- * CANONICAL IS SELF TODAY — an action has exactly one name, so this is identity.
- * It exists as one function anyway because a future alias feature has to resolve
- * THROUGH it: an alias that filed its own key would give one control two readers
- * and serve whichever was written last, which is the guessed-value class this
- * whole surface refuses. One place to change, and both sides change together.
- */
-function canonicalHoldsKey(affordanceId: string): string {
-  return affordanceId;
-}
-
-/**
- * Did bounding this value produce an EMPTY BOX — `{}` for something that was not
- * empty? True for a Map, a Set, a Date, a RegExp: containers whose contents live
- * nowhere `Object.entries` can see, so the bounded copy comes out with no keys at
- * all. An app's genuinely empty `{}` is not one of these and still serves, because
- * there the empty box is the truth.
- */
-function emptyBoxFor(raw: unknown, bounded: unknown): boolean {
-  if (typeof bounded !== "object" || bounded === null) return false;
-  if (Array.isArray(bounded) || Object.keys(bounded).length > 0) return false;
-  const proto: unknown = Object.getPrototypeOf(raw as object);
-  return proto !== Object.prototype && proto !== null;
-}
-
-/**
- * ONE registration, as a fingerprint segment — shared by both
- * {@link Session.structureFingerprint} and the tree layer's override, so the two
- * can never disagree about what counts as a change.
- *
- * BOTH HALVES ARE ESCAPED, and that is what makes the encoding injective. The
- * fingerprint is a `|`-joined list of `:`-separated parts, and both the id and
- * the label are app-authored text that may contain either character. Escape only
- * the label and a tool literally named `save:busy=Saving…` spells, byte for
- * byte, what `save` carrying that label spells — so the app could flip one on
- * while the other went away, and the flush would see no change and write no row.
- * A fingerprint that can be spelled two ways is not a fingerprint.
- */
-export function registrationMark(registration: Registration): string {
-  return (
-    encodeURIComponent(registration.affordanceId) +
-    (registration.enabled ? "" : ":off") +
-    busyMark(registration.busy)
-  );
-}
-
-/** The busy half of {@link registrationMark}, escaped for the same reason. */
-export function busyMark(busy: string | undefined): string {
-  return busy === undefined ? "" : `:busy=${encodeURIComponent(busy)}`;
-}
-
-/**
  * One fire, named. Off the fire's own row, not off the spec: it can still be
  * waiting long after the component that declared it unmounted, and that is
  * precisely the row a reader most needs named.
@@ -8456,13 +8446,6 @@ function firedInfo(record: TransitionRecord): PendingInfo {
     ...carriedDoes(record.cause.does),
     firedAt: record.timestamp,
   };
-}
-
-/** What kind of thing the app handed back, for the warning only — never served. */
-function describeKind(raw: unknown): string {
-  const name: unknown = (raw as { constructor?: { name?: unknown } })
-    ?.constructor?.name;
-  return typeof name === "string" && name.length > 0 ? name : "value";
 }
 
 /**

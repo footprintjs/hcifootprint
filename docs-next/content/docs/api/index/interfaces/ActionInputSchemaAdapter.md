@@ -4,7 +4,7 @@ title: ActionInputSchemaAdapter
 
 # Interface: ActionInputSchemaAdapter
 
-Defined in: [src/action/types.ts:813](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L813)
+Defined in: [src/action/runtime-options.ts:30](https://github.com/footprintjs/hcifootprint/blob/main/src/action/runtime-options.ts#L30)
 
 Synchronous enforcement port for declaration formats without their own
 `.safeParse`/`.parse` method, such as JSON Schema plus an Ajv instance.
@@ -15,7 +15,7 @@ Synchronous enforcement port for declaration formats without their own
 
 > **supports**(`schema`): `boolean`
 
-Defined in: [src/action/types.ts:814](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L814)
+Defined in: [src/action/runtime-options.ts:31](https://github.com/footprintjs/hcifootprint/blob/main/src/action/runtime-options.ts#L31)
 
 #### Parameters
 
@@ -33,7 +33,7 @@ Defined in: [src/action/types.ts:814](https://github.com/footprintjs/hcifootprin
 
 > **validate**(`schema`, `input`, `context`): [`ActionInputSchemaResult`](/api/index/type-aliases/ActionInputSchemaResult)
 
-Defined in: [src/action/types.ts:815](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L815)
+Defined in: [src/action/runtime-options.ts:32](https://github.com/footprintjs/hcifootprint/blob/main/src/action/runtime-options.ts#L32)
 
 #### Parameters
 

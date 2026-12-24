@@ -4,7 +4,7 @@ title: ActionBindingSnapshot<Id>
 
 # Interface: ActionBindingSnapshot\<Id\>
 
-Defined in: [src/action/types.ts:559](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L559)
+Defined in: [src/action/types.ts:568](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L568)
 
 ## Type Parameters
 
@@ -18,7 +18,7 @@ Defined in: [src/action/types.ts:559](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **attached**: `boolean`
 
-Defined in: [src/action/types.ts:562](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L562)
+Defined in: [src/action/types.ts:571](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L571)
 
 ***
 
@@ -26,7 +26,7 @@ Defined in: [src/action/types.ts:562](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **busy?**: `string`
 
-Defined in: [src/action/types.ts:564](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L564)
+Defined in: [src/action/types.ts:573](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L573)
 
 ***
 
@@ -34,7 +34,7 @@ Defined in: [src/action/types.ts:564](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **coverage**: [`BindingCoverage`](/api/index/type-aliases/BindingCoverage)
 
-Defined in: [src/action/types.ts:565](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L565)
+Defined in: [src/action/types.ts:574](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L574)
 
 ***
 
@@ -42,7 +42,7 @@ Defined in: [src/action/types.ts:565](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **enabled**: `boolean` \| `undefined`
 
-Defined in: [src/action/types.ts:563](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L563)
+Defined in: [src/action/types.ts:572](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L572)
 
 ***
 
@@ -50,7 +50,7 @@ Defined in: [src/action/types.ts:563](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **humanReporting?**: [`HumanReporting`](/api/index/type-aliases/HumanReporting)
 
-Defined in: [src/action/types.ts:567](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L567)
+Defined in: [src/action/types.ts:576](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L576)
 
 ***
 
@@ -58,7 +58,7 @@ Defined in: [src/action/types.ts:567](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **locators**: readonly [`Binding`](/api/index/type-aliases/Binding)[]
 
-Defined in: [src/action/types.ts:566](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L566)
+Defined in: [src/action/types.ts:575](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L575)
 
 ***
 
@@ -66,7 +66,7 @@ Defined in: [src/action/types.ts:566](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **present**: `true`
 
-Defined in: [src/action/types.ts:561](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L561)
+Defined in: [src/action/types.ts:570](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L570)
 
 ***
 
@@ -74,4 +74,4 @@ Defined in: [src/action/types.ts:561](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **ref**: [`ActionBindingRef`](/api/index/interfaces/ActionBindingRef)\<`Id`\>
 
-Defined in: [src/action/types.ts:560](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L560)
+Defined in: [src/action/types.ts:569](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L569)

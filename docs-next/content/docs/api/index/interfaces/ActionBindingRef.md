@@ -4,7 +4,7 @@ title: ActionBindingRef<Id>
 
 # Interface: ActionBindingRef\<Id\>
 
-Defined in: [src/action/types.ts:28](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L28)
+Defined in: [src/action/types.ts:37](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L37)
 
 Where, and for which live instance, is the definition connected?
 
@@ -20,7 +20,7 @@ Where, and for which live instance, is the definition connected?
 
 > `readonly` **bindingId**: `string`
 
-Defined in: [src/action/types.ts:30](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L30)
+Defined in: [src/action/types.ts:39](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L39)
 
 ***
 
@@ -28,7 +28,7 @@ Defined in: [src/action/types.ts:30](https://github.com/footprintjs/hcifootprint
 
 > `readonly` **definition**: [`ActionDefinitionRef`](/api/index/interfaces/ActionDefinitionRef)\<`Id`\>
 
-Defined in: [src/action/types.ts:31](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L31)
+Defined in: [src/action/types.ts:40](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L40)
 
 ***
 
@@ -36,7 +36,7 @@ Defined in: [src/action/types.ts:31](https://github.com/footprintjs/hcifootprint
 
 > `readonly` `optional` **instance?**: `string`
 
-Defined in: [src/action/types.ts:34](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L34)
+Defined in: [src/action/types.ts:43](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L43)
 
 Opaque application data. It is never encoded into or recovered from another id.
 
@@ -46,7 +46,7 @@ Opaque application data. It is never encoded into or recovered from another id.
 
 > `readonly` **kind**: `"action-binding"`
 
-Defined in: [src/action/types.ts:29](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L29)
+Defined in: [src/action/types.ts:38](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L38)
 
 ***
 
@@ -54,4 +54,4 @@ Defined in: [src/action/types.ts:29](https://github.com/footprintjs/hcifootprint
 
 > `readonly` **node**: `string`
 
-Defined in: [src/action/types.ts:32](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L32)
+Defined in: [src/action/types.ts:41](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L41)

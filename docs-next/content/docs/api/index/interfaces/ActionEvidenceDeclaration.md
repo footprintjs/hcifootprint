@@ -4,7 +4,7 @@ title: ActionEvidenceDeclaration
 
 # Interface: ActionEvidenceDeclaration
 
-Defined in: [src/action/types.ts:123](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L123)
+Defined in: [src/action/types.ts:132](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L132)
 
 "A verified settlement's evidence is a value of this governed kind." The
 proof of an effect that makes a NEW thing (a dataset, a receipt, a created
@@ -17,4 +17,4 @@ handler RETURNS (the value a walk carries to the next step).
 
 > `readonly` **kind**: `string`
 
-Defined in: [src/action/types.ts:124](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L124)
+Defined in: [src/action/types.ts:133](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L133)

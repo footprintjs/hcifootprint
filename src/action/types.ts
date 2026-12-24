@@ -9,6 +9,15 @@ import type {
   PrincipalPolicy,
   VerifyContract,
 } from '../atom/types.js';
+import type { ActionContractActivation } from './runtime-options.js';
+export type {
+  ActionContractActivation,
+  ActionHistoryPolicy,
+  ActionInputSchemaAdapter,
+  ActionInputSchemaContext,
+  ActionInputSchemaResult,
+  ActionRuntimeOptions,
+} from './runtime-options.js';
 
 /** The strongest evidence a live binding can substantiate. */
 export type BindingCoverage =
@@ -724,6 +733,12 @@ export interface ActionTransitionSnapshot {
    * integrator's word); neither gives basis and principal `'unknown'`.
    */
   readonly attribution: Attribution;
+  /**
+   * The Session's row for this same act: `session.settlementOf(id)` is the
+   * authority on how it ended. Absent on a runtime made without `session`, and
+   * where the Session refused to file the act.
+   */
+  readonly sessionTransitionId?: string;
 }
 
 /**
@@ -789,36 +804,6 @@ export interface ActionConnection<
   disconnect(): void;
 }
 
-/** How the framework-neutral runtime treats enforceable authored clauses. */
-export type ActionContractActivation = 'require-active' | 'disclosure';
-
-/** Context handed to an application-owned synchronous schema validator. */
-export interface ActionInputSchemaContext<Id extends string = string> {
-  readonly definition: ActionDefinitionRef<Id>;
-  readonly binding: ActionBindingRef<Id>;
-  /** `'evidence'` (2.6.0): the value is a verified settlement's evidence,
-   *  checked against its governed kind's catalog schema. */
-  readonly source: 'bound' | 'caller' | 'evidence';
-}
-
-/** Result returned by an application-owned input-schema adapter. */
-export type ActionInputSchemaResult =
-  | { readonly valid: true }
-  | { readonly valid: false; readonly issues: unknown };
-
-/**
- * Synchronous enforcement port for declaration formats without their own
- * `.safeParse`/`.parse` method, such as JSON Schema plus an Ajv instance.
- */
-export interface ActionInputSchemaAdapter {
-  supports(schema: unknown): boolean;
-  validate(
-    schema: unknown,
-    input: unknown,
-    context: ActionInputSchemaContext,
-  ): ActionInputSchemaResult;
-}
-
 /**
  * Which transitions to list — every filter optional, all of them ANDed.
  * `definition` takes the two forms `offers()` accepts; `binding` matches the
@@ -834,39 +819,6 @@ export interface ActionTransitionQuery {
   readonly effectStatus?:
     | ActionTransitionSnapshot['effectStatus']
     | readonly ActionTransitionSnapshot['effectStatus'][];
-}
-
-/**
- * How much settled history the runtime keeps. `keep` counts FULLY settled
- * transitions (both rails terminal); past it the oldest are released, the
- * way `forgetTransition` would. A pending row is never counted and never
- * released.
- */
-export interface ActionHistoryPolicy {
-  readonly keep: number;
-}
-
-export interface ActionRuntimeOptions {
-  /**
-   * `require-active` (default) rejects clauses this small runtime cannot
-   * enforce. Self-validating and adapter-supported input schemas are enforced;
-   * unsupported formats are rejected in strict mode or disclosure-only when
-   * `disclosure` is selected explicitly.
-   */
-  readonly contractActivation?: ActionContractActivation;
-  /** Optional validator for schema formats that are otherwise disclosure-only. */
-  readonly inputSchemaAdapter?: ActionInputSchemaAdapter;
-  /**
-   * The kind vocabulary this runtime is governed by — `declareKinds()` builds
-   * the default; any object with synchronous `has()`/`describe()` serves.
-   * Unmounted is a CHOICE the runtime keeps visible: declarations are then
-   * accepted and reported ungoverned by `kindGovernance()`, never silently
-   * unchecked. A mounted catalog must be immutable — answers are memoized.
-   */
-  readonly kinds?: import('./kinds.js').KindCatalog;
-  /** Bound the settled history. Absent: every transition is kept until
-   *  `forgetTransition` releases it (the pre-2.6 behaviour). */
-  readonly history?: ActionHistoryPolicy;
 }
 
 /**

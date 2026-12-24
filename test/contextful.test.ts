@@ -14,7 +14,7 @@
  * row" goes red with two.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { contextful } from '../src/index.js';
+import { buildNavigationGraph, contextful } from '../src/index.js';
 import type { TransitionRecord } from '../src/index.js';
 import { readContextful } from '../src/contextful/contextful.js';
 import { FakeAnchor, humanClick, settle, shop, shopGraph } from './contextful-fixture.js';
@@ -402,6 +402,53 @@ describe('registration — the brand, and what a mount owes it', () => {
     expect(rowFor(session.transitions(), 'catalog.print')?.captured?.after?.effectStatus).toBe(
       'performed',
     );
+  });
+});
+
+describe('one wrapped function calling another', () => {
+  const pair = () =>
+    buildNavigationGraph('pair', {
+      pages: {
+        list: {
+          actions: {
+            sort: { does: 'Sort the list', writes: ['order'] },
+            group: { does: 'Group the list', writes: ['order'] },
+            count: { does: 'Count the list' },
+          },
+        },
+      },
+    }).createSession({ node: 'list', state: { order: 'none' }, onWarn: () => undefined });
+
+  it('a state report the outer one makes afterwards is still its own', async () => {
+    const session = pair();
+    const count = contextful(() => undefined, {});
+    const group = contextful(() => new Promise<void>(() => undefined), {});
+    const sort = contextful(() => {
+      count();
+      session.updateState({ order: 'name' });
+    }, {});
+    session.registerActions('list', { handlers: { sort, group, count } });
+    void group(); // Still waiting, and it writes the same key.
+    sort();
+    await settle();
+    expect(rowFor(session.transitions(), 'list.sort')).toMatchObject({ outcome: 'committed', effectVerified: true });
+    expect(rowFor(session.transitions(), 'list.group')).toMatchObject({ outcome: 'pending' });
+  });
+
+  it('a call the outer one makes to itself afterwards is the same act', async () => {
+    const session = pair();
+    let calls = 0;
+    const count = contextful(() => undefined, {});
+    const sort: () => void = contextful(() => {
+      if (calls++ > 0) return;
+      count();
+      sort();
+    }, {});
+    session.registerActions('list', { handlers: { sort, count } });
+    session.fire('list.sort', { source: 'agent' });
+    await settle();
+    expect(calls).toBe(2);
+    expect(session.transitions().filter((row) => row.cause.affordanceId === 'list.sort')).toHaveLength(1);
   });
 });
 

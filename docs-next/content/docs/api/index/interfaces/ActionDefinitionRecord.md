@@ -4,7 +4,7 @@ title: ActionDefinitionRecord<Id, Mode>
 
 # Interface: ActionDefinitionRecord\<Id, Mode\>
 
-Defined in: [src/action/types.ts:295](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L295)
+Defined in: [src/action/types.ts:304](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L304)
 
 The immutable metadata carried under the callable definition's Symbol.for brand.
 
@@ -24,7 +24,7 @@ The immutable metadata carried under the callable definition's Symbol.for brand.
 
 > `readonly` **contract**: [`ReadonlyActionDefinitionContract`](/api/index/type-aliases/ReadonlyActionDefinitionContract) & `object`
 
-Defined in: [src/action/types.ts:300](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L300)
+Defined in: [src/action/types.ts:309](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L309)
 
 #### Type Declaration
 
@@ -38,4 +38,4 @@ Defined in: [src/action/types.ts:300](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **ref**: [`ActionDefinitionRef`](/api/index/interfaces/ActionDefinitionRef)\<`Id`\>
 
-Defined in: [src/action/types.ts:299](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L299)
+Defined in: [src/action/types.ts:308](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L308)

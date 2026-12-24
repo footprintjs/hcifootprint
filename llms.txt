@@ -5,7 +5,7 @@
 
 <!-- hcifootprint:metadata:start -->
 <!-- Generated from package.json by npm run docs:agents:sync. -->
-> Package: `hcifootprint` 5.4.0.
+> Package: `hcifootprint` 5.5.0.
 > Node.js: `>=22`.
 > Public imports (7): `hcifootprint`, `hcifootprint/mcp`, `hcifootprint/webmcp`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`.
 <!-- hcifootprint:metadata:end -->
@@ -365,7 +365,7 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   `updateState(delta, { transitionId })`, `observeEffect(id, { source, status })` or `reject(id)`. A
   report naming no fire never answers one, and neither does one that fails the action's `verify` or
   carries none of its writes. Until it is answered, an unnamed report on the keys it writes closes no
-  other action either, so name those too. A person acting on the screen reopens `once`, as always.
+  other action either, so name those too. A person acting on the screen afterwards reopens `once`, as always.
   Session handlers only: live action bindings keep the value as data.
 - `settlementOf(transitionId)` → `Promise<FireSettlement>` — the same final truth for anyone holding
   the id (a relay, a poll, a later tool call), long after the fire came to rest. Same laws as
@@ -581,7 +581,8 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
 ## 2A. Callable Action Binding — one definition, exact live controls
 
 This is a framework-neutral surface beside the graph/Session API. It does not create a Session
-affordance or MCP tool automatically. Use it when a framework adapter, interaction broker, test, or
+affordance or MCP tool automatically. Where the action is also on the graph, make the runtime with
+`createActionRuntime({ session })` (see "Joined to a session" below). Use this surface when a framework adapter, interaction broker, test, or
 developer tool must address and invoke the exact mounted instance.
 
 Root runtime exports: `defineAction`, `actionDefinitionOf`, `isDefinedAction`,
@@ -722,6 +723,29 @@ not turn a performed invocation into a failure or an unverified effect into veri
 `not-started` after preflight refusal, then `closed` with exact `declared`/`observed`/`unreported`.
 `unreported` is declared minus observed stages. `required: true` plus no observation produces silent
 `integrity: 'unmet'`; progress instrumentation never replaces the handler result.
+
+**Joined to a session:** `createActionRuntime({ session })` makes each act on a connected control one
+row in both records. Without it the session never hears of the press, and an agent can repeat the work
+even under `concurrency: { mode: 'once' }`. The definition id is the map's action id in full (page and
+action, like `team.invite`), `node` is a place that offers it, and a list row needs `instance`; anything
+else throws at `connectAction`. The agent acts only through the session (`fire()` / `do_action`), which
+runs the live control: `forPrincipal('agent')`, `invokedBy: 'agent'` and `beginWalk(runtime, 'agent')`
+throw. Set `invokedBy: 'user'` on controls a person presses. Several copies of a button stay known, and
+closing one leaves the others working. Copies with an `instance` are called by name; copies without one
+must be known to send the same input, or the call is refused `PAYLOAD_INVALID`. When an action's
+function needs another action's work, press its connection (`connection.invoke()`) before the first
+`await`, always for a `once` action. Calling the definition directly (`invite()`) files nothing, so an
+agent can repeat it. Everything one press sets off counts as one piece of work, and `once` opens again
+only when a person acts after all of it ended. A press after an `await` or from a timer is filed under
+its own `invokedBy`; as a person's act it opens `once` actions that had ended, so make it earlier or
+press through `runtime.forPrincipal('system')`. A press the session refuses (guard, input, wrong page,
+behind an open dialog, hidden part) still runs the app's function; it is a gap, not a row, and `once`
+does not count it. A connected control counts as on screen: for a dialog that stays mounted call
+`session.setVisible(node, false)` when it closes and `true` when it opens. With `watchPage` running,
+project the control (`watch.projectBinding`) or one press writes two rows, and connect every button that
+has a `once` action. Do not
+also register a handler for the same action. `ActionTransitionSnapshot.sessionTransitionId` names the session row. An
+effect settled later on the binding is not forwarded; use `session.observeEffect(sessionTransitionId, …)`.
 
 **Continuing across actions:** `beginWalk(runtime, 'agent')` admits a known sequential plan,
 re-reads each live offer at that step, and invokes through the same principal port. An explicit

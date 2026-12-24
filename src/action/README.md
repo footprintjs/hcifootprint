@@ -36,6 +36,8 @@ The map, one file per concern:
 | `surface-board.ts` | composed unit: surfaces + the gap record | declarations, matching, counted misses — one story, one owner |
 | `transition-ledger.ts` | composed unit: every stored transition | rows, ids, settlement — "a connection never holds the current transition" has exactly one place to be true |
 | `connection-builder.ts` | the heart of connect(), behind `ConnectionCore` | the closure web shares per-connection state BY DESIGN; what separates is the unit from the runtime — the core seam lists every capability it may use, so one not listed is one provably unused |
+| `session-seat.ts` | a connection's place in the session its runtime is joined to | the binding side of `createActionRuntime({ session })`: it describes one live control and reports a run; which copy a call gets is the session's to decide (`traverse/joined-actions.ts`) |
+| `runtime-options.ts` | the options `createActionRuntime` takes | public option types, apart from the protocol's own nouns |
 | `lifecycle.ts` | a declared state chart + its enforcing mover | Node/React/the browser PUBLISH their phase names — we adopt that and refuse the scheduler half: the chart owns WHETHER, the host owns WHEN; a terminal with an outgoing edge is refused at declaration |
 | `declared-context.ts` | composed unit: declared outcome context (`declareContext`) | "what the person set with a control, still standing" is outcome context the library records — so the library folds it, AT SETTLEMENT, instead of every app walking its own index |
 | `describe-thrown.ts` | words for a thrown value, never a second throw | the fold (a reader's skip reason) and the walk (a step's refusal) both record what app code threw as text, where a throw of their own would escape; `String()` itself throws on a null-prototype object, a hostile `toString`, a revoked Proxy — one owner, so a fix lands for both |
@@ -48,6 +50,10 @@ Laws every file upholds (the design doc `docs/design/action-binding-protocol.md`
 - **One definition, many bindings** — and a connection never holds "the current transition". A stored current lets a second press settle the first record.
 - **First terminal wins, and the loser is KEPT** (`lateSettlements`) — quoted, never adopted, never reopening a terminal.
 - **Absence is established, never assumed.** A detach does not prove abandonment; `abandoned` needs an explicit authority.
+
+Law added in 5.5.0 (design: `docs/design/2026-12-23-join-bindings-to-session.md`):
+
+- **One act, two books, one authority.** On a runtime joined to a session, an act on a live control is one binding transition and one session row, linked by `sessionTransitionId`. The session row is the authority on the outcome, and the session is the agent's only door: `forPrincipal('agent')` and `invokedBy: 'agent'` are refused there.
 
 Laws added in 2.6.0 (design: `docs/design/2026-09-30-action-gaps.md`):
 

@@ -6,7 +6,7 @@ title: ActionInvocationSettlement<Output, Id>
 
 > **ActionInvocationSettlement**\<`Output`, `Id`\> = \{ `produced`: `Output`; `status`: `"performed"`; `transition`: [`ActionTransitionRef`](/api/index/interfaces/ActionTransitionRef)\<`Id`\>; \} \| \{ `error`: `unknown`; `status`: `"refused"`; `transition`: [`ActionTransitionRef`](/api/index/interfaces/ActionTransitionRef)\<`Id`\>; \} \| \{ `error`: `unknown`; `status`: `"failed"`; `transition`: [`ActionTransitionRef`](/api/index/interfaces/ActionTransitionRef)\<`Id`\>; \}
 
-Defined in: [src/action/types.ts:391](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L391)
+Defined in: [src/action/types.ts:400](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L400)
 
 ## Type Parameters
 

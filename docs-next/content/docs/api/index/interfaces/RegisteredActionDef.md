@@ -4,7 +4,7 @@ title: RegisteredActionDef
 
 # Interface: RegisteredActionDef
 
-Defined in: [src/traverse/nav-session.ts:93](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L93)
+Defined in: [src/traverse/mount-options.ts:10](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/mount-options.ts#L10)
 
 An action declared at mount time. `does` is a registration-site source-code literal — still authored.
 
@@ -204,7 +204,7 @@ Page this action claims to navigate to (a top-level page id).
 
 > `optional` **handler?**: [`ActionHandler`](/api/index/type-aliases/ActionHandler)
 
-Defined in: [src/traverse/nav-session.ts:94](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L94)
+Defined in: [src/traverse/mount-options.ts:11](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/mount-options.ts#L11)
 
 ***
 

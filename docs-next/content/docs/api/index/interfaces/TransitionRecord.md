@@ -321,8 +321,8 @@ Populated once the handler resolves (await the settlement to read it).
 Defined in: [src/atom/types.ts:1398](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1398)
 
 THIS FIRE WAS A KNOWING SECOND OCCURRENCE of a `mode: 'once'` action, let
-through because a person acted on the screen after the first occurrence's
-receipt. The same object rides `FireResult.repeated` (see there for the
+through because a person acted on the screen after the first occurrence
+ended. The same object rides `FireResult.repeated` (see there for the
 fields' law); on the ROW so the trace shows the repeat was judged
 legitimate, never that the gate missed it.
 

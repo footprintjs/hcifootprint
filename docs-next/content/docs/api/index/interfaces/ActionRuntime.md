@@ -4,7 +4,7 @@ title: ActionRuntime
 
 # Interface: ActionRuntime
 
-Defined in: [src/action/types.ts:903](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L903)
+Defined in: [src/action/types.ts:855](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L855)
 
 Framework-neutral store and execution port for connected actions.
 
@@ -14,7 +14,7 @@ Framework-neutral store and execution port for connected actions.
 
 > `readonly` **contractActivation**: [`ActionContractActivation`](/api/index/type-aliases/ActionContractActivation)
 
-Defined in: [src/action/types.ts:904](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L904)
+Defined in: [src/action/types.ts:856](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L856)
 
 ## Methods
 
@@ -22,7 +22,7 @@ Defined in: [src/action/types.ts:904](https://github.com/footprintjs/hcifootprin
 
 > **bindingFor**(`binding`): [`ActionBindingSnapshot`](/api/index/interfaces/ActionBindingSnapshot)\<`string`\> \| `undefined`
 
-Defined in: [src/action/types.ts:971](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L971)
+Defined in: [src/action/types.ts:923](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L923)
 
 #### Parameters
 
@@ -40,7 +40,7 @@ Defined in: [src/action/types.ts:971](https://github.com/footprintjs/hcifootprin
 
 > **bindings**(`definition?`): [`ActionBindingSnapshot`](/api/index/interfaces/ActionBindingSnapshot)\<`string`\>[]
 
-Defined in: [src/action/types.ts:970](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L970)
+Defined in: [src/action/types.ts:922](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L922)
 
 #### Parameters
 
@@ -58,7 +58,7 @@ Defined in: [src/action/types.ts:970](https://github.com/footprintjs/hcifootprin
 
 > **channelGaps**(): readonly [`ChannelGap`](/api/index/interfaces/ChannelGap)[]
 
-Defined in: [src/action/types.ts:920](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L920)
+Defined in: [src/action/types.ts:872](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L872)
 
 Every kind somebody needed served and nothing could, counted.
 
@@ -74,7 +74,7 @@ readonly [`ChannelGap`](/api/index/interfaces/ChannelGap)[]
 
 > **connect**\<`F`, `Id`, `Mode`\>(`definition`, `options`): [`ActionConnection`](/api/index/interfaces/ActionConnection)\<`F`, `Id`, `true`, `Mode`\>
 
-Defined in: [src/action/types.ts:937](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L937)
+Defined in: [src/action/types.ts:889](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L889)
 
 Connect a scalar binding whose exact payload is owned by a required live
 `options.input` reader.
@@ -111,7 +111,7 @@ Connect a scalar binding whose exact payload is owned by a required live
 
 > **connect**\<`F`, `Id`, `Mode`\>(`definition`, `options`): [`ActionConnection`](/api/index/interfaces/ActionConnection)\<`F`, `Id`, `false`, `Mode`\>
 
-Defined in: [src/action/types.ts:953](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L953)
+Defined in: [src/action/types.ts:905](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L905)
 
 Connect without a bound input reader. Scalar definitions keep a required
 direct payload door; inputless/host definitions forbid `options.input`.
@@ -150,7 +150,7 @@ direct payload door; inputless/host definitions forbid `options.input`.
 
 > **declareContext**(`declaration`): [`DeclaredContextHandle`](/api/index/interfaces/DeclaredContextHandle)
 
-Defined in: [src/action/types.ts:989](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L989)
+Defined in: [src/action/types.ts:941](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L941)
 
 Declare outcome context — "what the person set with a control, still
 standing" — folded by the library at settlement time: the newest
@@ -173,7 +173,7 @@ live context per id.
 
 > **declareSurface**(`declaration`): [`SurfaceHandle`](/api/index/interfaces/SurfaceHandle)
 
-Defined in: [src/action/types.ts:910](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L910)
+Defined in: [src/action/types.ts:862](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L862)
 
 Declare what one frontend surface can serve — collects and shows, by
  kind, governed by the mounted catalog. One live surface per id.
@@ -194,7 +194,7 @@ Declare what one frontend surface can serve — collects and shows, by
 
 > **forgetTransition**(`transition`): `boolean`
 
-Defined in: [src/action/types.ts:976](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L976)
+Defined in: [src/action/types.ts:928](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L928)
 
 Release a fully settled transition from runtime history.
 
@@ -214,7 +214,7 @@ Release a fully settled transition from runtime history.
 
 > **forPrincipal**\<`P`\>(`principal`): [`PrincipalActionPort`](/api/index/interfaces/PrincipalActionPort)\<`P`\>
 
-Defined in: [src/action/types.ts:932](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L932)
+Defined in: [src/action/types.ts:884](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L884)
 
 Bind offer generation and invocation to one explicit reader principal.
 
@@ -240,7 +240,7 @@ Bind offer generation and invocation to one explicit reader principal.
 
 > **kindGovernance**(): [`KindGovernanceReport`](/api/index/interfaces/KindGovernanceReport)
 
-Defined in: [src/action/types.ts:907](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L907)
+Defined in: [src/action/types.ts:859](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L859)
 
 What this runtime can say about its own kind governance — mounted or
  not, the fingerprint, every kind seen, and the ungoverned remainder.
@@ -255,7 +255,7 @@ What this runtime can say about its own kind governance — mounted or
 
 > **openRequests**(): readonly [`InputRequestSnapshot`](/api/index/interfaces/InputRequestSnapshot)[]
 
-Defined in: [src/action/types.ts:930](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L930)
+Defined in: [src/action/types.ts:882](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L882)
 
 Every request still open, oldest first — what a surface renders.
 
@@ -269,7 +269,7 @@ readonly [`InputRequestSnapshot`](/api/index/interfaces/InputRequestSnapshot)[]
 
 > **requestInput**(`input`): [`InputRequestHandle`](/api/index/interfaces/InputRequestHandle)
 
-Defined in: [src/action/types.ts:923](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L923)
+Defined in: [src/action/types.ts:875](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L875)
 
 Ask a person for one value of a governed kind, from an offered list —
  the HITL request lifecycle, offered-set law included.
@@ -304,7 +304,7 @@ readonly (`string` \| [`RequestChoice`](/api/index/interfaces/RequestChoice))[]
 
 > **surfacesFor**(`query`): readonly [`SurfaceDeclaration`](/api/index/interfaces/SurfaceDeclaration)[]
 
-Defined in: [src/action/types.ts:916](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L916)
+Defined in: [src/action/types.ts:868](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L868)
 
 Who can collect this kind, or show it — and a MISS is recorded, not
  just returned empty: the degradation record is the backlog written by
@@ -326,7 +326,7 @@ readonly [`SurfaceDeclaration`](/api/index/interfaces/SurfaceDeclaration)[]
 
 > **transitionFor**(`transition`): [`ActionTransitionSnapshot`](/api/index/interfaces/ActionTransitionSnapshot) \| `undefined`
 
-Defined in: [src/action/types.ts:972](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L972)
+Defined in: [src/action/types.ts:924](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L924)
 
 #### Parameters
 
@@ -344,7 +344,7 @@ Defined in: [src/action/types.ts:972](https://github.com/footprintjs/hcifootprin
 
 > **transitions**(`query?`): readonly [`ActionTransitionSnapshot`](/api/index/interfaces/ActionTransitionSnapshot)[]
 
-Defined in: [src/action/types.ts:982](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L982)
+Defined in: [src/action/types.ts:934](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L934)
 
 Every retained transition matching the query, OLDEST INVOCATION FIRST —
 the order transitions were minted, which is the order a person or agent

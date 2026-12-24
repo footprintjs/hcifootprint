@@ -13,10 +13,11 @@ instances. It is framework-neutral and gives each definition, binding, offer, an
 structured identity.
 
 The callable runtime does **not** automatically turn a definition into a Session affordance or an
-MCP tool. Keep using the graph and Session APIs when those are the consumers. Use the callable
-protocol when a framework adapter, agent surface, test, or developer tool needs to address and invoke
-the exact mounted instance. The rest of this page documents the Session-shaped surface; this section
-introduces the newer one.
+MCP tool. An action the agent should see is declared on the graph. If its controls are also connected
+with `connectAction`, [join the runtime to the session](#join-live-controls-to-a-session) so both keep
+one record. Use the callable protocol on its own when a framework adapter, test, or developer tool
+needs to address and invoke the exact mounted instance. The rest of this page documents the
+Session-shaped surface; this section introduces the newer one.
 
 The v2 public additions are deliberately semantic or name an unavoidable public return boundary:
 
@@ -352,6 +353,96 @@ basis, or certainty. Keep the existing sensor/Session path when you need its hum
 or add an explicit provenance rail before making that claim. The
 [React binding](doc:react-binding#useactionbinding--one-callable-one-exact-live-binding) provides the
 committed host lifecycle for this protocol.
+
+### Join live controls to a session
+
+Without a session, a press on a connected control is known only to the runtime. The agent's session
+has no row for it, so an agent can do the same work again. Give the runtime the session, and one press
+is one act in both records:
+
+```ts
+import {
+  buildNavigationGraph,
+  connectAction,
+  createActionRuntime,
+  defineAction,
+  serveToAgent,
+} from 'hcifootprint';
+
+declare function sendInvite(): Promise<void>;
+
+const graph = buildNavigationGraph('team', {
+  pages: {
+    team: {
+      actions: { invite: { does: 'Invite a teammate', concurrency: { mode: 'once' } } },
+    },
+  },
+});
+const session = graph.createSession({ node: 'team' });
+const runtime = createActionRuntime({ session });
+
+const invite = defineAction('team.invite', {
+  does: 'Invite a teammate',
+  invocation: 'inputless',
+  mutate: sendInvite,
+});
+const toolbar = connectAction(runtime, invite, { node: 'team', invokedBy: 'user', coverage: 'executable' });
+const menu = connectAction(runtime, invite, { node: 'team', invokedBy: 'user', coverage: 'executable' });
+
+toolbar.invoke(); // the person's press: one row here, one row in the session
+menu.disconnect(); // the toolbar button still works, and is still recorded
+
+const port = serveToAgent(session);
+// refused: PRIOR_FIRE_PENDING while the invite is being sent, DUPLICATE_EXECUTION afterwards
+port.call('team.do_action', { action: 'team.invite' });
+```
+
+- **Names must match.** The definition's id is the map's action id in full, and `node` is a place on
+  the map that offers it. A list row needs its `instance`. Anything else throws at `connectAction`.
+- **The agent has one door.** It calls `fire()` or `do_action`, where repeats, guards and approvals are
+  checked, and the session runs the live control. `runtime.forPrincipal('agent')` and
+  `invokedBy: 'agent'` throw on a joined runtime, and so does `beginWalk(runtime, 'agent')`.
+- **Say who presses.** Without `invokedBy` the act is filed as `unknown`. It still counts for `once`,
+  but only a person's act opens `once` again.
+- **When one action's function needs another action's work, press its connection** (`toolbar.invoke()`)
+  if that work has to be counted, and always for a `once` action. Calling the definition itself
+  (`invite()`) runs the work and files nothing: the session does not hear of it, and an agent can do it
+  again. That is fine for work nobody needs to count.
+- **Everything one press sets off is one piece of work.** That is what one click handler presses, and
+  what a connected function presses before its first `await`. It is filed under whoever asked for the
+  act, and `once` can open again only when all of it has ended.
+- **A press made later stands on its own.** After an `await`, or from a timer, it is filed under its own
+  `invokedBy`. If that names a person, it opens every `once` action whose work had already ended. Make
+  such presses before the first `await`, or through `runtime.forPrincipal('system')`.
+- **A press the session refuses still runs your function.** It is on the session's gap record, not on a
+  row, and `once` does not count it. That is a press while the action's guard is closed, with input the
+  map does not accept, before the router has reported the page, behind an open dialog, or in a part the
+  app has marked hidden.
+- **Connecting a control says that its part of the page is on screen**, as `registerActions` does. For
+  a dialog that stays mounted while closed, call `session.setVisible('team.dialog', false)` when it
+  closes and `true` when it opens. Otherwise everything behind it counts as covered.
+- **Copies are never guessed between.** Copies connected with an `instance` are listed on the row, and
+  the caller names one. Copies without one are treated as the same control only when they are known to
+  send the same input. If they are not, the call is refused, and the caller can send the input of the
+  one it means. On an action offered on several pages, only the copies on the current page are called.
+  With `once` counted per `'instance'` or `'payload'`, each name counts on its own.
+- **One action, one function.** A handler from `registerActions` and a connected control for the same
+  action are refused together. For a list, that is the same action on the same row.
+- **The control's own input stays out of the session row.** A page listener's input is unknown to the
+  session, so with `concurrency: { mode: 'once', scope: 'payload' }` such a press blocks every input
+  until a person acts again. Where the action needs a recorded approval, the agent must send the
+  control's own input itself, because a person approves the input they were shown.
+- **With the page watcher running, project the control.** `watch.projectBinding({ binding, element })`
+  tells the watcher that the connection reports this press. Without it, an `onClick` that calls
+  `connection.invoke()` writes two rows for one press. Connect every button that has a `once` action: if
+  only the watcher sees it, another connected button pressed by the same click opens it again.
+
+`runtime.transitionFor(ref)?.sessionTransitionId` names the session row for the same act. An effect
+you settle on the binding after its function returned is not passed on by itself. Hand it over with
+`session.observeEffect(sessionTransitionId, ...)`.
+
+A person's quick double press still runs your function twice. Disable the button while it works, as
+you would without this library.
 
 ## The wire: declare statically, bind at mount
 

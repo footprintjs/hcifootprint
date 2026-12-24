@@ -4,7 +4,7 @@ title: ActionInputSchemaContext<Id>
 
 # Interface: ActionInputSchemaContext\<Id\>
 
-Defined in: [src/action/types.ts:796](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L796)
+Defined in: [src/action/runtime-options.ts:13](https://github.com/footprintjs/hcifootprint/blob/main/src/action/runtime-options.ts#L13)
 
 Context handed to an application-owned synchronous schema validator.
 
@@ -20,7 +20,7 @@ Context handed to an application-owned synchronous schema validator.
 
 > `readonly` **binding**: [`ActionBindingRef`](/api/index/interfaces/ActionBindingRef)\<`Id`\>
 
-Defined in: [src/action/types.ts:798](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L798)
+Defined in: [src/action/runtime-options.ts:15](https://github.com/footprintjs/hcifootprint/blob/main/src/action/runtime-options.ts#L15)
 
 ***
 
@@ -28,7 +28,7 @@ Defined in: [src/action/types.ts:798](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **definition**: [`ActionDefinitionRef`](/api/index/interfaces/ActionDefinitionRef)\<`Id`\>
 
-Defined in: [src/action/types.ts:797](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L797)
+Defined in: [src/action/runtime-options.ts:14](https://github.com/footprintjs/hcifootprint/blob/main/src/action/runtime-options.ts#L14)
 
 ***
 
@@ -36,7 +36,7 @@ Defined in: [src/action/types.ts:797](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **source**: `"evidence"` \| `"bound"` \| `"caller"`
 
-Defined in: [src/action/types.ts:801](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L801)
+Defined in: [src/action/runtime-options.ts:18](https://github.com/footprintjs/hcifootprint/blob/main/src/action/runtime-options.ts#L18)
 
 `'evidence'` (2.6.0): the value is a verified settlement's evidence,
  checked against its governed kind's catalog schema.

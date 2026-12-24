@@ -2,6 +2,68 @@
 
 ## [Unreleased]
 
+## [5.5.0] - 2026-12-23
+
+### Added
+
+- **Live controls can be joined to the session.** `createActionRuntime({ session })`
+  makes every connection on that runtime write one act in both records. Until now a
+  press on a control made with `connectAction` left no row in the session, so an agent
+  could not see it and could do the same work again, even with `concurrency: { mode:
+  'once' }`. The definition's id must be the map's action id in full, and `node` a place
+  that offers it; anything else is refused at `connectAction`.
+- The agent acts through the session (`fire()`, `do_action`), and the session runs the
+  exact live control. On a joined runtime `forPrincipal('agent')` and `invokedBy:
+  'agent'` are refused.
+- Two copies of one button both stay known. When one closes, the other still works and
+  its presses are still recorded. Copies connected with an `instance` are served by
+  name. Copies without one are interchangeable only when they are known to send the same
+  input; otherwise the call is refused, never guessed.
+- `sessionTransitionId` on an action transition names the session row for the same act.
+- `invokedBy` on `useActionBinding`, passed to `connectAction`.
+
+A runtime made without `session` behaves as before.
+
+### Changed
+
+- **`concurrency: { mode: 'once' }` opens again only when a person acts after the work
+  has ended.** This applies to every session. Everything one press sets off is one piece
+  of work: the buttons one click handler presses, and those a function presses before its
+  first `await`. Until now each such press counted as a person acting again, so an agent
+  could do the same work twice. A person who really acts meanwhile now has to act once
+  more when it is over. A function that never finishes keeps its action closed.
+- When one `contextful()` function calls another, the session no longer forgets that the
+  outer one is still running. A state report the outer one makes afterwards is matched to
+  it, and a call it makes to itself is the same act: one row, where there were two.
+
+### Known limits of a joined runtime
+
+- A person's quick double press still runs the app's function twice.
+- A press the session refuses is on the gap record and not on a row, so `once` does not
+  count it. The app's function runs all the same. That is a press while the action's
+  guard is closed, with input the map does not accept, before the router has reported the
+  page, behind an open dialog, or in a part the app has marked hidden.
+- Connecting a control says that its part of the page is on screen, as `registerActions`
+  does. For a dialog that stays mounted, call `session.setVisible(node, false)` when it
+  closes and `true` when it opens.
+- Calling a definition directly (`invite()`) files nothing, so `once` does not count it.
+  Press the connection where the work has to be counted.
+- A `connection.invoke()` made after an `await`, or from a timer, is filed under that
+  connection's `invokedBy`. If that is a person, it opens every `once` action whose work
+  had already ended. Press it before the first `await`, or
+  through `runtime.forPrincipal('system')`.
+- With the page watcher running, a control that is not projected (`projectBinding`) writes
+  two rows for one press. A `once` button that only the watcher sees is opened again by a
+  connected button the same click presses.
+- With `once` counted per instance or per input, each named copy counts on its own.
+- A press seen by a page listener has an unknown input, so `once` counted per input
+  refuses the agent every input until a person acts again.
+- Where an action needs a recorded approval and the control brings its own input, the
+  agent must send that same input, or the approved call is refused.
+- An effect settled on the binding after its function returned is not passed on. Hand it
+  over with `session.observeEffect(sessionTransitionId, ...)`.
+- `beginWalk(runtime, 'agent')` is refused, because the agent acts through the session.
+
 ## [5.4.0] - 2026-12-23
 
 ### Added

@@ -33,7 +33,6 @@ import type {
   NavigationGraphSpec,
   StimulusKind,
   SyncResult,
-  ActionGroup,
   ActionHandle,
   Cause,
   FocusMove,
@@ -54,18 +53,30 @@ import { noInputFlag, schemaOf, takesNoInput } from "./expects.js";
 // The two enforcement vocabularies, judged by the modules that own them — so
 // this door and the compiler's door cannot come to accept different words.
 import { validateFreshness } from "./freshness.js";
+import { instanceKey, instanceRefusal, mountedWindow, rowsOf } from "./instances.js";
+import type { InstanceExistence } from "./instances.js";
+import { JoinedActions, chosenCopy, joinFault, handledTwice, withoutOwnInput } from "./joined-actions.js";
+import type { JoinedCopy, JoinedSeat } from "./joined-actions.js";
 import { validateConcurrency } from "./single-flight.js";
 import type { LiveSource } from "../graph/sources/types.js";
 import { PresenceIndex } from "../presence/presence.js";
 import { actionsOf } from "../tree/authoring-keys.js";
-import type { NavigationGraph, MapNode, ActionDef } from "../tree/types.js";
+import type { NavigationGraph, MapNode } from "../tree/types.js";
 import {
   Session,
   UNATTRIBUTED_FIRE,
   principalOf,
-  registrationMark,
 } from "./session.js";
+import type { ResolvedInvocation } from "./session.js";
+import type {
+  ActionGroupHandle,
+  RegisterActionGroupOptions,
+  RegisteredActionDef,
+} from "./mount-options.js";
+import { registrationMark } from "./registry-key.js";
 import type { ActionHandler } from "../registry/registry.js";
+
+export type { ActionGroupHandle, RegisterActionGroupOptions, RegisteredActionDef };
 
 export interface InteractionSessionOptions extends Omit<
   SessionOptions,
@@ -87,61 +98,6 @@ export interface InteractionSessionOptions extends Omit<
    * real waits (hcifootprint/testing's harness wires one for you).
    */
   now?: () => number;
-}
-
-/** An action declared at mount time. `does` is a registration-site source-code literal — still authored. */
-export interface RegisteredActionDef extends ActionDef {
-  handler?: ActionHandler;
-}
-
-export interface RegisterActionGroupOptions {
-  /** Bind the app's EXISTING handlers (by reference) to actions declared on this node. */
-  handlers?: Record<string, ActionHandler>;
-  /** Declare new leaf actions here-and-now (the register-with-just-a-description path). */
-  actions?: Record<string, RegisteredActionDef>;
-  /** Instance key when registering one card of a repeats container ('o-123'). */
-  instance?: string;
-  /** Initial visibility signal (same wire as setVisible). */
-  visible?: boolean;
-  /** Initial disabled state per action (leaf name → enabled). Flip later via handle.setEnabled. */
-  enabled?: Record<string, boolean>;
-  /**
-   * Which controls are ALREADY WORKING as this mounts, in your own words (leaf
-   * name — or qualified id — → the label). The registration-time half of
-   * {@link AvailableEdge.busy}, for a component that re-renders mid-flight and
-   * knows it; flip it later through `handle.setBusy`.
-   *
-   * A label, never a flag: there is no boolean form, and a non-string is refused
-   * with one warning rather than turned into a state this library made up. An action
-   * absent from this map says NOTHING about that control — not "idle".
-   */
-  busy?: Record<string, string>;
-  /**
-   * What each control HOLDS right now (leaf name — or qualified id — → a reader
-   * the served row calls at serve time). The registration-time half of
-   * {@link AvailableEdge.holds}: the component already holds the draft in a
-   * variable, so it hands over the way to read it and never a copy.
-   *
-   * Released with the group's handlers on `unregister()` — a reader that
-   * outlived its component would answer with the last render's state, which is
-   * exactly the stale value this surface exists to avoid.
-   *
-   * KEEP IT A READ. It runs once per served row, and rows are assembled on a hot
-   * path (every refused fire builds one for its gap context), so return the
-   * variable you already hold — never compute, fetch, or write in it. A reader
-   * that throws costs the row its value and nothing else.
-   */
-  holds?: Record<string, () => unknown>;
-}
-
-/**
- * The handle returned by registerActions — the group's IDENTITY (see
- * ActionGroup). Hold it and call `unregister()` on unmount; `setEnabled(id, …)`
- * greys one action out.
- */
-export interface ActionGroupHandle extends ActionGroup {
-  /** Instance key, when this group registered one card of a repeats container. */
-  readonly instance?: string;
 }
 
 type NodeGate =
@@ -188,6 +144,20 @@ export class InteractionSession<Paths extends string = string> extends Session {
   readonly #graceMs: number;
   /** Clock for the grace timers (injectable for deterministic staleness tests). */
   readonly #now: () => number;
+  /** Every live copy of a control a joined runtime connected. */
+  readonly #joined = new JoinedActions({
+    here: ({ actionId, node }) => this.#pathOnCurrentPage(actionId) === node,
+    bind: (key, definition) => {
+      const group = this.nextGroupId("joined");
+      super.bindHandler(group, key, definition);
+      return () => this.unregisterGroup(group);
+    },
+    publish: (key, enabled, busy) => {
+      this.setActionEnabled(key, enabled);
+      this.setActionBusy(key, busy);
+    },
+    warn: (message) => this.warn(message),
+  });
   /** Detach fns of the live sources createSession attached (drained by detachSources). */
   readonly #sourceDetachers: Array<() => void> = [];
 
@@ -950,8 +920,8 @@ export class InteractionSession<Paths extends string = string> extends Session {
         activation: gate.activation,
         ...(gate.presenceUnknown ? { presence: "unknown" as const } : {}),
       };
-      if (node.repeats) {
-        const existence = this.#instanceExistence(node);
+      const existence = this.#instancesFor(node, edge.affordanceId);
+      if (existence) {
         stamped.instances = existence.keys.slice(0, 50); // render cap only — fireability is uncapped
         // The cap SAYS its size (1.13.0): total states the full enumerated
         // set, so 50-of-200 can never read as 50-of-50.
@@ -1006,35 +976,17 @@ export class InteractionSession<Paths extends string = string> extends Session {
             : { ok: false, reason: "NODE_NOT_VISIBLE", node: gate.node };
         }
         const node = this.#map.nodes[path];
-        if (node.repeats) {
-          const existence = this.#instanceExistence(node);
-          if (opts.instance === undefined) {
-            this.recordRejection(affordanceId, "INSTANCE_REQUIRED", source);
-            return {
-              ok: false,
-              reason: "INSTANCE_REQUIRED",
-              instances: existence.keys.slice(0, 50),
-              instancesTotal: existence.keys.length,
-            };
-          }
-          // Membership against the FULL set — the render cap must never make
-          // instance #51 unfireable.
-          if (!existence.keys.includes(opts.instance)) {
-            this.recordRejection(affordanceId, "INSTANCE_UNKNOWN", source);
-            return {
-              ok: false,
-              reason: "INSTANCE_UNKNOWN",
-              instances: existence.keys.slice(0, 50),
-              instancesTotal: existence.keys.length,
-              // Coverage decides the verdict: only the declared existence
-              // source can prove nonexistence — a mounted window is partial
-              // knowledge, and absence from it is never proof.
-              verdict:
-                existence.enumeration === "selector"
-                  ? "never-existed"
-                  : "unsupported",
-            };
-          }
+        // A report of an act that happened is not asked to name a copy: only a
+        // list row, which is a different thing for each key, is.
+        const existence =
+          node.repeats || opts.invoke !== false
+            ? this.#instancesFor(node, affordanceId)
+            : undefined;
+        const unnamed =
+          existence && instanceRefusal(existence, opts.instance);
+        if (unnamed) {
+          this.recordRejection(affordanceId, unnamed.reason, source);
+          return unnamed;
         }
         if (
           gate.activation === "assumed" &&
@@ -1047,7 +999,15 @@ export class InteractionSession<Paths extends string = string> extends Session {
           this.recordRejection(affordanceId, "STILL_MOUNTING", source);
           return { ok: false, reason: "STILL_MOUNTING", node: path };
         }
-        const result = super.fire(affordanceId, opts);
+        const admitted =
+          opts.invoke === false
+            ? opts
+            : (this.#joined.choose(affordanceId, opts, source) ?? opts);
+        if ("ok" in admitted) {
+          this.recordRejection(affordanceId, admitted.reason, source);
+          return admitted;
+        }
+        const result = super.fire(affordanceId, admitted);
         if (result.ok) {
           this.#moveFocus(path, {
             kind: "fired",
@@ -1055,7 +1015,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
             affordanceId,
           });
         }
-        return result;
+        return withoutOwnInput(admitted, result);
       }
     }
     // The ordinary path. The focus does not move here, and the move is still
@@ -1071,6 +1031,75 @@ export class InteractionSession<Paths extends string = string> extends Session {
       });
     }
     return plain;
+  }
+
+  /**
+   * Seat one live copy of a control — called by a runtime made with
+   * `createActionRuntime({ session })`, once per connection. The copy is on
+   * screen from here until its seat leaves, and never the only one this session
+   * knows: closing it hands the action back to the copies still there.
+   *
+   * @internal An app passes the session to the runtime and never calls this.
+   */
+  joinAction(copy: JoinedCopy): JoinedSeat {
+    const { node: path, instance, actionId } = copy;
+    const name = instance === undefined ? undefined : instanceKey(instance);
+    const row = this.#map.nodes[path]?.repeats ? name : undefined;
+    const key = this.#registryKey(actionId, row);
+    const fault = joinFault(copy, {
+      nodes: this.#map.nodes,
+      actions: this.spec.affordances,
+      places: this.#pathsOf(actionId),
+      serving: this.#joined.definitionOf(actionId),
+      handled: !this.#joined.holds(key) && this.registry.handlerFor(key) !== undefined,
+    });
+    if (fault !== undefined) throw new Error(`hcifootprint: ${fault}`);
+    const presence = this.registerActions(path as Paths, { instance: row });
+    const { refresh, leave } = this.#joined.add(key, copy);
+    return {
+      actor: () => this.invoking()?.attribution.principal,
+      report: (act) => this.reportAct(actionId, name, act),
+      refresh,
+      leave: () => {
+        leave();
+        presence.unregister();
+      },
+    };
+  }
+
+  /** One action, one function: a handler may not take over what live controls already serve. */
+  protected override bindHandler(
+    ...registration: Parameters<Session["bindHandler"]>
+  ): void {
+    const [, key] = registration;
+    if (this.#joined.holds(key))
+      throw new Error(`hcifootprint: ${handledTwice(key)}`);
+    super.bindHandler(...registration);
+  }
+
+  protected override resolveInvocation(
+    affordanceId: string,
+    opts: FireOptions,
+  ): ResolvedInvocation | undefined {
+    const copy = chosenCopy(opts)?.copy;
+    if (copy === undefined) return super.resolveInvocation(affordanceId, opts);
+    const principal = principalOf(opts);
+    return {
+      handler: (payload) =>
+        copy.perform({ principal, payload, transitionId: this.invoking()!.id }),
+    };
+  }
+
+  /** A live control that takes nothing says so for its action, as `input: 'none'` on the map does. */
+  protected override inputless(aff: Affordance | undefined, instance?: string): boolean {
+    if (aff === undefined) return false;
+    if (super.inputless(aff)) return true;
+    // A list row speaks for itself; any other name is a copy of the one control.
+    return [this.#registryKey(aff.id, instance), aff.id].some((key) => this.#joined.takesNothing(key));
+  }
+
+  protected override pageMoved(): void {
+    this.#joined.moved();
   }
 
   protected override handlerFor(
@@ -1345,50 +1374,28 @@ export class InteractionSession<Paths extends string = string> extends Session {
 
   /** The action's node on the CURRENT page, or null (root actions resolve to the page node). */
   #pathOnCurrentPage(affordanceId: string): string | null {
-    const declared = this.#map.actionNodes[affordanceId];
-    if (declared) {
-      return (
-        declared.find((path) => this.#map.nodes[path]?.page === this.node) ??
-        null
-      );
-    }
-    /* v8 ignore else -- the fall-through arm is unreachable for the same reason as the `return null` it leads to: every id that gets this far came out of this.spec.affordances, which is exactly actionNodes ∪ #dynamic. */
-    if (this.#dynamic.has(affordanceId)) {
-      const path = affordanceId.split(".").slice(0, -1).join(".");
-      return this.#map.nodes[path]?.page === this.node ? path : null;
-    }
-    /* v8 ignore next -- unreachable for the same reason as the `!path` arm in available(): every id that gets this far came out of this.spec.affordances, and that set is exactly actionNodes ∪ #dynamic. It is the honest answer for an id from neither — no node, rather than a guessed one. */
-    return null;
+    // `null` means "no node", for an id nobody declared — never a guessed one.
+    const here = (path: string) => this.#map.nodes[path]?.page === this.node;
+    return this.#pathsOf(affordanceId).find(here) ?? null;
   }
 
-  /**
-   * The FULL existence set (sanitized, unbounded). Fire-time membership checks
-   * run against ALL of it — instance #51 is real. Serving layers cap what they
-   * RENDER (50 keys on an edge), never what is fireable.
-   */
-  #instanceExistence(node: MapNode): {
-    keys: string[];
-    enumeration: "selector" | "mounted-window";
-  } {
-    if (node.instances) {
-      try {
-        const keys = node.instances(this.state());
-        if (Array.isArray(keys)) {
-          return { keys: keys.map(sanitizeKey), enumeration: "selector" };
-        }
-        this.warn(
-          `hcifootprint: instances source for '${node.path}' returned a non-array — using the mounted window.`,
-        );
-      } catch (error) {
-        this.warn(
-          `hcifootprint: instances source for '${node.path}' threw: ${String(error)} — using the mounted window.`,
-        );
-      }
+  /** Every node that offers this action: the map's own word, or the node that declared it at mount. */
+  #pathsOf(affordanceId: string): readonly string[] {
+    const declared = this.#map.actionNodes[affordanceId];
+    if (declared) return declared;
+    return this.#dynamic.has(affordanceId)
+      ? [affordanceId.split(".").slice(0, -1).join(".")]
+      : [];
+  }
+
+  /** The names a call on this action chooses from, or nothing where there is one thing to call. */
+  #instancesFor(node: MapNode, actionId: string): InstanceExistence | undefined {
+    if (node.repeats) {
+      const mounted = this.#presence.instancesOf(node.path);
+      return rowsOf(node, () => this.state(), mounted, (message) => this.warn(message));
     }
-    return {
-      keys: this.#presence.instancesOf(node.path).map(sanitizeKey),
-      enumeration: "mounted-window",
-    };
+    const names = this.#joined.namesOf(actionId);
+    return names.length > 0 ? mountedWindow(names) : undefined;
   }
 
   /** Foreign registrations past grace = sensor drift: one dev warning + one gap row, per node. */
@@ -1441,11 +1448,4 @@ export class InteractionSession<Paths extends string = string> extends Session {
       .join("|");
     return `${handlers}::${this.#presence.fingerprint()}::dyn=${[...this.#dynamic.keys()].sort().join("|")}`;
   }
-}
-
-function sanitizeKey(key: unknown): string {
-  // eslint-disable-next-line no-control-regex
-  return String(key)
-    .replace(/[\u0000-\u001f\u007f]/g, "")
-    .slice(0, 120);
 }
