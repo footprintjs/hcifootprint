@@ -24,6 +24,16 @@ describe('one key, several owners', () => {
     expect(claims.of('save', 'page')).toBeUndefined();
   });
 
+  it('one release takes back every key of its owner, once', () => {
+    const claims = new OwnerStacks<string, number>();
+    claims.claim('save', 'page', 1);
+    claims.claim('open', 'page', 2);
+    claims.claim('open', 'dialog', 3);
+    expect(claims.release('page')).toEqual(['save', 'open']);
+    expect([claims.keys(), claims.top('open')]).toEqual([['open'], 3]);
+    expect(claims.release('page')).toEqual([]);
+  });
+
   it('a key nobody claims is not there', () => {
     const claims = new OwnerStacks<string, number>();
     claims.claim('save', 'page', 1);

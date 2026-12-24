@@ -107,7 +107,7 @@ import { sanitizeProduced } from "./data-channel.js";
 import { failureOf, guardReads, projectInput } from "../contextful/capture.js";
 import { holdSite, readContextful } from "../contextful/contextful.js";
 import type { ContextfulSite } from "../contextful/contextful.js";
-import { watchAnchor } from "../contextful/anchor.js";
+import type { AnchorWatch } from "../contextful/anchor.js";
 import { AnchorWatches } from "../contextful/anchor-watches.js";
 import { resolveAnchor } from "../contextful/anchor-port.js";
 import type {
@@ -768,20 +768,18 @@ export class Session {
    * what this library refuses to call evidence.
    */
   #contextFire: ContextAssist | null = null;
-  /**
-   * Anchors being watched right now, by ACTION. One action, one anchor: a
-   * second registration on the SAME element refcounts (React StrictMode mounts
-   * twice before it unmounts once, and a double attach would double every
-   * listener), a registration on a DIFFERENT element replaces — the registry's
-   * own last-registration-wins rule, one field over.
-   */
+  /** The elements each action is watched at right now. */
   readonly #anchors = new AnchorWatches();
   /** Sense-only declarations, by action — {@link Session.sense}'s ledger. */
   readonly #senses = new OwnerStacks<symbol, ContextfulOptions>();
-  /** What each open capture needs at settlement: the options that opened it, and its anchor. */
+  /**
+   * What each open capture needs at settlement: the options that opened it, and
+   * its watch. WEAK, because a watch holds its element, and a button that has left
+   * the page must not be kept for the record. A stopped watch has nothing to add.
+   */
   readonly #captures = new Map<
     string,
-    { options: ContextfulOptions; actionId: string }
+    { options: ContextfulOptions; watch: WeakRef<AnchorWatch> | undefined }
   >();
   /**
    * Event trails too long to ride the record inline, by transition id — what
@@ -4134,14 +4132,11 @@ export class Session {
   sense(affordanceId: string, declaration: SenseDeclaration): () => void {
     const options = declaration.options;
     const owner = Symbol(affordanceId);
-    this.#senses.claim(affordanceId, owner, options);
     const releaseAnchor = this.#openAnchor(affordanceId, options, () =>
       this.#senseClick(affordanceId),
     );
-    let released = false;
+    this.#senses.claim(affordanceId, owner, options);
     return () => {
-      if (released) return;
-      released = true;
       releaseAnchor();
       this.#senses.release(owner);
     };
@@ -4290,8 +4285,9 @@ export class Session {
         ...(input !== undefined ? { input } : {}),
       },
     };
-    this.#captures.set(record.id, { options, actionId: aff.id });
-    this.#anchors.at(aff.id)?.open();
+    const watch = this.#anchors.current(aff.id);
+    this.#captures.set(record.id, { options, watch: watch && new WeakRef(watch) });
+    watch?.open();
   }
 
   /** The failure block: the error CLASS always, its message only behind the allowlist. */
@@ -4323,11 +4319,9 @@ export class Session {
       effectStatus,
       outcome: record.outcome,
     };
-    this.#anchors
-      .at(entry.actionId)
-      ?.close((summary, events) =>
-        this.#stampSensed(record, summary, events),
-      );
+    entry.watch?.deref()?.close((summary, events) =>
+      this.#stampSensed(record, summary, events),
+    );
   }
 
   /**
@@ -4383,17 +4377,15 @@ export class Session {
       );
       return NOTHING_TO_RELEASE;
     }
-    return this.#anchors.hold(actionId, element, () =>
-      watchAnchor(element, {
-        ...(options.expect !== undefined ? { expect: options.expect } : {}),
-        ...(options.onStimulus !== undefined
-          ? { onStimulus: options.onStimulus }
-          : {}),
-        ...(onHumanClick !== undefined ? { onHumanClick } : {}),
-        now: () => Date.now(),
-        warn: (message) => this.#warn(message),
-      }),
-    );
+    return this.#anchors.hold(actionId, element, {
+      ...(options.expect !== undefined ? { expect: options.expect } : {}),
+      ...(options.onStimulus !== undefined
+        ? { onStimulus: options.onStimulus }
+        : {}),
+      ...(onHumanClick !== undefined ? { onHumanClick } : {}),
+      now: () => Date.now(),
+      warn: (message) => this.#warn(message),
+    });
   }
 
   /** One contextful complaint per reason — the #warnedOnce discipline. */

@@ -23,7 +23,7 @@ record.**
 |---|---|
 | `contextful.ts` | the wrapper, the brand it carries, and `contextful.sense()` |
 | `anchor.ts` | the watcher: anchor-scoped listeners, one observer, the correlation window, the budgets |
-| `anchor-watches.ts` | which element each action is watched at, when several components hold it |
+| `anchor-watches.ts` | the elements each action is watched at, when several components hold it |
 | `anchor-port.ts` | the DOM, declared structurally — no global is ever named |
 | `capture.ts` | the envelope's assembly, and where law 1 is enforced |
 | `types.ts` | the vocabulary, with the four laws written where they are kept |

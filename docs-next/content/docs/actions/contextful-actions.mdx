@@ -163,4 +163,5 @@ const release = session.sense('add-to-cart', contextful.sense(() => buttonRef.cu
 A **trusted** click inside the anchor opens a record-only fire stamped `cause.inferred`. An
 `element.click()` from an agent is not a person, and is never recorded as one. Call `release()` on
 unmount — anchors are refcounted per (action, element), so a React StrictMode double mount attaches
-one listener set and the first unmount does not silence the survivor.
+one listener set and the first unmount does not silence the survivor. When several copies of the button
+are on screen, each with its own `sense()`, a press on any of them is recorded.

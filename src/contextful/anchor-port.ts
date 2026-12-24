@@ -28,8 +28,8 @@ export interface AnchorListenerOptions {
 export type AnchorListener = (event: AnchorEvent) => void;
 
 /**
- * The three things an anchor asks of an event: what happened, on what, and
- * whether a human really did it.
+ * The four things an anchor asks of an event: what happened, on what, whether a
+ * human really did it, and which elements it passes.
  *
  * `target` is `unknown` on purpose. A real event's target is an `EventTarget`,
  * which promises none of the members below — so the port refuses to claim it is
@@ -40,6 +40,8 @@ export interface AnchorEvent {
   readonly target?: unknown;
   /** Only a real user gesture sets it. An absent flag is not a human. */
   readonly isTrusted?: boolean;
+  /** Every element the event passes, asked only whether another watched element is one of them. */
+  composedPath?(): readonly unknown[];
 }
 
 /** An element as far as NAMING is concerned — a tag and an explicit role, and nothing else. */

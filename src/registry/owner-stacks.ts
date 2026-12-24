@@ -9,11 +9,13 @@
  */
 export class OwnerStacks<Owner, Value> {
   readonly #stacks = new Map<string, Array<{ owner: Owner; value: Value }>>();
+  /** What each owner claimed, so that one of many cards can leave without a look at the others. */
+  readonly #keysOf = new Map<Owner, Set<string>>();
 
   /** An owner has one claim per key: claiming again replaces it, and puts it on top. */
   claim(key: string, owner: Owner, value: Value): void {
-    const others = (this.#stacks.get(key) ?? []).filter((claim) => claim.owner !== owner);
-    this.#stacks.set(key, [...others, { owner, value }]);
+    this.#stacks.set(key, [...this.#without(key, owner), { owner, value }]);
+    this.#keysOf.set(owner, (this.#keysOf.get(owner) ?? new Set()).add(key));
   }
 
   /** The claim that serves. */
@@ -28,11 +30,10 @@ export class OwnerStacks<Owner, Value> {
 
   /** Drop everything this owner claimed. Returns the keys it had. */
   release(owner: Owner): string[] {
-    const released: string[] = [];
-    for (const [key, stack] of this.#stacks) {
-      const rest = stack.filter((claim) => claim.owner !== owner);
-      if (rest.length === stack.length) continue;
-      released.push(key);
+    const released = [...(this.#keysOf.get(owner) ?? [])];
+    this.#keysOf.delete(owner);
+    for (const key of released) {
+      const rest = this.#without(key, owner);
       if (rest.length === 0) this.#stacks.delete(key);
       else this.#stacks.set(key, rest);
     }
@@ -49,5 +50,9 @@ export class OwnerStacks<Owner, Value> {
 
   keys(): string[] {
     return [...this.#stacks.keys()];
+  }
+
+  #without(key: string, owner: Owner): Array<{ owner: Owner; value: Value }> {
+    return (this.#stacks.get(key) ?? []).filter((claim) => claim.owner !== owner);
   }
 }

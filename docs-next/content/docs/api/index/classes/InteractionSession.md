@@ -89,7 +89,7 @@ readonly `FocusMove`[]
 
 > **get** **graphId**(): `string`
 
-Defined in: [src/traverse/session.ts:1066](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1066)
+Defined in: [src/traverse/session.ts:1064](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1064)
 
 The compiled graph's id (namespaces MCP tool names).
 
@@ -131,7 +131,7 @@ answer. `whats_here` carries it as `lookingAt`, beside `youAreOn`.
 
 > **get** **node**(): `string`
 
-Defined in: [src/traverse/session.ts:1061](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1061)
+Defined in: [src/traverse/session.ts:1059](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1059)
 
 ##### Returns
 
@@ -149,7 +149,7 @@ Defined in: [src/traverse/session.ts:1061](https://github.com/footprintjs/hcifoo
 
 > **get** **requiresHumanApproval**(): `boolean`
 
-Defined in: [src/traverse/session.ts:1082](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1082)
+Defined in: [src/traverse/session.ts:1080](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1080)
 
 Whether this session ENFORCES human approval on high-effect agent fires
 (SessionOptions.requireHumanApproval). Read by the serving layer so the
@@ -173,7 +173,7 @@ lie this option exists to remove.
 
 > **get** **stateVersion**(): `number`
 
-Defined in: [src/traverse/session.ts:1124](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1124)
+Defined in: [src/traverse/session.ts:1122](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1122)
 
 D18 version split — `version` stays the single total-order cursor; these
 two say WHAT moved. A scrolling list must never staleness-fail a plan the
@@ -196,7 +196,7 @@ subscribe to the axis they care about.
 
 > **get** **structureVersion**(): `number`
 
-Defined in: [src/traverse/session.ts:1128](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1128)
+Defined in: [src/traverse/session.ts:1126](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1126)
 
 ##### Returns
 
@@ -214,7 +214,7 @@ Defined in: [src/traverse/session.ts:1128](https://github.com/footprintjs/hcifoo
 
 > **get** **version**(): `number`
 
-Defined in: [src/traverse/session.ts:1071](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1071)
+Defined in: [src/traverse/session.ts:1069](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1069)
 
 The one CAS/sinceVersion cursor: total order over ALL world motion.
 
@@ -232,7 +232,7 @@ The one CAS/sinceVersion cursor: total order over ALL world motion.
 
 > **acknowledgements**(): [`StaleAcknowledgement`](/api/index/interfaces/StaleAcknowledgement)[]
 
-Defined in: [src/traverse/session.ts:7498](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7498)
+Defined in: [src/traverse/session.ts:7490](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7490)
 
 EVERY PROTOCOL STEP THIS SESSION HAS RECORDED, oldest first — append-only,
 as copies.
@@ -261,7 +261,7 @@ never the caller's mistake.
 
 > **acknowledgementsDropped**(): `number`
 
-Defined in: [src/traverse/session.ts:7512](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7512)
+Defined in: [src/traverse/session.ts:7504](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7504)
 
 HOW MANY RECEIPTS THIS SESSION HAS DROPPED to stay inside
 `maxAcknowledgements`.
@@ -286,7 +286,7 @@ The fix is a bigger cap, not anything the caller did.
 
 > **acknowledgementsRetention**(): `LedgerRetention`
 
-Defined in: [src/traverse/session.ts:7522](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7522)
+Defined in: [src/traverse/session.ts:7514](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7514)
 
 THE ACKNOWLEDGEMENT LEDGER'S RETENTION WINDOW, counted (1.13.0) — what is
 still answerable, not only how much is gone: `firstRetained`..`lastRetained`
@@ -307,7 +307,7 @@ what lets a reader align a citation against the bound instead of guessing.
 
 > **acknowledgeStale**(`actionId`, `keys?`, `opts?`): `object`
 
-Defined in: [src/traverse/session.ts:7444](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7444)
+Defined in: [src/traverse/session.ts:7436](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7436)
 
 I HAVE SEEN IT — the acknowledgement door, and the only one that takes a
 caller's word for anything.
@@ -411,7 +411,7 @@ The offer being answered — a join, and the row a `'require-ack'` fire will cit
 
 > **alwaysApprove**(`affordanceId`, `opts`): [`ApprovalResult`](/api/index/type-aliases/ApprovalResult)
 
-Defined in: [src/traverse/session.ts:6622](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6622)
+Defined in: [src/traverse/session.ts:6614](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6614)
 
 RECORD A DURABLE ALWAYS ALLOW — a scoped standing policy, not an approval of
 one action. Every fire it authorizes lands its own `'used'` row, so the
@@ -465,7 +465,7 @@ A durable grant with no off switch is a permanent hole, so
 
 > **approveAsk**(`askId`, `opts`): [`ApprovalResult`](/api/index/type-aliases/ApprovalResult)
 
-Defined in: [src/traverse/session.ts:6458](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6458)
+Defined in: [src/traverse/session.ts:6450](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6450)
 
 RECORD THE HUMAN'S ALLOW — wire your Approve button to this.
 
@@ -522,7 +522,7 @@ authenticated.
 
 > **asAgent**(): [`PrincipalPort`](/api/index/interfaces/PrincipalPort)
 
-Defined in: [src/traverse/session.ts:2694](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2694)
+Defined in: [src/traverse/session.ts:2692](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2692)
 
 THIS SESSION'S DOORS, WITH THE PRINCIPAL ALREADY ON THEM.
 
@@ -564,7 +564,7 @@ not a replacement for it.
 
 > **asHuman**(): [`PrincipalPort`](/api/index/interfaces/PrincipalPort)
 
-Defined in: [src/traverse/session.ts:2699](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2699)
+Defined in: [src/traverse/session.ts:2697](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2697)
 
 The same door, speaking as a person. Files its acts under `'user'`.
 
@@ -582,7 +582,7 @@ The same door, speaking as a person. Files its acts under `'user'`.
 
 > **asks**(): [`AskStatus`](/api/index/interfaces/AskStatus)[]
 
-Defined in: [src/traverse/session.ts:6822](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6822)
+Defined in: [src/traverse/session.ts:6814](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6814)
 
 THE ASK BOOK — every high-effect ask this session is holding, and what
 became of each (copies, oldest first).
@@ -623,7 +623,7 @@ fates from journal rows means re-implementing the gate's law beside the gate.
 
 > **asSystem**(): [`PrincipalPort`](/api/index/interfaces/PrincipalPort)
 
-Defined in: [src/traverse/session.ts:2704](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2704)
+Defined in: [src/traverse/session.ts:2702](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2702)
 
 The same door, speaking as the app itself.
 
@@ -657,7 +657,7 @@ Defined in: [src/traverse/nav-session.ts:698](https://github.com/footprintjs/hci
 
 > **availableJourneys**(): `object`
 
-Defined in: [src/traverse/session.ts:2088](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2088)
+Defined in: [src/traverse/session.ts:2086](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2086)
 
 Journey-level disclosure for the planning LLM (descriptions + feasibility, no tool detail).
 
@@ -687,7 +687,7 @@ Journey-level disclosure for the planning LLM (descriptions + feasibility, no to
 
 > **awaitingSettlement**(): `string`[]
 
-Defined in: [src/traverse/session.ts:4702](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4702)
+Defined in: [src/traverse/session.ts:4694](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4694)
 
 The fires whose settlement question is still OPEN — every id
 [Session.settlementOf](/api/index/classes/Session#settlementof) has an answer coming for, in fire order.
@@ -718,7 +718,7 @@ to say which action is still out there.
 
 > **beginWork**(`label?`, `opts?`): [`WorkHandle`](/api/index/interfaces/WorkHandle)
 
-Defined in: [src/traverse/session.ts:5394](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5394)
+Defined in: [src/traverse/session.ts:5386](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5386)
 
 SAY THE APP IS WORKING ON SOMETHING, and get back the handle that closes it.
 
@@ -794,7 +794,7 @@ one true thing: the app said it was working and has not said otherwise.
 
 > **carriedStale**(`actionId`): `string`[]
 
-Defined in: [src/traverse/session.ts:7385](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7385)
+Defined in: [src/traverse/session.ts:7377](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7377)
 
 WHAT THIS SESSION IS STILL CARRYING FOR ONE CONTROL — the key names it has
 served as stale and nobody has acknowledged, oldest first.
@@ -824,7 +824,7 @@ mistaken for an answer.
 
 > **carryStale**(`actionId`, `keys`): `void`
 
-Defined in: [src/traverse/session.ts:7369](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7369)
+Defined in: [src/traverse/session.ts:7361](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7361)
 
 CARRY THESE UNTIL SOMEBODY ACKNOWLEDGES THEM — the record that a staleness
 was SERVED on this control's row.
@@ -866,7 +866,7 @@ readonly `string`[]
 
 > **commitJourney**(`journeyId`, `opts?`): [`CommitJourneyResult`](/api/index/type-aliases/CommitJourneyResult)
 
-Defined in: [src/traverse/session.ts:2126](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2126)
+Defined in: [src/traverse/session.ts:2124](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2124)
 
 Commit to a journey: opens a frame so toMCPTools()/contextBrief() serve ONLY
 that journey's currently-fireable steps plus escape tools — the token win
@@ -906,7 +906,7 @@ that could never act (see the gate below).
 
 > **commitLog**(): [`CommitBundle`](https://github.com/footprintjs/foottrace/blob/main/src/lib/memory/types.ts)[]
 
-Defined in: [src/traverse/session.ts:5740](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5740)
+Defined in: [src/traverse/session.ts:5732](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5732)
 
 The foottrace commit log: one bundle per SETTLED/stimulus/sync transition.
 Treat returned bundles as read-only. Foottrace serves protected copies of
@@ -930,7 +930,7 @@ policy.
 
 > **confirmAsk**(`affordanceId`, `opts?`): `object`
 
-Defined in: [src/traverse/session.ts:6190](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6190)
+Defined in: [src/traverse/session.ts:6182](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6182)
 
 Record a high-effect confirm ask and assemble its RECEIPTS from what the
 session already knows — the guard evidence that made the edge fireable, the
@@ -999,7 +999,7 @@ Which row/instance the card is about (an order id).
 
 > **confirms**(): [`ConfirmRecord`](/api/index/interfaces/ConfirmRecord)[]
 
-Defined in: [src/traverse/session.ts:6787](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6787)
+Defined in: [src/traverse/session.ts:6779](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6779)
 
 The confirm journal (DEEP copies): every high-effect ask and how it was
 answered — an auditable ask → decision → fire chain (join `transitionId`
@@ -1047,7 +1047,7 @@ agent's last look). Built from AUTHORED strings and structural facts only
 
 > **decisions**(): [`DecisionStatus`](/api/index/interfaces/DecisionStatus)[]
 
-Defined in: [src/traverse/session.ts:5277](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5277)
+Defined in: [src/traverse/session.ts:5269](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5269)
 
 EVERY DECISION IN THIS GRAPH THAT BELONGS TO A PERSON, and whether it has
 been made — read at the moment you ask.
@@ -1086,7 +1086,7 @@ its own keys — a stated limit, not a roadmap promise.
 
 > **declareHolds**(`affordanceId`, `read`): () => `void`
 
-Defined in: [src/traverse/session.ts:1787](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1787)
+Defined in: [src/traverse/session.ts:1785](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1785)
 
 Hand over a reader for what one control HOLDS — the per-element
 DECLARATION door, and the one the sensor forwards `ControlDeclaration.value`
@@ -1134,7 +1134,7 @@ refused fire also walks.
 
 > **declineAsk**(`askId`, `opts`): [`ApprovalResult`](/api/index/type-aliases/ApprovalResult)
 
-Defined in: [src/traverse/session.ts:6490](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6490)
+Defined in: [src/traverse/session.ts:6482](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6482)
 
 RECORD THE HUMAN'S NO for one ask — the unambiguous twin of
 [Session.approveAsk](/api/index/classes/Session#approveask), keyed by askId because several asks for the same
@@ -1175,7 +1175,7 @@ an agent grinding a person toward yes leaves a countable trail.
 
 > **declineConfirm**(`affordanceId`, `opts?`): [`ConfirmRecord`](/api/index/interfaces/ConfirmRecord)
 
-Defined in: [src/traverse/session.ts:6354](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6354)
+Defined in: [src/traverse/session.ts:6346](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6346)
 
 Close a high-effect ask as DECLINED — the human said no. Records the
 decision so the chain closes honestly instead of the ask dangling forever
@@ -1243,7 +1243,7 @@ warning — consumer store code must never break the session (recorder rule).
 
 > **explain**(`affordanceId`): [`Explanation`](/api/index/interfaces/Explanation)
 
-Defined in: [src/traverse/session.ts:2067](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2067)
+Defined in: [src/traverse/session.ts:2065](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2065)
 
 Why an affordance is (or is not) available right now — per-condition evidence.
 
@@ -1320,7 +1320,7 @@ See THE APPROVAL GATE below.
 
 > **frames**(): [`JourneyFrame`](/api/index/interfaces/JourneyFrame)[]
 
-Defined in: [src/traverse/session.ts:2247](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2247)
+Defined in: [src/traverse/session.ts:2245](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2245)
 
 Frame history: every closed frame (completed / cancelled / demoted), oldest first.
 
@@ -1338,7 +1338,7 @@ Frame history: every closed frame (completed / cancelled / demoted), oldest firs
 
 > **gaps**(): [`GapRecord`](/api/index/interfaces/GapRecord)[]
 
-Defined in: [src/traverse/session.ts:5814](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5814)
+Defined in: [src/traverse/session.ts:5806](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5806)
 
 The unmet-demand ledger (DEEP copies) — export it to your analytics/triage pipeline.
 
@@ -1356,7 +1356,7 @@ The unmet-demand ledger (DEEP copies) — export it to your analytics/triage pip
 
 > **groundTruth**(`opts?`): [`GroundTruth`](/api/index/interfaces/GroundTruth)
 
-Defined in: [src/traverse/session.ts:7670](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7670)
+Defined in: [src/traverse/session.ts:7662](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7662)
 
 What this session ACTUALLY did, in words a model is told outrank the
 conversation: where it is, every attempt and how each came to rest, what a
@@ -1395,7 +1395,7 @@ data channel, and nothing here interprets: one line per occurrence.
 
 > **howToReach**(`pageId`): [`RouteStep`](/api/index/interfaces/RouteStep)[] \| `null`
 
-Defined in: [src/traverse/session.ts:2271](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2271)
+Defined in: [src/traverse/session.ts:2269](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2269)
 
 HOW DO I GET THERE — the fewest declared hops from where the cursor is to
 `pageId`, each naming the action whose claim makes the hop.
@@ -1436,7 +1436,7 @@ page this session has never seen is a thing it cannot honestly speak to.
 
 > **journeyFrame**(): [`JourneyFrame`](/api/index/interfaces/JourneyFrame) \| `null`
 
-Defined in: [src/traverse/session.ts:2242](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2242)
+Defined in: [src/traverse/session.ts:2240](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2240)
 
 The open journey frame (snapshot), or null.
 
@@ -1454,7 +1454,7 @@ The open journey frame (snapshot), or null.
 
 > **journeyPlan**(`journeyId`): [`JourneyPlan`](/api/index/interfaces/JourneyPlan)
 
-Defined in: [src/traverse/session.ts:2394](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2394)
+Defined in: [src/traverse/session.ts:2392](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2392)
 
 The DERIVED intra-journey dependency DAG with live status. Dependencies are
 computed, never authored: step B depends on step A when A's declared
@@ -1481,7 +1481,7 @@ encode the ordering, so it cannot drift from the graph.
 
 > **journeyStanding**(`journeyId`): [`JourneyStanding`](/api/index/interfaces/JourneyStanding)
 
-Defined in: [src/traverse/session.ts:2513](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2513)
+Defined in: [src/traverse/session.ts:2511](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2511)
 
 WHERE ONE JOURNEY STANDS — one settled word for the whole chain, and the
 facts behind it.
@@ -1548,7 +1548,7 @@ serving layers resolve names first.
 
 > **keysChangedSince**(`sinceVersion?`, `opts?`): `string`[]
 
-Defined in: [src/traverse/session.ts:7330](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7330)
+Defined in: [src/traverse/session.ts:7322](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7322)
 
 THE STATE KEYS THIS SESSION HAS COMMITTED SINCE `sinceVersion` — names, in
 first-changed order, each named once.
@@ -1628,7 +1628,7 @@ library came to believe it.
 
 > **leaveJourney**(`opts?`): [`JourneyFrame`](/api/index/interfaces/JourneyFrame) \| `null`
 
-Defined in: [src/traverse/session.ts:2219](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2219)
+Defined in: [src/traverse/session.ts:2217](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2217)
 
 Close the open frame. Default reason: 'completed' if every step
 came to rest successfully while the frame was open, else 'cancelled'. Returns the closed
@@ -1656,7 +1656,7 @@ frame, or null when none was open.
 
 > **observationsOf**(`transitionId`): [`ExternalObservation`](/api/index/interfaces/ExternalObservation)[]
 
-Defined in: [src/traverse/session.ts:4836](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4836)
+Defined in: [src/traverse/session.ts:4828](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4828)
 
 EVERY EXTERNAL REPORT ABOUT ONE FIRE, oldest first — copies, so a reader
 cannot rewrite the trail. Empty for a fire nobody reported on, and for an id
@@ -1683,7 +1683,7 @@ nothing.
 
 > **observeEffect**(`transitionId`, `report`): [`ObserveEffectResult`](/api/index/type-aliases/ObserveEffectResult)
 
-Defined in: [src/traverse/session.ts:4745](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4745)
+Defined in: [src/traverse/session.ts:4737](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4737)
 
 SOMETHING THIS CLIENT CANNOT SEE HAS REPORTED — the external-observation
 door, and the other half of `observability: 'external'`.
@@ -1814,7 +1814,7 @@ function onTabChange(tab: 'why' | 'timeline') {
 
 > **offerFor**(`offerId`): [`OfferRecord`](/api/index/interfaces/OfferRecord) \| `undefined`
 
-Defined in: [src/traverse/session.ts:7544](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7544)
+Defined in: [src/traverse/session.ts:7536](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7536)
 
 #### Parameters
 
@@ -1836,7 +1836,7 @@ Defined in: [src/traverse/session.ts:7544](https://github.com/footprintjs/hcifoo
 
 > **offers**(): [`OfferRecord`](/api/index/interfaces/OfferRecord)[]
 
-Defined in: [src/traverse/session.ts:7549](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7549)
+Defined in: [src/traverse/session.ts:7541](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7541)
 
 Every offer this session still holds, oldest first, as copies.
 
@@ -1854,7 +1854,7 @@ Every offer this session still holds, oldest first, as copies.
 
 > **offersDropped**(): `number`
 
-Defined in: [src/traverse/session.ts:7562](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7562)
+Defined in: [src/traverse/session.ts:7554](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7554)
 
 HOW MANY OFFERS THIS SESSION HAS DROPPED to stay inside `maxOffers`.
 
@@ -1878,7 +1878,7 @@ caller did wrong.
 
 > **offersRetention**(): `LedgerRetention`
 
-Defined in: [src/traverse/session.ts:7573](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7573)
+Defined in: [src/traverse/session.ts:7565](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7565)
 
 THE OFFER LEDGER'S RETENTION WINDOW, counted (1.13.0) — the same window
 [Session.acknowledgementsRetention](/api/index/classes/Session#acknowledgementsretention) states for receipts. Nonzero
@@ -1900,7 +1900,7 @@ at a citation that never existed.
 
 > **offerStanding**(`offerId`): `OfferStanding`
 
-Defined in: [src/traverse/session.ts:7540](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7540)
+Defined in: [src/traverse/session.ts:7532](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7532)
 
 WHAT BECAME OF AN OFFER ID (1.13.0): `'retained'` (answerable now),
 `'evicted'` (this session really minted it; the cap dropped it — see
@@ -1928,7 +1928,7 @@ now askable without firing anything.
 
 > **on**\<`N`\>(`event`, `listener`): () => `void`
 
-Defined in: [src/traverse/session.ts:1162](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1162)
+Defined in: [src/traverse/session.ts:1160](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1160)
 
 Subscribe to a session event. Returns an unsubscribe function.
 
@@ -1962,7 +1962,7 @@ Subscribe to a session event. Returns an unsubscribe function.
 
 > **onConfirm**(`listener`): () => `void`
 
-Defined in: [src/traverse/session.ts:6792](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6792)
+Defined in: [src/traverse/session.ts:6784](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6784)
 
 Live export hook: fires once per new confirm row. Sugar for `on('confirm', …)`.
 
@@ -1986,7 +1986,7 @@ Live export hook: fires once per new confirm row. Sugar for `on('confirm', …)`
 
 > **onGap**(`listener`): () => `void`
 
-Defined in: [src/traverse/session.ts:5819](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5819)
+Defined in: [src/traverse/session.ts:5811](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5811)
 
 Live export hook: fires once per new gap row. Sugar for `on('gap', …)`.
 
@@ -2010,7 +2010,7 @@ Live export hook: fires once per new gap row. Sugar for `on('gap', …)`.
 
 > **openAskFor**(`affordanceId`, `opts?`): `string` \| `undefined`
 
-Defined in: [src/traverse/session.ts:6306](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6306)
+Defined in: [src/traverse/session.ts:6298](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6298)
 
 The id of the ask this session is holding for exactly this action and input —
 the pointer a caller passes as [FireOptions.askId](/api/index/interfaces/FireOptions#askid), or hands to
@@ -2060,7 +2060,7 @@ used, or that the person said no, rather than being sent to ask again.
 
 > **openWork**(): [`WorkRow`](/api/index/interfaces/WorkRow)[]
 
-Defined in: [src/traverse/session.ts:5426](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5426)
+Defined in: [src/traverse/session.ts:5418](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5418)
 
 Work the app has open RIGHT NOW, oldest first — the third "what is still
 live?" door, beside [Session.pending](/api/index/classes/Session#pending) (fires awaiting the app's state
@@ -2089,7 +2089,7 @@ checks that work is running, measures it, or ends it.
 
 > **pending**(): [`PendingInfo`](/api/index/interfaces/PendingInfo)[]
 
-Defined in: [src/traverse/session.ts:5326](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5326)
+Defined in: [src/traverse/session.ts:5318](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5318)
 
 Fired transitions still awaiting their state report (oldest first).
 
@@ -2107,7 +2107,7 @@ Fired transitions still awaiting their state report (oldest first).
 
 > **producedFor**(`transitionId`): `unknown`
 
-Defined in: [src/traverse/session.ts:5779](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5779)
+Defined in: [src/traverse/session.ts:5771](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5771)
 
 Data the given transition's handler RETURNED (search results, a looked-up
 record) — a fresh snapshot, safe to serialize into a tool result. Available
@@ -2134,7 +2134,7 @@ Returns undefined when the handler returned nothing (or capture is off).
 
 > **readsByStep**(): `ReadonlyMap`\<`string`, `string`[]\>
 
-Defined in: [src/traverse/session.ts:5769](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5769)
+Defined in: [src/traverse/session.ts:5761](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5761)
 
 runtimeStageId → the guard keys each committed transition read, in guard
 order (feed to causalChain's keysRead lookup). An empty key name is left out
@@ -2211,7 +2211,7 @@ generated `id`). Hold it in a ref; call `handle.unregister()` on unmount.
 
 > **registerHandlers**(`opts`): [`RegisteredHandlers`](/api/index/interfaces/RegisteredHandlers)
 
-Defined in: [src/traverse/session.ts:1973](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1973)
+Defined in: [src/traverse/session.ts:1971](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1971)
 
 Bind the app's existing handlers to declared actions on a FLAT graph (no
 node tree). Takes a caller `group` string; the tree API
@@ -2238,7 +2238,7 @@ path — it returns a handle so you never invent a group name.
 
 > **reject**(`transitionId`, `opts?`): [`TransitionRecord`](/api/index/interfaces/TransitionRecord)
 
-Defined in: [src/traverse/session.ts:5604](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5604)
+Defined in: [src/traverse/session.ts:5596](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5596)
 
 The app rejected/rolled back a transition's effect (optimistic UI).
 Works on a PENDING transition (effect never landed → no bundle) and on an
@@ -2272,7 +2272,7 @@ via updateState — the commit log keeps both writes, honestly.
 
 > **reportGap**(`opts`): [`GapRecord`](/api/index/interfaces/GapRecord)
 
-Defined in: [src/traverse/session.ts:5794](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5794)
+Defined in: [src/traverse/session.ts:5786](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5786)
 
 Report an ask that no available action or journey could serve (typically
 called by the agent's report_gap tool before it apologizes). The row is
@@ -2298,7 +2298,7 @@ token-lean by design: the ask plus NAME lists, never descriptions.
 
 > **requiresHumanApprovalFrom**(`principal`): `boolean`
 
-Defined in: [src/traverse/session.ts:1101](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1101)
+Defined in: [src/traverse/session.ts:1099](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1099)
 
 Whether a high-effect fire STAMPED WITH THIS PRINCIPAL has to present a
 recorded human approval — the question a serving layer must actually ask
@@ -2334,7 +2334,7 @@ thing that answers "is this fire gated?" is the thing that gates it.
 
 > **revokeAlwaysApprove**(`affordanceId`, `opts`): [`ApprovalResult`](/api/index/type-aliases/ApprovalResult)
 
-Defined in: [src/traverse/session.ts:6667](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6667)
+Defined in: [src/traverse/session.ts:6659](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6659)
 
 WITHDRAW a standing grant. It stops authorizing immediately, and each grant
 withdrawn lands its own `'revoked'` row carrying that grant's id.
@@ -2378,7 +2378,7 @@ one is a hole the person believed they had closed.
 
 > **revokeAsk**(`askId`, `opts`): [`ApprovalResult`](/api/index/type-aliases/ApprovalResult)
 
-Defined in: [src/traverse/session.ts:6545](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6545)
+Defined in: [src/traverse/session.ts:6537](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L6537)
 
 WITHDRAW A YES THE PERSON ALREADY GAVE, before anything spends it — the ask
 book's third word. The ordinary human act of changing one's mind had no
@@ -2446,7 +2446,7 @@ cancel a yes it dislikes as surely as forging one it wants.
 
 > **sense**(`affordanceId`, `declaration`): () => `void`
 
-Defined in: [src/traverse/session.ts:4134](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4134)
+Defined in: [src/traverse/session.ts:4132](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4132)
 
 SENSE-ONLY — declare that this action lives at that element, with no handler
 to wrap. The L0 on-ramp, and the human-interleave path: an app whose button
@@ -2487,7 +2487,7 @@ shout at a mount race.
 
 > **sensedTrail**(`transitionId`): readonly [`SensedEvent`](/api/index/interfaces/SensedEvent)[]
 
-Defined in: [src/traverse/session.ts:4164](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4164)
+Defined in: [src/traverse/session.ts:4159](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4159)
 
 The whole event trail behind one contextful fire — the door the record
 points at when the trail was too long to ride inline.
@@ -2522,7 +2522,7 @@ readonly [`SensedEvent`](/api/index/interfaces/SensedEvent)[]
 
 > **sensedTrailsDropped**(): `number`
 
-Defined in: [src/traverse/session.ts:4196](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4196)
+Defined in: [src/traverse/session.ts:4191](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4191)
 
 HOW MANY OVERSIZED TRAILS the TRAILS\_RETAINED cap has evicted
 (1.13.0) — the bound made visible, exactly as [Session.offersDropped](/api/index/classes/Session#offersdropped)
@@ -2543,7 +2543,7 @@ and [Session.acknowledgementsDropped](/api/index/classes/Session#acknowledgement
 
 > **settlementIfKnown**(`transitionId`): [`FireSettlement`](/api/index/interfaces/FireSettlement) \| `undefined`
 
-Defined in: [src/traverse/session.ts:4681](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4681)
+Defined in: [src/traverse/session.ts:4673](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4673)
 
 The same answer WITHOUT waiting: the settlement if this fire has already
 come to rest, `undefined` while its question is still open. Refuses an
@@ -2575,7 +2575,7 @@ still-pending, which is the truth at that instant.
 
 > **settlementOf**(`transitionId`): `Promise`\<[`FireSettlement`](/api/index/interfaces/FireSettlement)\>
 
-Defined in: [src/traverse/session.ts:4657](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4657)
+Defined in: [src/traverse/session.ts:4649](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4649)
 
 How a fire came to rest — asked at ANY time by anyone holding its
 transitionId. `fire()` hands ITS caller `whenSettled`; this is the same
@@ -2659,7 +2659,7 @@ Show a node; for a tab this also hides its tab siblings (at most one shown).
 
 > **state**(): `Record`\<`string`, `unknown`\>
 
-Defined in: [src/traverse/session.ts:1467](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1467)
+Defined in: [src/traverse/session.ts:1465](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1465)
 
 Detached snapshot of the projected state (live state is immutable-after-swap; never hand out references).
 
@@ -2733,7 +2733,7 @@ the cursor follows reality off-graph, as it always has.
 
 > **toMCPTools**(`opts?`): [`MCPToolDescription`](/api/index/interfaces/MCPToolDescription)[]
 
-Defined in: [src/traverse/session.ts:7247](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7247)
+Defined in: [src/traverse/session.ts:7239](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L7239)
 
 Per-edge MCP tool descriptors for the CURRENT slice. Regenerated per call
 — never cached. With a journey frame open, serves ONLY the frame's
@@ -2762,7 +2762,7 @@ synthetic leave-journey) — the on-demand disclosure contract.
 
 > **transitions**(): readonly [`TransitionRecord`](/api/index/interfaces/TransitionRecord)[]
 
-Defined in: [src/traverse/session.ts:5750](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5750)
+Defined in: [src/traverse/session.ts:5742](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5742)
 
 The interaction log. Settled/stimulus/sync rows join 1:1 to commitLog()
 bundles by TransitionRecord.id; pending and rejected/rolled-back rows
@@ -2783,7 +2783,7 @@ readonly [`TransitionRecord`](/api/index/interfaces/TransitionRecord)[]
 
 > **tryJourneyPlan**(`journeyId`): [`TryJourneyPlanResult`](/api/index/type-aliases/TryJourneyPlanResult)
 
-Defined in: [src/traverse/session.ts:2456](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2456)
+Defined in: [src/traverse/session.ts:2454](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2454)
 
 journeyPlan() for an id the caller did not author — a model's, a URL's, a
 config file's — answering with a value instead of a throw. Same plan; the
@@ -2821,7 +2821,7 @@ the honest "no such journey" this method exists to give.
 
 > **unknownOutcomes**(): [`PendingInfo`](/api/index/interfaces/PendingInfo)[]
 
-Defined in: [src/traverse/session.ts:5335](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5335)
+Defined in: [src/traverse/session.ts:5327](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5327)
 
 Fires the app lost contact with, so nobody knows whether they happened
 (oldest first): the list to reconcile. Answer one with `observeEffect(...)`,
@@ -2841,7 +2841,7 @@ Fires the app lost contact with, so nobody knows whether they happened
 
 > **unregisterGroup**(`group`): `string`[]
 
-Defined in: [src/traverse/session.ts:2050](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2050)
+Defined in: [src/traverse/session.ts:2048](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2048)
 
 Remove every live binding currently owned by `group` (component unmount).
 
@@ -2865,7 +2865,7 @@ Remove every live binding currently owned by `group` (component unmount).
 
 > **updateState**(`delta`, `opts?`): [`UpdateResult`](/api/index/type-aliases/UpdateResult)
 
-Defined in: [src/traverse/session.ts:4914](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4914)
+Defined in: [src/traverse/session.ts:4906](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L4906)
 
 Report a projected-state delta from the app (router/store tap).
 
@@ -2910,7 +2910,7 @@ a declared write reported as undefined counts as missing
 
 > **warn**(`message`): `void`
 
-Defined in: [src/traverse/session.ts:1151](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1151)
+Defined in: [src/traverse/session.ts:1149](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1149)
 
 The session's dev-warning sink (SessionOptions.onWarn, console.warn by
 default) — the seam subclass layers already warn through.
@@ -2940,7 +2940,7 @@ nothing about state, so nothing can be forged with it.
 
 > **whatUnblocks**(`affordanceId`): [`DependencyEdge`](/api/index/interfaces/DependencyEdge)[]
 
-Defined in: [src/traverse/session.ts:2323](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2323)
+Defined in: [src/traverse/session.ts:2321](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L2321)
 
 WHAT WOULD FREE THIS ACTION — the actions whose declared writes touch a key
 this one is waiting on, each with the specific keys.
@@ -2997,7 +2997,7 @@ answer to keep the list short would be the wrong trade.
 
 > **whenPageChanges**(`listener`): () => `void`
 
-Defined in: [src/traverse/session.ts:1224](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1224)
+Defined in: [src/traverse/session.ts:1222](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L1222)
 
 Run something every time the app REPORTS that it is on a different page —
 after the hop is recorded, the version has moved and observers have seen it.
@@ -3047,7 +3047,7 @@ the unsubscribe.
 
 > **why**(`key`): `string`
 
-Defined in: [src/traverse/session.ts:5755](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5755)
+Defined in: [src/traverse/session.ts:5747](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L5747)
 
 "Why does this state key hold its value?" — footprint backward slice, formatted.
 

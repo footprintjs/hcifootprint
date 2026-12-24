@@ -73,21 +73,28 @@ export interface ContextfulBrand {
 
 /**
  * Every registration that holds a handler, the newest last. WEAK, because a
- * handler can outlive its sessions: one that was dropped without unregistering
- * must not be kept alive by the function it once registered.
+ * handler can outlive its sessions: when one is dropped without unregistering,
+ * only the newest is kept alive by the function it once registered.
  */
-const holders = new WeakMap<ContextfulBrand, ReadonlyArray<WeakRef<ContextfulSite>>>();
+const holders = new WeakMap<ContextfulBrand, { line: Array<WeakRef<ContextfulSite>> }>();
 
 /** Report through this registration until the returned release, then through the one it covered. */
 export function holdSite(brand: ContextfulBrand, site: ContextfulSite): () => void {
-  const others = (): Array<WeakRef<ContextfulSite>> =>
-    (holders.get(brand) ?? []).filter((ref) => ref.deref() !== undefined && ref.deref() !== site);
-  holders.set(brand, [...others(), new WeakRef(site)]);
+  const held = holders.get(brand) ?? { line: [] };
+  holders.set(brand, held);
+  // Dropped ones are swept out each time the line has doubled. A sweep at every
+  // mount would make a long list of cards slow.
+  if (Number.isInteger(Math.log2(held.line.length))) {
+    held.line = held.line.filter((ref) => ref.deref() !== undefined);
+  }
+  const mine = new WeakRef(site);
+  held.line.push(mine);
   brand.site = site;
   return () => {
-    const rest = others();
-    holders.set(brand, rest);
-    if (brand.site === site) brand.site = rest.at(-1)?.deref() ?? null;
+    held.line = held.line.filter((ref) => ref !== mine);
+    if (brand.site !== site) return;
+    while (held.line.length > 0 && held.line.at(-1)?.deref() === undefined) held.line.pop();
+    brand.site = held.line.at(-1)?.deref() ?? null;
   };
 }
 

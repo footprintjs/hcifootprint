@@ -1,56 +1,64 @@
 /**
- * THE ELEMENT EACH ACTION IS WATCHED AT — one watch per action, at the element
- * its newest component handed over.
+ * THE ELEMENTS EACH ACTION IS WATCHED AT. Two components can hold one control at
+ * two elements: a dialog over the page's own button. Each is watched for as long
+ * as its component holds it, because a person can press any button on screen.
  *
- * Two components can hold one control at two elements: a dialog over the page's
- * own button. The newest one is watched, and when it goes the one it covered is
- * watched again, the rule `registry/owner-stacks.ts` keeps for handlers.
- *
- * REFCOUNTED ON THE ELEMENT, because React StrictMode mounts twice before it
- * unmounts once: the second registration of the same control must not double
- * every listener, and the first release must not silence the survivor.
+ * ONE WATCH PER ELEMENT, however many components hold it. React StrictMode mounts
+ * twice before it unmounts once, and a second watch would count every press twice.
  */
-import { OwnerStacks } from '../registry/owner-stacks.js';
-import type { AnchorElement } from './anchor-port.js';
-import type { AnchorWatch } from './anchor.js';
+import type { AnchorElement, AnchorEvent } from './anchor-port.js';
+import { watchAnchor } from './anchor.js';
+import type { AnchorWatch, AnchorWatchOptions } from './anchor.js';
 
-interface Claim {
+interface Hold {
   readonly element: AnchorElement;
-  readonly start: () => AnchorWatch;
-  watch: AnchorWatch;
-  refs: number;
+  readonly watch: AnchorWatch;
+}
+
+/** One action: who holds it, the newest last, and the element each event counts at. */
+interface Watched {
+  holds: Hold[];
+  readonly countsAt: WeakMap<AnchorEvent, AnchorElement>;
 }
 
 export class AnchorWatches {
-  readonly #claims = new OwnerStacks<Claim, Claim>();
+  readonly #actions = new Map<string, Watched>();
 
-  /** The watch at this action's element, if anything is watched. */
-  at(actionId: string): AnchorWatch | undefined {
-    return this.#claims.top(actionId)?.watch;
+  /** Where a recording that starts now belongs: the element just acted on, or else the newest. */
+  current(actionId: string): AnchorWatch | undefined {
+    const holds = this.#actions.get(actionId)?.holds ?? [];
+    return (holds.find(({ watch }) => watch.touched()) ?? holds.at(-1))?.watch;
   }
 
   /** Watch this element for this action, or join the watch already there. Returns the release. */
-  hold(actionId: string, element: AnchorElement, start: () => AnchorWatch): () => void {
-    let claim = this.#claims.top(actionId);
-    if (claim?.element === element) {
-      claim.refs += 1;
-    } else {
-      claim?.watch.stop();
-      claim = { element, start, watch: start(), refs: 1 };
-      this.#claims.claim(actionId, claim, claim);
-    }
-    const held = claim;
-    return () => this.#release(actionId, held);
+  hold(actionId: string, element: AnchorElement, options: AnchorWatchOptions): () => void {
+    const action = this.#actions.get(actionId) ?? { holds: [], countsAt: new WeakMap() };
+    const watch =
+      action.holds.find((other) => other.element === element)?.watch ??
+      watchAnchor(element, { ...options, counts: (event) => counts(action, element, event) });
+    const mine = { element, watch };
+    action.holds.push(mine);
+    this.#actions.set(actionId, action);
+    return () => {
+      action.holds = action.holds.filter((other) => other !== mine);
+      if (!action.holds.some((other) => other.watch === watch)) watch.stop();
+    };
   }
+}
 
-  /** One release of one reference; the last one stops the watch and uncovers the one below. */
-  #release(actionId: string, claim: Claim): void {
-    claim.refs -= 1;
-    if (claim.refs > 0) return;
-    const served = this.#claims.top(actionId) === claim;
-    claim.watch.stop();
-    this.#claims.release(claim);
-    const uncovered = this.#claims.top(actionId);
-    if (served && uncovered !== undefined) uncovered.watch = uncovered.start();
+/**
+ * Two watched elements can lie inside each other, and both hear one press. It
+ * counts once, at the newer one. The outer one hears it first and settles that, so
+ * a component that leaves because of the press does not make it count again.
+ */
+function counts({ holds, countsAt }: Watched, element: AnchorElement, event: AnchorEvent): boolean {
+  if (!countsAt.has(event)) {
+    const path = event.composedPath?.() ?? [];
+    let newest = element;
+    for (const { element: other } of holds) {
+      if (path.includes(other)) newest = other;
+    }
+    countsAt.set(event, newest);
   }
+  return countsAt.get(event) === element;
 }

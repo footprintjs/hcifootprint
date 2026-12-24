@@ -24,11 +24,8 @@
  * `association: 'inferred'` about all of it — this is evidence, not proof
  * (law 3), and the honest limit is stated rather than papered over.
  *
- * ONE WATCHER PER (action, element), REFCOUNTED. React StrictMode mounts twice
- * before it unmounts once; a second attach must not double the listeners and
- * the first release must not silence the survivor. Same contract as
- * PresenceIndex (presence.ts:10-13) — the refcount lives in the session's
- * anchor table, and `stop()` here is called exactly once, by the last release.
+ * ONE WATCHER PER (action, element), however many components hold it: see
+ * anchor-watches.ts, whose last release calls `stop()` here.
  */
 import type {
   AnchorChangeRecord,
@@ -77,12 +74,16 @@ export interface AnchorWatchOptions {
    * here as well would write two rows for one human act.
    */
   onHumanClick?: () => void;
+  /** False for an event that counts at another element of this action. Absent, every event counts here. */
+  counts?: (event: AnchorEvent) => boolean;
   now: () => number;
   /** Dev-warning sink — a throwing app callback is isolated, never propagated. */
   warn: (message: string) => void;
 }
 
 export interface AnchorWatch {
+  /** Something happened here in this task that no window has claimed yet. */
+  touched(): boolean;
   /** Open the correlation window for one fire. Any window still open is finalized first. */
   open(): void;
   /**
@@ -140,7 +141,7 @@ export function watchAnchor(anchor: AnchorElement, options: AnchorWatchOptions):
   }
 
   function handle(event: AnchorEvent): void {
-    if (stopped) return;
+    if (stopped || options.counts?.(event) === false) return;
     const sensed: SensedEvent = { type: event.type, ...nameOf(event.target), at: options.now() };
     if (open !== null && !open.closing) {
       if (open.events.length >= EVENT_BUDGET) open.eventsDropped += 1;
@@ -199,6 +200,7 @@ export function watchAnchor(anchor: AnchorElement, options: AnchorWatchOptions):
   }
 
   return {
+    touched: () => turn.length > 0,
     open(): void {
       if (stopped) return;
       if (open !== null) finalize(open); // one window at a time: a new act ends the old one

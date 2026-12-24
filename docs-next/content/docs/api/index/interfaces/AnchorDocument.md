@@ -4,7 +4,7 @@ title: AnchorDocument
 
 # Interface: AnchorDocument
 
-Defined in: [src/contextful/anchor-port.ts:83](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L83)
+Defined in: [src/contextful/anchor-port.ts:85](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L85)
 
 ## Properties
 
@@ -12,4 +12,4 @@ Defined in: [src/contextful/anchor-port.ts:83](https://github.com/footprintjs/hc
 
 > `readonly` `optional` **defaultView?**: [`AnchorView`](/api/index/interfaces/AnchorView) \| `null`
 
-Defined in: [src/contextful/anchor-port.ts:84](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L84)
+Defined in: [src/contextful/anchor-port.ts:86](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L86)

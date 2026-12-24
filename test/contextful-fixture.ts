@@ -150,6 +150,18 @@ export function humanClick(anchor: FakeAnchor, target: unknown = node('button'))
   anchor.dispatch({ type: 'click', target, isTrusted: true });
 }
 
+/** A person clicking where one element lies inside another: the outer one hears it first. */
+export function humanClickInside(outer: FakeAnchor, inner: FakeAnchor): void {
+  const event: AnchorEvent = {
+    type: 'click',
+    target: inner,
+    isTrusted: true,
+    composedPath: () => [inner, outer],
+  };
+  outer.dispatch(event);
+  inner.dispatch(event);
+}
+
 /** A programmatic click, exactly as `HTMLElement.click()` produces one. */
 export function agentClick(anchor: FakeAnchor, target: unknown = node('button')): void {
   anchor.dispatch({ type: 'click', target, isTrusted: false });
