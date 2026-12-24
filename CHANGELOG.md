@@ -2,6 +2,50 @@
 
 ## [Unreleased]
 
+## [5.4.1] - 2026-12-23
+
+### Fixed
+
+- **A control that two components hold survives when one of them unmounts.** The
+  newer one replaced the older one's handler for good, so when a dialog closed, the
+  button still on the page answered `NOT_MATERIALIZED`. The older one now serves
+  again, with its own handler, enabled and busy state, value reader and declaration.
+- **A person's press is recorded on every copy of a button, not only the newest.** With
+  `sense()`, only the newest component's element was listened to. A press on the older
+  button went unrecorded, both while the newer one was open and after it had gone. `once`
+  did not know of it, so an agent could do the same work again. Every element is now
+  watched for as long as its component holds it. Two that lie inside each other count
+  one press once, as before.
+- A `contextful` function that two components had registered reported to nobody once the
+  newer one went. It reports for the older one again.
+- **A handle no longer reaches a neighbour.** For an action its own component
+  registered, a handle touches only that registration. After its component was gone,
+  or while a newer one covered it, it could clear the newer one's busy label or switch
+  it off. A page's handle can still switch an action that only another component
+  registered, until the page unregisters.
+- A `registerActions` or `sense()` call that throws leaves nothing behind. The part it
+  had bound before the error stayed live, with no handle to remove it, and an older
+  button at another element was no longer listened to.
+- An action declared at mount is compiled by the same code as one declared in the
+  graph, and is frozen the same way. An empty name was accepted there, and editing a
+  served row's `binding` changed where the action led.
+
+### Check when you upgrade
+
+- **If several copies of one button each call `sense()`, expect more recorded presses.**
+  Until now only presses on the copy that mounted last were recorded. `onStimulus` is
+  called for every copy too.
+
+### Known limits
+
+- A component that registers again must unregister its first handle too. If it lets go of
+  the last one only, the first is still a live claim and serves again. In 5.4.0 the action
+  answered `NOT_MATERIALIZED` then. The library warns at the second registration.
+- When two components declare one action at mount and only the older one says `mode: 'once'`,
+  work done through the newer one is not counted.
+- As in 5.4.0, when two registrations watch the same element, the first one's options serve
+  for both.
+
 ## [5.4.0] - 2026-12-23
 
 ### Added

@@ -351,10 +351,9 @@ describe('registration — the brand, and what a mount owes it', () => {
     current = second;
     const b = session.registerActions('catalog', { handlers: { note } });
 
-    expect(first.listenerCount).toBe(0); // the move stopped the old watch
-    expect(second.listenerCount).toBe(3);
+    expect([first.listenerCount, second.listenerCount]).toEqual([3, 3]); // both are on screen
     a.unregister();
-    expect(second.listenerCount).toBe(3); // an older release cannot blind the live one
+    expect([first.listenerCount, second.listenerCount]).toEqual([0, 3]);
     b.unregister();
     expect(second.listenerCount).toBe(0);
   });

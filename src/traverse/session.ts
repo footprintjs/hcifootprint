@@ -105,12 +105,11 @@ import { edgesToMCPTools, leaveJourneyTool } from "../serve/mcp.js";
 import { errorText } from "../serve/error-text.js";
 import { sanitizeProduced } from "./data-channel.js";
 import { failureOf, guardReads, projectInput } from "../contextful/capture.js";
-import { readContextful } from "../contextful/contextful.js";
+import { holdSite, readContextful } from "../contextful/contextful.js";
 import type { ContextfulSite } from "../contextful/contextful.js";
-import { watchAnchor } from "../contextful/anchor.js";
 import type { AnchorWatch } from "../contextful/anchor.js";
+import { AnchorWatches } from "../contextful/anchor-watches.js";
 import { resolveAnchor } from "../contextful/anchor-port.js";
-import type { AnchorElement } from "../contextful/anchor-port.js";
 import type {
   ContextfulOptions,
   SenseDeclaration,
@@ -203,6 +202,7 @@ import {
   unblockingDependencies,
 } from "../graph/step-deps.js";
 import { routeBetween, type RouteStep } from "../graph/reach.js";
+import { OwnerStacks } from "../registry/owner-stacks.js";
 import { ActionRegistry } from "../registry/registry.js";
 import type { Registration, ActionHandler } from "../registry/registry.js";
 
@@ -457,16 +457,6 @@ interface PendingTransition {
    * behavior of pending-forever (the D18 rung-killer fix).
    */
   settleOnCompletion?: boolean;
-}
-
-/**
- * One watched anchor. `refs` is the mount refcount (StrictMode), `element` is
- * what a second registration is compared against to tell a remount from a move.
- */
-interface AnchorEntry {
-  element: AnchorElement;
-  watch: AnchorWatch;
-  refs: number;
 }
 
 /** What {@link Session.#contextFire} carries into one fire. See the field. */
@@ -778,20 +768,18 @@ export class Session {
    * what this library refuses to call evidence.
    */
   #contextFire: ContextAssist | null = null;
-  /**
-   * Anchors being watched right now, by ACTION. One action, one anchor: a
-   * second registration on the SAME element refcounts (React StrictMode mounts
-   * twice before it unmounts once, and a double attach would double every
-   * listener), a registration on a DIFFERENT element replaces — the registry's
-   * own last-registration-wins rule, one field over.
-   */
-  readonly #anchors = new Map<string, AnchorEntry>();
+  /** The elements each action is watched at right now. */
+  readonly #anchors = new AnchorWatches();
   /** Sense-only declarations, by action — {@link Session.sense}'s ledger. */
-  readonly #senses = new Map<string, ContextfulOptions>();
-  /** What each open capture needs at settlement: the options that opened it, and its anchor. */
+  readonly #senses = new OwnerStacks<symbol, ContextfulOptions>();
+  /**
+   * What each open capture needs at settlement: the options that opened it, and
+   * its watch. WEAK, because a watch holds its element, and a button that has left
+   * the page must not be kept for the record. A stopped watch has nothing to add.
+   */
   readonly #captures = new Map<
     string,
-    { options: ContextfulOptions; actionId: string }
+    { options: ContextfulOptions; watch: WeakRef<AnchorWatch> | undefined }
   >();
   /**
    * Event trails too long to ride the record inline, by transition id — what
@@ -846,9 +834,8 @@ export class Session {
    * elements may declare the same edge (a mobile button and a desktop one, a
    * React StrictMode double-invoke), the newest serves, and releasing the newer
    * must hand the row back to the older rather than silencing an edge that is
-   * still declared. The registration side follows the handler registry instead —
-   * last write wins, and an unregister only removes what its own group still
-   * owns — because that is the lifecycle a mount handle already has.
+   * still declared. The registration side follows the handler registry: the newest
+   * group serves, and when it unregisters the one it covered serves again.
    *
    * A READER AND NOTHING ELSE: no instance dimension, no free-form keys. The
    * door files one reader per SERVED ACTION, which is what keeps this a fact
@@ -856,10 +843,7 @@ export class Session {
    * fourth pillar" — declined).
    */
   readonly #holdsDeclared = new Map<string, Array<() => unknown>>();
-  readonly #holdsRegistered = new Map<
-    string,
-    { group: string; read: () => unknown }
-  >();
+  readonly #holdsRegistered = new OwnerStacks<string, () => unknown>();
   /** Value-reader complaints already made, keyed `reason:affordanceId` (the #warnedOnce discipline). */
   readonly #holdsWarned = new Set<string>();
   /** Busy-label complaints already made, keyed `busy:affordanceId` (same discipline). */
@@ -1268,10 +1252,12 @@ export class Session {
   /**
    * Flip a registered action between clickable and greyed-out (used by the
    * ActionGroup handle). A real change is world motion — it bumps the structure
-   * axis so a stale plan is caught and the surface re-serves.
+   * axis so a stale plan is caught and the surface re-serves. With a `group`, only
+   * that group's own registration is touched: a handle outlives its component, and
+   * must not switch off the one that took its place.
    */
-  protected setActionEnabled(affordanceId: string, enabled: boolean): void {
-    if (!this.#registry.setEnabled(affordanceId, enabled)) return;
+  protected setActionEnabled(affordanceId: string, enabled: boolean, group?: string): void {
+    if (!this.#registry.setEnabled(affordanceId, enabled, group)) return;
     if (!enabled) this.#warnNoDeclaredCause(affordanceId);
     this.noteStructureChange();
   }
@@ -1326,6 +1312,7 @@ export class Session {
   protected setActionBusy(
     affordanceId: string,
     busy: string | undefined,
+    group?: string,
   ): void {
     const label = this.busyLabel(affordanceId, busy);
     // A REFUSED label is not a CLEAR. `undefined` in means "stop saying it";
@@ -1333,7 +1320,7 @@ export class Session {
     // it was, because clearing it would be this library deciding, off a
     // malformed call, that the app had finished.
     if (label === undefined && busy !== undefined) return;
-    if (this.#registry.setBusy(affordanceId, label)) this.noteStructureChange();
+    if (this.#registry.setBusy(affordanceId, label, group)) this.noteStructureChange();
   }
 
   /**
@@ -1828,21 +1815,15 @@ export class Session {
     read: () => unknown,
   ): void {
     const key = canonicalHoldsKey(affordanceId);
-    const existing = this.#holdsRegistered.get(key);
-    // The same sentence the handler registry says about the same event, because
-    // it is the same event one field over: two groups claiming one control. Last
-    // write wins here as it does there — but only the handler side stacks back to
-    // a survivor, so a silent replace here ends with the row going BARE when the
-    // newer group unmounts while the older one is still on screen.
-    if (existing !== undefined && existing.group !== group) {
+    // The same event the handler registry warns about, one field over: two groups
+    // claiming one control.
+    if (this.#holdsRegistered.has(key) && this.#holdsRegistered.of(key, group) === undefined) {
       this.#warn(
-        `hcifootprint: the value reader for '${affordanceId}' was replaced by group '${group}' ` +
-          `(previously '${existing.group}') — last registration wins, and releasing '${group}' takes the ` +
-          `row's value with it rather than handing it back. Two components claiming one control is the ` +
-          `usual cause.`,
+        `hcifootprint: the value reader for '${affordanceId}' was replaced by group '${group}' — the last ` +
+          `registration wins until it is released. Two components claiming one control is the usual cause.`,
       );
     }
-    this.#holdsRegistered.set(key, { group, read });
+    this.#holdsRegistered.claim(key, group, read);
   }
 
   /**
@@ -1903,7 +1884,7 @@ export class Session {
     const key = canonicalHoldsKey(aff.id);
     const declared = this.#holdsDeclared.get(key);
     const read =
-      declared?.[declared.length - 1] ?? this.#holdsRegistered.get(key)?.read;
+      declared?.[declared.length - 1] ?? this.#holdsRegistered.top(key);
     if (read === undefined) return {};
     if (!this.servesHolds(aff.id)) return {};
     try {
@@ -1972,11 +1953,11 @@ export class Session {
       setEnabled:
         setEnabled ??
         ((actionId: string, enabled: boolean) =>
-          this.setActionEnabled(actionId, enabled)),
+          this.setActionEnabled(actionId, enabled, group)),
       setBusy:
         setBusy ??
         ((actionId: string, busy: string | undefined) =>
-          this.setActionBusy(actionId, busy)),
+          this.setActionBusy(actionId, busy, group)),
       unregister: () => this.unregisterGroup(group),
     };
   }
@@ -2024,7 +2005,7 @@ export class Session {
           actionId,
           "enable/disable",
         );
-        this.setActionEnabled(actionId, enabled);
+        this.setActionEnabled(actionId, enabled, opts.group);
       },
       // THE THIRD STATE, through the same door and under the same scope. A
       // control is clickable, switched off, or working; two of the three had a
@@ -2038,7 +2019,7 @@ export class Session {
           actionId,
           "set busy on",
         );
-        this.setActionBusy(actionId, label);
+        this.setActionBusy(actionId, label, opts.group);
       },
       unregister: () => this.unregisterGroup(opts.group),
     };
@@ -2075,9 +2056,7 @@ export class Session {
     // closure still answering "what does this control hold" is the stale-read bug
     // this whole surface exists to avoid. Ownership-checked like the registry's
     // own removal — a group that re-declared after this one keeps its reader.
-    for (const [id, entry] of this.#holdsRegistered) {
-      if (entry.group === group) this.#holdsRegistered.delete(id);
-    }
+    this.#holdsRegistered.release(group);
     if (removed.length > 0) this.noteStructureChange();
     return removed;
   }
@@ -4152,19 +4131,14 @@ export class Session {
    */
   sense(affordanceId: string, declaration: SenseDeclaration): () => void {
     const options = declaration.options;
-    this.#senses.set(affordanceId, options);
+    const owner = Symbol(affordanceId);
     const releaseAnchor = this.#openAnchor(affordanceId, options, () =>
       this.#senseClick(affordanceId),
     );
-    let released = false;
+    this.#senses.claim(affordanceId, owner, options);
     return () => {
-      if (released) return;
-      released = true;
       releaseAnchor();
-      // Token identity: a newer declaration for this action has already taken
-      // the slot, and deleting it here is how a StrictMode remount goes blind.
-      if (this.#senses.get(affordanceId) === options)
-        this.#senses.delete(affordanceId);
+      this.#senses.release(owner);
     };
   }
 
@@ -4246,18 +4220,12 @@ export class Session {
       registryKey === actionId
         ? undefined
         : registryKey.slice(actionId.length + 1, -1);
-    const site = this.#siteFor(actionId, instance, brand.options);
-    brand.site = site;
-    const releaseAnchor = this.#openAnchor(actionId, brand.options);
     const releases = this.#contextReleases.get(group) ?? [];
-    releases.push(() => {
-      // Only the site THIS registration installed may be taken back — a newer
-      // registration has already superseded it, and clearing that one is how a
-      // StrictMode remount ends up with a wrapper reporting to nobody.
-      if (brand.site === site) brand.site = null;
-      releaseAnchor();
-    });
     this.#contextReleases.set(group, releases);
+    // Each release is filed as soon as there is something to take back: the app's
+    // own anchor getter runs below, and may throw.
+    releases.push(holdSite(brand, this.#siteFor(actionId, instance, brand.options)));
+    releases.push(this.#openAnchor(actionId, brand.options));
   }
 
   /** The contextful declaration behind one action: the handler's brand, or a sense-only one. */
@@ -4282,7 +4250,7 @@ export class Session {
         ? this.handlerFor(affordanceId, opts)
         : invocation?.handler;
     const brand = handler === undefined ? undefined : readContextful(handler);
-    return brand?.options ?? this.#senses.get(affordanceId);
+    return brand?.options ?? this.#senses.top(affordanceId);
   }
 
   /**
@@ -4317,8 +4285,9 @@ export class Session {
         ...(input !== undefined ? { input } : {}),
       },
     };
-    this.#captures.set(record.id, { options, actionId: aff.id });
-    this.#anchors.get(aff.id)?.watch.open();
+    const watch = this.#anchors.current(aff.id);
+    this.#captures.set(record.id, { options, watch: watch && new WeakRef(watch) });
+    watch?.open();
   }
 
   /** The failure block: the error CLASS always, its message only behind the allowlist. */
@@ -4350,11 +4319,9 @@ export class Session {
       effectStatus,
       outcome: record.outcome,
     };
-    this.#anchors
-      .get(entry.actionId)
-      ?.watch.close((summary, events) =>
-        this.#stampSensed(record, summary, events),
-      );
+    entry.watch?.deref()?.close((summary, events) =>
+      this.#stampSensed(record, summary, events),
+    );
   }
 
   /**
@@ -4393,16 +4360,7 @@ export class Session {
     }
   }
 
-  /**
-   * Start (or join) the watch at one action's anchor. Returns the release.
-   *
-   * REFCOUNTED ON THE ELEMENT, because React StrictMode mounts twice before it
-   * unmounts once: the second registration of the same control must not double
-   * every listener, and the first release must not silence the survivor. A
-   * registration naming a DIFFERENT element is a move, not a remount — the old
-   * watch stops and the new one takes over (last registration wins, the
-   * registry's own rule).
-   */
+  /** Start (or join) the watch at one action's anchor. Returns the release. */
   #openAnchor(
     actionId: string,
     options: ContextfulOptions,
@@ -4419,39 +4377,15 @@ export class Session {
       );
       return NOTHING_TO_RELEASE;
     }
-    const existing = this.#anchors.get(actionId);
-    if (existing !== undefined && existing.element === element) {
-      existing.refs += 1;
-      return () => this.#releaseAnchor(actionId, existing);
-    }
-    existing?.watch.stop();
-    const entry: AnchorEntry = {
-      element,
-      refs: 1,
-      watch: watchAnchor(element, {
-        ...(options.expect !== undefined ? { expect: options.expect } : {}),
-        ...(options.onStimulus !== undefined
-          ? { onStimulus: options.onStimulus }
-          : {}),
-        ...(onHumanClick !== undefined ? { onHumanClick } : {}),
-        now: () => Date.now(),
-        warn: (message) => this.#warn(message),
-      }),
-    };
-    this.#anchors.set(actionId, entry);
-    return () => this.#releaseAnchor(actionId, entry);
-  }
-
-  /** One release of one anchor reference; the last one stops the watch. */
-  #releaseAnchor(actionId: string, entry: AnchorEntry): void {
-    entry.refs -= 1;
-    if (entry.refs > 0) return;
-    // Only if this entry is still the live one: a MOVE already stopped it and
-    // put a newer watch in the slot, and deleting that one would blind the
-    // control that is actually on screen.
-    if (this.#anchors.get(actionId) !== entry) return;
-    entry.watch.stop();
-    this.#anchors.delete(actionId);
+    return this.#anchors.hold(actionId, element, {
+      ...(options.expect !== undefined ? { expect: options.expect } : {}),
+      ...(options.onStimulus !== undefined
+        ? { onStimulus: options.onStimulus }
+        : {}),
+      ...(onHumanClick !== undefined ? { onHumanClick } : {}),
+      now: () => Date.now(),
+      warn: (message) => this.#warn(message),
+    });
   }
 
   /** One contextful complaint per reason — the #warnedOnce discipline. */

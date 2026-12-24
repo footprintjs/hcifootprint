@@ -40,6 +40,28 @@ describe('the canonical registry stores live bindings, not one mutable site per 
     expect(registry.handlerFor('orders.archive')).toBe(second);
   });
 
+  it('lists bindings in connection order, so a reconnected one is last', () => {
+    const registry = new ActionRegistry(() => undefined);
+    const firstRef = binding('binding#1', 'o-57');
+    const secondRef = binding('binding#2', 'o-60');
+    registry.registerBinding('row-57', firstRef, () => 'first');
+    registry.registerBinding('row-60', secondRef, () => 'second');
+    registry.registerBinding('row-57', firstRef, () => 'first again');
+    expect(registry.bindingsFor(firstRef.definition).map((row) => row.binding.bindingId)).toEqual(['binding#2', 'binding#1']);
+  });
+
+  it('a flat registration that serves again does not pass a newer binding', () => {
+    const registry = new ActionRegistry(() => undefined);
+    const ref = binding('binding#1', 'o-57');
+    registry.register('page', 'orders.archive', () => 'page');
+    registry.registerBinding('row-57', ref, () => 'row');
+    registry.register('dialog', 'orders.archive', () => 'dialog');
+    registry.unregisterGroup('dialog');
+    expect(registry.handlerFor('orders.archive')?.()).toBe('row');
+    registry.unregisterBinding(ref);
+    expect(registry.handlerFor('orders.archive')?.()).toBe('page');
+  });
+
   it('round-trips an opaque instance without encoding or parsing it', () => {
     const registry = new ActionRegistry(() => undefined);
     const instance = 'customer[west].order/#57|retry';

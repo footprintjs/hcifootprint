@@ -65,12 +65,37 @@ export interface ContextfulBrand {
    */
   readonly invokeOriginal: (...args: unknown[]) => unknown;
   /**
-   * The registration that owns this handler right now, or null. Last
-   * registration wins — the registry's own rule (registry.ts:23-25), one field
-   * over — and a release only clears the site it put there (token identity), so
-   * a StrictMode remount leaves the survivor wired.
+   * The registration that owns this handler right now, or null. The newest one
+   * does, and {@link holdSite} gives it back to the one before when it goes.
    */
   site: ContextfulSite | null;
+}
+
+/**
+ * Every registration that holds a handler, the newest last. WEAK, because a
+ * handler can outlive its sessions: when one is dropped without unregistering,
+ * only the newest is kept alive by the function it once registered.
+ */
+const holders = new WeakMap<ContextfulBrand, { line: Array<WeakRef<ContextfulSite>> }>();
+
+/** Report through this registration until the returned release, then through the one it covered. */
+export function holdSite(brand: ContextfulBrand, site: ContextfulSite): () => void {
+  const held = holders.get(brand) ?? { line: [] };
+  holders.set(brand, held);
+  // Dropped ones are swept out each time the line has doubled. A sweep at every
+  // mount would make a long list of cards slow.
+  if (Number.isInteger(Math.log2(held.line.length))) {
+    held.line = held.line.filter((ref) => ref.deref() !== undefined);
+  }
+  const mine = new WeakRef(site);
+  held.line.push(mine);
+  brand.site = site;
+  return () => {
+    held.line = held.line.filter((ref) => ref !== mine);
+    if (brand.site !== site) return;
+    while (held.line.length > 0 && held.line.at(-1)?.deref() === undefined) held.line.pop();
+    brand.site = held.line.at(-1)?.deref() ?? null;
+  };
 }
 
 /** Read the declaration off a handler, or nothing if it is a plain function. */

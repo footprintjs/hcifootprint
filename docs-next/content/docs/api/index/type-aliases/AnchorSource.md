@@ -6,7 +6,7 @@ title: AnchorSource
 
 > **AnchorSource** = [`AnchorElement`](/api/index/interfaces/AnchorElement) \| (() => [`AnchorElement`](/api/index/interfaces/AnchorElement) \| `null` \| `undefined`)
 
-Defined in: [src/contextful/anchor-port.ts:105](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L105)
+Defined in: [src/contextful/anchor-port.ts:107](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L107)
 
 How an app names its anchor: the element, or a getter for it.
 

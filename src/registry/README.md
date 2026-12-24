@@ -7,7 +7,7 @@
 
 Rules this layer enforces:
 
-- **Last registration wins** per affordance, with a dev warning (React StrictMode double-mounts are expected; real duplicates become visible).
+- **The newest registration serves**, with a dev warning (React StrictMode double-mounts are expected; real duplicates become visible). When it goes, the one it covered serves again: `owner-stacks.ts` keeps every claim, and owners may leave in any order.
 - **`unregisterGroup` only removes what the group currently owns** — a stale unmount can't tear down another component's live binding.
 - **No planner-facing strings.** Descriptions, guards, effects, schemas live in the declared graph (`graph/`); registration is `id → function`, keeping runtime code out of the LLM's instruction channel.
 

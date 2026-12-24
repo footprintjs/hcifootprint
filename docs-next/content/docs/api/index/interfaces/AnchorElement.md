@@ -4,7 +4,7 @@ title: AnchorElement
 
 # Interface: AnchorElement
 
-Defined in: [src/contextful/anchor-port.ts:91](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L91)
+Defined in: [src/contextful/anchor-port.ts:93](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L93)
 
 The anchor itself: an element the app hands over, which the library listens
 ON (capture phase, so the whole subtree is in scope) and observes INSIDE.
@@ -19,7 +19,7 @@ ON (capture phase, so the whole subtree is in scope) and observes INSIDE.
 
 > `readonly` `optional` **ownerDocument?**: [`AnchorDocument`](/api/index/interfaces/AnchorDocument) \| `null`
 
-Defined in: [src/contextful/anchor-port.ts:94](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L94)
+Defined in: [src/contextful/anchor-port.ts:96](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L96)
 
 ***
 
@@ -27,7 +27,7 @@ Defined in: [src/contextful/anchor-port.ts:94](https://github.com/footprintjs/hc
 
 > `readonly` `optional` **tagName?**: `unknown`
 
-Defined in: [src/contextful/anchor-port.ts:48](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L48)
+Defined in: [src/contextful/anchor-port.ts:50](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L50)
 
 Uppercase in HTML documents ('BUTTON'); the reader folds case itself.
 
@@ -41,7 +41,7 @@ Uppercase in HTML documents ('BUTTON'); the reader folds case itself.
 
 > **addEventListener**(`type`, `listener`, `options?`): `void`
 
-Defined in: [src/contextful/anchor-port.ts:92](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L92)
+Defined in: [src/contextful/anchor-port.ts:94](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L94)
 
 #### Parameters
 
@@ -67,7 +67,7 @@ Defined in: [src/contextful/anchor-port.ts:92](https://github.com/footprintjs/hc
 
 > `optional` **getAttribute**(`name`): `string` \| `null`
 
-Defined in: [src/contextful/anchor-port.ts:49](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L49)
+Defined in: [src/contextful/anchor-port.ts:51](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L51)
 
 #### Parameters
 
@@ -89,7 +89,7 @@ Defined in: [src/contextful/anchor-port.ts:49](https://github.com/footprintjs/hc
 
 > **removeEventListener**(`type`, `listener`, `options?`): `void`
 
-Defined in: [src/contextful/anchor-port.ts:93](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L93)
+Defined in: [src/contextful/anchor-port.ts:95](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/anchor-port.ts#L95)
 
 #### Parameters
 

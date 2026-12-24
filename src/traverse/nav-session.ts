@@ -38,26 +38,13 @@ import type {
   Cause,
   FocusMove,
 } from "../atom/types.js";
-import { detectSchema } from "footprintjs";
 import type { WhereFilter } from "footprintjs";
-import {
-  GraphValidationError,
-  checkLiteralHref,
-  composeGuards,
-  validateBlockedBecause,
-  validateGuardShape,
-  validateHumanDecides,
-  validateObservability,
-  validatePrincipalPolicy,
-} from "../graph/guards.js";
-import { noInputFlag, schemaOf, takesNoInput } from "./expects.js";
-// The two enforcement vocabularies, judged by the modules that own them — so
-// this door and the compiler's door cannot come to accept different words.
-import { validateFreshness } from "./freshness.js";
-import { validateConcurrency } from "./single-flight.js";
+import { checkSegment } from "../graph/guards.js";
 import type { LiveSource } from "../graph/sources/types.js";
 import { PresenceIndex } from "../presence/presence.js";
+import { OwnerStacks } from "../registry/owner-stacks.js";
 import { actionsOf } from "../tree/authoring-keys.js";
+import { compileAction } from "../tree/compile-action.js";
 import type { NavigationGraph, MapNode, ActionDef } from "../tree/types.js";
 import {
   Session,
@@ -170,15 +157,10 @@ export class InteractionSession<Paths extends string = string> extends Session {
    */
   readonly #focusMoves: FocusMove[] = [];
   /**
-   * Mount-declared action overlay: qualified id → a STACK of declarations
-   * (newest last = the served one). A stack, not a slot: two components may
-   * declare the same action (StrictMode, list twins); releasing one must never
-   * delete the action out from under the other — the newest survivor serves.
+   * Mount-declared action overlay, by qualified id. Two components may declare the
+   * same action; releasing one never deletes it out from under the other.
    */
-  readonly #dynamic = new Map<
-    string,
-    Array<{ owner: symbol; affordance: Affordance }>
-  >();
+  readonly #dynamic = new OwnerStacks<symbol, Affordance>();
   #mergedSpec: NavigationGraphSpec | null = null;
   /** Foreign (off-router-page) registrations: node path → first seen (ms). */
   readonly #foreignSeen = new Map<string, number>();
@@ -250,13 +232,9 @@ export class InteractionSession<Paths extends string = string> extends Session {
   #buildMergedSpec(): NavigationGraphSpec {
     const base = super.spec;
     const affordances = { ...base.affordances };
-    for (const [qualifiedId, stack] of this.#dynamic) {
-      /* v8 ignore next -- unreachable: #declareMountAction never files an id into #dynamic while super.spec.affordances already holds it (declared-wins, warned at the mount door and returning early), so the two maps cannot both claim one id. The check states that precedence where the merge happens rather than only where it is enforced. */
-      if (Object.hasOwn(base.affordances, qualifiedId)) continue; // declared-wins (warned at mount)
-      /* v8 ignore else -- the empty-stack arm is unreachable: a declaration stack is created with its first entry and DELETED the moment its last one is released, so #dynamic never holds an empty one. The check is what makes "newest declaration serves" safe to read off the tail. */
-      if (stack.length > 0)
-        affordances[qualifiedId] = stack[stack.length - 1].affordance;
-    }
+    // Never an id the graph declares: that one wins at the mount door, with a warning.
+    for (const qualifiedId of this.#dynamic.keys())
+      affordances[qualifiedId] = this.#dynamic.top(qualifiedId) as Affordance;
     return { ...base, affordances };
   }
 
@@ -288,53 +266,60 @@ export class InteractionSession<Paths extends string = string> extends Session {
 
     const owner = Symbol(path);
     const group = this.nextGroupId(`mount:${path}`);
-    const declaredHere: string[] = [];
+    // What THIS mount bound. Its handle governs these, and only while it is mounted.
+    const bound = new Set<string>();
+    // Through the SESSION's binding door, not the registry's: that is where a
+    // contextful wrapper is recognised (D21), so every mount door gets the
+    // capture envelope without each call site remembering to ask.
+    const bind = (
+      qualifiedId: string,
+      handler: ActionHandler,
+      enabled?: boolean,
+      busy?: string,
+    ): void => {
+      bound.add(qualifiedId);
+      this.bindHandler(group, this.#registryKey(qualifiedId, opts?.instance), handler, enabled, busy);
+    };
 
-    // 1. Mount-declared leaf actions go into the overlay FIRST so handler
-    //    resolution below (and every later lookup) sees them — read through the
-    //    ONE door that knows the authoring key.
-    for (const [name, actionDef] of Object.entries(actionsOf(opts) ?? {})) {
-      const qualifiedId = this.#declareMountAction(
-        path,
-        node,
-        name,
-        actionDef,
-        owner,
-        group,
-        opts?.instance,
-      );
-      if (qualifiedId) declaredHere.push(qualifiedId);
-    }
+    const letGo = (): void => {
+      this.unregisterGroup(group);
+      if (this.#dynamic.release(owner).length > 0) this.#mergedSpec = null;
+    };
 
-    // 2. Bind existing app handlers (by reference) to declared actions.
-    for (const [name, handler] of Object.entries(opts?.handlers ?? {})) {
-      const qualifiedId = this.#resolveActionOnNode(path, name);
-      const enabled =
-        opts?.enabled?.[name] ?? opts?.enabled?.[qualifiedId] ?? true;
-      // Through the SAME door a later flip takes, so a label that mounts and a
-      // label that arrives are normalised (and refused) identically.
-      const busy = this.busyLabel(
-        qualifiedId,
-        opts?.busy?.[name] ?? opts?.busy?.[qualifiedId],
-      );
-      // Through the SESSION's binding door, not the registry's: that is where a
-      // contextful wrapper is recognised (D21), so every mount door gets the
-      // capture envelope without four call sites each remembering to ask.
-      this.bindHandler(
-        group,
-        this.#registryKey(qualifiedId, opts?.instance),
-        handler,
-        enabled,
-        busy,
-      );
-    }
+    try {
+      // 1. Mount-declared leaf actions go into the overlay FIRST so handler
+      //    resolution below (and every later lookup) sees them — read through the
+      //    ONE door that knows the authoring key.
+      for (const [name, actionDef] of Object.entries(actionsOf(opts) ?? {})) {
+        this.#declareMountAction(path, node, name, actionDef, owner, bind);
+      }
 
-    // 3. Value readers, AFTER the overlay above so an action declared here-and-now
-    //    resolves like any other. Filed under the QUALIFIED id — the canonical
-    //    key the served row looks up — so `{ send: … }` and `{ 'compose.send': … }`
-    //    are the same declaration, and an unknown name is refused by name.
-    for (const [name, read] of Object.entries(opts?.holds ?? {})) {
-      this.registerHolds(this.#resolveActionOnNode(path, name), group, read);
+      // 2. Bind existing app handlers (by reference) to declared actions.
+      for (const [name, handler] of Object.entries(opts?.handlers ?? {})) {
+        const qualifiedId = this.#resolveActionOnNode(path, name);
+        const enabled =
+          opts?.enabled?.[name] ?? opts?.enabled?.[qualifiedId] ?? true;
+        // Through the SAME door a later flip takes, so a label that mounts and a
+        // label that arrives are normalised (and refused) identically.
+        const busy = this.busyLabel(
+          qualifiedId,
+          opts?.busy?.[name] ?? opts?.busy?.[qualifiedId],
+        );
+        bind(qualifiedId, handler, enabled, busy);
+      }
+
+      // 3. Value readers, AFTER the overlay above so an action declared here-and-now
+      //    resolves like any other. Filed under the QUALIFIED id — the canonical
+      //    key the served row looks up — so `{ send: … }` and `{ 'compose.send': … }`
+      //    are the same declaration, and an unknown name is refused by name.
+      for (const [name, read] of Object.entries(opts?.holds ?? {})) {
+        this.registerHolds(this.#resolveActionOnNode(path, name), group, read);
+      }
+    } catch (error) {
+      // A refused mount returns no handle, so nobody could take back the part of it
+      // that was already bound.
+      letGo();
+      throw error;
     }
 
     // 4. Presence + optional initial visibility signal.
@@ -354,44 +339,30 @@ export class InteractionSession<Paths extends string = string> extends Session {
       if (released) return;
       released = true;
       presenceHandle.release();
-      this.unregisterGroup(group);
-      let removedAny = false;
-      for (const qualifiedId of declaredHere) {
-        const stack = this.#dynamic.get(qualifiedId);
-        /* v8 ignore next -- unreachable: every id in declaredHere was filed into #dynamic by THIS owner, the `released` latch above makes this loop run once per handle, and another owner's release only deletes a stack it was alone in. So the stack is always still there to filter. */
-        if (!stack) continue;
-        const remaining = stack.filter((entry) => entry.owner !== owner);
-        /* v8 ignore else -- the "nothing was mine" arm is unreachable: this owner filed every id in declaredHere itself and the `released` latch lets it release them once, so the filter always drops exactly its own entry. The comparison is what keeps a release that changed nothing from invalidating the merged spec. */
-        if (remaining.length !== stack.length) {
-          if (remaining.length === 0) this.#dynamic.delete(qualifiedId);
-          else this.#dynamic.set(qualifiedId, remaining);
-          removedAny = true;
-        }
-      }
-      if (removedAny) this.#mergedSpec = null;
+      letGo();
       this.noteStructureChange();
+    };
+    // A leaf or qualified name, as the registration it means: this CARD's, for a
+    // repeats container, and this MOUNT's, for anything it bound itself. A page may
+    // also switch an action some other component bound, so that one has no owner.
+    const target = (actionId: string): { key: string; owner?: string } => {
+      const qualifiedId = this.#resolveActionOnNode(path, actionId);
+      const key = this.#registryKey(qualifiedId, opts?.instance);
+      return bound.has(qualifiedId) ? { key, owner: group } : { key };
     };
     return {
       id: group,
       node: path,
       ...(opts?.instance !== undefined ? { instance: opts.instance } : {}),
-      // Map a leaf/qualified actionId to its registry key (instance-aware).
       setEnabled: (actionId: string, enabled: boolean) => {
-        const qualifiedId = this.#resolveActionOnNode(path, actionId);
-        this.setActionEnabled(
-          this.#registryKey(qualifiedId, opts?.instance),
-          enabled,
-        );
+        if (released) return;
+        const { key, owner: mine } = target(actionId);
+        this.setActionEnabled(key, enabled, mine);
       },
-      // The same key mapping, deliberately: a card of a repeats container says
-      // busy about ITSELF, and it must land on that card's registration rather
-      // than on the base id every other card shares.
       setBusy: (actionId: string, busy: string | undefined) => {
-        const qualifiedId = this.#resolveActionOnNode(path, actionId);
-        this.setActionBusy(
-          this.#registryKey(qualifiedId, opts?.instance),
-          busy,
-        );
+        if (released) return;
+        const { key, owner: mine } = target(actionId);
+        this.setActionBusy(key, busy, mine);
       },
       unregister,
     };
@@ -433,242 +404,36 @@ export class InteractionSession<Paths extends string = string> extends Session {
     name: string,
     actionDef: RegisteredActionDef,
     owner: symbol,
-    group: string,
-    instance: string | undefined,
-  ): string | null {
-    if (/[.[\]#/|]/.test(name)) {
-      throw new GraphValidationError(
-        `mount('${path}') action '${name}' contains a reserved character (. [ ] # / |).`,
-      );
-    }
+    bind: (qualifiedId: string, handler: ActionHandler) => void,
+  ): void {
+    checkSegment(`mount('${path}') action`, name);
     const qualifiedId = `${path}.${name}`;
-    if (name === "leave-journey") {
-      throw new GraphValidationError(
-        `action name 'leave-journey' is reserved.`,
-      );
-    }
-    if (super.spec.affordances[qualifiedId]) {
+    const { affordances, pages } = super.spec;
+    if (Object.hasOwn(affordances, qualifiedId)) {
       // Declared-wins precedence: the central declaration is the audited one.
       this.warn(
         `hcifootprint: mount('${path}') re-declares '${qualifiedId}' — the declared action wins; ` +
           `only the handler was bound.`,
       );
-      if (actionDef.handler)
-        this.bindHandler(
-          group,
-          this.#registryKey(qualifiedId, instance),
-          actionDef.handler,
-        );
-      return null;
-    }
-    if (!actionDef.does || !actionDef.does.trim()) {
-      throw new GraphValidationError(
-        `mount-declared action '${qualifiedId}' needs a 'does'.`,
-      );
-    }
-    if (actionDef.when) {
-      if (Object.keys(actionDef.when).length === 0) {
-        throw new GraphValidationError(
-          `mount-declared action '${qualifiedId}' has an empty when {} — omit it.`,
+    } else {
+      const affordance = compileAction(actionDef, {
+        subject: `mount-declared action '${qualifiedId}'`,
+        id: qualifiedId,
+        on: [node.page],
+        guardChain: this.#guardChain(path),
+        pages,
+        descriptionSource: "registration",
+      });
+      if (this.#dynamic.has(qualifiedId)) {
+        this.warn(
+          `hcifootprint: '${qualifiedId}' mount-declared twice — the newest declaration serves (common ` +
+            `cause: a component mounted twice without releasing its handle).`,
         );
       }
-      validateGuardShape(
-        `mount-declared action '${qualifiedId}' when`,
-        actionDef.when as Record<string, unknown>,
-      );
+      this.#dynamic.claim(qualifiedId, owner, affordance);
+      this.#mergedSpec = null;
     }
-    if (actionDef.goTo && !super.spec.pages[actionDef.goTo]) {
-      throw new GraphValidationError(
-        `mount-declared action '${qualifiedId}' goTo unknown page '${actionDef.goTo}'.`,
-      );
-    }
-    // The sentinel is read BEFORE detectSchema, which would otherwise judge the
-    // author's explicit "no input" an unrecognized schema and refuse it.
-    if (
-      actionDef.input !== undefined &&
-      !takesNoInput(actionDef.input) &&
-      detectSchema(actionDef.input) === "none"
-    ) {
-      throw new GraphValidationError(
-        `mount-declared action '${qualifiedId}' has an unrecognized input schema — pass a Zod schema, a ` +
-          `JSON Schema object, a validator with .safeParse/.parse, or the string 'none' for an action that ` +
-          `takes no input.`,
-      );
-    }
-    if (actionDef.enabledWhen) {
-      if (Object.keys(actionDef.enabledWhen).length === 0) {
-        throw new GraphValidationError(
-          `mount-declared action '${qualifiedId}' has an empty enabledWhen {} — omit it.`,
-        );
-      }
-      validateGuardShape(
-        `mount-declared action '${qualifiedId}' enabledWhen`,
-        actionDef.enabledWhen as Record<string, unknown>,
-      );
-    }
-    if (actionDef.verify && typeof actionDef.verify !== "function") {
-      if (Object.keys(actionDef.verify).length === 0) {
-        throw new GraphValidationError(
-          `mount-declared action '${qualifiedId}' has an empty verify {} — it could only ever refuse. Omit it.`,
-        );
-      }
-      validateGuardShape(
-        `mount-declared action '${qualifiedId}' verify`,
-        actionDef.verify as Record<string, unknown>,
-      );
-    }
-    // Authoring is authoring, at either door: the object form is judged here in
-    // the compiler's own words (one shared sentence, one owner apiece), and the
-    // function form is a reader, refused at READ time instead.
-    if (
-      actionDef.blockedBecause !== undefined &&
-      typeof actionDef.blockedBecause !== "function"
-    ) {
-      validateBlockedBecause(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.blockedBecause,
-      );
-    }
-    // The same law in the same words at this door too — a decision that belongs
-    // to a person is a declaration, and authoring is authoring wherever it
-    // happens.
-    if (actionDef.humanDecides !== undefined) {
-      validateHumanDecides(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.humanDecides,
-      );
-    }
-    // And the two enforceable declarations, in the compiler's own words: a
-    // policy about who may act, and the app's answer to how the effect is seen.
-    if (actionDef.principalPolicy !== undefined) {
-      validatePrincipalPolicy(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.principalPolicy,
-      );
-    }
-    if (actionDef.observability !== undefined) {
-      validateObservability(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.observability,
-        {
-          verify: actionDef.verify !== undefined,
-          destination: actionDef.goTo !== undefined,
-        },
-      );
-    }
-    // And the freshness/concurrency vocabulary, judged by the modules that own
-    // it — so a misspelled axis or mode cannot be refused at one authoring door
-    // and quietly accepted at the other.
-    if (actionDef.freshness !== undefined) {
-      validateFreshness(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.freshness,
-      );
-    }
-    if (actionDef.concurrency !== undefined) {
-      validateConcurrency(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.concurrency,
-      );
-    }
-    // Never-trap BUILD gate at the mount door too: authoring is authoring
-    // whether it happens in the def or at registration — same law, same words.
-    if (actionDef.binding?.kind === "url") {
-      checkLiteralHref(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.binding.href,
-      );
-    }
-    const existing = this.#dynamic.get(qualifiedId);
-    if (existing && existing.length > 0) {
-      this.warn(
-        `hcifootprint: '${qualifiedId}' mount-declared twice — the newest declaration serves (common ` +
-          `cause: a component mounted twice without releasing its handle).`,
-      );
-    }
-    const guard = composeGuards(qualifiedId, [
-      ...this.#guardChain(path),
-      ...(actionDef.when ? [actionDef.when as Record<string, unknown>] : []),
-    ]) as WhereFilter | undefined;
-    const affordance = Object.freeze({
-      id: qualifiedId,
-      on: [node.page],
-      description: actionDef.does,
-      binding: actionDef.binding
-        ? structuredClone(actionDef.binding)
-        : undefined,
-      guard,
-      effect:
-        actionDef.writes || actionDef.reads || actionDef.goTo
-          ? {
-              ...(actionDef.writes ? { writes: [...actionDef.writes] } : {}),
-              ...(actionDef.reads ? { reads: [...actionDef.reads] } : {}),
-              ...(actionDef.goTo ? { navigatesTo: actionDef.goTo } : {}),
-            }
-          : undefined,
-      schema: schemaOf(actionDef.input),
-      ...noInputFlag(actionDef.input),
-      ...(actionDef.enabledWhen
-        ? { enabledWhen: structuredClone(actionDef.enabledWhen) }
-        : {}),
-      // Same split the compile door takes: a reader by reference, a written
-      // sentence cloned so the overlay owns its bytes.
-      ...(actionDef.blockedBecause !== undefined
-        ? {
-            blockedBecause:
-              typeof actionDef.blockedBecause === "function"
-                ? actionDef.blockedBecause
-                : structuredClone(actionDef.blockedBecause),
-          }
-        : {}),
-      // A predicate stays by reference (it is code, like a validator); a
-      // declarative contract is cloned, so the overlay owns its bytes.
-      ...(actionDef.verify
-        ? {
-            verify:
-              typeof actionDef.verify === "function"
-                ? actionDef.verify
-                : structuredClone(actionDef.verify),
-          }
-        : {}),
-      // Carried verbatim onto the overlay affordance, cloned so it owns its
-      // bytes — the compile door's own line, one door over.
-      ...(actionDef.humanDecides !== undefined
-        ? { humanDecides: structuredClone(actionDef.humanDecides) }
-        : {}),
-      // The compile door's own two lines, one door over: a policy is bytes the
-      // overlay owns, a word is a word.
-      ...(actionDef.principalPolicy !== undefined
-        ? { principalPolicy: structuredClone(actionDef.principalPolicy) }
-        : {}),
-      ...(actionDef.observability !== undefined
-        ? { observability: actionDef.observability }
-        : {}),
-      // Cloned onto the overlay, the compile door's own line one door over: an
-      // enforcement rule the overlay owns cannot be widened by an app editing
-      // the declaration object it registered with.
-      ...(actionDef.freshness !== undefined
-        ? { freshness: structuredClone(actionDef.freshness) }
-        : {}),
-      ...(actionDef.concurrency !== undefined
-        ? { concurrency: structuredClone(actionDef.concurrency) }
-        : {}),
-      highEffect: actionDef.confirm ?? false,
-      role: actionDef.role ?? (actionDef.goTo ? "next" : "action"),
-      descriptionSource: "registration",
-    }) as Affordance;
-    this.#dynamic.set(qualifiedId, [
-      ...(existing ?? []),
-      { owner, affordance },
-    ]);
-    this.#mergedSpec = null;
-    if (actionDef.handler)
-      this.bindHandler(
-        group,
-        this.#registryKey(qualifiedId, instance),
-        actionDef.handler,
-      );
-    return qualifiedId;
+    if (actionDef.handler) bind(qualifiedId, actionDef.handler);
   }
 
   #resolveActionOnNode(path: string, name: string): string {
@@ -689,10 +454,10 @@ export class InteractionSession<Paths extends string = string> extends Session {
     return instance === undefined ? qualifiedId : `${qualifiedId}[${instance}]`;
   }
 
-  #guardChain(path: string): Record<string, unknown>[] {
-    const chain: Record<string, unknown>[] = [];
+  #guardChain(path: string): WhereFilter[] {
+    const chain: WhereFilter[] = [];
     for (let cursor: MapNode | undefined = this.#map.nodes[path]; cursor;) {
-      if (cursor.guard) chain.unshift(cursor.guard as Record<string, unknown>);
+      if (cursor.guard) chain.unshift(cursor.guard);
       cursor = cursor.parent ? this.#map.nodes[cursor.parent] : undefined;
     }
     return chain;
@@ -1439,7 +1204,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
       .map(registrationMark)
       .sort()
       .join("|");
-    return `${handlers}::${this.#presence.fingerprint()}::dyn=${[...this.#dynamic.keys()].sort().join("|")}`;
+    return `${handlers}::${this.#presence.fingerprint()}::dyn=${this.#dynamic.keys().sort().join("|")}`;
   }
 }
 

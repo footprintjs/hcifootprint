@@ -5,7 +5,7 @@
 
 <!-- hcifootprint:metadata:start -->
 <!-- Generated from package.json by npm run docs:agents:sync. -->
-> Package: `hcifootprint` 5.4.0.
+> Package: `hcifootprint` 5.4.1.
 > Node.js: `>=22`.
 > Public imports (7): `hcifootprint`, `hcifootprint/mcp`, `hcifootprint/webmcp`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`.
 <!-- hcifootprint:metadata:end -->
@@ -245,7 +245,8 @@ Extends the base `SessionOptions` (source: `src/atom/types.ts`) plus two tree-on
 ### `registerActions(path, opts?)` — `RegisterActionGroupOptions`
 
 Call when a component that renders `path` mounts. You NEVER name a group — this returns an
-`ActionGroupHandle` that IS the identity; hold it and call `.unregister()` on unmount. `path` is
+`ActionGroupHandle` that IS the identity; hold it and call `.unregister()` on unmount. When two
+components hold the same action the newest serves, and the other serves again when it goes. `path` is
 typed against the graph's node paths. Source: `src/traverse/nav-session.ts`.
 
 Options:

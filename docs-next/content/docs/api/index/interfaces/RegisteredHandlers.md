@@ -4,7 +4,7 @@ title: RegisteredHandlers
 
 # Interface: RegisteredHandlers
 
-Defined in: [src/traverse/session.ts:507](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L507)
+Defined in: [src/traverse/session.ts:497](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L497)
 
 registerHandlers() output: optional exact-provenance triggers + the group's cleanup.
 
@@ -14,7 +14,7 @@ registerHandlers() output: optional exact-provenance triggers + the group's clea
 
 > **setBusy**: (`actionId`, `label`) => `void`
 
-Defined in: [src/traverse/session.ts:535](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L535)
+Defined in: [src/traverse/session.ts:525](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L525)
 
 Say this control is WORKING right now — the app's own label for it, or
 `undefined` to clear. The third state a control has, scoped and refused the
@@ -47,7 +47,7 @@ not hand the result to the React binding at all.
 
 > **setEnabled**: (`actionId`, `enabled`) => `void`
 
-Defined in: [src/traverse/session.ts:522](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L522)
+Defined in: [src/traverse/session.ts:512](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L512)
 
 Grey out (or restore) one of the actions THIS group registered — the same
 control the tree API's group handle has always offered, scoped the same way.
@@ -73,7 +73,7 @@ Reaching for an action the group did not register is refused by name.
 
 > **triggers**: `Record`\<`string`, (`payload?`) => [`FireResult`](/api/index/type-aliases/FireResult)\>
 
-Defined in: [src/traverse/session.ts:516](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L516)
+Defined in: [src/traverse/session.ts:506](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L506)
 
 Wrapped manual triggers (same signature as the app's handlers): calling
 one records the action as source 'user' AND invokes the handler — the
@@ -88,7 +88,7 @@ tiers instead (DOM sensor / effect-signature inference).
 
 > **unregister**: () => `void`
 
-Defined in: [src/traverse/session.ts:537](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L537)
+Defined in: [src/traverse/session.ts:527](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/session.ts#L527)
 
 Unregister everything this call registered (call on unmount).
 
