@@ -144,7 +144,9 @@ state, no approval journal, and no record of earlier acts, so `contractActivatio
 refuses to connect a card that asks for `when`, `enabledWhen`, `verify`, `concurrency`, `freshness`,
 `confirm`, or `principalPolicy.requiresHumanApproval`, instead of claiming to hold to them. Disclosure
 mode carries those facts as metadata only. A runtime [joined to a session](#join-live-controls-to-a-session)
-takes all of them, because the session reads them off the same card. `blockedBecause`,
+leaves them to its session, which reads the same card. It still refuses `requiresHumanApproval` unless the
+session was made with both `enforcePrincipalPolicy: true` and `requireHumanApproval`, and a plain JSON
+Schema when `checkPayloadShape` is off, because an agent could act past either. `blockedBecause`,
 `principalPolicy.decisionOwner`, `writes`/`reads`/`goTo`/`observability`, and `needs`/`produces` describe
 the action; they do not themselves supply state observations or route values. What a definition declares
 has active runtime rails: `settle.progress` records reported stages, `settle.evidence` gates declared

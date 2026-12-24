@@ -87,6 +87,15 @@ export interface JoinedSeat {
 /** What a runtime needs from the session it is joined to. */
 export interface ActionSession {
   joinAction(copy: JoinedCopy): JoinedSeat;
+  /** Which limits this session was told to enforce, of those an app switches on or off. */
+  enforces(): EnforcedLimits;
+}
+
+export interface EnforcedLimits {
+  /** An action that declares `requiresHumanApproval` waits for a recorded one. */
+  readonly declaredApproval: boolean;
+  /** A payload is compared with a plain JSON Schema. */
+  readonly payloadShape: boolean;
 }
 
 /** How one row of live copies shows up in the session's registry. */

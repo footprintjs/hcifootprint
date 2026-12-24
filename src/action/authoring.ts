@@ -8,6 +8,7 @@
  * @internal
  */
 import type { ActionCard } from '../card/types.js';
+import type { EnforcedLimits } from '../traverse/joined-actions.js';
 import type {
   ActionAbandonmentAuthority,
   ActionBindingRef,
@@ -77,20 +78,30 @@ export function hasEvidenceBearingSettlement(
 
 /**
  * A card may ask for things only a session does: judge state, wait for an
- * approval, refuse a repeat. A joined runtime leaves those to its session, which
- * reads them off the same card. On its own, a runtime says what it cannot do.
+ * approval, refuse a repeat. On its own, a runtime says what it cannot do. A
+ * joined runtime leaves them to its session, except a limit that session was
+ * told not to enforce: a button nobody holds back is refused, never connected.
  */
 export function assertContractActivation(
   card: ActionCard,
   activation: ActionContractActivation,
-  joined: boolean,
+  enforced: EnforcedLimits | undefined,
   inputValidation: ActionInputValidationDisposition,
   /** The `settle.evidence` kind whose catalog schema this runtime can only
    *  carry for disclosure — undefined when it is enforced or absent. */
   evidenceDisclosureKind?: string,
 ): void {
   if (activation === 'disclosure') return;
-  const facts = joined ? [] : sessionFacts(card, inputValidation);
+  const needsApproval = card.principalPolicy?.requiresHumanApproval === true;
+  const unchecked = inputValidation === 'disclosure';
+  if (enforced !== undefined) {
+    const loose = [
+      ...(needsApproval && !enforced.declaredApproval ? ['principalPolicy.requiresHumanApproval'] : []),
+      ...(unchecked && !enforced.payloadShape ? ['input'] : []),
+    ];
+    if (loose.length > 0) throw new Error(notEnforced(card.id, loose));
+  }
+  const facts = enforced === undefined ? sessionFacts(card, needsApproval, unchecked) : [];
   if (evidenceDisclosureKind !== undefined) {
     facts.push(`settle.evidence (the catalog schema of kind '${evidenceDisclosureKind}')`);
   }
@@ -103,13 +114,22 @@ export function assertContractActivation(
   );
 }
 
-function sessionFacts(card: ActionCard, inputValidation: ActionInputValidationDisposition): string[] {
+function notEnforced(actionId: string, limits: readonly string[]): string {
+  return (
+    `hcifootprint: action '${actionId}' asks for ${limits.join(', ')}, which its session was not told to enforce. ` +
+    `An agent could act past it. For requiresHumanApproval, create the session with { enforcePrincipalPolicy: true, ` +
+    `requireHumanApproval: true }. For an input described by a plain JSON Schema, leave checkPayloadShape on. Or ` +
+    `createActionRuntime({ session, contractActivation: 'disclosure' }) to say that the limit is only information.`
+  );
+}
+
+function sessionFacts(card: ActionCard, needsApproval: boolean, unchecked: boolean): string[] {
   const facts: string[] = (['when', 'enabledWhen', 'verify', 'concurrency', 'freshness'] as const).filter(
     (fact) => card[fact] !== undefined,
   );
   if (card.confirm === true) facts.push('confirm');
-  if (card.principalPolicy?.requiresHumanApproval === true) facts.push('principalPolicy.requiresHumanApproval');
-  if (inputValidation === 'disclosure') facts.push('input');
+  if (needsApproval) facts.push('principalPolicy.requiresHumanApproval');
+  if (unchecked) facts.push('input');
   return facts;
 }
 

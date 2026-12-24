@@ -201,7 +201,7 @@ export function buildConnection<
     assertContractActivation(
       record.card,
       core.contractActivation,
-      core.session !== undefined,
+      core.session?.enforces(),
       inputValidation,
       evidenceValidation === 'disclosure'
         ? evidenceDeclaration?.kind

@@ -17,8 +17,10 @@
 - **On a runtime joined to a session, a button brings the very card the map lists.** Another card under the
   same name is refused, and so is a button for an action the map describes under `actions:`.
 - A runtime without a session refuses a card that asks for `concurrency`, `freshness` or `confirm`, as it
-  already did for `when`, `enabledWhen`, `verify` and `requiresHumanApproval`. A joined runtime takes all of
-  them, because its session holds to the card.
+  already did for `when`, `enabledWhen`, `verify` and `requiresHumanApproval`. A joined runtime leaves them to
+  its session, which reads the same card. It still refuses `requiresHumanApproval` when the session was made
+  without `enforcePrincipalPolicy` and `requireHumanApproval`, and a plain JSON Schema when
+  `checkPayloadShape` is off.
 
 Maps that describe their actions under `actions:`, and give them functions with `registerActions` or a live
 store, do not change.

@@ -43,9 +43,13 @@ connectAction(createActionRuntime({ session }), removeNote, { node: 'notes', inv
    modal it can be in one place only.
 7. **The card's `input` says how the function is called.** `'none'`: it takes nothing. Anything else: one
    payload. Only a function that takes a page listener's own arguments says so, with `invocation: 'host'`.
-8. **A runtime without a session says what it cannot do.** It refuses a card that asks for state, an
-   approval, or a limit on repeats, unless it was made for disclosure only. A joined runtime takes them
-   all, because its session reads them off the same card.
+8. **A limit nobody enforces is not accepted in silence.** A runtime without a session refuses a card that
+   asks for state, an approval, or a limit on repeats. A joined runtime leaves those to its session, which
+   reads them off the same card. It refuses the two that session was told not to enforce:
+   `requiresHumanApproval`, unless the session has both `enforcePrincipalPolicy` and `requireHumanApproval`,
+   and a plain JSON Schema with `checkPayloadShape` off. Either kind of runtime accepts them when it is made
+   for disclosure only. `confirm` works as it does for an action described in place: `do_action` asks first,
+   and `fire()` does when the session has `requireHumanApproval`.
 
 An app may use cards with only a map, with only buttons, or with both.
 

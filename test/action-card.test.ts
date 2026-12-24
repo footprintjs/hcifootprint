@@ -162,6 +162,45 @@ describe('a joined button brings the card its map lists', () => {
   });
 });
 
+describe('a session that was not told to enforce a limit', () => {
+  const both = { enforcePrincipalPolicy: true, requireHumanApproval: true } as const;
+  const join = (card: ActionCard, opts: Partial<InteractionSessionOptions>, activation?: 'disclosure') => {
+    const session = buildNavigationGraph('app', { pages: { notes: { cards: [card] } } }).createSession({
+      node: 'notes', onWarn: () => undefined, ...opts,
+    });
+    let ran = 0;
+    const runtime = createActionRuntime({ session, ...(activation === undefined ? {} : { contractActivation: activation }) });
+    connectAction(runtime, defineAction(card as ActionCard<string, undefined>, { mutate: (_: unknown) => void ran++ }), pressed);
+    return { session, ran: () => ran };
+  };
+
+  it('does not get the button of an action a person must approve', async () => {
+    const card = actionCard('notes.remove', { does: 'Delete the note', principalPolicy: { requiresHumanApproval: true } });
+    for (const opts of [{}, { enforcePrincipalPolicy: true }, { requireHumanApproval: true }]) {
+      expect(() => join(card, opts), JSON.stringify(opts)).toThrow(
+        /asks for principalPolicy\.requiresHumanApproval, which its session was not told to enforce/,
+      );
+    }
+    const held = join(card, both);
+    expect(word(held.session.fire('notes.remove', { source: 'agent' }))).toBe('APPROVAL_REQUIRED');
+    // An app may still say, in the open, that the limit is only information.
+    const told = join(card, {}, 'disclosure');
+    expect(word(told.session.fire('notes.remove', { source: 'agent' }))).toBe('RAN');
+    await tick();
+    expect([held.ran(), told.ran()]).toEqual([0, 1]);
+  });
+
+  it('does not get the button of an action whose input nothing would check', () => {
+    const input = { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] };
+    const card = actionCard('notes.open', { does: 'Open a note', input });
+    expect(() => join(card, { checkPayloadShape: false })).toThrow(/asks for input, which its session was not told to enforce/);
+    expect(word(join(card, {}).session.fire('notes.open', { source: 'agent', payload: {} }))).toBe('PAYLOAD_INVALID');
+    // A validator of its own is run whatever the session was told.
+    const own = actionCard('notes.open', { does: 'Open a note', input: { safeParse: () => ({ success: false as const, error: 'no' }) } });
+    expect(word(join(own, { checkPayloadShape: false }).session.fire('notes.open', { source: 'agent', payload: {} }))).toBe('PAYLOAD_INVALID');
+  });
+});
+
 describe('a runtime with no session', () => {
   it('runs a card’s function with no map at all', async () => {
     let who: unknown;

@@ -9,7 +9,7 @@
     "src/testing/conform.ts": 835,
     "src/testing/harness.ts": 630,
     "src/traverse/nav-session.ts": 1444,
-    "src/traverse/session.ts": 8456
+    "src/traverse/session.ts": 8461
   },
   "exclude": []
 }

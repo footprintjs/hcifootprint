@@ -688,7 +688,9 @@ the exact payload and never replace it with parser output.
 This framework-neutral runtime has no application-state port or approval journal.
 `require-active` therefore refuses to connect a card that asks for `when`, `enabledWhen`, `verify`,
 `concurrency`, `freshness`, `confirm`, or `principalPolicy.requiresHumanApproval`; disclosure mode carries
-them without claiming enforcement, and a runtime joined to a session takes them all.
+them without claiming enforcement, and a runtime joined to a session leaves them to it. That still refuses
+`requiresHumanApproval` unless the session has `enforcePrincipalPolicy: true` and `requireHumanApproval`, and
+a plain JSON Schema `input` when it has `checkPayloadShape: false`.
 `principalPolicy.mayInvoke` is different: it is always enforced before offer enumeration evaluates any
 live enabled, busy, input, or schema reader, and is checked again at invocation.
 

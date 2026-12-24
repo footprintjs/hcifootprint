@@ -132,7 +132,8 @@ always enforces `principalPolicy.mayInvoke`. It has no application state, no evi
 journal and no record of earlier acts, so strict activation refuses a card that asks for `when`,
 `enabledWhen`, `verify`, `concurrency`, `freshness`, `confirm`, or
 `principalPolicy.requiresHumanApproval`, while disclosure mode carries them without pretending they ran. A
-runtime joined to a session takes them all: the session holds to the same card.
+runtime joined to a session leaves them to it, because the session reads the same card. It still refuses
+`requiresHumanApproval`, or a plain JSON Schema, when that session was not told to enforce it.
 `principalPolicy.decisionOwner`, `blockedBecause`, the effect declarations other than `verify`, and
 `needs`/`produces` are disclosure. These limits are a runtime truth, not a limitation on what another
 integration may activate.

@@ -206,7 +206,7 @@ import type { ActionHandler } from "../registry/registry.js";
 import { baseActionId, registrationMark } from "./registry-key.js";
 import { canonicalHoldsKey, describeKind, emptyBoxFor } from "./held-value.js";
 import { chosenCopy, sameAct } from "./joined-actions.js";
-import type { ActInput, ReportedAct } from "./joined-actions.js";
+import type { ActInput, EnforcedLimits, ReportedAct } from "./joined-actions.js";
 
 /** The exact executable selected before a transition becomes observable. */
 export interface ResolvedInvocation {
@@ -1106,6 +1106,11 @@ export class Session {
    */
   requiresHumanApprovalFrom(principal: Principal): boolean {
     return this.#holdsFiresFrom(principal);
+  }
+
+  /** @internal A button whose card asks for more than this is refused where it is connected. */
+  enforces(): EnforcedLimits {
+    return { declaredApproval: this.#enforcePrincipals && this.#holdsFiresFrom("agent"), payloadShape: this.#checkPayloadShape };
   }
 
   /**
