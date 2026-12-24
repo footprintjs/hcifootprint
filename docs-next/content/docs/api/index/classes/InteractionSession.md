@@ -4,7 +4,7 @@ title: InteractionSession<Paths>
 
 # Class: InteractionSession\<Paths\>
 
-Defined in: [src/traverse/nav-session.ts:108](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L108)
+Defined in: [src/traverse/nav-session.ts:109](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L109)
 
 ## Extends
 
@@ -22,7 +22,7 @@ Defined in: [src/traverse/nav-session.ts:108](https://github.com/footprintjs/hci
 
 > **new InteractionSession**\<`Paths`\>(`map`, `opts?`, `liveSources?`): `InteractionSession`\<`Paths`\>
 
-Defined in: [src/traverse/nav-session.ts:164](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L164)
+Defined in: [src/traverse/nav-session.ts:165](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L165)
 
 #### Parameters
 
@@ -1226,7 +1226,7 @@ with no principal argument to lie with.
 
 > **detachSources**(): `void`
 
-Defined in: [src/traverse/nav-session.ts:197](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L197)
+Defined in: [src/traverse/nav-session.ts:198](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L198)
 
 Release every live-source binding this session's graph attached (the
 counterpart of `sources: [fromLiveStore(...)]`). Idempotent: the ledger is
@@ -2154,7 +2154,7 @@ here, as 2.6.1 left it out; the bundle's `readKeys` still names it.
 
 > **registerAction**(`path`, `actionId`, `def`): [`ActionHandle`](/api/index/interfaces/ActionHandle)
 
-Defined in: [src/traverse/nav-session.ts:375](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L375)
+Defined in: [src/traverse/nav-session.ts:376](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L376)
 
 Register ONE action on a node (convenience over registerActions). `def`
 either binds an existing declared action (`{ handler }`) or declares a new
@@ -2184,7 +2184,7 @@ leaf here (`{ does, handler }`). Returns a single-action handle.
 
 > **registerActions**(`path`, `opts?`): [`ActionGroupHandle`](/api/index/interfaces/ActionGroupHandle)
 
-Defined in: [src/traverse/nav-session.ts:243](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L243)
+Defined in: [src/traverse/nav-session.ts:244](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L244)
 
 Register a component's handlers/actions ON a node when it renders. You never
 name a group — this RETURNS an ActionGroupHandle that is the identity (with a
