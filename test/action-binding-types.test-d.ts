@@ -1,6 +1,7 @@
-/** Compile-time laws for the grouped v2 action declaration and scoped runtime. */
+/** Compile-time laws for the action card, its definition, and scoped runtime. */
 import {
   actionDefinitionOf,
+  buildNavigationGraph,
   connectAction,
   createActionRuntime,
   actionCard,
@@ -20,6 +21,7 @@ import {
   type ActionSettleContract,
   type ActionTransitionSnapshot,
   type BoundActionOffer,
+  type DefinedAction,
   type InputlessActionOffer,
   type OpenActionOffer,
   type PrincipalActionPort,
@@ -108,6 +110,14 @@ agentPort.invoke(openScalarOffer, 'value');
 agentPort.invoke(boundScalarOffer, 'replacement');
 // @ts-expect-error an open action needs a caller payload
 agentPort.invoke(openScalarOffer);
+
+// An app's own helper, with the lists it was handed. They may be read-only, on a card and on a map alike.
+function changes<Input>(id: string, keys: readonly string[], run: (input: Input) => number) {
+  buildNavigationGraph('types', { pages: { home: { actions: { edit: { does: 'Edit', writes: keys, reads: keys } } } } });
+  return defineAction(actionCard(id, { does: 'Change what the keys name', writes: keys, reads: keys }), { mutate: run });
+}
+const changed: DefinedAction<(input: string) => number, string, 'scalar'> = changes<string>('types.changes', ['a'], (input) => input.length);
+void changed;
 
 const zero = defineAction(actionCard('types.zero', { does: 'Run without input', input: 'none' }), { mutate: () => undefined });
 zero();
