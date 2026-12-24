@@ -9,7 +9,7 @@ You describe the app the way you already picture it — pages, the containers in
 actions inside those — with `buildNavigationGraph('shop', { pages, journeys })`. One sentence per
 action doubles as its label and the tool description the model reads. In return the agent gets a map
 with a **you-are-here** pin, so it only ever sees what is actually doable at the current cursor —
-instead of re-reading a 100k-token DOM on every visit.
+instead of re-reading the whole page on every visit.
 
 The reason it's safe to adopt: **you are not opening your backend to an agent — you are letting it
 drive the frontend a human already can.** It acts *as the signed-in user*, through your own buttons

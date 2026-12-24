@@ -84,16 +84,20 @@ export default function SiteHeader({ version, here }) {
         <span className="ver">{version}</span>
       </div>
       <nav className="nav">
-        {LINKS.map((link) => (
-          <a
-            key={link.label}
-            href={link.href ?? (here === HOME ? link.mark : HOME + link.mark)}
-            className={link.out ? 'is-out' : link.mark ? 'is-sec' : undefined}
-            aria-current={link.href === here ? 'page' : undefined}
-          >
-            {link.label}
-          </a>
-        ))}
+        {/* one group, so the phone layout can give the destinations a row of
+            their own while the pill and the theme button stay beside the name */}
+        <div className="links">
+          {LINKS.map((link) => (
+            <a
+              key={link.label}
+              href={link.href ?? (here === HOME ? link.mark : HOME + link.mark)}
+              className={link.out ? 'is-out' : link.mark ? 'is-sec' : undefined}
+              aria-current={link.href === here ? 'page' : undefined}
+            >
+              {link.label}
+            </a>
+          ))}
+        </div>
         <div className="audience" role="group" aria-label="Who this page is written for">
           {/* Defaults match the un-classed default view (technical), and the
               effect below corrects them on mount for a reader whose stored
