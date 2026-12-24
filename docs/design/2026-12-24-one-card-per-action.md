@@ -35,9 +35,11 @@ connectAction(createActionRuntime({ session }), removeNote, { node: 'notes', inv
 3. **The button brings the card itself.** A joined runtime compares the two objects. Another card under
    the same name is refused, and so is a button for an action the map describes in place.
 4. **A card is frozen, and a copy is not a card.** What the author passed is copied, so editing it later
-   changes nothing. A card made by a second installed copy of the package is judged again by the same laws.
+   changes nothing. A card made by a second installed copy of the package is judged again by the same laws,
+   except its `input`: that is the app's own validator or schema, and the map judges it when it lists the card.
 5. **The name is the whole name.** `cards:` adds no page in front of it. One card has one name everywhere,
-   and two cards may not share one.
+   and two cards may not share one. A function registered on a page where the card is not listed cannot take
+   its name, so it never runs under that card's description.
 6. **One card may be on several pages, and it is one action.** It sits directly on each page, and none of
    them may have a `when`: one action has one answer to whether it is available. Inside an area, tab, or
    modal it can be in one place only.
@@ -45,10 +47,12 @@ connectAction(createActionRuntime({ session }), removeNote, { node: 'notes', inv
    payload. Only a function that takes a page listener's own arguments says so, with `invocation: 'host'`.
 8. **A limit nobody enforces is not accepted in silence.** A runtime without a session refuses a card that
    asks for state, an approval, or a limit on repeats. A joined runtime leaves those to its session, which
-   reads them off the same card. It refuses the two that session was told not to enforce:
+   reads them off the same card. It refuses the two that session would let an agent past:
    `requiresHumanApproval`, unless the session has both `enforcePrincipalPolicy` and `requireHumanApproval`,
-   and a plain JSON Schema with `checkPayloadShape` off. Either kind of runtime accepts them when it is made
-   for disclosure only. `confirm` works as it does for an action described in place: `do_action` asks first,
+   and a plain JSON Schema that says more than a session checks. A session checks keys and simple types two
+   levels deep, not `enum`, `maximum`, `pattern`, or what is inside a list. The rest needs an
+   `inputSchemaAdapter`, or a card whose `input` can validate itself. Either kind of runtime accepts them when
+   it is made for disclosure only. An action described in place keeps the session's check of keys and types. `confirm` works as it does for an action described in place: `do_action` asks first,
    and `fire()` does when the session has `requireHumanApproval`.
 
 An app may use cards with only a map, with only buttons, or with both.

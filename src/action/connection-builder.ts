@@ -397,7 +397,7 @@ export function buildConnection<
               principal: actor ?? offer?.principal ?? invokedBy ?? 'unknown',
               // A host listener is using whatever its event carries, which the
               // control's own reader may not have caught up with.
-              input: behavior === 'mutation' || definitionTakesNoInput ? { known: true, value: input } : { known: false },
+              input: behavior === 'mutation' ? { known: true, value: input } : { known: false },
               filed: (transitionId) => (sessionRow = transitionId),
             });
       const errorSink = captureObserver(onInvocationError);

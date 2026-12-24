@@ -24,11 +24,18 @@ export function defineFrozenField(target: Record<string, unknown>, field: string
   Object.defineProperty(target, field, { value, enumerable: true, configurable: false, writable: false });
 }
 
+/**
+ * What to do with a hidden or symbol member. It is refused by default, because it could be a limit nobody
+ * sees. In a JSON Schema it is left out: the schema is what its JSON says, and that is what an agent is shown.
+ */
+type HiddenMembers = 'refuse' | 'leave out';
+
 /** The fields of one plain record, or why it is not one. `allowed` names the fields it may have. */
 export function captureAuthoredRecord(
   owner: string,
   value: unknown,
   allowed?: ReadonlySet<PropertyKey>,
+  hidden: HiddenMembers = 'refuse',
 ): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value) || !isPlainRecord(value)) {
     throw new GraphValidationError(`${owner} must be a plain authored object.`);
@@ -36,6 +43,7 @@ export function captureAuthoredRecord(
   const copy: Record<string, unknown> = {};
   for (const field of Reflect.ownKeys(value)) {
     const descriptor = Object.getOwnPropertyDescriptor(value, field);
+    if (hidden === 'leave out' && (typeof field !== 'string' || descriptor?.enumerable !== true)) continue;
     if (descriptor === undefined || descriptor.enumerable !== true || !('value' in descriptor)) {
       throw new GraphValidationError(`${owner} field '${String(field)}' must be an enumerable data property.`);
     }
@@ -48,7 +56,12 @@ export function captureAuthoredRecord(
 }
 
 /** A frozen copy of authored data, all the way down. A value that is not plain data is kept as it is. */
-export function freezeAuthoredTree<T>(value: T, owner: string, seen = new WeakMap<object, unknown>()): T {
+export function freezeAuthoredTree<T>(
+  value: T,
+  owner: string,
+  hidden: HiddenMembers = 'refuse',
+  seen = new WeakMap<object, unknown>(),
+): T {
   if (typeof value !== 'object' || value === null) return value;
   const prior = seen.get(value);
   if (prior !== undefined) return prior as T;
@@ -62,7 +75,7 @@ export function freezeAuthoredTree<T>(value: T, owner: string, seen = new WeakMa
           `${owner}[${index}] must be a data element; sparse/accessor arrays are not authored declarations.`,
         );
       }
-      copy.push(freezeAuthoredTree(descriptor.value, `${owner}[${index}]`, seen));
+      copy.push(freezeAuthoredTree(descriptor.value, `${owner}[${index}]`, hidden, seen));
     }
     for (const key of Reflect.ownKeys(value)) {
       if (key === 'length' || (typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key))) continue;
@@ -71,11 +84,11 @@ export function freezeAuthoredTree<T>(value: T, owner: string, seen = new WeakMa
     return Object.freeze(copy) as T;
   }
   if (!isPlainRecord(value)) return value;
-  const captured = captureAuthoredRecord(owner, value);
+  const captured = captureAuthoredRecord(owner, value, undefined, hidden);
   const copy: Record<string, unknown> = {};
   seen.set(value, copy);
   for (const key of Object.keys(captured)) {
-    defineFrozenField(copy, key, freezeAuthoredTree(captured[key], `${owner}.${key}`, seen));
+    defineFrozenField(copy, key, freezeAuthoredTree(captured[key], `${owner}.${key}`, hidden, seen));
   }
   return Object.freeze(copy) as T;
 }

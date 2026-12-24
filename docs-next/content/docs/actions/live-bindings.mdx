@@ -146,7 +146,9 @@ refuses to connect a card that asks for `when`, `enabledWhen`, `verify`, `concur
 mode carries those facts as metadata only. A runtime [joined to a session](#join-live-controls-to-a-session)
 leaves them to its session, which reads the same card. It still refuses `requiresHumanApproval` unless the
 session was made with both `enforcePrincipalPolicy: true` and `requireHumanApproval`, and a plain JSON
-Schema when `checkPayloadShape` is off, because an agent could act past either. `blockedBecause`,
+Schema that limits more than a session checks, because an agent could act past either. A session checks
+keys and simple types, two levels deep. For `enum`, `maximum`, `pattern`, or what is inside a list, give the
+runtime an `inputSchemaAdapter` or the card a validator. `blockedBecause`,
 `principalPolicy.decisionOwner`, `writes`/`reads`/`goTo`/`observability`, and `needs`/`produces` describe
 the action; they do not themselves supply state observations or route values. What a definition declares
 has active runtime rails: `settle.progress` records reported stages, `settle.evidence` gates declared
@@ -308,9 +310,10 @@ user input; the broker invokes the retained offer. Generated ids such as `offer#
 `transition#1` are likewise runtime-local labels, not durable cross-runtime audit identifiers.
 
 Schemas with their own synchronous `.safeParse` or `.parse` method are enforced directly. A plain
-JSON Schema describes excellent UI but carries no validator, so strict mode requires an explicit
-`inputSchemaAdapter`—for example, the small wrapper around the Ajv instance your application already
-owns:
+JSON Schema describes excellent UI but carries no validator. Strict mode requires an explicit
+`inputSchemaAdapter`, unless the runtime is joined to a session and the schema says nothing beyond the
+keys and simple types a session checks. The adapter can be, for example, the small wrapper around the
+Ajv instance your application already owns:
 
 ```ts
 const runtime = createActionRuntime({
@@ -325,7 +328,7 @@ const runtime = createActionRuntime({
 ```
 
 The adapter is synchronous, gates execution, and never transforms the payload handed to the
-application handler. Without it, a non-parseable schema is rejected by `require-active`; disclosure
+application handler. Without it, `require-active` rejects a schema that nothing would check; disclosure
 mode carries it honestly as metadata without claiming validation. The runtime captures adapter and
 self-validating schema methods for the binding generation; opaque validators may still own mutable
 application state and must be replaced through a new binding/runtime generation when that state is

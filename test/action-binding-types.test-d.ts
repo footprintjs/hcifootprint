@@ -226,8 +226,6 @@ const _settleFragment: ActionSettleContract = {
   progress: _progressFragment,
 };
 
-defineAction(actionCard('types.empty-guard', { does: 'Reject empty guard', input: 'none' }), { mutate: () => undefined });
-
 defineAction(actionCard('types.empty-settle', { does: 'Reject empty settle', input: 'none' }), {
   // @ts-expect-error a present settle group must author at least one clause
   settle: {},

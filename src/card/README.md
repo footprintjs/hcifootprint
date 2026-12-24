@@ -31,7 +31,10 @@ Laws every file upholds (design: `docs/design/2026-12-24-one-card-per-action.md`
   pages nobody has opened.
 - **A card is compared by identity.** A copy could be changed, so a copy is not the card.
 - **Both doors judge alike.** A card made by another installed copy of this package goes through the
-  same function as one made here. The marker alone proves nothing.
+  same function as one made here, except its `input`, which the map judges when it lists the card. The marker
+  alone proves nothing.
+- **An `input` schema is what its JSON says.** Members a library hides in it are left out, because no agent is
+  shown them. Hidden members anywhere else are refused: one could be a limit nobody sees.
 - **What belongs to one button is not on the card:** where it is, whether it is switched on, which row
   it is. That is `connectAction()`.
 

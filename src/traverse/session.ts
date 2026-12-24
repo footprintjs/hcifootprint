@@ -168,7 +168,7 @@ import { evaluateGuard } from "./guard-eval.js";
 import type { GuardEvaluation } from "./guard-eval.js";
 import { copyRecord } from "./record-copy.js";
 import { redactFields } from "./redact-fields.js";
-import { checkNoInput } from "./payload-shape.js";
+import { checkNoInput, unjudgedLimits } from "./payload-shape.js";
 import type { ContextAssist, DirectCall } from "./direct-call.js";
 import { validatePayload } from "./validate-payload.js";
 import { gestureHref } from "./gesture-href.js";
@@ -1110,7 +1110,7 @@ export class Session {
 
   /** @internal A button whose card asks for more than this is refused where it is connected. */
   enforces(): EnforcedLimits {
-    return { declaredApproval: this.#enforcePrincipals && this.#holdsFiresFrom("agent"), payloadShape: this.#checkPayloadShape };
+    return { declaredApproval: this.#enforcePrincipals && this.#holdsFiresFrom("agent"), uncheckedInput: this.#checkPayloadShape ? unjudgedLimits : () => ["checkPayloadShape is off"] };
   }
 
   /**

@@ -133,7 +133,8 @@ journal and no record of earlier acts, so strict activation refuses a card that 
 `enabledWhen`, `verify`, `concurrency`, `freshness`, `confirm`, or
 `principalPolicy.requiresHumanApproval`, while disclosure mode carries them without pretending they ran. A
 runtime joined to a session leaves them to it, because the session reads the same card. It still refuses
-`requiresHumanApproval`, or a plain JSON Schema, when that session was not told to enforce it.
+`requiresHumanApproval` when that session was not told to enforce it, and a plain JSON Schema that limits more
+than keys and simple types unless the runtime has an `inputSchemaAdapter`.
 `principalPolicy.decisionOwner`, `blockedBecause`, the effect declarations other than `verify`, and
 `needs`/`produces` are disclosure. These limits are a runtime truth, not a limitation on what another
 integration may activate.

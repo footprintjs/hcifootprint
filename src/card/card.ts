@@ -105,9 +105,9 @@ export function isActionCard(value: unknown): value is ActionCard {
     // The marker cannot bless malformed facts, or a fact that is worked out
     // afresh on every read. The app's own validator is left alone: it was
     // judged when the card was made, and may have changed since.
-    const { input, ...facts } = captureAuthoredRecord('card', Object.create(Object.getPrototypeOf(value), fields), FINISHED_FIELDS);
+    const { input: _input, ...facts } = captureAuthoredRecord('card', Object.create(Object.getPrototypeOf(value), fields), FINISHED_FIELDS);
     if (typeof facts.id !== 'string') return false;
-    judged(`card '${facts.id}'`, input === 'none' ? { ...facts, input } : facts);
+    judged(`card '${facts.id}'`, facts);
     return true;
   } catch {
     return false;
@@ -144,7 +144,7 @@ function judged(owner: string, captured: Record<string, unknown>): Record<string
 function freezeFact(owner: string, field: keyof ActionCardFacts, value: unknown): unknown {
   switch (field) {
     case 'input':
-      return isOpaqueInputValidator(value) ? value : freezeAuthoredTree(value, `${owner}: input`);
+      return isOpaqueInputValidator(value) ? value : freezeAuthoredTree(value, `${owner}: input`, 'leave out');
     case 'needs':
       return freezeNeeds(value, owner);
     case 'produces':

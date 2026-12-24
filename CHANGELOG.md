@@ -19,8 +19,10 @@
 - A runtime without a session refuses a card that asks for `concurrency`, `freshness` or `confirm`, as it
   already did for `when`, `enabledWhen`, `verify` and `requiresHumanApproval`. A joined runtime leaves them to
   its session, which reads the same card. It still refuses `requiresHumanApproval` when the session was made
-  without `enforcePrincipalPolicy` and `requireHumanApproval`, and a plain JSON Schema when
-  `checkPayloadShape` is off.
+  without `enforcePrincipalPolicy` and `requireHumanApproval`, and a plain JSON Schema that limits more than a
+  session checks (keys and simple types; not `enum`, `maximum`, `pattern` or `items`) when the runtime has no
+  `inputSchemaAdapter`.
+- A function registered on a page cannot take the name of a card listed elsewhere.
 
 Maps that describe their actions under `actions:`, and give them functions with `registerActions` or a live
 store, do not change.

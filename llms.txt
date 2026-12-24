@@ -690,7 +690,9 @@ This framework-neutral runtime has no application-state port or approval journal
 `concurrency`, `freshness`, `confirm`, or `principalPolicy.requiresHumanApproval`; disclosure mode carries
 them without claiming enforcement, and a runtime joined to a session leaves them to it. That still refuses
 `requiresHumanApproval` unless the session has `enforcePrincipalPolicy: true` and `requireHumanApproval`, and
-a plain JSON Schema `input` when it has `checkPayloadShape: false`.
+a plain JSON Schema `input` that limits more than a session checks (keys and simple types, two levels deep;
+not `enum`, `maximum`, `pattern`, `items`), or any at all with `checkPayloadShape: false`. Give the runtime an
+`inputSchemaAdapter`, or the card a validator.
 `principalPolicy.mayInvoke` is different: it is always enforced before offer enumeration evaluates any
 live enabled, busy, input, or schema reader, and is checked again at invocation.
 

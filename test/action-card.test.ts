@@ -10,6 +10,7 @@
  * The rules under test are in docs/design/2026-12-24-one-card-per-action.md.
  */
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   actionCard,
   actionDefinitionOf,
@@ -162,6 +163,71 @@ describe('a joined button brings the card its map lists', () => {
   });
 });
 
+describe('a function registered on another page', () => {
+  const ran: string[] = [];
+  const cancel = {
+    does: 'Cancel every invitation',
+    principalPolicy: { mayInvoke: ['human' as const], requiresHumanApproval: true },
+    handler: () => void ran.push('cancel'),
+  };
+  const live = (rows: () => readonly object[], listen: (emit: () => void) => void = () => undefined) =>
+    fromLiveStore({ actions: rows as never, subscribe: (emit) => (listen(emit), () => undefined) });
+  // One name with a page in it, and one without.
+  const cards = [actionCard('team.invite', { does: 'Invite a teammate' }), actionCard('invite', { does: 'Invite a teammate' })];
+  const open = (card: ActionCard, said: string[] = []) =>
+    buildNavigationGraph('app', { pages: { notes: { cards: [card] }, team: {} } }).createSession({
+      node: 'notes', enforcePrincipalPolicy: true, requireHumanApproval: true, onWarn: (message) => said.push(message),
+    });
+
+  it('never runs under a card listed elsewhere, whichever way it arrives', async () => {
+    const [dotted, bare] = cards as [ActionCard, ActionCard];
+    const taken = /'team\.invite' .*listed on notes, not on 'team'/;
+    const session = open(dotted);
+    expect(() => session.registerActions('team', { actions: { invite: cancel } })).toThrow(taken);
+    expect(() => session.registerActions('team', { handlers: { invite: cancel.handler } })).toThrow(taken);
+    expect(() => session.registerAction('team', 'invite', cancel)).toThrow(taken);
+    expect(() => live(() => [{ node: 'team', name: 'invite', ...cancel }]).attach(session)).toThrow(taken);
+    expect(word(session.fire('team.invite', { source: 'agent' }))).toBe('NOT_MATERIALIZED');
+
+    // Nothing is taken here: the page's own action is simply another action.
+    const other = open(bare);
+    expect(() => other.registerActions('team', { handlers: { invite: cancel.handler } })).toThrow(/unknown action 'invite'/);
+    live(() => [{ node: 'team', name: 'invite', ...cancel }]).attach(other);
+    expect(word(other.fire('invite', { source: 'agent' }))).toBe('NOT_MATERIALIZED');
+    other.sync('team');
+    expect(word(other.fire('team.invite', { source: 'agent' }))).toBe('PRINCIPAL_NOT_ALLOWED');
+    await tick();
+    expect(ran).toEqual([]);
+  });
+
+  it('nor when the clash appears after the session has started', async () => {
+    const said: string[] = [];
+    const session = open(cards[0] as ActionCard, said);
+    let rows: object[] = [];
+    let emit = (): void => undefined;
+    live(() => rows, (told) => (emit = told)).attach(session, (message) => said.push(message));
+    rows = [{ node: 'team', name: 'invite', ...cancel }];
+    emit();
+    expect(word(session.fire('team.invite', { source: 'agent' }))).toBe('NOT_MATERIALIZED');
+    await tick();
+    expect(ran).toEqual([]);
+    expect(said.join()).toMatch(/listed on notes, not on 'team'/);
+  });
+
+  it('still reaches a card on its own page, by its whole name or its last word', async () => {
+    const save = actionCard('notes.save', { does: 'Save the note' });
+    const wipe = actionCard('wipe', { does: 'Wipe the note' });
+    const session = buildNavigationGraph('app', { pages: { notes: { cards: [save], areas: { bar: { cards: [wipe] } } }, team: {} } })
+      .createSession({ node: 'notes', onWarn: () => undefined });
+    const did: string[] = [];
+    session.registerActions('notes', { handlers: { save: () => void did.push('save') } });
+    session.registerActions('notes.bar', { handlers: { wipe: () => void did.push('wipe') } });
+    for (const id of ['notes.save', 'wipe']) expect(word(session.fire(id, { source: 'agent' }))).toBe('RAN');
+    await tick();
+    expect(did).toEqual(['save', 'wipe']);
+  });
+});
+
 describe('a session that was not told to enforce a limit', () => {
   const both = { enforcePrincipalPolicy: true, requireHumanApproval: true } as const;
   const join = (card: ActionCard, opts: Partial<InteractionSessionOptions>, activation?: 'disclosure') => {
@@ -178,7 +244,7 @@ describe('a session that was not told to enforce a limit', () => {
     const card = actionCard('notes.remove', { does: 'Delete the note', principalPolicy: { requiresHumanApproval: true } });
     for (const opts of [{}, { enforcePrincipalPolicy: true }, { requireHumanApproval: true }]) {
       expect(() => join(card, opts), JSON.stringify(opts)).toThrow(
-        /asks for principalPolicy\.requiresHumanApproval, which its session was not told to enforce/,
+        /asks for principalPolicy\.requiresHumanApproval, which its session does not enforce/,
       );
     }
     const held = join(card, both);
@@ -190,10 +256,32 @@ describe('a session that was not told to enforce a limit', () => {
     expect([held.ran(), told.ran()]).toEqual([0, 1]);
   });
 
+  it('does not get the button of an action whose input is only half checked', async () => {
+    const input = { type: 'object', properties: { role: { enum: ['viewer'] }, n: { type: 'number', maximum: 5 } }, required: ['role'] };
+    const card = actionCard('notes.share', { does: 'Share the note', input });
+    expect(() => join(card, {})).toThrow(/asks for input \(role\.enum, n\.maximum\), which its session does not enforce.*inputSchemaAdapter/);
+    expect(() => join(card, {}, 'disclosure')).not.toThrow();
+
+    // With an adapter the runtime checks all of it.
+    const { session } = notes([card]);
+    const got: unknown[] = [];
+    const inputSchemaAdapter = {
+      supports: () => true,
+      validate: (_: unknown, value: unknown) =>
+        (value as { role: string }).role === 'viewer' ? { valid: true as const } : { valid: false as const, issues: 'role' },
+    };
+    const runtime = createActionRuntime({ session, inputSchemaAdapter });
+    connectAction(runtime, defineAction(card, { mutate: (value: object) => void got.push(value) }), pressed);
+    session.fire('notes.share', { source: 'agent', payload: { role: 'owner', n: 1 } });
+    session.fire('notes.share', { source: 'agent', payload: { role: 'viewer', n: 1 } });
+    await tick();
+    expect(got).toEqual([{ role: 'viewer', n: 1 }]);
+  });
+
   it('does not get the button of an action whose input nothing would check', () => {
     const input = { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] };
     const card = actionCard('notes.open', { does: 'Open a note', input });
-    expect(() => join(card, { checkPayloadShape: false })).toThrow(/asks for input, which its session was not told to enforce/);
+    expect(() => join(card, { checkPayloadShape: false })).toThrow(/asks for input \(checkPayloadShape is off\), which/);
     expect(word(join(card, {}).session.fire('notes.open', { source: 'agent', payload: {} }))).toBe('PAYLOAD_INVALID');
     // A validator of its own is run whatever the session was told.
     const own = actionCard('notes.open', { does: 'Open a note', input: { safeParse: () => ({ success: false as const, error: 'no' }) } });
@@ -297,6 +385,10 @@ describe('where a card may be listed', () => {
     expect(dropped).toEqual(['one']);
   });
 
+  it('not at the top of the map, where no page would offer it', () => {
+    expect(() => buildNavigationGraph('app', { pages: { notes: {} }, cards: [remove] } as never)).toThrow(/'cards' at the top.*pages/s);
+  });
+
   it('nowhere else', () => {
     const build = (pages: NavigationGraphDef['pages']) => () => buildNavigationGraph('app', { pages });
     expect(build({ notes: { cards: [refresh, refresh] } })).toThrow(/twice/);
@@ -332,6 +424,23 @@ describe('what a card is', () => {
     expect(card.input).toBe(name);
   });
 
+  it('keeps what a JSON Schema says, and nothing it hides', () => {
+    // What z.toJSONSchema() returns: plain data plus one hidden member of the library's own.
+    const made = z.toJSONSchema(z.object({ to: z.string() }));
+    expect(Object.keys(Object.getOwnPropertyDescriptors(made))).toContain('~standard');
+    const card = actionCard('notes.share', { does: 'Share the note', input: { ...made, [Symbol('own')]: 1 } });
+    const hidden = actionCard('notes.share', { does: 'Share the note', input: made as object });
+    for (const { input } of [card, hidden]) {
+      expect(input).toEqual(JSON.parse(JSON.stringify(made)));
+      expect(Reflect.ownKeys(input as object)).toEqual(Object.keys(made));
+    }
+    const get = { get: () => 'object', enumerable: true };
+    expect(() => actionCard('notes.share', { does: 'Share the note', input: Object.defineProperty({}, 'type', get) })).toThrow(/data property/);
+    // Anywhere else a hidden field is a mistake: it could be a limit nobody sees.
+    const when = Object.defineProperty({ ready: { eq: true } }, 'open', { value: { eq: true }, enumerable: false });
+    expect(() => actionCard('notes.share', { does: 'Share the note', when })).toThrow(/data property/);
+  });
+
   it('refuses a mistake where it is written', () => {
     const make = (id: unknown, facts: unknown) => () => actionCard(id as string, facts as never);
     expect(make('', { does: 'Save' })).toThrow(/name/);
@@ -345,6 +454,8 @@ describe('what a card is', () => {
     expect(make('notes.save', { does: 'Save', writes: [] })).toThrow(/writes/);
     expect(make('notes.save', { does: 'Save', reads: ['a', 'a'] })).toThrow(/reads/);
     expect(make('notes.save', { does: 'Save', when: {} })).toThrow(/when/);
+    expect(make('notes.save', { does: 'Save', verify: {} })).toThrow(/verify/);
+    expect(make('notes.save', { does: 'Save', verify: { saved: { equals: true } } })).toThrow(/verify/);
     expect(make('notes.save', { does: 'Save', input: 42 })).toThrow(/input schema/);
     expect(make('notes.save', { does: 'Save', goTo: ' ' })).toThrow(/goTo/);
     expect(make('notes.save', { does: 'Save', role: 'boss' })).toThrow(/role/);

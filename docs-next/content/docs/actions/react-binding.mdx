@@ -174,7 +174,8 @@ example. That page also lists what a card may say, and which of it a runtime nee
 [session](doc:live-bindings#join-live-controls-to-a-session) for: `when`, `enabledWhen`, `verify`,
 `concurrency`, `freshness`, `confirm`, and `principalPolicy.requiresHumanApproval`. On its own, a strict
 runtime refuses to connect a card that asks for one of those; disclosure carries them without claiming
-enforcement. Joined to a session, it still refuses an approval that session was not told to enforce.
+enforcement. Joined to a session, it still refuses an approval that session was not told to enforce, and a
+plain JSON Schema that limits more than keys and simple types.
 `principalPolicy.mayInvoke` is always enforced before live readers run.
 
 Coverage is a fail-closed boundary. The hook connects and projects sensor ownership only

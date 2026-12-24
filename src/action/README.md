@@ -60,7 +60,7 @@ Law added in 5.5.0 (design: `docs/design/2026-12-23-join-bindings-to-session.md`
 
 Law added with cards (design: `docs/design/2026-12-24-one-card-per-action.md`):
 
-- **One action, one description.** A definition is given a card and adds only its function and how that function proves it worked. On a joined runtime it must be the very card the map lists. On its own, a strict runtime refuses a card that asks for what only a session does. A joined one refuses an approval, or an input check, that its session was not told to enforce.
+- **One action, one description.** A definition is given a card and adds only its function and how that function proves it worked. On a joined runtime it must be the very card the map lists. On its own, a strict runtime refuses a card that asks for what only a session does. A joined one refuses an approval, or a limit on input, that its session does not enforce.
 
 Laws added in 2.6.0 (design: `docs/design/2026-09-30-action-gaps.md`):
 

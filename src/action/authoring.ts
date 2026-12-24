@@ -79,8 +79,8 @@ export function hasEvidenceBearingSettlement(
 /**
  * A card may ask for things only a session does: judge state, wait for an
  * approval, refuse a repeat. On its own, a runtime says what it cannot do. A
- * joined runtime leaves them to its session, except a limit that session was
- * told not to enforce: a button nobody holds back is refused, never connected.
+ * joined runtime leaves them to its session, except a limit that session does
+ * not enforce: a button nobody holds back is refused, never connected.
  */
 export function assertContractActivation(
   card: ActionCard,
@@ -95,9 +95,10 @@ export function assertContractActivation(
   const needsApproval = card.principalPolicy?.requiresHumanApproval === true;
   const unchecked = inputValidation === 'disclosure';
   if (enforced !== undefined) {
+    const past = unchecked ? enforced.uncheckedInput(card.input) : [];
     const loose = [
       ...(needsApproval && !enforced.declaredApproval ? ['principalPolicy.requiresHumanApproval'] : []),
-      ...(unchecked && !enforced.payloadShape ? ['input'] : []),
+      ...(past.length > 0 ? [`input (${past.join(', ')})`] : []),
     ];
     if (loose.length > 0) throw new Error(notEnforced(card.id, loose));
   }
@@ -116,10 +117,11 @@ export function assertContractActivation(
 
 function notEnforced(actionId: string, limits: readonly string[]): string {
   return (
-    `hcifootprint: action '${actionId}' asks for ${limits.join(', ')}, which its session was not told to enforce. ` +
+    `hcifootprint: action '${actionId}' asks for ${limits.join(', ')}, which its session does not enforce. ` +
     `An agent could act past it. For requiresHumanApproval, create the session with { enforcePrincipalPolicy: true, ` +
-    `requireHumanApproval: true }. For an input described by a plain JSON Schema, leave checkPayloadShape on. Or ` +
-    `createActionRuntime({ session, contractActivation: 'disclosure' }) to say that the limit is only information.`
+    `requireHumanApproval: true }. For input, a session checks only the keys and simple types of a plain JSON Schema: ` +
+    `give the card a validator of its own, or the runtime an inputSchemaAdapter. Or createActionRuntime({ session, ` +
+    `contractActivation: 'disclosure' }) to say that the limit is only information.`
   );
 }
 

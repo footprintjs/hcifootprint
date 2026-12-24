@@ -60,6 +60,12 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
   if (!def.pages || Object.keys(def.pages).length === 0) {
     throw new GraphValidationError(`buildNavigationGraph '${id}' has no pages — declare at least one.`);
   }
+  if ((def as { cards?: unknown }).cards !== undefined) {
+    throw new GraphValidationError(
+      `buildNavigationGraph '${id}' has 'cards' at the top. A card is offered where it is listed: put it in the 'cards' of ` +
+        `each page, area, tab or modal it belongs to, pages: { notes: { cards: [saveNote] } }.`,
+    );
+  }
   // The refusal above just proved the EFFECTIVE def has pages ('pages' is
   // optional at the type level — a sources-only def is the headline use case,
   // and mergeSources always materialises the key). Captured once because
@@ -190,7 +196,8 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
   /** A name is one thing: an action, or a place, or nothing yet. */
   function refuseTakenName(owner: string, name: string): void {
     if (Object.hasOwn(affordances, name) || Object.hasOwn(nodes, name)) {
-      throw new GraphValidationError(`${owner} collides with an existing id.`);
+      const written = name.startsWith('go-to-') ? ` crossLinks writes one 'go-to-<page>' action for each page.` : '';
+      throw new GraphValidationError(`${owner} collides with an existing id.${written}`);
     }
   }
 
