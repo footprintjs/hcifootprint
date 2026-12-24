@@ -8,7 +8,7 @@ title: actionCard
 
 > **actionCard**\<`Id`\>(`id`, `facts`): [`ActionCard`](/api/index/type-aliases/ActionCard)\<`Id`, `"none"`\>
 
-Defined in: [src/card/card.ts:74](https://github.com/footprintjs/hcifootprint/blob/main/src/card/card.ts#L74)
+Defined in: [src/card/card.ts:73](https://github.com/footprintjs/hcifootprint/blob/main/src/card/card.ts#L73)
 
 Describe one action, once.
 
@@ -51,7 +51,7 @@ What it does, takes and changes, and who may do it.
 
 > **actionCard**\<`Id`\>(`id`, `facts`): [`ActionCard`](/api/index/type-aliases/ActionCard)\<`Id`, `object`\>
 
-Defined in: [src/card/card.ts:78](https://github.com/footprintjs/hcifootprint/blob/main/src/card/card.ts#L78)
+Defined in: [src/card/card.ts:77](https://github.com/footprintjs/hcifootprint/blob/main/src/card/card.ts#L77)
 
 Describe one action, once.
 
@@ -94,7 +94,7 @@ What it does, takes and changes, and who may do it.
 
 > **actionCard**\<`Id`\>(`id`, `facts`): [`ActionCard`](/api/index/type-aliases/ActionCard)\<`Id`, `undefined`\>
 
-Defined in: [src/card/card.ts:82](https://github.com/footprintjs/hcifootprint/blob/main/src/card/card.ts#L82)
+Defined in: [src/card/card.ts:81](https://github.com/footprintjs/hcifootprint/blob/main/src/card/card.ts#L81)
 
 Describe one action, once.
 
@@ -137,7 +137,7 @@ What it does, takes and changes, and who may do it.
 
 > **actionCard**\<`Id`\>(`id`, `facts`): [`ActionCard`](/api/index/type-aliases/ActionCard)\<`Id`\>
 
-Defined in: [src/card/card.ts:87](https://github.com/footprintjs/hcifootprint/blob/main/src/card/card.ts#L87)
+Defined in: [src/card/card.ts:86](https://github.com/footprintjs/hcifootprint/blob/main/src/card/card.ts#L86)
 
 Facts read from data, where the code cannot see what the action takes.
 

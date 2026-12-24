@@ -6,7 +6,7 @@ title: ActionCard<Id, Input>
 
 > **ActionCard**\<`Id`, `Input`\> = `Readonly`\<[`ActionCardFacts`](/api/index/interfaces/ActionCardFacts)\> & `object`
 
-Defined in: [src/card/types.ts:38](https://github.com/footprintjs/hcifootprint/blob/main/src/card/types.ts#L38)
+Defined in: [src/card/types.ts:230](https://github.com/footprintjs/hcifootprint/blob/main/src/card/types.ts#L230)
 
 One action, described once. Made by `actionCard()`, listed by a map under
 `cards:`, and given a function by `defineAction()`. A copy of a card is not a

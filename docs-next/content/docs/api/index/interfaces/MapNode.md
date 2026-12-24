@@ -4,7 +4,7 @@ title: MapNode
 
 # Interface: MapNode
 
-Defined in: [src/tree/types.ts:441](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L441)
+Defined in: [src/tree/types.ts:254](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L254)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/tree/types.ts:441](https://github.com/footprintjs/hcifootprint/
 
 > **children**: `string`[]
 
-Defined in: [src/tree/types.ts:452](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L452)
+Defined in: [src/tree/types.ts:265](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L265)
 
 Child NODE paths (actions are not children — see NavigationGraph.actionNodes).
 
@@ -22,7 +22,7 @@ Child NODE paths (actions are not children — see NavigationGraph.actionNodes).
 
 > `optional` **description?**: `string`
 
-Defined in: [src/tree/types.ts:458](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L458)
+Defined in: [src/tree/types.ts:271](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L271)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/tree/types.ts:458](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **guard?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/tree/types.ts:457](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L457)
+Defined in: [src/tree/types.ts:270](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L270)
 
 The node's OWN `when` (action guards already carry the composed chain).
 
@@ -40,7 +40,7 @@ The node's OWN `when` (action guards already carry the composed chain).
 
 > **id**: `string`
 
-Defined in: [src/tree/types.ts:445](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L445)
+Defined in: [src/tree/types.ts:258](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L258)
 
 Last path segment.
 
@@ -50,7 +50,7 @@ Last path segment.
 
 > `optional` **instances?**: (`state`) => `string`[]
 
-Defined in: [src/tree/types.ts:459](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L459)
+Defined in: [src/tree/types.ts:272](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L272)
 
 #### Parameters
 
@@ -68,7 +68,7 @@ Defined in: [src/tree/types.ts:459](https://github.com/footprintjs/hcifootprint/
 
 > **kind**: [`NodeKind`](/api/index/type-aliases/NodeKind)
 
-Defined in: [src/tree/types.ts:446](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L446)
+Defined in: [src/tree/types.ts:259](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L259)
 
 ***
 
@@ -76,7 +76,7 @@ Defined in: [src/tree/types.ts:446](https://github.com/footprintjs/hcifootprint/
 
 > **overlay**: `boolean`
 
-Defined in: [src/tree/types.ts:454](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L454)
+Defined in: [src/tree/types.ts:267](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L267)
 
 True for a blocking modal (kind 'modal' with blocks !== false).
 
@@ -86,7 +86,7 @@ True for a blocking modal (kind 'modal' with blocks !== false).
 
 > **page**: `string`
 
-Defined in: [src/tree/types.ts:450](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L450)
+Defined in: [src/tree/types.ts:263](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L263)
 
 Owning page id (== path's first segment).
 
@@ -96,7 +96,7 @@ Owning page id (== path's first segment).
 
 > **parent**: `string` \| `null`
 
-Defined in: [src/tree/types.ts:448](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L448)
+Defined in: [src/tree/types.ts:261](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L261)
 
 Parent path; null for pages.
 
@@ -106,7 +106,7 @@ Parent path; null for pages.
 
 > **path**: `string`
 
-Defined in: [src/tree/types.ts:443](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L443)
+Defined in: [src/tree/types.ts:256](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L256)
 
 Dot path — the node's identity ('checkout.confirm-order').
 
@@ -116,4 +116,4 @@ Dot path — the node's identity ('checkout.confirm-order').
 
 > **repeats**: `boolean`
 
-Defined in: [src/tree/types.ts:455](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L455)
+Defined in: [src/tree/types.ts:268](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L268)

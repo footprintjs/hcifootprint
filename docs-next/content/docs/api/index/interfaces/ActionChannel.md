@@ -4,7 +4,7 @@ title: ActionChannel
 
 # Interface: ActionChannel
 
-Defined in: [src/card/types.ts:4](https://github.com/footprintjs/hcifootprint/blob/main/src/card/types.ts#L4)
+Defined in: [src/card/types.ts:14](https://github.com/footprintjs/hcifootprint/blob/main/src/card/types.ts#L14)
 
 One named input or output an action declares, by governed kind.
 
@@ -14,7 +14,7 @@ One named input or output an action declares, by governed kind.
 
 > `readonly` **kind**: `string`
 
-Defined in: [src/card/types.ts:5](https://github.com/footprintjs/hcifootprint/blob/main/src/card/types.ts#L5)
+Defined in: [src/card/types.ts:15](https://github.com/footprintjs/hcifootprint/blob/main/src/card/types.ts#L15)
 
 ***
 
@@ -22,4 +22,4 @@ Defined in: [src/card/types.ts:5](https://github.com/footprintjs/hcifootprint/bl
 
 > `readonly` `optional` **schema?**: `unknown`
 
-Defined in: [src/card/types.ts:6](https://github.com/footprintjs/hcifootprint/blob/main/src/card/types.ts#L6)
+Defined in: [src/card/types.ts:16](https://github.com/footprintjs/hcifootprint/blob/main/src/card/types.ts#L16)

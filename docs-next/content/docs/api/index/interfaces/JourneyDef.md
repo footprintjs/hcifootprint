@@ -4,7 +4,7 @@ title: JourneyDef
 
 # Interface: JourneyDef
 
-Defined in: [src/tree/types.ts:334](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L334)
+Defined in: [src/tree/types.ts:147](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L147)
 
 A named multi-step flow, in the navigation graph's authoring vocabulary.
 
@@ -23,7 +23,7 @@ An app that already keeps a journey list feeds it in with `fromJourneys()`.
 
 > **does**: `string`
 
-Defined in: [src/tree/types.ts:335](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L335)
+Defined in: [src/tree/types.ts:148](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L148)
 
 ***
 
@@ -31,7 +31,7 @@ Defined in: [src/tree/types.ts:335](https://github.com/footprintjs/hcifootprint/
 
 > **steps**: (`string` \| \{ `step`: `string`; \})[]
 
-Defined in: [src/tree/types.ts:352](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L352)
+Defined in: [src/tree/types.ts:165](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L165)
 
 Steps by qualified path ('checkout.confirm-order.place-order') or
 unambiguous suffix ('place-order').
@@ -54,4 +54,4 @@ names it.
 
 > `optional` **when?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/tree/types.ts:353](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L353)
+Defined in: [src/tree/types.ts:166](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L166)
