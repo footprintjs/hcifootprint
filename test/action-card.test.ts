@@ -19,6 +19,7 @@ import {
   createActionRuntime,
   defineAction,
   fromLiveStore,
+  fromRoutes,
   isActionCard,
   serveToAgent,
 } from '../src/index.js';
@@ -398,6 +399,12 @@ describe('where a card may be listed', () => {
     expect(word(session.fire('drop-row', { source: 'agent', instance: 'a' }))).toBe('RAN');
     await tick();
     expect(dropped).toEqual(['one']);
+  });
+
+  it('not under the name of a link the map writes itself, which the refusal explains', () => {
+    const pages = { notes: { cards: [actionCard('go-to-team', { does: 'Go to the team' })] } };
+    const sources = [fromRoutes({ notes: '/notes', team: '/team' }, { crossLinks: true })];
+    expect(() => buildNavigationGraph('app', { pages, sources } as never)).toThrow(/'go-to-team' collides.*crossLinks writes one/);
   });
 
   it('not at the top of the map, where no page would offer it', () => {
