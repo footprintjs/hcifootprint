@@ -6,7 +6,6 @@
  * button can never be told two different things about one action.
  */
 import { GraphValidationError, checkSegment } from '../graph/guards.js';
-import type { ActionDef } from '../tree/types.js';
 import { captureAuthoredRecord, freezeAuthoredTree, isOpaqueInputValidator } from './authored.js';
 import { freezeNeeds, freezeProduces, validateChannels } from './channels.js';
 import { validateActionFacts } from './laws.js';
@@ -163,7 +162,7 @@ function validateCard(owner: string, card: Record<string, unknown>): void {
   if (typeof card.does !== 'string') throw new GraphValidationError(`${owner} needs a 'does': one sentence an agent and a person both read.`);
   for (const field of ['when', 'enabledWhen'] as const) requireFilter(owner, field, card[field]);
   if (typeof card.verify !== 'function') requireFilter(owner, 'verify', card.verify);
-  validateActionFacts(owner, card as unknown as ActionDef);
+  validateActionFacts(owner, card as unknown as ActionCardFacts);
   requireKeys(owner, 'writes', card.writes);
   requireKeys(owner, 'reads', card.reads);
   if (card.goTo !== undefined && (typeof card.goTo !== 'string' || card.goTo.trim() === '')) {

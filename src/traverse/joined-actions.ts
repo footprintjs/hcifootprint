@@ -15,7 +15,6 @@
  *
  * No graph, no ledger and no clock here: the session hands in what a choice needs.
  */
-import type { ActionCard } from '../card/types.js';
 import type { FireOptions, FireResult, Principal } from '../atom/types.js';
 import type { ActionHandler } from '../registry/registry.js';
 import type { MapNode } from '../tree/types.js';
@@ -37,7 +36,7 @@ export interface JoinedCopy {
   /** The app's one function for this action. Every copy of it carries the same one. */
   readonly definition: ActionHandler;
   /** The card its definition was made from. The map has to list this very one. */
-  readonly card: ActionCard;
+  readonly card: object;
   /** False for a control only its own listener can run: recorded, never called. */
   performable(): boolean;
   enabled(): boolean | undefined;
@@ -280,7 +279,7 @@ export interface JoinSite {
   readonly nodes: Readonly<Record<string, Pick<MapNode, 'repeats'>>>;
   readonly actions: Readonly<Record<string, unknown>>;
   /** The cards the map lists, by action. */
-  readonly cards: Readonly<Record<string, ActionCard>>;
+  readonly cards: Readonly<Record<string, object>>;
   /** Every node that offers this action. */
   readonly places: readonly string[];
   /** The definition already serving it here. */

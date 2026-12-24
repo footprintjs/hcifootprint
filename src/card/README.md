@@ -23,7 +23,7 @@ const sendInvite = defineAction(invite, { mutate: (who) => send(who) });
 | `laws.ts` | what every description of an action must obey | one owner for two doors: `actions:` on a map, and a card |
 | `channels.ts` | the laws of `needs` and `produces` | named kinds, and nothing else |
 | `authored.ts` | taking a declaration out of its author's hands | data is copied and frozen, code keeps its identity, no accessor is ever run |
-| `types.ts` | `ActionCard`, `ActionCardFacts` | the map's own action facts, minus where the control is |
+| `types.ts` | `ActionCard`, `ActionCardFacts` | the facts and what they mean; the map's `ActionDef` is these plus where the control is |
 
 Laws every file upholds (design: `docs/design/2026-12-24-one-card-per-action.md`):
 

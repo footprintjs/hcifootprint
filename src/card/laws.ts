@@ -20,7 +20,10 @@ import { takesNoInput } from '../traverse/expects.js';
 // added in one place and left unjudged in another.
 import { validateFreshness } from '../traverse/freshness.js';
 import { validateConcurrency } from '../traverse/single-flight.js';
-import type { ActionDef } from '../tree/types.js';
+import type { ActionCardFacts } from './types.js';
+
+/** What both doors hand over: the facts, with whatever the author wrote as the input. */
+type WrittenFacts = Omit<ActionCardFacts, 'input' | 'needs' | 'produces'> & { input?: unknown };
 
 /** What an empty filter would COST, per field — the half of the sentence that teaches. */
 const EMPTY_FILTER_COST = {
@@ -56,7 +59,7 @@ export function rejectEmptyFilter(
  * The facts themselves. `owner` is how the author named the thing ("action 'x'",
  * "card 'x'"), so the correction points at what they are looking at.
  */
-export function validateActionFacts(owner: string, action: ActionDef): void {
+export function validateActionFacts(owner: string, action: WrittenFacts): void {
   if (!action.does || !action.does.trim()) {
     throw new GraphValidationError(
       `${owner} needs a 'does' — it is the one authored string both the consumer and the LLM read.`,
