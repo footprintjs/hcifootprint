@@ -226,6 +226,21 @@ describe('a function registered on another page', () => {
     await tick();
     expect(did).toEqual(['save', 'wipe']);
   });
+
+  it('takes a whole name, or a longer one, at its word as it does for an action in place', async () => {
+    const invite = cards[0] as ActionCard;
+    const session = buildNavigationGraph('app', {
+      pages: { notes: { areas: { bar: { actions: { tidy: { does: 'Tidy up' } } } } }, team: { cards: [invite] } },
+    }).createSession({ node: 'notes', onWarn: () => undefined });
+    const did: string[] = [];
+    session.registerActions('notes', { handlers: { 'team.invite': () => void did.push('invite'), 'bar.tidy': () => void did.push('tidy') } });
+    session.registerActions('notes.bar');
+    expect(word(session.fire('notes.bar.tidy', { source: 'agent' }))).toBe('RAN');
+    session.sync('team');
+    expect(word(session.fire('team.invite', { source: 'agent' }))).toBe('RAN');
+    await tick();
+    expect(did).toEqual(['tidy', 'invite']);
+  });
 });
 
 describe('a session that was not told to enforce a limit', () => {
