@@ -250,7 +250,10 @@ session.fire('counter.pay', { source: 'agent' });
 //   priorTransitionId: 'counter.pay#0', scope: 'action', howToRepeat: '…' }
 ```
 
-**Only a person reopens it** — a user-attributed transition after the receipt. And the repeat is then
+**Only a person reopens it** — a user-attributed transition after the first occurrence **ended**. A
+press filed while its function is still running does not count: a function can press other buttons
+itself, and nothing on the record proves who did. A person who really acts meanwhile has to act once
+more when it is over, and a function that never finishes keeps the action closed. And the repeat is then
 **reported, not refused**: it fires, and both the result and the transition record carry
 `repeated: { priorTransitionId, personActedSince: { transitionId, basis } }`, so the trace shows a
 knowing second occurrence, never a gate that missed one. The `basis` is on the evidence because a
@@ -263,7 +266,7 @@ boundary an unprovable non-execution is not a non-execution. That includes a han
 handler that throws instead is telling this gate that nothing ran, and the gate opens. While the
 first occurrence is still unresolved, `'once'` answers exactly as `single-flight` does:
 `PRIOR_FIRE_PENDING`, the stronger fact. The served row carries this verdict too (`alreadyPerformed`, action scope only), and it clears
-the moment a person acts.
+the moment a person acts after it ended.
 
 ## Where the gates sit
 

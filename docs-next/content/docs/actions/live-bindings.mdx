@@ -393,7 +393,8 @@ toolbar.invoke(); // the person's press: one row here, one row in the session
 menu.disconnect(); // the toolbar button still works, and is still recorded
 
 const port = serveToAgent(session);
-port.call('team.do_action', { action: 'team.invite' }); // refused: DUPLICATE_EXECUTION
+// refused: PRIOR_FIRE_PENDING while the invite is being sent, DUPLICATE_EXECUTION afterwards
+port.call('team.do_action', { action: 'team.invite' });
 ```
 
 - **Names must match.** The definition's id is the map's action id in full, and `node` is a place on
@@ -406,16 +407,28 @@ port.call('team.do_action', { action: 'team.invite' }); // refused: DUPLICATE_EX
 - **`connection.invoke()` speaks for whoever `invokedBy` names.** Call it where that person acts. When
   one action's function needs another action's work, call the definition itself (`invite()`). A button
   your function presses before its first `await` is filed under whoever asked for the running act. One
-  pressed later is filed under its own `invokedBy`, and a person's act opens `once` again.
+  pressed later is filed under its own `invokedBy`. Neither opens `once` again for the action that is
+  running. A late one filed as a person's does open **other** `once` actions that had already finished.
+- **A press the session refuses still runs your function.** It is on the session's gap record, not on a
+  row, and `once` does not count it. That is a press while the action's guard is closed, with input the
+  map does not accept, before the router has reported the page, or behind an open dialog.
+- **Connecting a control says that its part of the page is on screen**, as `registerActions` does. For
+  a dialog that stays mounted while closed, call `session.setVisible('team.dialog', false)`. Otherwise
+  everything behind it counts as covered.
 - **Copies are never guessed between.** Copies connected with an `instance` are listed on the row, and
   the caller names one. Copies without one are treated as the same control only when they are known to
   send the same input. If they are not, the call is refused, and the caller can send the input of the
   one it means. On an action offered on several pages, only the copies on the current page are called.
+  With `once` counted per `'instance'` or `'payload'`, each name counts on its own.
 - **One action, one function.** A handler from `registerActions` and a connected control for the same
-  action are refused together.
+  action are refused together. For a list, that is the same action on the same row.
 - **The control's own input stays out of the session row.** A page listener's input is unknown to the
   session, so with `concurrency: { mode: 'once', scope: 'payload' }` such a press blocks every input
-  until a person acts again.
+  until a person acts again. Where the action needs a recorded approval, the agent must send the
+  control's own input itself, because a person approves the input they were shown.
+- **With the page watcher running, project the control.** `watch.projectBinding({ binding, element })`
+  tells the watcher that the connection reports this press. Without it, an `onClick` that calls
+  `connection.invoke()` writes two rows for one press.
 
 `runtime.transitionFor(ref)?.sessionTransitionId` names the session row for the same act. An effect
 you settle on the binding after its function returned is not passed on by itself. Hand it over with

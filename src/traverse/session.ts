@@ -169,6 +169,7 @@ import type { GuardEvaluation } from "./guard-eval.js";
 import { copyRecord } from "./record-copy.js";
 import { redactFields } from "./redact-fields.js";
 import { checkNoInput } from "./payload-shape.js";
+import type { ContextAssist, DirectCall } from "./direct-call.js";
 import { validatePayload } from "./validate-payload.js";
 import { gestureHref } from "./gesture-href.js";
 import { NO_INPUT, expectsOf } from "./expects.js";
@@ -468,32 +469,6 @@ interface AnchorEntry {
   element: AnchorElement;
   watch: AnchorWatch;
   refs: number;
-}
-
-/** What {@link Session.#contextFire} carries into one fire. See the field. */
-interface ContextAssist {
-  /** The app is invoking its own handler around this fire — hold the settlement open. */
-  direct?: true;
-  /** A listener attributed this row rather than an observation (law 3). */
-  inferred?: true;
-  /** What the RECORD may carry as payload — the allowlist projection, never the raw input. */
-  recordPayload?: unknown;
-  /** The declaration owned by the exact direct-call wrapper, not a registry successor. */
-  captureOptions?: ContextfulOptions;
-  /** The act happened and nobody can say with what input — so nothing judges or compares it. */
-  inputUnknown?: true;
-}
-
-/** The app running its own function, and what the row about it may say. */
-interface DirectCall {
-  actionId: string;
-  instance: string | undefined;
-  principal: Principal;
-  payload: unknown;
-  assist: ContextAssist;
-  run: () => unknown;
-  /** Told the row's id before the function runs. */
-  filed?: (transitionId: string) => void;
 }
 
 /**
@@ -2855,7 +2830,7 @@ export class Session {
     // Exactly this door: a schema-bearing action is untouched ('' is a real
     // value there — clearing a field), and an action that declared no input at
     // all is untouched too, because the library cannot know and does not guess.
-    if (aff.noInput) {
+    if (this.takesNoInput(aff)) {
       const check = checkNoInput(opts.payload);
       if (!check.ok) {
         this.recordRejection(affordanceId, "PAYLOAD_INVALID", source);
@@ -2996,7 +2971,7 @@ export class Session {
     //
     // REPORT, DON'T REFUSE, when a person acted since — the field lesson the
     // consumer's hand-rolled version of this check paid for. A user-attributed
-    // transition after the receipt makes the repeat legitimately theirs: it
+    // transition after it ended makes the repeat legitimately theirs: it
     // FIRES, and `repeated` on the result says out loud that it was a knowing
     // second occurrence, with the evidence row and its attribution basis.
     let repeatMark: {
@@ -3399,8 +3374,8 @@ export class Session {
     // it is the occurrence arriving, not a repeat to gate — and erased later
     // only by a REFUSED settlement, the one fact that proves nothing executed.
     // `asOfIndex` is the ledger length WITH this fire's own row already pushed:
-    // person-acted evidence must sit strictly after the occurrence, so the
-    // occurrence's own row (at asOfIndex - 1) never reopens itself.
+    // person-acted evidence must sit strictly after the occurrence, so its own
+    // row never reopens it. Where a function runs, it moves to where that ended.
     if (aff.concurrency?.mode === "once") {
       this.#onceReceipts.note({
         ...flight,
@@ -3776,6 +3751,7 @@ export class Session {
     if (handler === undefined) return;
     const pendingEntry = this.#pending.find((p) => p.record.id === record.id);
     if (pendingEntry) pendingEntry.handlerInFlight = true;
+    this.#onceReceipts.began(record.id);
     void Promise.resolve()
       .then(() => {
         this.#invokingRecordId = record.id;
@@ -3818,6 +3794,7 @@ export class Session {
      */
     returnedToTheApp = false,
   ): void {
+    this.#onceReceipts.ended(record.id, this.#transitions.length);
     const affordanceId = declared.id;
     const aff = this.spec.affordances[affordanceId];
     // A handler that FAILED BY RETURNING takes the throw's path, exactly —
@@ -3908,6 +3885,7 @@ export class Session {
     affordanceId: string,
     error: unknown,
   ): void {
+    this.#onceReceipts.ended(record.id, this.#transitions.length);
     this.#handleHandlerFailure(record, error);
     this.#warn(
       `hcifootprint: handler for '${affordanceId}' threw: ${String(error)}`,
@@ -4556,6 +4534,11 @@ export class Session {
     return this.#transitions.find((t) => t.id === this.#invokingRecordId);
   }
 
+  /** Asked by the fire, the approval card and the approval check, so the three cannot disagree. */
+  protected takesNoInput(aff: Affordance | undefined): boolean {
+    return aff?.noInput === true;
+  }
+
   /** The cursor is on another page. The tree layer's live copies follow it. */
   protected pageMoved(): void {}
 
@@ -4591,6 +4574,7 @@ export class Session {
     call.filed?.(record.id);
     const entry = this.#pending.find((p) => p.record.id === record.id);
     if (entry) entry.handlerInFlight = true;
+    this.#onceReceipts.began(record.id);
     // The same attribution window #invokeHandler opens: an updateState() the
     // app's function makes inline lands on THIS record rather than being
     // FIFO-matched to a neighbour.
@@ -6339,7 +6323,7 @@ export class Session {
     const aff = this.spec.affordances[affordanceId];
     // ONE normalization for both sides of the later comparison — the reason a
     // click-only control asked with input '' and fired with nothing still matches.
-    const input = normalizeInput(opts?.input, aff?.noInput === true);
+    const input = normalizeInput(opts?.input, this.takesNoInput(aff));
     // The card is assembled from what the caller handed us; the BINDING is a copy
     // the caller cannot reach (bound-input.ts). Same value, two jobs, and they
     // must not be the same object: a caller holding its own reference could
@@ -6437,7 +6421,7 @@ export class Session {
     opts?: { input?: unknown; instance?: string },
   ): string | undefined {
     const aff = this.spec.affordances[affordanceId];
-    const input = normalizeInput(opts?.input, aff?.noInput === true);
+    const input = normalizeInput(opts?.input, this.takesNoInput(aff));
     let unanswered: string | undefined;
     let answered: string | undefined;
     for (const ask of this.#openAsks.values()) {
@@ -7080,7 +7064,7 @@ export class Session {
       ...(opts.instance !== undefined ? { instance: opts.instance } : {}),
       // The same helper the ask used — parity is what keeps a click-only control
       // from refusing its own legitimate approval.
-      input: normalizeInput(opts.payload, aff.noInput === true),
+      input: normalizeInput(opts.payload, this.takesNoInput(aff)),
       openAsks: this.#openAsks,
       rowFor: (askId) => this.#approvalRows.get(askId),
       standingGrants: this.#standingGrants,

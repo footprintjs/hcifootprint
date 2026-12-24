@@ -35,7 +35,7 @@ Defined in: [src/atom/types.ts:1626](https://github.com/footprintjs/hcifootprint
 THIS ACTION ALREADY EXECUTED, THE RECEIPT STANDS, AND THIS CONTROL DECLARES
 `mode: 'once'` — so a fire right now would be refused `DUPLICATE_EXECUTION`.
 An attempt whose outcome is unknown counts: it may have executed.
-Presence-only; it CLEARS when a person acts on the screen (the repeat is
+Presence-only; it CLEARS when a person acts on the screen afterwards (the repeat is
 then legitimate and fires carrying `repeated`), and it is absent on every
 control that declared no [ConcurrencyPolicy](/api/index/interfaces/ConcurrencyPolicy).
 

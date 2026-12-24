@@ -34,8 +34,8 @@ Defined in: [src/atom/types.ts:460](https://github.com/footprintjs/hcifootprint/
 
 `'once'` extends `'single-flight'` past settlement: one EXECUTED occurrence
 per scope for the life of the session, reopened only by a person acting on
-the screen (a user-attributed transition after the occurrence's receipt) —
-and the reopened repeat FIRES, carrying `FireResult.repeated`, rather than
+the screen after the occurrence's own function ended (a press filed while it
+runs may be its own work) — and the reopened repeat FIRES, carrying `FireResult.repeated`, rather than
 being refused. While the first occurrence is still unresolved, `'once'`
 refuses exactly as `'single-flight'` does (`PRIOR_FIRE_PENDING`); once it
 settles, the repeat is refused `DUPLICATE_EXECUTION` with the receipt in

@@ -24,14 +24,36 @@
 
 A runtime made without `session` behaves as before.
 
-Known limits:
+### Changed
+
+- **`concurrency: { mode: 'once' }` opens again only when a person acts after the work
+  has ended.** This applies to every session. Until now anything filed as a person's
+  while the action's own function was still running opened it, including a button that
+  function pressed itself, so an agent could do the same work twice. A person who really
+  acts meanwhile now has to act once more when it is over. A function that never finishes
+  keeps its action closed.
+- When one `contextful()` function calls another, the session no longer forgets that the
+  outer one is still running. A state report the outer one makes afterwards is matched to
+  it, and a call it makes to itself is the same act: one row, where there were two.
+
+### Known limits of a joined runtime
 
 - A person's quick double press still runs the app's function twice.
+- A press the session refuses is on the gap record and not on a row, so `once` does not
+  count it. The app's function runs all the same. That is a press while the action's
+  guard is closed, with input the map does not accept, before the router has reported the
+  page, or behind an open dialog.
+- Connecting a control says that its part of the page is on screen, as `registerActions`
+  does. Call `session.setVisible(node, false)` for a dialog that stays mounted while closed.
 - A `connection.invoke()` made by another action's function after an `await` is filed
-  under that connection's `invokedBy`. If that is a person, it opens `once` again. Call
-  the definition itself there instead.
+  under that connection's `invokedBy`. If that is a person, it opens other `once` actions
+  that had already finished. Call the definition itself there instead.
+- With the page watcher running, a control that is not projected (`projectBinding`) writes
+  two rows for one press.
 - A press seen by a page listener has an unknown input, so `once` counted per input
   refuses the agent every input until a person acts again.
+- Where an action needs a recorded approval and the control brings its own input, the
+  agent must send that same input, or the approved call is refused.
 - An effect settled on the binding after its function returned is not passed on. Hand it
   over with `session.observeEffect(sessionTransitionId, ...)`.
 

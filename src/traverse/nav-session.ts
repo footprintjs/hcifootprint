@@ -146,11 +146,10 @@ export class InteractionSession<Paths extends string = string> extends Session {
   readonly #now: () => number;
   /** Every live copy of a control a joined runtime connected. */
   readonly #joined = new JoinedActions({
-    here: ({ binding }) =>
-      this.#pathOnCurrentPage(binding.definition.definitionId) === binding.node,
+    here: ({ actionId, node }) => this.#pathOnCurrentPage(actionId) === node,
     bind: (key, definition) => {
       const group = this.nextGroupId("joined");
-      super.bindHandler(group, key, definition as ActionHandler);
+      super.bindHandler(group, key, definition);
       return () => this.unregisterGroup(group);
     },
     publish: (key, enabled, busy) => {
@@ -1043,8 +1042,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
    * @internal An app passes the session to the runtime and never calls this.
    */
   joinAction(copy: JoinedCopy): JoinedSeat {
-    const { node: path, instance, definition } = copy.binding;
-    const actionId = definition.definitionId;
+    const { node: path, instance, actionId } = copy;
     const name = instance === undefined ? undefined : instanceKey(instance);
     const row = this.#map.nodes[path]?.repeats ? name : undefined;
     const key = this.#registryKey(actionId, row);
@@ -1090,6 +1088,14 @@ export class InteractionSession<Paths extends string = string> extends Session {
       handler: (payload) =>
         copy.perform({ principal, payload, transitionId: this.invoking()!.id }),
     };
+  }
+
+  /** A live control that takes nothing says so for its action, as `input: 'none'` on the map does. */
+  protected override takesNoInput(aff: Affordance | undefined): boolean {
+    return (
+      super.takesNoInput(aff) ||
+      (aff !== undefined && this.#joined.takesNothing(aff.id))
+    );
   }
 
   protected override pageMoved(): void {

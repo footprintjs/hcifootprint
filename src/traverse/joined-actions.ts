@@ -15,25 +15,28 @@
  *
  * No graph, no ledger and no clock here: the session hands in what a choice needs.
  */
-import type { ActionBindingRef, DefinedAction } from '../action/types.js';
 import type { FireOptions, FireResult, Principal } from '../atom/types.js';
+import type { ActionHandler } from '../registry/registry.js';
 import type { MapNode } from '../tree/types.js';
 import type { PrincipalVerdict } from './principal-policy.js';
 import { instanceKey } from './instances.js';
-import { checkNoInput } from './payload-shape.js';
 import { sameInput } from './same-input.js';
 
 /** What a copy brings to the call itself, read at the moment it is asked. */
 export type OwnInput =
   | { readonly kind: 'caller' }
-  | { readonly kind: 'none' }
   | { readonly kind: 'own'; readonly value: unknown }
   | { readonly kind: 'unreadable' };
 
 /** One live copy of a control, as its binding describes it. */
 export interface JoinedCopy {
-  readonly binding: ActionBindingRef;
-  readonly definition: DefinedAction;
+  readonly actionId: string;
+  readonly node: string;
+  readonly instance?: string;
+  /** The app's one function for this action. Every copy of it carries the same one. */
+  readonly definition: ActionHandler;
+  /** The definition takes nothing, so its action does too. */
+  readonly takesNothing: boolean;
   /** False for a control only its own listener can run: recorded, never called. */
   performable(): boolean;
   enabled(): boolean | undefined;
@@ -90,7 +93,7 @@ export interface ActionSession {
 export interface JoinedRowPort {
   /** Is this copy the one the person's page offers? An action on several pages has copies on each. */
   here(copy: JoinedCopy): boolean;
-  bind(key: string, definition: DefinedAction): () => void;
+  bind(key: string, definition: ActionHandler): () => void;
   publish(key: string, enabled: boolean, busy: string | undefined): void;
   warn(message: string): void;
 }
@@ -133,6 +136,7 @@ interface Taker {
 }
 
 interface Row {
+  readonly actionId: string;
   readonly copies: Set<JoinedCopy>;
   unbind: (() => void) | undefined;
 }
@@ -146,8 +150,13 @@ export class JoinedActions {
   }
 
   /** The definition already serving this action here, if any copy of it is live. */
-  definitionOf(actionId: string): DefinedAction | undefined {
-    return this.#copiesOf(actionId)[0]?.definition;
+  definitionOf(actionId: string): ActionHandler | undefined {
+    return this.#anyCopyOf(actionId)?.definition;
+  }
+
+  /** Has a live control said that this action takes no input? */
+  takesNothing(actionId: string): boolean {
+    return this.#anyCopyOf(actionId)?.takesNothing === true;
   }
 
   /** The names an action's runnable copies answer to, in the order they arrived. */
@@ -163,14 +172,15 @@ export class JoinedActions {
 
   /** Seat a copy in its row. The seat keeps the row current for as long as the copy is on screen. */
   add(key: string, copy: JoinedCopy): Pick<JoinedSeat, 'refresh' | 'leave'> {
-    const row = this.#rows.get(key) ?? { copies: new Set<JoinedCopy>(), unbind: undefined };
+    const { actionId } = copy;
+    const row = this.#rows.get(key) ?? { actionId, copies: new Set<JoinedCopy>(), unbind: undefined };
     this.#rows.set(key, row);
     row.copies.add(copy);
     this.#publish(key, row);
     const names = [...row.copies].map(nameOf);
     if (names.includes(undefined) && names.some((name) => name !== undefined)) {
       this.#port.warn(
-        `hcifootprint: '${copy.binding.definition.definitionId}' has a live control with no instance beside ` +
+        `hcifootprint: '${actionId}' has a live control with no instance beside ` +
           `named ones. A caller picks one by name, so nobody can call the one without. Give each an instance.`,
       );
     }
@@ -247,15 +257,17 @@ export class JoinedActions {
     return { ...opts, payload: newest.payload, [CHOSEN]: chosen } as ChosenFire;
   }
 
-  /** The rows of one action: one, or one per list row. A row's copies all carry its action. */
+  /** The rows of one action: one, or one per list row. */
   #rowsOf(actionId: string): Array<[string, Row]> {
-    return [...this.#rows].filter(([, row]) =>
-      [...row.copies].some((copy) => copy.binding.definition.definitionId === actionId),
-    );
+    return [...this.#rows].filter(([, row]) => row.actionId === actionId);
   }
 
-  #copiesOf(actionId: string): JoinedCopy[] {
-    return this.#rowsOf(actionId).flatMap(([, row]) => [...row.copies]);
+  /** Copies of one action share one definition, so any of them speaks for it. Asked at every connect. */
+  #anyCopyOf(actionId: string): JoinedCopy | undefined {
+    for (const row of this.#rows.values()) {
+      if (row.actionId === actionId) for (const copy of row.copies) return copy;
+    }
+    return undefined;
   }
 
   #runnable(actionId: string): JoinedCopy[] {
@@ -274,7 +286,7 @@ export interface JoinSite {
   /** Every node that offers this action. */
   readonly places: readonly string[];
   /** The definition already serving it here. */
-  readonly serving: DefinedAction | undefined;
+  readonly serving: ActionHandler | undefined;
   /** A handler registered another way already runs it. */
   readonly handled: boolean;
 }
@@ -285,8 +297,7 @@ export interface JoinSite {
  * not have would work for a person and be missing from the agent's record.
  */
 export function joinFault(copy: JoinedCopy, site: JoinSite): string | undefined {
-  const { node, instance, definition } = copy.binding;
-  const actionId = definition.definitionId;
+  const { node, instance, actionId } = copy;
   if (site.nodes[node] === undefined) {
     return `connectAction() names unknown node '${node}'. The session's map has: ${Object.keys(site.nodes).join(', ')}.`;
   }
@@ -315,8 +326,7 @@ export function joinFault(copy: JoinedCopy, site: JoinSite): string | undefined 
 
 /** The name a copy is served and called by — cleaned the one way a list row's key is. */
 function nameOf(copy: JoinedCopy): string | undefined {
-  const { instance } = copy.binding;
-  return instance === undefined ? undefined : instanceKey(instance);
+  return copy.instance === undefined ? undefined : instanceKey(copy.instance);
 }
 
 /** What this copy would run with, or why it cannot take the call. No value is ever quoted back. */
@@ -325,11 +335,6 @@ function take(copy: JoinedCopy, sent: unknown): Taker | string {
   switch (own.kind) {
     case 'caller':
       return { copy, payload: sent, own: false };
-    case 'none': {
-      // The law a no-input action already has: a blank is nothing, a value is refused.
-      const nothing = checkNoInput(sent);
-      return nothing.ok ? { copy, payload: undefined, own: false } : nothing.issues;
-    }
     case 'unreadable':
       return 'This control brings its own input, and it could not be read just now.';
     case 'own':

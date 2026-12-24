@@ -104,7 +104,7 @@ Only your app can say this. The library never reads an error to guess, because t
   `outcomeUnknown: true` and tells the model not to perform it again and not to call it failed.
 - [`mode: 'once'`](doc:freshness-and-single-flight) stays closed. A refused fire reopens it, because
   a refusal proves nothing ran. A lost reply proves nothing. The other rule of `once` still applies:
-  when a person acts anywhere on the screen, the action is open again, and a second press goes
+  when a person then acts anywhere on the screen, the action is open again, and a second press goes
   through. Without `once` a second press is always allowed, exactly as before.
 - The control's row carries [`priorOutcomeUnknown`](doc:reading-an-action-row), and a journey lists
   the step under `stepsWithUnknownOutcome` instead of offering it as ready.

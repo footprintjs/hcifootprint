@@ -72,8 +72,11 @@ export function joinedCopy(control: SeatedControl): JoinedCopy {
     }
   };
   return {
-    binding,
-    definition,
+    actionId: binding.definition.definitionId,
+    node: binding.node,
+    ...(binding.instance === undefined ? {} : { instance: binding.instance }),
+    definition: definition as ActionHandler,
+    takesNothing: invocation === 'inputless',
     performable: () =>
       invocation !== 'host' &&
       COVERAGE_RANK[attached()?.coverage ?? base.coverage] >= COVERAGE_RANK.executable,
@@ -81,7 +84,6 @@ export function joinedCopy(control: SeatedControl): JoinedCopy {
     enabled: () => ask<boolean | undefined>(() => readEnabled({ binding, readEnabled: base.enabled }), false),
     busy: () => ask<string | undefined>(() => readBusy({ binding, readBusy: base.busy }), undefined),
     ownInput: () => {
-      if (invocation === 'inputless') return { kind: 'none' };
       if (base.input === undefined) return { kind: 'caller' };
       const read = base.input;
       return ask<OwnInput>(() => ({ kind: 'own', value: read() }), { kind: 'unreadable' });

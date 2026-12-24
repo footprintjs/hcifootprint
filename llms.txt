@@ -365,7 +365,7 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   `updateState(delta, { transitionId })`, `observeEffect(id, { source, status })` or `reject(id)`. A
   report naming no fire never answers one, and neither does one that fails the action's `verify` or
   carries none of its writes. Until it is answered, an unnamed report on the keys it writes closes no
-  other action either, so name those too. A person acting on the screen reopens `once`, as always.
+  other action either, so name those too. A person acting on the screen afterwards reopens `once`, as always.
   Session handlers only: live action bindings keep the value as data.
 - `settlementOf(transitionId)` → `Promise<FireSettlement>` — the same final truth for anyone holding
   the id (a relay, a poll, a later tool call), long after the fire came to rest. Same laws as
@@ -734,8 +734,12 @@ throw. Set `invokedBy: 'user'` on controls a person presses. Several copies of a
 closing one leaves the others working. Copies with an `instance` are called by name; copies without one
 must be known to send the same input, or the call is refused `PAYLOAD_INVALID`. Inside an action's
 function call another definition directly (`invite()`), never `connection.invoke()`: after an `await`
-that is filed under the connection's `invokedBy`, and a person's act opens `once` again. Do not also register a
-handler for the same action. `ActionTransitionSnapshot.sessionTransitionId` names the session row. An
+that is filed under the connection's `invokedBy`, and as a person's act it opens other finished `once`
+actions again. A press the session refuses (guard, input, wrong page, behind an open dialog) still runs
+the app's function; it is a gap, not a row, and `once` does not count it. A connected control counts as
+on screen: call `session.setVisible(node, false)` for a closed dialog that stays mounted. With
+`watchPage` running, project the control (`watch.projectBinding`) or one press writes two rows. Do not
+also register a handler for the same action. `ActionTransitionSnapshot.sessionTransitionId` names the session row. An
 effect settled later on the binding is not forwarded; use `session.observeEffect(sessionTransitionId, …)`.
 
 **Continuing across actions:** `beginWalk(runtime, 'agent')` admits a known sequential plan,

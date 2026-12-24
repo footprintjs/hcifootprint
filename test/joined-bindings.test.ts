@@ -47,6 +47,7 @@ function team(options: InteractionSessionOptions = {}) {
         areas: {
           rows: { repeats: true, does: 'One row per teammate', actions: { remove: { does: 'Remove this teammate' } } },
         },
+        modals: { dialog: { does: 'A dialog over the page', actions: { close: { does: 'Close the dialog' } } } },
       },
       settings: { actions: { reset: { does: 'Reset the settings' } } },
     },
@@ -150,6 +151,40 @@ describe('a person’s press reaches the agent’s record', () => {
     const connection = connectAction(runtime, inputless('team.filter', () => undefined), { ...pressed, invokedBy: 'system' });
     await connection.invoke().whenInvoked;
     expect(fired()[0]?.attribution.principal).toBe('system');
+  });
+
+  it('an act through the system port is the system’s, whoever the button is for', async () => {
+    const { runtime, fired, agent } = team();
+    const invite = inputless('team.invite', () => undefined);
+    const filter = inputless('team.filter', () => undefined);
+    const button = connectAction(runtime, invite, pressed);
+    connectAction(runtime, filter, pressed);
+    await button.invoke().whenInvoked;
+    const port = runtime.forPrincipal('system');
+    await port.invoke(port.offers(filter)[0]!).whenInvoked;
+    expect(fired().map((row) => row.attribution.principal)).toEqual(['user', 'system']);
+    expect(word(await agent('team.invite'))).toBe('DUPLICATE_EXECUTION');
+  });
+
+  it('a press on a list row is filed where the row’s own name needed cleaning', async () => {
+    const { session, runtime, fired } = team();
+    const row = connectAction(runtime, inputless('team.rows.remove', () => undefined), {
+      ...pressed, node: 'team.rows', instance: 'a\nda',
+    });
+    await row.invoke().whenInvoked;
+    expect(fired()).toHaveLength(1);
+    expect(session.gaps()).toEqual([]);
+  });
+
+  it('a listener on a button that takes no input is judged like the button itself', async () => {
+    const { session, runtime, fired } = team();
+    const button = connectAction(runtime, inputless('team.save-note', () => undefined), pressed);
+    button.invokeContinuation(() => undefined);
+    button.invoke();
+    await tick();
+    // The map says this action needs a note, so the session refuses both.
+    expect(fired()).toEqual([]);
+    expect(session.gaps().map((gap) => gap.rejectionReason)).toEqual(['PAYLOAD_INVALID', 'PAYLOAD_INVALID']);
   });
 
   it('an offer taken by a person through their own port is a report too', async () => {
@@ -461,6 +496,62 @@ describe('the agent has one door, and it runs the live button', () => {
   });
 });
 
+describe('a button that presses another button', () => {
+  it.each([['at once', false], ['after a wait', true]])(
+    'a person’s press does not open its own action again by pressing a second button %s',
+    async (_when, wait) => {
+      const { runtime, fired, agent } = team();
+      let sent = 0;
+      const filter = connectAction(runtime, inputless('team.filter', () => undefined), pressed);
+      const invite = connectAction(runtime, inputless('team.invite', async () => {
+        sent += 1;
+        if (wait) await tick();
+        filter.invoke();
+      }), pressed);
+      await invite.invoke().whenInvoked;
+      await tick();
+      expect(fired().map((row) => [row.cause.affordanceId, row.attribution.principal])).toEqual([
+        ['team.invite', 'user'],
+        ['team.filter', 'user'],
+      ]);
+      expect([word(await agent('team.invite')), sent]).toEqual(['DUPLICATE_EXECUTION', 1]);
+      // A press the person makes afterwards is theirs, and opens it as it always did.
+      await filter.invoke().whenInvoked;
+      expect(word(await agent('team.invite'))).toBe('RAN');
+    },
+  );
+
+  it('the agent’s own act does not open itself again by pressing a person’s button after a wait', async () => {
+    const { runtime, agent } = team();
+    let sent = 0;
+    const filter = connectAction(runtime, inputless('team.filter', () => undefined), pressed);
+    connectAction(runtime, inputless('team.invite', async () => {
+      sent += 1;
+      await tick();
+      filter.invoke();
+    }), pressed);
+    expect(word(await agent('team.invite'))).toBe('RAN');
+    await tick();
+    expect([word(await agent('team.invite')), sent]).toEqual(['DUPLICATE_EXECUTION', 1]);
+  });
+
+  it('a person’s press whose function sends the same button another input is two acts', async () => {
+    const { runtime, fired, agent } = team();
+    let nested = false;
+    const live = connectAction(runtime, scalar<{ text: string }>('team.save-note', () => {
+      if (nested) return;
+      nested = true;
+      filter.invoke(); // Another button in between does not make the running press forget its input.
+      live.invoke({ text: 'first' }); // The same input is the same act, and gets no row of its own.
+      live.invoke({ text: 'second' });
+    }), pressed);
+    const filter = connectAction(runtime, inputless('team.filter', () => undefined), pressed);
+    await live.invoke({ text: 'first' }).whenInvoked;
+    expect(fired().map((row) => row.cause.affordanceId)).toEqual(['team.save-note', 'team.filter', 'team.save-note']);
+    expect(word(await agent('team.save-note', { payload: { text: 'second' } }))).toBe('DUPLICATE_EXECUTION');
+  });
+});
+
 describe('several live copies: never lost, never guessed between', () => {
   it('the newest closes and the agent still has the older one', async () => {
     const { session, runtime, agent } = team();
@@ -645,6 +736,14 @@ describe('several live copies: never lost, never guessed between', () => {
     expect(fired().map((row) => row.instance)).toEqual([undefined, 'menu']);
   });
 
+  it('when the last control is gone, the action can be given a handler again', async () => {
+    const { session, runtime, agent } = team();
+    connectAction(runtime, inputless('team.filter', () => undefined), pressed).disconnect();
+    let ran = 0;
+    session.registerActions('team' as never, { handlers: { filter: () => void (ran += 1) } } as never);
+    expect([word(await agent('team.filter')), ran]).toEqual(['RAN', 1]);
+  });
+
   it('two different functions for one action are refused where the developer is looking', () => {
     const { session, runtime } = team();
     connectAction(runtime, inputless('team.filter', () => 'one'), pressed);
@@ -816,6 +915,40 @@ describe('input is never claimed or disclosed beyond what is known', () => {
   });
 });
 
+describe('a person’s yes is about the input that runs', () => {
+  it.each([[undefined], [{}], ['']])('a button that takes no input runs after the yes when the agent sent %j', async (input) => {
+    const { session, runtime } = team({ requireHumanApproval: true });
+    let ran = 0;
+    connectAction(runtime, inputless('team.archive', () => void (ran += 1)), pressed);
+    const port = serveToAgent(session);
+    const call = { action: 'team.archive', ...(input === undefined ? {} : { input }) };
+    const asked = port.call('team.do_action', call) as { judgment?: string; askId: string };
+    expect(asked.judgment).toBe('needs-confirm');
+    session.approveAsk(asked.askId, { by: 'ada' });
+    expect(port.call('team.do_action', { ...call, confirm: true })).toMatchObject({ ok: true });
+    await tick();
+    expect(ran).toBe(1);
+    // One yes, one run.
+    expect(port.call('team.do_action', { ...call, confirm: true })).not.toMatchObject({ ok: true });
+    await tick();
+    expect(ran).toBe(1);
+  });
+});
+
+describe('a button inside something that is closed', () => {
+  it('counts as on screen until the app says the part is hidden', async () => {
+    const { session, runtime, fired, agent } = team();
+    const invite = connectAction(runtime, inputless('team.invite', () => undefined), pressed);
+    connectAction(runtime, inputless('team.dialog.close', () => undefined), { ...pressed, node: 'team.dialog' });
+    await invite.invoke().whenInvoked;
+    expect([fired().length, session.gaps().at(-1)?.rejectionReason]).toEqual([0, 'BLOCKED_BY_OVERLAY']);
+    session.setVisible('team.dialog' as never, false);
+    await invite.invoke().whenInvoked;
+    expect(fired()).toHaveLength(1);
+    expect(word(await agent('team.invite'))).toBe('DUPLICATE_EXECUTION');
+  });
+});
+
 describe('names match exactly, and a mistake is refused at connect', () => {
   const nothing = () => undefined;
   it.each([
@@ -857,6 +990,34 @@ describe('one act, one row — with the page watcher running', () => {
     const rows = session.transitions().filter((row) => row.cause.affordanceId === desk.send);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.attribution.basis).toBe('direct-call');
+    watch.stop();
+  });
+
+  it('a button the watcher was not told about writes two rows, and the agent is still refused', async () => {
+    const { surface } = mountDesk();
+    const session = buildNavigationGraph('desk', {
+      pages: {
+        inbox: {
+          actions: {
+            send: {
+              does: 'Send',
+              binding: { kind: 'element', locator: { role: 'button', name: 'Send' }, actuation: 'click' },
+              concurrency: { mode: 'once' },
+            },
+          },
+        },
+      },
+    }).createSession({ node: 'inbox', onWarn: () => undefined });
+    const button = el('button', { text: 'Send' });
+    surface.mount(button);
+    const watch = watchPage(session, { root: surface });
+    const send = inputless('inbox.send', () => undefined);
+    const connection = connectAction(createActionRuntime({ session }), send, { ...pressed, node: 'inbox' });
+    button.addEventListener('click', () => void connection.invoke());
+    humanClick(button);
+    await settle();
+    expect(session.transitions().filter((row) => row.cause.affordanceId === 'inbox.send')).toHaveLength(2);
+    expect(word(session.fire('inbox.send', { source: 'agent' }))).toBe('DUPLICATE_EXECUTION');
     watch.stop();
   });
 });

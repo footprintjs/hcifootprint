@@ -79,10 +79,12 @@ React: `useActionBinding` gains `invokedBy`, passed straight through to `connect
 | `nav-session.ts` | `joinAction()`; `fire()` asks the chooser |
 | `session.ts` | the direct-call path takes a principal and an unknown input |
 
-The two sides meet in one small typed interface, `ActionSession`.
+The two sides meet in one small typed interface, `ActionSession`. It is not exported: an app passes the
+session that `createSession()` returned.
 
 To make room under the file-size limits, code moved without changing: `instances.ts`,
-`mount-options.ts`, `registry-key.ts` and `held-value.ts` out of the two session files, and
+`mount-options.ts`, `registry-key.ts`, `held-value.ts` and `direct-call.ts` out of the two session
+files, and
 `runtime-options.ts` out of the action types.
 
 ## What building changed
@@ -100,7 +102,9 @@ To make room under the file-size limits, code moved without changing: `instances
   another act and gets its own.
 - **Who acts inside a run is whoever asked for it.** The first build filed a button pressed by the
   agent's own act under the button's `invokedBy`, a person. That opened `once` again, and the agent
-  could repeat the work. Both records now name the one who asked for the running act.
+  could repeat the work. The Session now files it under whoever asked for the running act. The
+  binding's record does too, except for a press through a `user` or `system` port, which keeps the
+  port's own word there.
 - **A made-up name is refused.** Where no copy has a name, a call that gives one is refused
   `INSTANCE_UNKNOWN`. Otherwise each new name counted as a new copy under `once` with
   `scope: 'instance'`.
@@ -114,6 +118,13 @@ To make room under the file-size limits, code moved without changing: `instances
   refused; when that value came from the control, the caller is told only whose input it was.
 - **The React hook stores the new render before it announces it.** Announced first, the agent's row
   showed the state of the render before.
+- **`once` opens again only after the work has ended.** Anything filed as a person's used to open it,
+  also while the action's own function was running. A person's Save whose function pressed Filter opened
+  Save again, and the agent repeated it. This changes the rule for every session, not only a joined one,
+  and the owner decided it: a person who really acts meanwhile has to act once more afterwards.
+- **One place says that an action takes no input.** The fire turned a blank into nothing and the
+  approval card kept it, so an approved call was refused every time. The card, the approval check and
+  the fire now ask the same method, and a definition that takes nothing answers it for its action.
 
 ## Not in this version
 
@@ -131,9 +142,14 @@ To make room under the file-size limits, code moved without changing: `instances
 - A button that calls `connection.invoke()` from its own `onClick` while the page watcher runs, with
   no `projectBinding`, is counted by both.
 - A function that presses a button after an `await`. Only a press made before its first `await` can be
-  recognised as part of the same act. A later one is filed under that button's own `invokedBy`, so if
-  that is a person it opens `once` again. Inside a function, call the definition itself (`invite()`)
-  and not `connection.invoke()`.
+  recognised as part of the same act. A later one is filed under that button's own `invokedBy`. If that
+  is a person, it does not open the running action again, but it opens other `once` actions that had
+  already finished. Inside a function, call the definition itself (`invite()`) and not
+  `connection.invoke()`.
+- A press the Session refuses to file (rule 1) does not close `once`. `contextful()` has the same limit.
+- A control in a closed dialog that stays mounted counts as on screen until the app calls
+  `session.setVisible(node, false)`, as with `registerActions`.
+- With `once` counted per instance or per input, each named copy counts on its own.
 - An action that needs a recorded approval, on a control that brings its own input: refused unless the
   agent sends that same input, because the person must see what they approve.
 

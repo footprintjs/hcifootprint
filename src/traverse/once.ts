@@ -43,11 +43,12 @@ import type { Flight, FlightQuestion } from './single-flight.js';
 export interface PerformedReceipt extends Flight {
   transitionId: string;
   /**
-   * The transition-ledger position at which this occurrence was on the record —
-   * the first index whose rows are AFTER it. Person-acted evidence must sit at
-   * or past this index; the occurrence's own row sits just before it.
+   * The transition-ledger position at which this occurrence was OVER — the first
+   * index whose rows are after it. Person-acted evidence must sit at or past it.
+   * Infinity while its function runs: a press filed meanwhile may be that
+   * function's own work, and nothing on the row can prove that it is not.
    */
-  asOfIndex: number;
+  readonly asOfIndex: number;
 }
 
 /** The reopening evidence a legitimate repeat carries on its result. */
@@ -60,7 +61,7 @@ export interface PersonActedSince {
 export const HOW_TO_REPEAT =
   "This action declares concurrency mode 'once': it has already been performed in this session, " +
   'and the receipt names the transition. It reopens only when a person acts on the screen — a ' +
-  'user-attributed transition after that receipt — and the repeat then fires carrying a ' +
+  'user-attributed transition after that occurrence ended — and the repeat then fires carrying a ' +
   "`repeated` report instead of being refused. No timeout reopens it, and no caller's word does: " +
   'ask session.settlementOf(priorTransitionId) for what the first occurrence did.';
 
@@ -89,6 +90,21 @@ export class OnceLedger {
     this.#receipts.set(receipt.transitionId, receipt);
   }
 
+  /** Its function started: nothing filed from here on is a person asking for it again. */
+  began(transitionId: string): void {
+    this.#overAt(transitionId, Infinity);
+  }
+
+  /** Its function ended: whatever a person does from `asOfIndex` on came after it. */
+  ended(transitionId: string, asOfIndex: number): void {
+    this.#overAt(transitionId, asOfIndex);
+  }
+
+  #overAt(transitionId: string, asOfIndex: number): void {
+    const receipt = this.#receipts.get(transitionId);
+    if (receipt !== undefined) this.#receipts.set(transitionId, { ...receipt, asOfIndex });
+  }
+
   /** A REFUSED settlement provably did not execute — the only erasing fact. */
   erase(transitionId: string): void {
     this.#erased.add(transitionId);
@@ -100,16 +116,18 @@ export class OnceLedger {
   }
 
   /**
-   * The receipt a fire in this scope would duplicate, or nothing — the LATEST
-   * matching one, because the window is "since the last occurrence": after a
-   * person-reopened repeat, ITS receipt governs the next press, and answering
-   * with the first occurrence would reopen the action for ever off one motion.
-   * (Map iteration is insertion order, and receipts are filed in fire order.)
+   * The receipt a fire in this scope would duplicate, or nothing — the matching
+   * one that was over LAST, because the window is "since the last occurrence":
+   * after a person-reopened repeat, ITS receipt governs the next press, and
+   * answering with the first occurrence would reopen the action for ever off one
+   * motion. One still running is over last of all. (Map iteration is insertion
+   * order and receipts are filed in fire order, so the later fire wins a tie.)
    */
   prior(q: FlightQuestion): PerformedReceipt | undefined {
     let latest: PerformedReceipt | undefined;
     for (const receipt of this.#receipts.values()) {
-      if (!this.#erased.has(receipt.transitionId) && sameFire(receipt, q)) latest = receipt;
+      if (this.#erased.has(receipt.transitionId) || !sameFire(receipt, q)) continue;
+      if (latest === undefined || receipt.asOfIndex >= latest.asOfIndex) latest = receipt;
     }
     return latest;
   }
