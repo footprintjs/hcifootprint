@@ -50,6 +50,7 @@ import {
   validateObservability,
   validatePrincipalPolicy,
 } from "../graph/guards.js";
+import { declaredHere, offeredElsewhere } from "./declared-here.js";
 import { noInputFlag, schemaOf, takesNoInput } from "./expects.js";
 // The two enforcement vocabularies, judged by the modules that own them — so
 // this door and the compiler's door cannot come to accept different words.
@@ -95,7 +96,7 @@ export interface RegisteredActionDef extends ActionDef {
 }
 
 export interface RegisterActionGroupOptions {
-  /** Bind the app's EXISTING handlers (by reference) to actions declared on this node. */
+  /** Bind the app's EXISTING handlers (by reference) to actions declared on this node, or root-level ones its page offers. */
   handlers?: Record<string, ActionHandler>;
   /** Declare new leaf actions here-and-now (the register-with-just-a-description path). */
   actions?: Record<string, RegisteredActionDef>;
@@ -399,21 +400,17 @@ export class InteractionSession<Paths extends string = string> extends Session {
 
   /**
    * Register ONE action on a node (convenience over registerActions). `def`
-   * either binds an existing declared action (`{ handler }`) or declares a new
-   * leaf here (`{ does, handler }`). Returns a single-action handle.
+   * either binds an action declared here or offered on this page (`{ handler }`)
+   * or declares a new leaf (`{ does, handler }`). Returns a single-action handle.
    */
   registerAction(
     path: Paths,
     actionId: string,
     def: RegisteredActionDef & { handler: ActionHandler },
   ): ActionHandle {
-    // 'declared' covers BOTH node-scoped actions ('path.actionId') and root/
-    // multi-attach actions (bare 'actionId' offered on this page) — bind the handler
-    // to the existing action; only declare a NEW leaf when neither exists.
-    const declared =
-      this.spec.affordances[`${path}.${actionId}`] !== undefined ||
-      this.spec.affordances[actionId] !== undefined;
-    const group = declared
+    // Bind to the action this name already means here; declare a NEW leaf only when it means none.
+    const node = this.#requireNode(path);
+    const group = declaredHere(this.spec.affordances, node, actionId)
       ? this.registerActions(path, { handlers: { [actionId]: def.handler } })
       : this.registerActions(path, { actions: { [actionId]: def } });
     return {
@@ -463,7 +460,8 @@ export class InteractionSession<Paths extends string = string> extends Session {
     }
     if (!actionDef.does || !actionDef.does.trim()) {
       throw new GraphValidationError(
-        `mount-declared action '${qualifiedId}' needs a 'does'.`,
+        `mount-declared action '${qualifiedId}' needs a 'does'.` +
+          offeredElsewhere(this.spec.affordances, node, name),
       );
     }
     if (actionDef.when) {
@@ -672,16 +670,15 @@ export class InteractionSession<Paths extends string = string> extends Session {
   }
 
   #resolveActionOnNode(path: string, name: string): string {
-    const qualified = `${path}.${name}`;
-    if (this.spec.affordances[qualified]) return qualified;
-    if (this.spec.affordances[name]) return name; // already-qualified id or root action
+    const { affordances } = this.spec;
+    const node = this.#map.nodes[path];
+    const declared = declaredHere(affordances, node, name);
+    if (declared) return declared;
     throw new Error(
       `hcifootprint: mount('${path}') binds unknown action '${name}' — declare it in the navigation ` +
-        `graph (or pass it in registerActions({actions})). Known here: ${Object.keys(
-          this.spec.affordances,
-        )
-          .filter((id) => id.startsWith(`${path}.`) || !id.includes("."))
-          .join(", ")}.`,
+        `graph (or pass it in registerActions({actions})). Known here: ${Object.keys(affordances)
+          .filter((id) => id.startsWith(`${path}.`) || (!id.includes(".") && affordances[id].on.includes(node.page)))
+          .join(", ")}.${offeredElsewhere(affordances, node, name)}`,
     );
   }
 

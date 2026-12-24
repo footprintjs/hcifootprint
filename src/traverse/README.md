@@ -188,6 +188,14 @@ an id the spec just yielded, where an unknown one is a bug that should stop.
 Membership is `Object.hasOwn` — the ids arriving here are untrusted, and
 `journeys['constructor']` is truthy on a plain object.
 
+## declared-here.ts — which declared action a name means
+
+A function registered on a node names its action in a word. `declared-here.ts` is
+the one place that word is turned into an id: an action on that node first, then a
+root-level action, and that only on a page that offers it. Anything else means the
+name is free there. A function must never run under a description it was not
+written for. A whole dotted id is taken at its word.
+
 ## nav-session.ts — the D18 composition layer
 
 `InteractionSession extends Session` and is where the independent layers meet: the

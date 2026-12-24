@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A root-level action no longer runs another page's function of the same name.**
+  A root-level action has a one-word id and a list of pages (`on`). When a page
+  not on that list added an action of its own by the same word, through
+  `registerAction` or a live store, its function was bound to the root-level
+  action and its own description and rules were dropped. An agent that fired the
+  root-level action ran the other page's function, even one marked for people only.
+  The word now means the root-level action only on the pages that offer it.
+  Elsewhere the page gets its own action, with its own description and rules.
+
+### Changed
+
+- A function or a value reader brought WITHOUT a description, for a root-level
+  action its page does not offer, is now refused. It used to be bound across
+  pages without a word. The error names the pages that offer the action: register
+  it there, or add the page to the action's `on`. The whole dotted id of an
+  action on another page is still taken at its word.
+
 ## [5.4.0] - 2026-12-23
 
 ### Added
