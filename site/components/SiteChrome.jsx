@@ -1,5 +1,6 @@
 import SiteHeader from './SiteHeader';
-import { BASE, AUTHOR, AUTHOR_URL } from '../site.config';
+import SisterSites from './SisterSites';
+import { BASE } from '../site.config';
 import { version } from '../content/agent-map';
 
 /* The shared header/footer, opted into by the pages that want it — today that
@@ -12,9 +13,8 @@ export function SiteChrome({ children }) {
       <SiteHeader version={version} here={`${BASE}/story/`} />
       {children}
       <footer className="site-ft">
-        <span className="built">Built by <a href={AUTHOR_URL}>{AUTHOR}</a></span> · open source ·{' '}
-        <a href="https://github.com/footprintjs/hcifootprint/blob/main/LICENSE">MIT</a> · a{' '}
-        <a href="https://footprintjs.github.io/">footprintjs</a> library
+        open source · <a href="https://github.com/footprintjs/hcifootprint/blob/main/LICENSE">MIT</a>
+        <SisterSites />
       </footer>
     </>
   );
