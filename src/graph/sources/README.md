@@ -49,7 +49,8 @@ merge order itself — attach last and only BIND — so a row whose id the graph
 already declares binds its handler and keeps the DECLARATION's own
 `enabledWhen`; declaring from a store is how an app describes an action the
 graph does not have. A root-level action's one word is its id only on the pages
-that offer it; a row on any other page is an action of its own.
+that offer it; the handler of a row on any other page is not connected, and a
+warning says so.
 
 One field is a live bit the reconcile tracks by VALUE: a changed
 `blockedBecause` SENTENCE releases the registration and declares it again (a

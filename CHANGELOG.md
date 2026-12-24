@@ -4,22 +4,30 @@
 
 ### Fixed
 
-- **A root-level action no longer runs another page's function of the same name.**
+- **A root-level action no longer runs a function from a page it is not offered on.**
   A root-level action has a one-word id and a list of pages (`on`). When a page
-  not on that list added an action of its own by the same word, through
-  `registerAction` or a live store, its function was bound to the root-level
-  action and its own description and rules were dropped. An agent that fired the
-  root-level action ran the other page's function, even one marked for people only.
-  The word now means the root-level action only on the pages that offer it.
-  Elsewhere the page gets its own action, with its own description and rules.
+  not on that list used the same word for something of its own, through
+  `registerAction`, `registerActions({ handlers })` or a live store, that function
+  was bound to the root-level action. An agent that fired the root-level action
+  ran it, even when the page had marked it for people only.
+  Such a function, or a `holds` reader, is no longer connected, and a warning says
+  so. The page does not start offering the action either: nothing says whether its
+  code meant the root-level action or one of its own, and `on` left that page out.
+- `setEnabled` and `setBusy` on that page's handle no longer reach the root-level
+  action.
+- An action named like a built-in object member, such as `constructor`, can be
+  registered after another action was added.
 
-### Changed
+What to do about the warning: if the page should offer the root-level action, add
+the page to its `on`. If the action is the page's own, declare it with
+`registerActions({ actions })` or give it another name. An app that registered a
+root-level action's function from a page outside `on`, and relied on it running,
+must register it on a page that offers it.
 
-- A function or a value reader brought WITHOUT a description, for a root-level
-  action its page does not offer, is now refused. It used to be bound across
-  pages without a word. The error names the pages that offer the action: register
-  it there, or add the page to the action's `on`. The whole dotted id of an
-  action on another page is still taken at its word.
+Not changed: on every page in `on`, a function brought by that word in one of those
+three ways runs as the root-level action, in the map's description and under the
+map's rules, whatever description or rules came with it. An action declared with
+`registerActions({ actions })` is a separate one on any page.
 
 ## [5.4.0] - 2026-12-23
 

@@ -191,10 +191,10 @@ Membership is `Object.hasOwn` — the ids arriving here are untrusted, and
 ## declared-here.ts — which declared action a name means
 
 A function registered on a node names its action in a word. `declared-here.ts` is
-the one place that word is turned into an id: an action on that node first, then a
-root-level action, and that only on a page that offers it. Anything else means the
-name is free there. A function must never run under a description it was not
-written for. A whole dotted id is taken at its word.
+where that word is turned into an id: an action on that node first, then a
+root-level action offered on its page. Where only other pages offer it, the
+function is not connected and the app is warned, because nothing says whether it
+meant that action or one of its own. A whole dotted id is taken at its word.
 
 ## nav-session.ts — the D18 composition layer
 
