@@ -153,6 +153,7 @@ type NodeGate =
 export class InteractionSession<Paths extends string = string> extends Session {
   readonly #map: NavigationGraph;
   readonly #presence = new PresenceIndex();
+  readonly #toldElsewhere = new Set<string>();
   /** Deepest node evidenced by sync()/fire(). Registration NEVER writes this. */
   #focusPath: string;
   /**
@@ -310,10 +311,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
     // 2. Bind existing app handlers (by reference) to declared actions.
     for (const [name, handler] of Object.entries(opts?.handlers ?? {})) {
       const qualifiedId = this.#resolveActionOnNode(path, name);
-      if (qualifiedId === null) {
-        this.warn(offeredElsewhere(this.spec.affordances, node, name));
-        continue;
-      }
+      if (qualifiedId === null) continue;
       const enabled =
         opts?.enabled?.[name] ?? opts?.enabled?.[qualifiedId] ?? true;
       // Through the SAME door a later flip takes, so a label that mounts and a
@@ -340,8 +338,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
     //    are the same declaration, and an unknown name is refused by name.
     for (const [name, read] of Object.entries(opts?.holds ?? {})) {
       const qualifiedId = this.#resolveActionOnNode(path, name);
-      if (qualifiedId === null) this.warn(offeredElsewhere(this.spec.affordances, node, name));
-      else this.registerHolds(qualifiedId, group, read);
+      if (qualifiedId !== null) this.registerHolds(qualifiedId, group, read);
     }
 
     // 4. Presence + optional initial visibility signal.
@@ -385,7 +382,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
       // Map a leaf/qualified actionId to its registry key (instance-aware).
       setEnabled: (actionId: string, enabled: boolean) => {
         const qualifiedId = this.#resolveActionOnNode(path, actionId);
-        if (qualifiedId === null) return; // never connected here
+        if (qualifiedId === null) return;
         this.setActionEnabled(this.#registryKey(qualifiedId, opts?.instance), enabled);
       },
       // The same key mapping, deliberately: a card of a repeats container says
@@ -393,7 +390,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
       // than on the base id every other card shares.
       setBusy: (actionId: string, busy: string | undefined) => {
         const qualifiedId = this.#resolveActionOnNode(path, actionId);
-        if (qualifiedId === null) return; // never connected here
+        if (qualifiedId === null) return;
         this.setActionBusy(this.#registryKey(qualifiedId, opts?.instance), busy);
       },
       unregister,
@@ -402,15 +399,15 @@ export class InteractionSession<Paths extends string = string> extends Session {
 
   /**
    * Register ONE action on a node (convenience over registerActions). `def`
-   * either binds an action declared here or offered on this page (`{ handler }`)
-   * or declares a new leaf (`{ does, handler }`). Returns a single-action handle.
+   * binds an action declared here or offered on this page (`{ handler }`), or declares a
+   * new leaf (`{ does, handler }`). A word only other pages offer is left out, with a warning.
    */
   registerAction(
     path: Paths,
     actionId: string,
     def: RegisteredActionDef & { handler: ActionHandler },
   ): ActionHandle {
-    // Declare a NEW leaf only where nothing in the map goes by this name; the other door binds, or warns.
+    // Declare a NEW leaf only where nothing in the map goes by this name.
     const node = this.#requireNode(path);
     const group = declaredHere(this.spec.affordances, node, actionId) !== undefined
       ? this.registerActions(path, { handlers: { [actionId]: def.handler } })
@@ -670,11 +667,15 @@ export class InteractionSession<Paths extends string = string> extends Session {
     return qualifiedId;
   }
 
-  /** `null`: the map offers it, but not on this node's page. */
+  /** `null`: only other pages offer it, and the app has been told, once for each node and name. */
   #resolveActionOnNode(path: string, name: string): string | null {
     const { affordances } = this.spec;
     const node = this.#map.nodes[path];
     const declared = declaredHere(affordances, node, name);
+    if (declared === null && !this.#toldElsewhere.has(`${path}.${name}`)) {
+      this.#toldElsewhere.add(`${path}.${name}`);
+      this.warn(offeredElsewhere(affordances, node, name));
+    }
     if (declared !== undefined) return declared;
     throw new Error(
       `hcifootprint: mount('${path}') binds unknown action '${name}' — declare it in the navigation ` +

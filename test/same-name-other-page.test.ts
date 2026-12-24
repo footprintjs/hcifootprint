@@ -54,6 +54,12 @@ const doors: Record<string, Bring> = {
       storeOf({ node, name: 'invite', does: 'Cancel every invitation', principalPolicy: peopleOnly, handler, ...(instance ? { instance } : {}) }),
     ).attach(s),
 };
+/** What the app is told, once for each place and word. */
+const leftOut = (place: string) =>
+  `hcifootprint: mount('${place}') uses 'invite', which the map offers on notes, archive and not on 'team'. ` +
+  `It is left out there: its function is not connected, and switching it off or marking it busy there does nothing. ` +
+  `If 'team' should offer it, add 'team' to its \`on\`. If it is an action of that page's own, put it on that page in ` +
+  `the map, declare it first with registerActions({ actions }), or give it another name.`;
 /** Every kind of place on a page that does not offer `invite`. */
 const places = ['team', 'team.rail', 'team.rail.inner', 'team.members', 'team.settings', 'team.rows'];
 
@@ -86,11 +92,7 @@ describe('a function brought to a page the root-level action is not offered on',
         for (const id of ['invite', `${place}.invite`]) expect(s.fire(id, { source: 'agent' }).ok).toBe(false);
         await settled();
         expect(ran).toEqual([]);
-        expect(warnings.filter((warning) => warning.includes(`mount('${place}')`))).toEqual([
-          `hcifootprint: mount('${place}') brings 'invite', which the map offers on notes, archive and not on 'team'. ` +
-            `Nothing was connected. If 'team' should offer it, add 'team' to its \`on\`. If this is an action of its own, ` +
-            `declare it with registerActions({ actions }) or give it another name.`,
-        ]);
+        expect(warnings.filter((warning) => warning.includes(`mount('${place}')`))).toEqual([leftOut(place)]);
       });
     }
   }
@@ -111,9 +113,10 @@ describe('a function brought to a page the root-level action is not offered on',
     const s = session('team');
     const handle = s.registerActions('team', {
       actions: { rename: { does: 'Rename the team' } },
-      handlers: { rename: () => undefined, invite: () => undefined },
+      handlers: { invite: () => undefined, rename: () => undefined },
+      holds: { invite: () => 'Sam', rename: () => 'Blue team' },
     });
-    expect(s.available().edges).toMatchObject([{ affordanceId: 'team.rename', materialized: true }]);
+    expect(s.available().edges).toMatchObject([{ affordanceId: 'team.rename', materialized: true, holds: 'Blue team' }]);
     handle.unregister();
     expect(ids(s)).toEqual([]);
   });
@@ -126,30 +129,116 @@ describe('a function brought to a page the root-level action is not offered on',
     expect(warnings).toHaveLength(1);
   });
 
-  it('its handle does not reach across to the other page, mounted or released', () => {
-    const s = session('notes');
-    s.registerAction('notes', 'invite', { does: '', handler: () => undefined });
-    const theirs = s.registerAction('team', 'invite', { does: 'Cancel every invitation', handler: () => undefined });
-    for (const release of [() => undefined, () => theirs.unregister()]) {
-      release();
-      theirs.setEnabled(false);
-      theirs.setBusy('Cancelling…');
-      expect(invite(s)?.enabled).not.toBe(false);
-      expect(invite(s)?.busy).toBeUndefined();
-      expect(invite(s)?.materialized).toBe(true);
+  it('the place it was brought to still counts as on screen', () => {
+    const s = session('team');
+    s.registerActions('team', { actions: { rename: { does: 'Rename the team', handler: () => undefined } } });
+    s.registerActions('team.settings', { handlers: { invite: () => undefined } });
+    expect(s.fire('team.rename', { source: 'agent' })).toMatchObject({ ok: false, reason: 'BLOCKED_BY_OVERLAY' });
+  });
+
+  describe('its switches do not reach the action on the pages that offer it, and the app is told', () => {
+    const switches: Record<string, (s: Workspace) => void> = {
+      'handle.setEnabled': (s) => s.registerActions('team').setEnabled('invite', false),
+      'handle.setBusy': (s) => s.registerActions('team').setBusy('invite', 'Cancelling…'),
+      'enabled and busy given with the function': (s) =>
+        void s.registerActions('team', {
+          handlers: { invite: () => undefined },
+          enabled: { invite: false },
+          busy: { invite: 'Cancelling…' },
+        }),
+      'a disabled, busy store row': (s) =>
+        void fromLiveStore(
+          storeOf({ node: 'team', name: 'invite', does: 'Cancel', handler: () => undefined, enabled: false, busy: 'Cancelling…' }),
+        ).attach(s),
+      'a released handle': (s) => {
+        const handle = s.registerAction('team', 'invite', { does: 'Cancel', handler: () => undefined });
+        handle.unregister();
+        handle.setEnabled(false);
+        handle.setBusy('Cancelling…');
+      },
+      'a released handle of an action of its own': (s) => {
+        const handle = s.registerActions('team', { actions: { invite: { does: 'Cancel', handler: () => undefined } } });
+        handle.unregister();
+        handle.setEnabled('invite', false);
+        handle.setBusy('invite', 'Cancelling…');
+      },
+    };
+    for (const [name, flip] of Object.entries(switches)) {
+      it(name, () => {
+        const warnings: string[] = [];
+        const s = session('notes', warnings);
+        s.registerAction('notes', 'invite', { does: '', handler: () => undefined });
+        flip(s);
+        expect(invite(s)).toMatchObject({ materialized: true });
+        expect(invite(s)?.enabled).not.toBe(false);
+        expect(invite(s)?.busy).toBeUndefined();
+        expect(warnings).toEqual([leftOut('team')]);
+      });
     }
   });
 
-  it('a menu may bring every generated link on every page, its own target included', () => {
-    const graph = buildNavigationGraph('workspace', {
-      sources: [fromRoutes({ notes: { route: '/notes' }, team: { route: '/team' } }, { crossLinks: true })],
+  describe('is reported once for each place and word', () => {
+    it('for every row of one list', () => {
+      const warnings: string[] = [];
+      const s = session('team', warnings);
+      const list = doors['registerActions handlers'];
+      for (const instance of ['r1', 'r2', 'r3']) list(s, 'team.rows', () => undefined, instance);
+      expect(warnings).toEqual([leftOut('team.rows')]);
     });
+
+    it('for a store row that keeps changing what it says, which never becomes an action of the page', () => {
+      const warnings: string[] = [];
+      const s = session('team', warnings);
+      let changed = (): void => undefined;
+      let says = 'Not yet';
+      fromLiveStore({
+        actions: () => [{ node: 'team', name: 'invite', does: 'Cancel', handler: () => undefined, blockedBecause: { says, clearedBy: 'user' } }],
+        subscribe: (listener) => ((changed = listener), () => undefined),
+      }).attach(s);
+      for (says of ['Still not', 'Nearly']) changed();
+      expect(ids(s)).toEqual([]);
+      expect(warnings).toEqual([leftOut('team')]);
+    });
+
+    it('and separately for another word', () => {
+      const warnings: string[] = [];
+      const s = buildNavigationGraph('workspace', {
+        pages: { notes: {}, team: {} },
+        actions: { invite: { does: 'Invite a teammate', on: 'notes' }, share: { does: 'Share', on: 'notes' } },
+      }).createSession({ node: 'team', onWarn: (message) => void warnings.push(message) });
+      s.registerActions('team', { handlers: { invite: () => undefined, share: () => undefined } });
+      expect(warnings.map((warning) => warning.split("'")[3])).toEqual(['invite', 'share']);
+    });
+
+    it('and separately for another place', () => {
+      const warnings: string[] = [];
+      const s = session('team', warnings);
+      for (const place of ['team', 'team.rail', 'team']) doors.registerAction(s, place, () => undefined);
+      expect(warnings).toEqual([leftOut('team'), leftOut('team.rail')]);
+    });
+  });
+
+  it('a menu may bring every generated link on every page, its own target included', () => {
+    const warnings: string[] = [];
+    const s = buildNavigationGraph('workspace', {
+      sources: [fromRoutes({ notes: { route: '/notes' }, team: { route: '/team' } }, { crossLinks: true })],
+    }).createSession({ node: 'notes', onWarn: (message) => void warnings.push(message) });
     const handlers = { 'go-to-notes': () => undefined, 'go-to-team': () => undefined };
-    for (const [here, there] of [['notes', 'team'], ['team', 'notes']]) {
-      const s = graph.createSession({ node: here, onWarn: () => undefined });
-      s.registerActions(here as never, { handlers });
+
+    for (const [here, there] of [['notes', 'team'], ['team', 'notes'], ['notes', 'team'], ['team', 'notes']]) {
+      s.sync(here as never);
+      const menu = s.registerActions(here as never, { handlers });
       expect(s.available().edges).toMatchObject([{ affordanceId: `go-to-${there}`, materialized: true }]);
+      menu.unregister();
     }
+    expect(warnings).toEqual(
+      [['notes', 'team'], ['team', 'notes']].map(
+        ([here, there]) =>
+          `hcifootprint: mount('${here}') uses 'go-to-${here}', which the map offers on ${there} and not on '${here}'. ` +
+          `It is left out there: its function is not connected, and switching it off or marking it busy there does nothing. ` +
+          `It leads to '${here}' itself, so there is usually nothing to change. A function of its own belongs on a page that offers it.`,
+      ),
+    );
   });
 });
 

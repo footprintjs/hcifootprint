@@ -23,11 +23,18 @@ export function declaredHere(actions: Actions, { path, page }: Place, name: stri
   return name.includes('.') || actions[name].on.includes(page) ? name : null;
 }
 
-/** What the app is told when only other pages offer the action it brought a function for. */
+/** What the app is told when it uses a word that only other pages offer. */
 export function offeredElsewhere(actions: Actions, { path, page }: Place, name: string): string {
+  const { on, effect } = actions[name];
+  const advice =
+    effect?.navigatesTo === page
+      ? `It leads to '${page}' itself, so there is usually nothing to change. A function of its own belongs on a ` +
+        `page that offers it.`
+      : `If '${page}' should offer it, add '${page}' to its \`on\`. If it is an action of that page's own, put it on ` +
+        `that page in the map, declare it first with registerActions({ actions }), or give it another name.`;
   return (
-    `hcifootprint: mount('${path}') brings '${name}', which the map offers on ${actions[name].on.join(', ')} ` +
-    `and not on '${page}'. Nothing was connected. If '${page}' should offer it, add '${page}' to its \`on\`. ` +
-    `If this is an action of its own, declare it with registerActions({ actions }) or give it another name.`
+    `hcifootprint: mount('${path}') uses '${name}', which the map offers on ${on.join(', ')} and not on '${page}'. ` +
+    `It is left out there: its function is not connected, and switching it off or marking it busy there does nothing. ` +
+    advice
   );
 }
