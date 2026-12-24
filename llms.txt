@@ -709,9 +709,9 @@ the new reader can be used; offer generation captures input once and invocation 
 `whenInvoked` is `performed` when the handler returned/resolved, `refused` only when it never started,
 and `failed` when it started then threw/rejected. Effect truth is a separate `whenEffectSettled` rail;
 only authoritative evidence may verify it. `verified` requires both an authored evidence-bearing
-settlement clause (nonempty `settle.writes`, `settle.goTo`, `settle.verify`, `settle.evidence`, or
-`settle.observability` other than `unobservable`) and `verifiable` live coverage on that exact
-invocation. `settle.reads` and `settle.progress` do not qualify. A preflight refusal automatically
+settlement clause (the card's nonempty `writes`, `goTo` or `verify`, the proof's `settle.evidence`, or
+`observability` other than `unobservable`) and `verifiable` live coverage on that exact
+invocation. `reads` and `settle.progress` do not qualify. A preflight refusal automatically
 refuses the effect as not attempted. Once both rails are terminal, `forgetTransition(ref)` is the
 retention boundary.
 

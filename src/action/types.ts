@@ -281,7 +281,7 @@ export interface ConnectActionOptions<
    * Who invokes THIS connection through its direct doors (`invoke`,
    * `invokeContinuation`). Declared, never inferred: `humanReporting` says
    * which subsystem reports a person's interaction, not who called `invoke()`.
-   * Checked against the definition's `principal.mayInvoke` at connect, so it
+   * Checked against the card's `principalPolicy.mayInvoke` at connect, so it
    * can never file an invocation under a principal the definition refuses.
    * Absent: direct invocations stay `'unknown'`. A caller other than this
    * one uses the principal port (`runtime.forPrincipal`), which stamps its own.

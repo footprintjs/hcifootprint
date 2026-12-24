@@ -155,14 +155,10 @@ type ScalarProgressMutation<
 /** The card of an action that takes one payload, described or not. */
 type PayloadInput = Exclude<ActionCardInput, 'none'>;
 
-/** The card's `input` says how the function is called, unless it takes a listener's own arguments. @inline */
-type HowItIsCalled<Mode extends ActionInvocationMode> = Mode extends 'host'
-  ? { readonly invocation: 'host' }
-  : { readonly invocation?: never };
-
 /**
  * What `defineAction()` takes beside the card. `Mode` is how the function is
- * called and `HasProgress` whether it receives the lifecycle capability.
+ * called: as the card's `input` says, unless it takes a listener's own arguments
+ * (`invocation: 'host'`). `HasProgress` is whether it receives the lifecycle capability.
  */
 export type DefineActionOptions<
   Mode extends ActionInvocationMode,
@@ -172,7 +168,7 @@ export type DefineActionOptions<
   Stages extends readonly string[] = readonly string[],
   Input = unknown,
   Output = ReturnType<F>,
-> = HowItIsCalled<Mode> &
+> = (Mode extends 'host' ? { readonly invocation: 'host' } : { readonly invocation?: never }) &
   (Mode extends 'inputless'
     ? HasProgress extends true
       ? {

@@ -211,9 +211,9 @@ effect as not attempted, and permits collection of the fully terminal record.
 ### Invariant: verification requires authored evidence and live coverage
 
 `verified` has two independent gates. The definition must author at least one
-evidence-bearing settlement clause: nonempty `settle.writes`, `settle.goTo`,
-`settle.verify`, or `settle.observability` other than `unobservable`. The exact
-invocation must also run from `verifiable` coverage. `settle.reads` names
+evidence-bearing settlement clause: the card's nonempty `writes`, `goTo`,
+`verify`, or `observability` other than `unobservable`. The exact
+invocation must also run from `verifiable` coverage. `reads` names
 dependencies and `settle.progress` records execution; neither can prove the
 effect. Missing either gate rejects the verified verdict without consuming the
 transition's effect terminal.
@@ -293,9 +293,9 @@ active | disclosure-only | unresolved | inert
   guarantee it will not operate.
 
 The pure `checkActionContracts` projection diagnoses the activation checks its
-environment model can substantiate: `guard.when` and `guard.enabledWhen`
-availability keys, declarative `settle.verify` keys, the runtime posture for a
-function-valued `settle.verify`, principal gates, requested binding coverage,
+environment model can substantiate: `when` and `enabledWhen`
+availability keys, declarative `verify` keys, the runtime posture for a
+function-valued `verify`, principal gates, requested binding coverage,
 high-effect verification paths, and required interactive hosts. It does not
 turn diagnostics into enforcement and it does not own an approval workflow.
 `report.ok` means every check the projection emitted is active or intentionally

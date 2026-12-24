@@ -8,7 +8,7 @@ title: defineAction
 
 > **defineAction**\<`Id`, `Stages`, `Output`\>(`card`, `options`): [`DefinedAction`](/api/index/type-aliases/DefinedAction)\<() => `Output`, `Id`, `"inputless"`\>
 
-Defined in: [src/action/definition.ts:213](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L213)
+Defined in: [src/action/definition.ts:207](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L207)
 
 Give an action's card the application function that performs it, keeping that
 function an ordinary callable. Where it is on screen, whether it is switched
@@ -38,19 +38,9 @@ What `actionCard()` returned. It says everything about the action.
 
 #### options
 
+[`DefineActionOptions`](/api/index/type-aliases/DefineActionOptions)\<`"inputless"`, `true`, () => `Output`, `Id`, `Stages`\>
+
 The exact application `mutate`, and how it proves it worked.
-
-##### invocation?
-
-`undefined`
-
-##### mutate
-
-(`lifecycle?`) => `Output`
-
-##### settle
-
-`Omit`\<[`ActionProof`](/api/index/type-aliases/ActionProof)\<readonly `string`[], `Awaited`\<`Output`\>\>, `"progress"`\> & `object`
 
 ### Returns
 
@@ -60,7 +50,7 @@ The exact application `mutate`, and how it proves it worked.
 
 > **defineAction**\<`Id`, `Stages`, `Input`, `Output`, `F`\>(`card`, `options`): [`DefinedAction`](/api/index/type-aliases/DefinedAction)\<(`input`) => `ReturnType`\<`F`\>, `Id`, `"scalar"`\>
 
-Defined in: [src/action/definition.ts:221](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L221)
+Defined in: [src/action/definition.ts:215](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L215)
 
 Give an action's card the application function that performs it, keeping that
 function an ordinary callable. Where it is on screen, whether it is switched
@@ -98,19 +88,9 @@ What `actionCard()` returned. It says everything about the action.
 
 #### options
 
+[`DefineActionOptions`](/api/index/type-aliases/DefineActionOptions)\<`"scalar"`, `true`, `F`, `Id`, `Stages`, `Input`, `Output`\>
+
 The exact application `mutate`, and how it proves it worked.
-
-##### invocation?
-
-`undefined`
-
-##### mutate
-
-`F` & (`input`, `lifecycle?`) => `Output` & (`input`, `lifecycle?`) => `Output` & `Parameters`\<`F`\> *extends* \[`unknown`\] \| \[`unknown`, `unknown`?\] ? `unknown` : `never`
-
-##### settle
-
-`Omit`\<[`ActionProof`](/api/index/type-aliases/ActionProof)\<readonly `string`[], `Awaited`\<`Output`\>\>, `"progress"`\> & `object`
 
 ### Returns
 
@@ -120,7 +100,7 @@ The exact application `mutate`, and how it proves it worked.
 
 > **defineAction**\<`Id`, `F`\>(`card`, `options`): [`DefinedAction`](/api/index/type-aliases/DefinedAction)\<`F`, `Id`, `"inputless"`\>
 
-Defined in: [src/action/definition.ts:234](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L234)
+Defined in: [src/action/definition.ts:228](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L228)
 
 Give an action's card the application function that performs it, keeping that
 function an ordinary callable. Where it is on screen, whether it is switched
@@ -146,19 +126,9 @@ What `actionCard()` returned. It says everything about the action.
 
 #### options
 
+[`DefineActionOptions`](/api/index/type-aliases/DefineActionOptions)\<`"inputless"`, `false`, `F`, `Id`\>
+
 The exact application `mutate`, and how it proves it worked.
-
-##### invocation?
-
-`undefined`
-
-##### mutate
-
-`F` & (...`args`) => `any`
-
-##### settle?
-
-`Pick`\<\{ `evidence?`: [`ActionEvidenceDeclaration`](/api/index/interfaces/ActionEvidenceDeclaration); `goTo?`: `string`; `observability?`: Observability \| undefined; `onReturn?`: ActionEffectSettlementInput \| undefined; `progress?`: [`ActionProgressDeclaration`](/api/index/interfaces/ActionProgressDeclaration)\<readonly `string`[]\>; `reads?`: readonly `string`[]; `verify?`: VerifyContract \| undefined; `writes?`: readonly `string`[]; \}, `"progress"` \| `"evidence"` \| `"onReturn"`\> & `object` & `object` \| `never` \| `Pick`\<\{ `evidence?`: [`ActionEvidenceDeclaration`](/api/index/interfaces/ActionEvidenceDeclaration); `goTo?`: `string`; `observability?`: Observability \| undefined; `onReturn?`: ActionEffectSettlementInput \| undefined; `progress?`: [`ActionProgressDeclaration`](/api/index/interfaces/ActionProgressDeclaration)\<readonly `string`[]\>; `reads?`: readonly `string`[]; `verify?`: VerifyContract \| undefined; `writes?`: readonly `string`[]; \}, `"progress"` \| `"evidence"` \| `"onReturn"`\> & `object` & `object`
 
 ### Returns
 
@@ -168,7 +138,7 @@ The exact application `mutate`, and how it proves it worked.
 
 > **defineAction**\<`Id`, `F`\>(`card`, `options`): [`DefinedAction`](/api/index/type-aliases/DefinedAction)\<`F`, `Id`, `"scalar"`\>
 
-Defined in: [src/action/definition.ts:241](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L241)
+Defined in: [src/action/definition.ts:235](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L235)
 
 Give an action's card the application function that performs it, keeping that
 function an ordinary callable. Where it is on screen, whether it is switched
@@ -194,19 +164,9 @@ What `actionCard()` returned. It says everything about the action.
 
 #### options
 
+[`DefineActionOptions`](/api/index/type-aliases/DefineActionOptions)\<`"scalar"`, `false`, `F`, `Id`\>
+
 The exact application `mutate`, and how it proves it worked.
-
-##### invocation?
-
-`undefined`
-
-##### mutate
-
-`F` & (...`args`) => `any`
-
-##### settle?
-
-`Pick`\<\{ `evidence?`: [`ActionEvidenceDeclaration`](/api/index/interfaces/ActionEvidenceDeclaration); `goTo?`: `string`; `observability?`: Observability \| undefined; `onReturn?`: ActionEffectSettlementInput \| undefined; `progress?`: [`ActionProgressDeclaration`](/api/index/interfaces/ActionProgressDeclaration)\<readonly `string`[]\>; `reads?`: readonly `string`[]; `verify?`: VerifyContract \| undefined; `writes?`: readonly `string`[]; \}, `"progress"` \| `"evidence"` \| `"onReturn"`\> & `object` & `object` \| `never` \| `Pick`\<\{ `evidence?`: [`ActionEvidenceDeclaration`](/api/index/interfaces/ActionEvidenceDeclaration); `goTo?`: `string`; `observability?`: Observability \| undefined; `onReturn?`: ActionEffectSettlementInput \| undefined; `progress?`: [`ActionProgressDeclaration`](/api/index/interfaces/ActionProgressDeclaration)\<readonly `string`[]\>; `reads?`: readonly `string`[]; `verify?`: VerifyContract \| undefined; `writes?`: readonly `string`[]; \}, `"progress"` \| `"evidence"` \| `"onReturn"`\> & `object` & `object`
 
 ### Returns
 
@@ -216,7 +176,7 @@ The exact application `mutate`, and how it proves it worked.
 
 > **defineAction**\<`Id`, `F`\>(`card`, `options`): [`DefinedAction`](/api/index/type-aliases/DefinedAction)\<`F`, `Id`, `"host"`\>
 
-Defined in: [src/action/definition.ts:248](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L248)
+Defined in: [src/action/definition.ts:242](https://github.com/footprintjs/hcifootprint/blob/main/src/action/definition.ts#L242)
 
 Give an action's card the application function that performs it, keeping that
 function an ordinary callable. Where it is on screen, whether it is switched
@@ -242,21 +202,9 @@ What `actionCard()` returned. It says everything about the action.
 
 #### options
 
+[`DefineActionOptions`](/api/index/type-aliases/DefineActionOptions)\<`"host"`, `false`, `F`, `Id`\>
+
 The exact application `mutate`, and how it proves it worked.
-
-##### invocation
-
-`"host"`
-
-The function takes the listener's own arguments, as the page passes them.
-
-##### mutate
-
-`F`
-
-##### settle?
-
-((Pick\<ActionSettleFields\<readonly string\[\], any\>, "progress" \| "evidence" \| "onReturn"\> & \{ readonly evidence: ActionEvidenceDeclaration; \} & \{ ...; \}) \| (Pick\<...\> & ... 1 more ... & \{ ...; \})) & \{ ...; \}
 
 ### Returns
 
