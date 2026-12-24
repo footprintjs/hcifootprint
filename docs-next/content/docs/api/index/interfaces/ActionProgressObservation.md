@@ -4,7 +4,7 @@ title: ActionProgressObservation
 
 # Interface: ActionProgressObservation
 
-Defined in: [src/action/types.ts:464](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L464)
+Defined in: [src/action/types.ts:360](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L360)
 
 One retained progress report from the application handler.
 
@@ -14,7 +14,7 @@ One retained progress report from the application handler.
 
 > `readonly` `optional` **detail?**: `unknown`
 
-Defined in: [src/action/types.ts:466](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L466)
+Defined in: [src/action/types.ts:362](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L362)
 
 ***
 
@@ -22,4 +22,4 @@ Defined in: [src/action/types.ts:466](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **stage**: `string`
 
-Defined in: [src/action/types.ts:465](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L465)
+Defined in: [src/action/types.ts:361](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L361)

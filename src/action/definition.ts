@@ -155,6 +155,11 @@ type ScalarProgressMutation<
 /** The card of an action that takes one payload, described or not. */
 type PayloadInput = Exclude<ActionCardInput, 'none'>;
 
+/** The card's `input` says how the function is called, unless it takes a listener's own arguments. @inline */
+type HowItIsCalled<Mode extends ActionInvocationMode> = Mode extends 'host'
+  ? { readonly invocation: 'host' }
+  : { readonly invocation?: never };
+
 /**
  * What `defineAction()` takes beside the card. `Mode` is how the function is
  * called and `HasProgress` whether it receives the lifecycle capability.
@@ -167,40 +172,33 @@ export type DefineActionOptions<
   Stages extends readonly string[] = readonly string[],
   Input = unknown,
   Output = ReturnType<F>,
-> = Mode extends 'inputless'
-  ? HasProgress extends true
-    ? {
-        readonly invocation?: never;
-        readonly settle: ProofWithProgress<Stages, Awaited<Output>>;
-        readonly mutate: (lifecycle?: ActionLifecycle<Id, Stages[number]>) => Output;
-      }
-    : {
-        readonly invocation?: never;
-        readonly settle?: ProofWithoutProgress<Awaited<ReturnType<F>>>;
-        readonly mutate: F & InputlessMutation<F>;
-      }
-  : Mode extends 'scalar'
+> = HowItIsCalled<Mode> &
+  (Mode extends 'inputless'
     ? HasProgress extends true
       ? {
-          readonly invocation?: never;
           readonly settle: ProofWithProgress<Stages, Awaited<Output>>;
-          readonly mutate: ScalarProgressMutation<F, Input, Output, Id, Stages[number]>;
+          readonly mutate: (lifecycle?: ActionLifecycle<Id, Stages[number]>) => Output;
         }
       : {
-          readonly invocation?: never;
           readonly settle?: ProofWithoutProgress<Awaited<ReturnType<F>>>;
-          readonly mutate: F & ScalarMutation<F>;
+          readonly mutate: F & InputlessMutation<F>;
         }
-    : Mode extends 'host'
+    : Mode extends 'scalar'
       ? HasProgress extends true
+        ? {
+            readonly settle: ProofWithProgress<Stages, Awaited<Output>>;
+            readonly mutate: ScalarProgressMutation<F, Input, Output, Id, Stages[number]>;
+          }
+        : {
+            readonly settle?: ProofWithoutProgress<Awaited<ReturnType<F>>>;
+            readonly mutate: F & ScalarMutation<F>;
+          }
+      : HasProgress extends true
         ? never
         : {
-            /** The function takes the listener's own arguments, as the page passes them. */
-            readonly invocation: 'host';
             readonly settle?: ProofWithoutProgress & { readonly onReturn?: never };
             readonly mutate: F;
-          }
-      : never;
+          });
 
 /**
  * Give an action's card the application function that performs it, keeping that

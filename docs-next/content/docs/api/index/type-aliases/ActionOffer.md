@@ -6,7 +6,7 @@ title: ActionOffer<Id, F, P>
 
 > **ActionOffer**\<`Id`, `F`, `P`\> = [`BoundActionOffer`](/api/index/interfaces/BoundActionOffer)\<`Id`, `F`, `P`\> \| [`OpenActionOffer`](/api/index/interfaces/OpenActionOffer)\<`Id`, `F`, `P`\> \| [`InputlessActionOffer`](/api/index/interfaces/InputlessActionOffer)\<`Id`, `F`, `P`\>
 
-Defined in: [src/action/types.ts:656](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L656)
+Defined in: [src/action/types.ts:552](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L552)
 
 A retained in-process capability. Across a transport, keep it beside the
 runtime and send only an opaque handle plus a serializable projection.

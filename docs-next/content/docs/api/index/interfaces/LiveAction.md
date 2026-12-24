@@ -22,7 +22,7 @@ snapshots — same key means same action.
 
 > `optional` **binding?**: [`Binding`](/api/index/type-aliases/Binding)
 
-Defined in: [src/tree/types.ts:47](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L47)
+Defined in: [src/tree/types.ts:48](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L48)
 
 How to reach it on screen (optional — L0b actuation; handlers don't need it).
 
@@ -36,7 +36,7 @@ How to reach it on screen (optional — L0b actuation; handlers don't need it).
 
 > `optional` **blockedBecause?**: [`BlockedBecause`](/api/index/interfaces/BlockedBecause) \| (() => [`BlockedBecause`](/api/index/interfaces/BlockedBecause) \| `undefined`)
 
-Defined in: [src/tree/types.ts:97](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L97)
+Defined in: [src/tree/types.ts:98](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L98)
 
 YOUR OWN REASON THIS CONTROL IS OFF, and who clears it — served only while
 the control is off, and only ever as data.
@@ -92,7 +92,7 @@ about the control, never "idle", and there is no boolean form.
 
 > `optional` **concurrency?**: [`ConcurrencyPolicy`](/api/index/interfaces/ConcurrencyPolicy)
 
-Defined in: [src/tree/types.ts:237](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L237)
+Defined in: [src/tree/types.ts:238](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L238)
 
 MAY A SECOND FIRE OVERLAP AN UNRESOLVED FIRST? Default `'parallel'` — what
 every release before this one did.
@@ -120,7 +120,7 @@ timeout, no second look, and not the caller reporting it done. See
 
 > `optional` **confirm?**: `boolean`
 
-Defined in: [src/tree/types.ts:117](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L117)
+Defined in: [src/tree/types.ts:118](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L118)
 
 Requires explicit confirmation (the high-effect gate).
 
@@ -134,7 +134,7 @@ Requires explicit confirmation (the high-effect gate).
 
 > **does**: `string`
 
-Defined in: [src/tree/types.ts:45](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L45)
+Defined in: [src/tree/types.ts:46](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L46)
 
 AUTHORED intent, one string two readers (consumer label = agent tool description).
 
@@ -158,7 +158,7 @@ False = on screen but greyed out (flows to TOOL_DISABLED). Default true.
 
 > `optional` **enabledWhen?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/tree/types.ts:63](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L63)
+Defined in: [src/tree/types.ts:64](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L64)
 
 Is this control currently CLICKABLE? Declarative disabledness — a different
 question from `when`, which decides whether the control is here at all. A
@@ -182,7 +182,7 @@ its position in the tree.
 
 > `optional` **freshness?**: [`FreshnessPolicy`](/api/index/interfaces/FreshnessPolicy)
 
-Defined in: [src/tree/types.ts:219](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L219)
+Defined in: [src/tree/types.ts:220](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L220)
 
 WHAT THIS CONTROL DOES WHEN SOMETHING IT WAS OFFERED UNDER HAS SINCE MOVED
 — declared per axis, and `'disclose'` (today's behaviour) wherever you say
@@ -212,7 +212,7 @@ the caller: cite the offer you planned against
 
 > `optional` **goTo?**: `string`
 
-Defined in: [src/tree/types.ts:115](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L115)
+Defined in: [src/tree/types.ts:116](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L116)
 
 Page this action claims to navigate to (a top-level page id).
 
@@ -238,7 +238,7 @@ Defined in: [src/traverse/mount-options.ts:11](https://github.com/footprintjs/hc
 
 > `optional` **humanDecides?**: [`HumanDecides`](/api/index/interfaces/HumanDecides)
 
-Defined in: [src/tree/types.ts:161](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L161)
+Defined in: [src/tree/types.ts:162](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L162)
 
 THIS CHOICE IS THE PERSON'S TO MAKE — not a gate on the agent acting, but a
 statement that the decision itself belongs to a human.
@@ -273,7 +273,7 @@ exists for it. See [HumanDecides](/api/index/interfaces/HumanDecides).
 
 > `optional` **input?**: `unknown`
 
-Defined in: [src/tree/types.ts:128](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L128)
+Defined in: [src/tree/types.ts:129](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L129)
 
 Payload contract: Zod, JSON Schema, any `.safeParse`/`.parse` validator —
 or the literal `'none'`, meaning "this control takes NO input". A caller
@@ -324,7 +324,7 @@ Node path the action lives on (a page or declared container).
 
 > `optional` **observability?**: [`Observability`](/api/index/type-aliases/Observability)
 
-Defined in: [src/tree/types.ts:199](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L199)
+Defined in: [src/tree/types.ts:200](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L200)
 
 HOW WOULD ANYONE SEE THAT THIS HAPPENED — `'state-delta'`,
 `'postcondition'`, `'navigation'`, `'external'` or `'unobservable'`.
@@ -349,7 +349,7 @@ session enforces anything: `'postcondition'` needs a `verify`, and
 
 > `optional` **principalPolicy?**: [`PrincipalPolicy`](/api/index/interfaces/PrincipalPolicy)
 
-Defined in: [src/tree/types.ts:184](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L184)
+Defined in: [src/tree/types.ts:185](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L185)
 
 WHO MAY PERFORM THIS, WHOSE CHOICE IT IS, AND WHETHER A RECORDED YES IS
 NEEDED — three separate facts, three fields, never one word.
@@ -382,7 +382,7 @@ person out of their own control. See [PrincipalPolicy](/api/index/interfaces/Pri
 
 > `optional` **reads?**: `string`[]
 
-Defined in: [src/tree/types.ts:113](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L113)
+Defined in: [src/tree/types.ts:114](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L114)
 
 State keys this action's OUTCOME DEPENDS ON — the read side of `writes`,
 and the one an app is asked for so a reader can be told that something it
@@ -406,7 +406,7 @@ for the law and for what the serving layer does with it.
 
 > `optional` **role?**: [`CanonicalRole`](/api/index/type-aliases/CanonicalRole)
 
-Defined in: [src/tree/types.ts:238](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L238)
+Defined in: [src/tree/types.ts:239](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L239)
 
 #### Inherited from
 
@@ -418,7 +418,7 @@ Defined in: [src/tree/types.ts:238](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **verify?**: [`VerifyContract`](/api/index/type-aliases/VerifyContract)
 
-Defined in: [src/tree/types.ts:136](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L136)
+Defined in: [src/tree/types.ts:137](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L137)
 
 The app's OWN check that firing this really did something — evaluated once,
 at settlement, and the only thing that can turn a handler that merely RAN
@@ -436,7 +436,7 @@ may read whatever the app can see, the DOM included.
 
 > `optional` **when?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/tree/types.ts:49](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L49)
+Defined in: [src/tree/types.ts:50](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L50)
 
 Availability guard over projected state (AND-composed with every ancestor `when`).
 
@@ -450,7 +450,7 @@ Availability guard over projected state (AND-composed with every ancestor `when`
 
 > `optional` **writes?**: `string`[]
 
-Defined in: [src/tree/types.ts:99](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L99)
+Defined in: [src/tree/types.ts:100](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L100)
 
 State keys this action claims to change.
 

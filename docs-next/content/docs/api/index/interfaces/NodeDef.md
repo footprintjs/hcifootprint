@@ -4,7 +4,7 @@ title: NodeDef
 
 # Interface: NodeDef
 
-Defined in: [src/tree/types.ts:254](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L254)
+Defined in: [src/tree/types.ts:255](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L255)
 
 A container node: areas coexist (AND), tabs exclude (at most one shown),
 modals overlay.
@@ -29,9 +29,9 @@ the PAGE, so a cursor on a tab would be served nothing.
 
 > `optional` **actions?**: `Record`\<`string`, [`ActionDef`](/api/index/interfaces/ActionDef)\>
 
-Defined in: [src/tree/types.ts:301](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L301)
+Defined in: [src/tree/types.ts:302](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L302)
 
-The controls on this node.
+The controls on this node, described in place. A control with a live button of its own goes under `cards`.
 
 ***
 
@@ -39,7 +39,7 @@ The controls on this node.
 
 > `optional` **areas?**: `Record`\<`string`, `NodeDef`\>
 
-Defined in: [src/tree/types.ts:265](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L265)
+Defined in: [src/tree/types.ts:266](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L266)
 
 Sibling regions that coexist — a sidebar and a detail pane are both here.
 
@@ -48,11 +48,25 @@ but not position — see the deepest-node rule on [NodeDef](/api/index/interface
 
 ***
 
+### cards?
+
+> `optional` **cards?**: readonly [`ActionCard`](/api/index/type-aliases/ActionCard)[]
+
+Defined in: [src/tree/types.ts:310](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L310)
+
+The controls on this node that are described on a card. The card says
+everything, so the map adds nothing: `cards: [invite, close]`.
+
+A card keeps its own name wherever it is listed, and one listed on several
+pages is one action.
+
+***
+
 ### does?
 
 > `optional` **does?**: `string`
 
-Defined in: [src/tree/types.ts:256](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L256)
+Defined in: [src/tree/types.ts:257](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L257)
 
 Optional authored description of the container itself.
 
@@ -62,7 +76,7 @@ Optional authored description of the container itself.
 
 > `optional` **instances?**: (`state`) => `string`[]
 
-Defined in: [src/tree/types.ts:299](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L299)
+Defined in: [src/tree/types.ts:300](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L300)
 
 L2 existence source for a repeats container: the COMPLETE instance set,
 from projected state (order #57 exists while scrolled out of view).
@@ -85,7 +99,7 @@ honestly marked enumeration:'mounted-window'.
 
 > `optional` **modals?**: `Record`\<`string`, [`ModalDef`](/api/index/interfaces/ModalDef)\>
 
-Defined in: [src/tree/types.ts:290](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L290)
+Defined in: [src/tree/types.ts:291](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L291)
 
 Overlays. A shown blocking modal masks sibling actions (`blocks: false`
 opts a popover out), and a modal is NEVER assumed active: closed until
@@ -103,7 +117,7 @@ hold anyone.
 
 > `optional` **repeats?**: `boolean`
 
-Defined in: [src/tree/types.ts:292](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L292)
+Defined in: [src/tree/types.ts:293](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L293)
 
 Template container: instances carry runtime keys (order cards, product tiles).
 
@@ -113,7 +127,7 @@ Template container: instances carry runtime keys (order cards, product tiles).
 
 > `optional` **tabs?**: `Record`\<`string`, `NodeDef`\>
 
-Defined in: [src/tree/types.ts:278](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L278)
+Defined in: [src/tree/types.ts:279](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L279)
 
 An exclusivity PRIOR: at most one of these is shown. Not a statechart — no
 transitions, no initial, no history.
@@ -132,6 +146,6 @@ person clicking a tab fires nothing, so only an observation can carry it.
 
 > `optional` **when?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/tree/types.ts:258](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L258)
+Defined in: [src/tree/types.ts:259](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L259)
 
 Container guard: every descendant action's guard is AND-narrowed by this.

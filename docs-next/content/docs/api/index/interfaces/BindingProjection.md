@@ -4,7 +4,7 @@ title: BindingProjection
 
 # Interface: BindingProjection
 
-Defined in: [src/action/types.ts:335](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L335)
+Defined in: [src/action/types.ts:231](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L231)
 
 A host adapter's already-resolved, commit-time projection.
 
@@ -14,7 +14,7 @@ A host adapter's already-resolved, commit-time projection.
 
 > `readonly` **coverage**: [`BindingCoverage`](/api/index/type-aliases/BindingCoverage)
 
-Defined in: [src/action/types.ts:338](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L338)
+Defined in: [src/action/types.ts:234](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L234)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [src/action/types.ts:338](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **humanReporting?**: [`HumanReporting`](/api/index/type-aliases/HumanReporting)
 
-Defined in: [src/action/types.ts:340](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L340)
+Defined in: [src/action/types.ts:236](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L236)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/action/types.ts:340](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **interactive**: `object`
 
-Defined in: [src/action/types.ts:336](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L336)
+Defined in: [src/action/types.ts:232](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L232)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [src/action/types.ts:336](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **locators?**: readonly [`Binding`](/api/index/type-aliases/Binding)[]
 
-Defined in: [src/action/types.ts:339](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L339)
+Defined in: [src/action/types.ts:235](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L235)
 
 ***
 
@@ -46,4 +46,4 @@ Defined in: [src/action/types.ts:339](https://github.com/footprintjs/hcifootprin
 
 > `readonly` `optional` **valueElement?**: `object`
 
-Defined in: [src/action/types.ts:337](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L337)
+Defined in: [src/action/types.ts:233](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L233)

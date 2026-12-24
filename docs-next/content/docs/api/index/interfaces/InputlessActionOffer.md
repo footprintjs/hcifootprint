@@ -4,7 +4,7 @@ title: InputlessActionOffer<Id, F, P>
 
 # Interface: InputlessActionOffer\<Id, F, P\>
 
-Defined in: [src/action/types.ts:634](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L634)
+Defined in: [src/action/types.ts:530](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L530)
 
 An offer for a callable that takes no direct payload.
 
@@ -28,7 +28,7 @@ An offer for a callable that takes no direct payload.
 
 > `readonly` **contractActivation**: [`ActionContractActivation`](/api/index/type-aliases/ActionContractActivation)
 
-Defined in: [src/action/types.ts:645](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L645)
+Defined in: [src/action/types.ts:541](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L541)
 
 Whether enforceable clauses were active or carried only for disclosure.
 
@@ -38,7 +38,7 @@ Whether enforceable clauses were active or carried only for disclosure.
 
 > `readonly` **coverage**: [`BindingCoverage`](/api/index/type-aliases/BindingCoverage)
 
-Defined in: [src/action/types.ts:643](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L643)
+Defined in: [src/action/types.ts:539](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L539)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: [src/action/types.ts:643](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **definition**: [`ActionDefinitionRecord`](/api/index/interfaces/ActionDefinitionRecord)\<`Id`, `"inputless"`\>
 
-Defined in: [src/action/types.ts:641](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L641)
+Defined in: [src/action/types.ts:537](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L537)
 
 Immutable authored meaning and payload schema for an in-process consumer.
 
@@ -56,7 +56,7 @@ Immutable authored meaning and payload schema for an in-process consumer.
 
 > `readonly` **inputMode**: `"none"`
 
-Defined in: [src/action/types.ts:647](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L647)
+Defined in: [src/action/types.ts:543](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L543)
 
 ***
 
@@ -64,7 +64,7 @@ Defined in: [src/action/types.ts:647](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **inputValidation**: `"disclosure"` \| `"not-declared"` \| `"active"`
 
-Defined in: [src/action/types.ts:646](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L646)
+Defined in: [src/action/types.ts:542](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L542)
 
 ***
 
@@ -72,7 +72,7 @@ Defined in: [src/action/types.ts:646](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **locators**: readonly [`Binding`](/api/index/type-aliases/Binding)[]
 
-Defined in: [src/action/types.ts:642](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L642)
+Defined in: [src/action/types.ts:538](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L538)
 
 ***
 
@@ -80,7 +80,7 @@ Defined in: [src/action/types.ts:642](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **ref**: [`ActionOfferRef`](/api/index/interfaces/ActionOfferRef)\<`Id`, `P`\> & `object`
 
-Defined in: [src/action/types.ts:639](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L639)
+Defined in: [src/action/types.ts:535](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L535)
 
 #### Type Declaration
 

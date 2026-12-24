@@ -4,7 +4,7 @@ title: ActionLifecycle<Id, Stage>
 
 # Interface: ActionLifecycle\<Id, Stage\>
 
-Defined in: [src/action/types.ts:500](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L500)
+Defined in: [src/action/types.ts:396](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L396)
 
 Narrow, transition-owned capability optionally passed to an opted-in handler.
 
@@ -24,7 +24,7 @@ Narrow, transition-owned capability optionally passed to an opted-in handler.
 
 > `readonly` **transition**: [`ActionTransitionRef`](/api/index/interfaces/ActionTransitionRef)\<`Id`\>
 
-Defined in: [src/action/types.ts:504](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L504)
+Defined in: [src/action/types.ts:400](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L400)
 
 ## Methods
 
@@ -32,7 +32,7 @@ Defined in: [src/action/types.ts:504](https://github.com/footprintjs/hcifootprin
 
 > **reportProgress**(`stage`, `detail?`): `void`
 
-Defined in: [src/action/types.ts:506](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L506)
+Defined in: [src/action/types.ts:402](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L402)
 
 Report one declared stage. Instrumentation failures never replace app behavior.
 
