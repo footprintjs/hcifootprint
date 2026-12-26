@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [5.4.2] - 2026-12-26
+
 ### Fixed
 
 - **A root-level action no longer runs a function from a page it is not offered on.**
