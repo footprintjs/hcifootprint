@@ -1,0 +1,36 @@
+name: AgentFootprint candidate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/agent-candidate.yml
+      - scripts/cohort/agent-candidate*
+      - demos/**
+      - package.json
+      - package-lock.json
+
+permissions:
+  contents: read
+
+jobs:
+  demo-compatibility:
+    name: AgentFootprint candidate report (${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: node --test scripts/cohort/agent-candidate.test.mjs
+      - run: node scripts/cohort/agent-candidate.mjs
+      - run: git diff --exit-code
