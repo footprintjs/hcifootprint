@@ -433,6 +433,14 @@ audited copy. Declaring from a store is how you describe an action the graph doe
 feature-flagged, server-driven, discovered at runtime. To change what a declared action says, change
 the declaration.
 
+A root-level action's id is one word, and it counts as that action **only on the pages in its `on`**.
+There, a row that brings a `handler` under that word binds it to the root-level action, and the row's
+own words and rules are dropped. (If the row's node has an action of its own by that word, the handler
+binds to that one.) On any other page the row's handler is **not connected**, its `enabled` and `busy`
+do nothing, and a warning says so: nothing tells the library whether the row means the root-level
+action or one of the page's own. For one of its own, use another name, or put the action on that page
+in the graph.
+
 One field is a live bit the reconcile tracks: a **changed** `blockedBecause` sentence is picked up on
 the next store read and re-declared, so a reason that moves with your store reaches the row. A reader
 form (`blockedBecause: () => …`) is never re-declared, because it is already read fresh at every row
