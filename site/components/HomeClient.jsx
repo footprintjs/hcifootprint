@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import HeroScene, { HeroCaption } from './HeroScene';
 import MapCanvas from './MapCanvas';
 import SiteHeader from './SiteHeader';
-import { BASE } from '../site.config';
+import SisterSites from './SisterSites';
+import { AUTHOR, AUTHOR_LINKEDIN, BASE } from '../site.config';
 
 const GITHUB = 'https://github.com/footprintjs/hcifootprint';
 const CHANGELOG = `${GITHUB}/blob/main/CHANGELOG.md`;
@@ -241,7 +242,10 @@ export default function HomeClient({ version, code, lineCount, lineWord }) {
     const col = colRef.current;
     if (wrapped && col) {
       const vh = window.innerHeight || 800;
-      const line = Math.min(vh - 8, Math.round(col.getBoundingClientRect().height) + 82);
+      // the reading line sits just under the pinned map, which itself sits under
+      // the bar — and the bar is taller on a phone, so its height is asked for
+      const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hd-h')) || 0;
+      const line = Math.min(vh - 8, Math.round(col.getBoundingClientRect().height) + bar + 18);
       margin = `-${line}px 0px -${Math.max(2, vh - line - 2)}px 0px`;
     }
     const io = new IntersectionObserver(
@@ -316,6 +320,7 @@ export default function HomeClient({ version, code, lineCount, lineWord }) {
             <p className="hp-lede v-prod">Let an AI agent use your app — safely.</p>
             <p className="hp-sub v-tech">It gives an LLM your app&rsquo;s own account of where it is, what it can do and what happened — and says so when it does not know. The agent operates your real screens; your rules stay in charge.</p>
             <p className="hp-sub v-prod">The agent works your real screens as the signed-in user, inside the permissions they already have. Nothing new to open up, nothing rewritten. What it does is recorded — and what it could not do is recorded too.</p>
+            <p className="hp-by">by <a href={AUTHOR_LINKEDIN}>{AUTHOR}</a></p>
             <div className="hp-cta">
               <button type="button" className="hp-copy-btn" onClick={copy}>
                 <span className="sig">$</span>npm i hcifootprint<span className="mark">{copied ? '✓' : '⧉'}</span>
@@ -460,6 +465,7 @@ export default function HomeClient({ version, code, lineCount, lineWord }) {
           </div>
           <div className="hp-ft-meta"><span>MIT</span><span>v{version}</span></div>
         </div>
+        <SisterSites />
       </footer>
     </div>
   );

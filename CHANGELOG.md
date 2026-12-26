@@ -36,6 +36,11 @@ map's rules, whatever description or rules came with it, unless that place has a
 action of its own by that word. An action declared with
 `registerActions({ actions })` is a separate one on any page.
 
+## [5.4.1] - 2026-12-25
+
+- Hosts can supply FootPrintJS 17. The packed HCI checks exercise 17.0.0 with
+  Foottrace 4.6.3 alongside the existing 14.x, 15.x and 16.x combinations.
+
 ## [5.4.0] - 2026-12-23
 
 ### Added

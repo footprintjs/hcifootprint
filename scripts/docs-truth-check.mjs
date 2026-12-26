@@ -50,12 +50,19 @@
  * documented set REGRESSES against docs/docs-truth/baseline.json; it never
  * fails for improving. Refresh deliberately with `--update-baseline`.
  *
+ * ── The quick start ────────────────────────────────────────────────────────
+ * `--check` also RUNS it: the lines a visitor can see on that page, in page
+ * order, as one program against the built package. Twoslash cannot do this. It
+ * checks each block on its own with hidden set-up lines, so a block may compile
+ * while the page as copied stops at a missing import.
+ *
  * Usage:
  *   node scripts/docs-truth-check.mjs                 # report
  *   node scripts/docs-truth-check.mjs --check         # gate (CI)
  *   node scripts/docs-truth-check.mjs --update-baseline
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -239,6 +246,19 @@ if (args.has('--update-baseline')) {
 }
 
 if (args.has('--check')) {
+  // The visible half of every block: twoslash hides what is above the cut.
+  const page = readFileSync(path.join(ROOT, 'docs-next/content/docs/get-started/quick-start.mdx'), 'utf8');
+  const program = [...page.matchAll(/```ts[^\n]*\n(.*?)```/gs)]
+    .map((m) => m[1].split('// ---cut---\n').at(-1))
+    .join('\n');
+  // From ROOT, 'hcifootprint' resolves to this package's own exports, i.e. dist/.
+  const ran = spawnSync(process.execPath, ['--input-type=module', '--eval', program], { cwd: ROOT, encoding: 'utf8' });
+  if (ran.status !== 0 || !ran.stdout.trimEnd().endsWith('in the cart: red dress')) {
+    console.error(`\n✗ the quick start does not run as copied:\n${ran.stdout}${ran.stderr}`);
+    process.exit(1);
+  }
+  console.log('\n✓ the quick start runs as copied.');
+
   if (!existsSync(BASELINE)) {
     console.error('\n✗ no baseline. Run: node scripts/docs-truth-check.mjs --update-baseline');
     process.exit(1);

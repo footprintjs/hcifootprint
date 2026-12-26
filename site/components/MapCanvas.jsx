@@ -50,7 +50,7 @@ function ledgerRows(s, gate) {
   if (s >= 5) {
     rows.push({ t: 'agent  joins session', c: 'var(--hp-agent)' });
     rows.push({ t: 'nav    /projects/:id', c: 'var(--hp-agent)' });
-    rows.push({ t: 'refuse export.csv — no control declared', c: 'var(--hp-refuse)' });
+    rows.push({ t: 'refuse export — undeclared', c: 'var(--hp-refuse)' });
   }
   if (s >= 6) {
     if (gate === 'prevented') rows.push({ t: 'gate   prevented by human', c: 'var(--hp-refuse)' });
@@ -60,7 +60,7 @@ function ledgerRows(s, gate) {
   if (s >= 6 && (gate === 'allowed' || gate === 'always')) {
     rows.push({ t: 'write  /billing plan=scale', c: 'var(--hp-agent)' });
   }
-  if (s >= 7) rows.push({ t: 'close  9 steps, 0 claims unobserved', c: 'var(--hp-ink2)' });
+  if (s >= 7) rows.push({ t: 'close  9 steps observed', c: 'var(--hp-ink2)' });
   return rows.map((r, i) => ({ ...r, n: String(i + 1).padStart(2, '0') }));
 }
 
@@ -200,7 +200,7 @@ export default function MapCanvas({ scene = 7 }) {
               <text x="185" y="700" textAnchor="middle">/</text>
               <text x="420" y="452" textAnchor="middle">/projects</text>
               <text x="700" y="614" textAnchor="middle">/projects/:id</text>
-              <text x="984" y="388" textAnchor="start">/settings</text>
+              <text x="984" y="406" textAnchor="start">/settings</text>
               <text x="756" y="250" textAnchor="end">/billing</text>
               <text x="416" y="240" textAnchor="end">/invite</text>
             </g>
@@ -314,7 +314,7 @@ export default function MapCanvas({ scene = 7 }) {
               {rows.map((row) => (
                 <div key={row.n} className="mc-ledger-row">
                   <span className="n">{row.n}</span>
-                  <span style={{ color: row.c }}>{row.t}</span>
+                  <span className="t" style={{ color: row.c }}>{row.t}</span>
                 </div>
               ))}
             </div>
