@@ -49,10 +49,10 @@ const ODD: Record<string, () => Any> = {
   'of a class with getters': () => new (class { get mayInvoke() { return ['human']; } })(),
 };
 
-/** Every way in which a function joins an action that the map declares. */
 /** Together as one object, and what a rule works out stays worked out: a spread would run it, or leave it out. */
 const beside = (rules: Rules, rest: object): Any => Object.defineProperties(rest, Object.getOwnPropertyDescriptors(rules));
 
+/** Every way in which a function joins an action that the map declares. */
 const JOINS: [string, (session: Any, rules: Rules, handler: () => void) => { unregister(): void }][] = [
   ['registerAction', (session, rules, handler) => session.registerAction('cart', 'wipe', beside(rules, { does: 'x', handler }))],
   ['registerActions({ actions })', (session, rules, handler) =>
@@ -516,6 +516,20 @@ it('what one registration says later is added to what it said, whichever half co
   expect(warned).toHaveLength(1);
 });
 
+it('two actions with a wrong policy are told one by one, also where a good one came first', () => {
+  const warned: string[] = [];
+  const rules = new AgentRules((text) => void warned.push(text));
+  rules.add('one', 'part', HUMAN);
+  for (const id of ['one', 'two', 'one', 'two']) rules.add(id, 'part', { principalPolicy: { mayInvoke: [] } });
+  expect(warned.map((text) => /'(\w+)' came with/.exec(text)?.[1])).toEqual(['one', 'two']);
+});
+
+it('the owner that is shown is the one of the part that named it first', () => {
+  const rules = new AgentRules(() => {});
+  for (const [group, decisionOwner] of [['first', 'human'], ['second', 'agent']] as const) rules.add('one', group, { principalPolicy: { decisionOwner } });
+  expect(rules.strictest({ id: 'one', highEffect: false } as Any).principalPolicy?.decisionOwner).toBe('human');
+});
+
 it('an approval that only a later part wants counts too', () => {
   const rules = new AgentRules(() => {});
   rules.add('one', 'part', { confirm: true });
@@ -539,12 +553,16 @@ it.each(['yes', 1])('a confirm of %j in the map asks at every port, as true does
 });
 
 it('a port for a person asks by the row where the session shows no declarations', () => {
-  const { session } = open({}, {});
-  session.registerActions('cart', { handlers: { wipe: () => {} } });
-  const wrapped = new Proxy(session as Any, {
-    get: (target, key) => (key === 'spec' ? undefined : typeof target[key] === 'function' ? target[key].bind(target) : target[key]),
-  });
-  expect(serveToAgent(wrapped, { source: 'user' } as Any).call('shop.do_action', { action: 'wipe' }).ok).toBe(true);
+  const answer = (confirm: boolean) => {
+    const { session } = open({ confirm }, {});
+    session.registerActions('cart', { handlers: { wipe: () => {} } });
+    const wrapped = new Proxy(session as Any, {
+      get: (target, key) => (key === 'spec' ? undefined : typeof target[key] === 'function' ? target[key].bind(target) : target[key]),
+    });
+    return serveToAgent(wrapped, { source: 'user' } as Any).call('shop.do_action', { action: 'wipe' });
+  };
+  expect(answer(false).ok).toBe(true);
+  expect(answer(true)).toMatchObject({ ok: false, judgment: 'needs-confirm' });
 });
 
 it('a port for a person still asks where the declaration itself wants a confirm', () => {

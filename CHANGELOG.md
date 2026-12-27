@@ -18,6 +18,8 @@
   it from the next read. It cannot take a rule back while its first function is
   connected. A row that leaves and comes back, or changes its `blockedBecause`, is
   connected anew and starts afresh.
+- A row of a live store that works out its rule, such as `get confirm()` of a class,
+  is held to it too, also where the row itself declares the action.
 - The served row (`highEffect`, `mayInvoke`, `decisionOwner`) shows the same.
 
 What a person or the app itself can press is judged by the declaration, as before,
@@ -35,8 +37,8 @@ itself has to declare it. `principalPolicy` still needs its switch,
 `requireHumanApproval`. But a port made with `serveToAgent` asks before every action
 marked `confirm`, unless `confirmHighEffect` is `false` and the session does not
 require approvals. So it can now answer `needs-confirm` where it ran the action. A
-session that does not require approvals also warns, once for each action, that an
-agent fired it without a yes.
+session that says nothing about `requireHumanApproval` also warns, once, when an
+agent fires such an action without a yes.
 
 A `principalPolicy` that cannot be read, such as `mayInvoke: ['user']`, was dropped
 without a word when its function joined an action. Now a warning says so, once for

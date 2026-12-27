@@ -47,7 +47,9 @@ were measured before they were changed (a 60-page app declaring 57 journeys):
   `test/one-journey-tool.test.ts`.
 
 This file consumes ONLY the public Session surface — a pure projection,
-independently testable (`test/modes.test.ts`).
+independently testable (`test/modes.test.ts`). The one exception has a file of its
+own: `asks-first.ts` looks up the declaration behind a row, for a port that speaks
+for a person or the app.
 
 `actionProjection: { maxBytes }` optionally bounds only the UTF-8 JSON bytes of
 the `whats_here` actions array. Complete rows still come from `edgeData`, in
