@@ -1,0 +1,17 @@
+/** The key a function is registered under: the action, or one row of it (`'orders.cancel[o-57]'`). */
+export function registryKey(actionId: string, instance: string | undefined): string {
+  return instance === undefined ? actionId : `${actionId}[${instance}]`;
+}
+
+/**
+ * The ACTION behind a registry key — `'orders.cancel[o-57]'` → `'orders.cancel'`.
+ *
+ * A registration is instance-keyed; a DECLARATION is not (one `enabledWhen`
+ * greys every card at once), so a question about what the app declared has to
+ * ask about the action. `[` is a reserved segment character, so the first one
+ * is always the instance suffix and never part of a name.
+ */
+export function baseActionId(registryKey: string): string {
+  const at = registryKey.indexOf("[");
+  return at === -1 ? registryKey : registryKey.slice(0, at);
+}

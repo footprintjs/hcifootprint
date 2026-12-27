@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`confirm` and `principalPolicy` are no longer lost when a function joins an
+  action that is declared already.** A part of the app can bring a function to an
+  action of the map, or to one that another part or another row declared. The
+  function was connected, and what was said beside it was dropped. So an agent
+  could run a function marked `confirm: true` without a yes, or one marked for
+  people only. It happened through `registerAction`, `registerActions({ actions })`
+  and a live store, and in a list whenever a newer row did not say the same.
+  Now all of them count together for an agent, for as long as their parts are
+  mounted: a yes is needed as soon as one part asks for it, and an agent is let in
+  only where every part lets it in. A part can add a rule and never take one away.
+- A row of a live store that changes its `confirm` or `principalPolicy` is held to
+  it from the next read. The row that declared the action can add a rule this way,
+  and not take back the ones it declared.
+- The served row (`highEffect`, `mayInvoke`, `decisionOwner`) shows the same.
+
+What a person or the app itself can press is judged by the declaration, as before.
+The words, the input, the conditions and the address stay those of the declaration
+too. In a list whose rows have words of their own, a card can therefore still show
+the words of another row.
+
+**Check this when you upgrade.** An agent can now be refused where it was let
+through: with `APPROVAL_REQUIRED` or `PRINCIPAL_NOT_ALLOWED`, or for lack of a
+`verify` under `effectPolicy: { highEffectRequiresVerify: true }`, where the action
+itself has to declare it. The two rules still need their switches,
+`requireHumanApproval` and `enforcePrincipalPolicy`. And a `principalPolicy` that
+cannot be read, such as `mayInvoke: ['user']`, is now refused with an error at
+these doors as well, where it used to be dropped.
+
 ## [5.4.2] - 2026-12-26
 
 ### Fixed

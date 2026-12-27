@@ -165,6 +165,7 @@ import {
   wasAnswered,
 } from "./unknown-outcomes.js";
 import type { UnknownOutcome } from "./unknown-outcomes.js";
+import { AgentRules, answersForItself, type HeldTo, type SaidRules } from "./agent-rules.js";
 import { actionLabel, briefLine, nodeLabel } from "./brief-line.js";
 import { evaluateGuard } from "./guard-eval.js";
 import type { GuardEvaluation } from "./guard-eval.js";
@@ -204,7 +205,9 @@ import {
 } from "../graph/step-deps.js";
 import { routeBetween, type RouteStep } from "../graph/reach.js";
 import { ActionRegistry } from "../registry/registry.js";
-import type { Registration, ActionHandler } from "../registry/registry.js";
+import type { ActionHandler } from "../registry/registry.js";
+import { baseActionId } from "../registry/registry-key.js";
+import { registrationMark } from "../registry/registration-mark.js";
 
 /** The exact executable selected before a transition becomes observable. */
 interface ResolvedInvocation {
@@ -805,6 +808,8 @@ export class Session {
   #trailsDropped = 0;
   /** Contextful teardowns owned by a mount group — released with its handlers. */
   readonly #contextReleases = new Map<string, Array<() => void>>();
+  /** What the mounted parts say to hold back an agent. The gates below read it from here and nowhere else. */
+  readonly #agentRules = new AgentRules();
   /** Contextful complaints already made (the #warnedOnce discipline). */
   readonly #contextWarned = new Set<string>();
   /**
@@ -1502,6 +1507,7 @@ export class Session {
       // so this hot path (every refused fire calls available() for its gap
       // row's context) never re-normalizes a zod schema.
       const expects = expectsOf(aff);
+      const held = this.#agentRules.strictest(aff);
       // Read ONCE, used twice: the marker below and the app's own reason beside
       // it must answer the same question in the same breath, or a row could
       // carry a reason for a control it also calls clickable.
@@ -1555,7 +1561,7 @@ export class Session {
         ...(unevaluable.length > 0 ? { guardUnevaluated: unevaluable } : {}),
         schema: aff.schema,
         ...(expects !== undefined ? { expects } : {}),
-        highEffect: aff.highEffect,
+        highEffect: held.highEffect,
         // The declared destination, served BEFORE the fire — the same claim the
         // human's confirm receipt has always carried (ConfirmWillDo.navigatesTo).
         ...(aff.effect?.navigatesTo !== undefined
@@ -1594,11 +1600,11 @@ export class Session {
         // this session refuses on it. Two separate keys because they are two
         // separate facts — folding ownership into permission is the conflation
         // this whole declaration exists to avoid.
-        ...(aff.principalPolicy?.mayInvoke !== undefined
-          ? { mayInvoke: [...aff.principalPolicy.mayInvoke] }
+        ...(held.principalPolicy?.mayInvoke !== undefined
+          ? { mayInvoke: [...held.principalPolicy.mayInvoke] }
           : {}),
-        ...(aff.principalPolicy?.decisionOwner !== undefined
-          ? { decisionOwner: aff.principalPolicy.decisionOwner }
+        ...(held.principalPolicy?.decisionOwner !== undefined
+          ? { decisionOwner: held.principalPolicy.decisionOwner }
           : {}),
         binding: aff.binding,
         ...(aff.descriptionSource === "registration"
@@ -2078,8 +2084,14 @@ export class Session {
     for (const [id, entry] of this.#holdsRegistered) {
       if (entry.group === group) this.#holdsRegistered.delete(id);
     }
+    this.#agentRules.drop(group);
     if (removed.length > 0) this.noteStructureChange();
     return removed;
+  }
+
+  /** What a mounted part says to hold back an agent, kept until the part leaves (agent-rules.ts). */
+  protected holdAgents(actionId: string, group: string, said: SaidRules): void {
+    this.#agentRules.set(actionId, group, said);
   }
 
   /** Why an affordance is (or is not) available right now — per-condition evidence. */
@@ -2906,6 +2918,8 @@ export class Session {
       opts.invoke === false
         ? undefined
         : this.resolveInvocation(affordanceId, opts);
+    // Read at the same moment: the app's own code ran above, and it can have mounted the part whose function was picked.
+    const held = answersForItself(source) ? aff : this.#agentRules.strictest(aff);
     const unmaterialized = opts.invoke !== false && invocation === undefined;
     const honestNoOp = unmaterialized && source === "agent";
     // The one question every settlement arm below asks: will OUR side actually
@@ -3046,7 +3060,7 @@ export class Session {
     // ['agent']` declaration that refused nobody but agents would be a policy
     // that cannot say what it plainly says.
     const principalVerdict = checkPrincipalPolicy({
-      policy: aff.principalPolicy,
+      policy: held.principalPolicy,
       principal: source,
       enforcing: this.#enforcePrincipals && opts.invoke !== false,
     });
@@ -3073,7 +3087,7 @@ export class Session {
     // is a better first answer to a caller than "the app has a declaration to
     // write", and both are better than sending a human a card.
     const effectVerdict = checkEffectPolicy({
-      highEffect: aff.highEffect,
+      highEffect: held.highEffect,
       observability: aff.observability,
       requiresVerify: this.#requireVerifiableEffects && opts.invoke !== false,
     });
@@ -3123,8 +3137,8 @@ export class Session {
     // built out of two true statements. One switch owns the gate; a declaration
     // widens what it covers.
     const needsApproval =
-      aff.highEffect ||
-      needsRecordedApproval(aff.principalPolicy, this.#enforcePrincipals);
+      held.highEffect ||
+      needsRecordedApproval(held.principalPolicy, this.#enforcePrincipals);
     if (
       this.#holdsFiresFrom(source) &&
       needsApproval &&
@@ -3305,7 +3319,7 @@ export class Session {
     // AND IF NOBODY APPROVED IT, SAY SO — once, to the integrator, never to the
     // model. Read AFTER the two lines above because they are what decides
     // whether this fire has an approval on record at all.
-    this.#warnUngatedFireOnce(affordanceId, aff, record, source, opts);
+    this.#warnUngatedFireOnce(affordanceId, held, record, source, opts);
     // A new fire closes any older navigation claim's window, and — when this one
     // declares a destination — opens its own.
     //
@@ -6950,13 +6964,13 @@ export class Session {
    */
   #warnUngatedFireOnce(
     affordanceId: string,
-    aff: Affordance,
+    { highEffect }: HeldTo,
     record: TransitionRecord,
     source: Principal,
     opts: FireOptions,
   ): void {
     if (this.#warnedUngatedFire || this.#approvalPolicyDeclared) return;
-    if (source !== "agent" || aff.highEffect !== true || opts.invoke === false)
+    if (source !== "agent" || highEffect !== true || opts.invoke === false)
       return;
     if (record.askId !== undefined) return;
     this.#warnedUngatedFire = true;
@@ -8379,19 +8393,6 @@ export class Session {
 const REDACT_WHOLE: WriteScrub = Object.freeze({ whole: true });
 
 /**
- * The ACTION behind a registry key — `'orders.cancel[o-57]'` → `'orders.cancel'`.
- *
- * A registration is instance-keyed; a DECLARATION is not (one `enabledWhen`
- * greys every card at once), so a question about what the app declared has to
- * ask about the action. `[` is a reserved segment character, so the first one
- * is always the instance suffix and never part of a name.
- */
-function baseActionId(registryKey: string): string {
-  const at = registryKey.indexOf("[");
-  return at === -1 ? registryKey : registryKey.slice(0, at);
-}
-
-/**
  * The id a value reader is filed under, and the id a served row looks it up by.
  *
  * CANONICAL IS SELF TODAY — an action has exactly one name, so this is identity.
@@ -8416,32 +8417,6 @@ function emptyBoxFor(raw: unknown, bounded: unknown): boolean {
   if (Array.isArray(bounded) || Object.keys(bounded).length > 0) return false;
   const proto: unknown = Object.getPrototypeOf(raw as object);
   return proto !== Object.prototype && proto !== null;
-}
-
-/**
- * ONE registration, as a fingerprint segment — shared by both
- * {@link Session.structureFingerprint} and the tree layer's override, so the two
- * can never disagree about what counts as a change.
- *
- * BOTH HALVES ARE ESCAPED, and that is what makes the encoding injective. The
- * fingerprint is a `|`-joined list of `:`-separated parts, and both the id and
- * the label are app-authored text that may contain either character. Escape only
- * the label and a tool literally named `save:busy=Saving…` spells, byte for
- * byte, what `save` carrying that label spells — so the app could flip one on
- * while the other went away, and the flush would see no change and write no row.
- * A fingerprint that can be spelled two ways is not a fingerprint.
- */
-export function registrationMark(registration: Registration): string {
-  return (
-    encodeURIComponent(registration.affordanceId) +
-    (registration.enabled ? "" : ":off") +
-    busyMark(registration.busy)
-  );
-}
-
-/** The busy half of {@link registrationMark}, escaped for the same reason. */
-export function busyMark(busy: string | undefined): string {
-  return busy === undefined ? "" : `:busy=${encodeURIComponent(busy)}`;
 }
 
 /**

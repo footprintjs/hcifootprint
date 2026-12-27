@@ -4,7 +4,7 @@ title: InteractionSessionOptions
 
 # Interface: InteractionSessionOptions
 
-Defined in: [src/traverse/nav-session.ts:71](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L71)
+Defined in: [src/traverse/nav-session.ts:73](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L73)
 
 ## Extends
 
@@ -121,7 +121,7 @@ Commit-log value encoding (footprintjs dial). Default 'delta'.
 
 > `optional` **dormantGraceMs?**: `number`
 
-Defined in: [src/traverse/nav-session.ts:83](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L83)
+Defined in: [src/traverse/nav-session.ts:85](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L85)
 
 How long a registration outside the router-confirmed page may persist
 before drift telemetry fires (a dev warning + one sensor-drift gap row).
@@ -298,7 +298,7 @@ Without this option nothing changes — fail-closed, byte-identical.
 
 > `optional` **node?**: `string`
 
-Defined in: [src/traverse/nav-session.ts:76](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L76)
+Defined in: [src/traverse/nav-session.ts:78](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L78)
 
 Starting page id. Default: the first declared page.
 
@@ -308,7 +308,7 @@ Starting page id. Default: the first declared page.
 
 > `optional` **now?**: () => `number`
 
-Defined in: [src/traverse/nav-session.ts:90](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L90)
+Defined in: [src/traverse/nav-session.ts:92](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L92)
 
 The clock the dormancy / overlay-grace timers read (epoch ms). Defaults to
 `Date.now`. Inject a controllable clock to test time-dependent staleness

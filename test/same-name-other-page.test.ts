@@ -280,14 +280,17 @@ describe('a page that says the action is its own', () => {
 describe('what the word still means', () => {
   for (const node of ['notes', 'notes.rail', 'archive']) {
     for (const [door, bring] of Object.entries(doors)) {
-      // The map's entry wins on every page it names, over whatever else was said with the function.
+      // The words are the map's on every page it names. A function that said "people only" still keeps an agent out.
       it(`${door} on ${node}, a page that offers it: the root-level action, in the map's words`, async () => {
         const ran: string[] = [];
         const s = session('notes');
         bring(s, node, () => void ran.push('ran'));
-        s.fire('invite', { source: 'agent' });
+        const saidNothing = door === 'registerActions handlers';
+        s.fire('invite', { source: 'user' });
+        const agent = s.fire('invite', { source: 'agent' });
+        if (!saidNothing) expect(agent).toMatchObject({ reason: 'PRINCIPAL_NOT_ALLOWED' });
         await settled();
-        expect(ran).toEqual(['ran']);
+        expect(ran).toEqual(saidNothing ? ['ran', 'ran'] : ['ran']);
         expect(s.available().edges).toMatchObject([{ affordanceId: 'invite', description: 'Invite a teammate' }]);
       });
     }

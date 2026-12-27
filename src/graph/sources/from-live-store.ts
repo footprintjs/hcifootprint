@@ -23,6 +23,11 @@
  * other way to move. A reader form never counts as changed: it is already
  * called fresh at every row assembly.
  *
+ * AND WHAT HOLDS BACK AN AGENT CHANGES IN PLACE: a row's `confirm` and
+ * `principalPolicy` count from the next read. Nothing is registered anew for them,
+ * so what a person can press does not move. The row that DECLARED the action can
+ * add a rule this way and not take back the ones it declared.
+ *
  * WHEN IT RE-READS — the invalidation contract, stated so an app can hold up its
  * end: your store must emit whenever the action surface changes, and NAVIGATION
  * is covered for you by a re-read on every page change the app REPORTS through
@@ -50,6 +55,9 @@
 import type { LiveAction, LiveActionStore, LiveBindingPort, LiveSource } from './types.js';
 import type { ActionGroupHandle } from '../../traverse/nav-session.js';
 
+/** The key of traverse/given-with.ts, spelled again because this leaf imports no values. */
+const GIVEN = Symbol.for('hcifootprint.given-with');
+
 /** One live registration this attachment currently owns. */
 interface Held {
   handle: ActionGroupHandle;
@@ -59,6 +67,8 @@ interface Held {
   busy: string | undefined;
   /** The blocked sentence this registration was DECLARED with (see sentenceOf). */
   sentence: string;
+  /** What it said last to hold back an agent (see rulesOf). */
+  rules: string;
 }
 
 /**
@@ -78,6 +88,12 @@ function sentenceOf(blockedBecause: LiveAction['blockedBecause']): string {
   return `${String(blockedBecause.says)}\u0000${String(blockedBecause.clearedBy)}`;
 }
 
+/** What a row says to hold back an agent, flattened for the same reason. */
+const rulesOf = ({ confirm, principalPolicy }: LiveAction): string => JSON.stringify([Boolean(confirm), principalPolicy]);
+
+/** The part of a session's handle that takes a changed rule. A session of another version may not have it. */
+type TakesRules = { [GIVEN]?: (name: string, said: LiveAction) => void };
+
 /** The shape handed to registerActions — a LiveAction minus its addressing fields. */
 type ActionDef = Omit<LiveAction, 'node' | 'name' | 'instance' | 'enabled' | 'busy'>;
 
@@ -94,11 +110,12 @@ const READ_FAILED_REQUEST = 'live action store read failed; serving bindings fro
  * Bind first, declare second. "Live actions attach last and only BIND" — so an
  * action the graph already DECLARES takes the handlers door, which
  * binds silently (the declared-wins warning would otherwise spam every attach
- * for the merge order's PRIMARY case). Only when the session refuses
- * the bind ("binds unknown action") is the action genuinely NEW here, and it
- * takes the mount-declaration door — the same two doors a hand-written mount
- * chooses between, chosen the only way a zero-value-import leaf can: by
- * asking the session and listening to the answer.
+ * for the merge order's PRIMARY case). What the store says beside the function
+ * goes along, because its `confirm` and its policy count for an agent there too.
+ * Only when the session refuses the bind ("binds unknown action") is the action
+ * genuinely NEW here, and it takes the mount-declaration door — the same two
+ * doors a hand-written mount chooses between, chosen the only way a
+ * zero-value-import leaf can: by asking the session and listening to the answer.
  */
 function register(
   session: LiveBindingPort,
@@ -109,8 +126,9 @@ function register(
 ): ActionGroupHandle {
   const instanceOpt = instance !== undefined ? { instance } : {};
   if (def.handler) {
+    const joining = { handlers: { [name]: def.handler }, [GIVEN]: { [name]: def }, ...instanceOpt };
     try {
-      return session.registerActions(node, { handlers: { [name]: def.handler }, ...instanceOpt });
+      return session.registerActions(node, joining);
     } catch {
       // Not declared on the graph — fall through to declaring it here-and-now.
       // (The refusal happens BEFORE any registration side effect, so nothing
@@ -168,6 +186,7 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
           // travels the rest of the way (never a manufactured "not busy").
           const busy = action.busy;
           const sentence = sentenceOf(action.blockedBecause);
+          const rules = rulesOf(action);
           // A DECLARATION IS NOT A WIRE. `enabled` and `busy` are live facts
           // about a control and each has its own setter; `blockedBecause` is the
           // app's own SENTENCE, authored at the same door `does` is — so it moves
@@ -203,6 +222,10 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
               existing.handle.setBusy(existing.name, busy);
               existing.busy = busy;
             }
+            if (rules !== existing.rules) {
+              (existing.handle as TakesRules)[GIVEN]?.(existing.name, action);
+              existing.rules = rules;
+            }
             continue;
           }
           const { node, name, instance, enabled: _enabled, busy: _busy, ...def } = action;
@@ -215,7 +238,7 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
           // Same reasoning for a control that is ALREADY working when the store
           // first publishes it (a reload mid-save): one door, one path.
           if (busy !== undefined) handle.setBusy(name, busy);
-          held.set(key, { handle, name, enabled, busy, sentence });
+          held.set(key, { handle, name, enabled, busy, sentence, rules });
         }
       };
 
