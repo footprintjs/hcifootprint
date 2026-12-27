@@ -226,7 +226,7 @@ Page this action claims to navigate to (a top-level page id).
 
 > `optional` **handler?**: [`ActionHandler`](/api/index/type-aliases/ActionHandler)
 
-Defined in: [src/traverse/nav-session.ts:95](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L95)
+Defined in: [src/traverse/nav-session.ts:97](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L97)
 
 #### Inherited from
 

@@ -127,6 +127,12 @@ served sentence says so rather than inviting a retry.
 with the correction in hand — ignoring it would silently lock a person out of their own control. And
 `mayInvoke: []` is refused too: an action nobody may ever perform is an action not to declare.
 
+Several parts of the app can bring a function for one action, each with a policy of its own, and so can code
+that brings one for an action of the map. For an agent the strictest counts, as long as its part is mounted: it
+may act only where every one of them lets it, and one `requiresHumanApproval` or `confirm: true` is enough to
+need a yes. A person's own press is judged by the declaration alone. A policy that cannot be read when its
+function joins an action lets no agent in, and a warning says so.
+
 It never refuses reality. The app self-reporting motion it already performed (`invoke: false`, the
 record-only DOM sensor) passes untouched.
 

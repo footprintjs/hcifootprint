@@ -396,8 +396,8 @@ on the current page this doubles as live binding-drift telemetry).
 
 Defined in: [src/atom/types.ts:1877](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1877)
 
-WHO THE APP SAYS MAY PERFORM THIS — a copy of `principalPolicy.mayInvoke`,
-served before anything is reached for.
+WHO THE APP SAYS MAY PERFORM THIS — `principalPolicy.mayInvoke`, less the agent
+where a mounted part does not let it in. Served before anything is reached for.
 
 DISCLOSURE ON EVERY SESSION, enforcement only where the integrator turned it
 on: the row says the same thing either way, because what the app declared is

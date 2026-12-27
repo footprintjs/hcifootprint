@@ -52,6 +52,7 @@ import {
 } from "../graph/guards.js";
 import { declaredHere, offeredElsewhere } from "./declared-here.js";
 import { noInputFlag, schemaOf, takesNoInput } from "./expects.js";
+import { givenWith, joining, takesGiven } from "./given-with.js";
 // The two enforcement vocabularies, judged by the modules that own them — so
 // this door and the compiler's door cannot come to accept different words.
 import { validateFreshness } from "./freshness.js";
@@ -64,8 +65,9 @@ import {
   Session,
   UNATTRIBUTED_FIRE,
   principalOf,
-  registrationMark,
 } from "./session.js";
+import { registrationMark } from "../registry/registration-mark.js";
+import { registryKey } from "../registry/registry-key.js";
 import type { ActionHandler } from "../registry/registry.js";
 
 export interface InteractionSessionOptions extends Omit<
@@ -291,6 +293,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
     const owner = Symbol(path);
     const group = this.nextGroupId(`mount:${path}`);
     const added: string[] = [];
+    const idOf = new Map<string, string>();
 
     // 1. Mount-declared leaf actions go into the overlay FIRST so handler
     //    resolution below (and every later lookup) sees them — read through the
@@ -305,6 +308,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
         group,
         opts?.instance,
       );
+      idOf.set(name, `${path}.${name}`);
       if (qualifiedId) added.push(qualifiedId);
     }
 
@@ -312,6 +316,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
     for (const [name, handler] of Object.entries(opts?.handlers ?? {})) {
       const qualifiedId = this.#resolveActionOnNode(path, name);
       if (qualifiedId === null) continue;
+      idOf.set(name, qualifiedId);
       const enabled =
         opts?.enabled?.[name] ?? opts?.enabled?.[qualifiedId] ?? true;
       // Through the SAME door a later flip takes, so a label that mounts and a
@@ -320,12 +325,14 @@ export class InteractionSession<Paths extends string = string> extends Session {
         qualifiedId,
         opts?.busy?.[name] ?? opts?.busy?.[qualifiedId],
       );
+      const given = givenWith(opts, name);
+      if (given !== undefined) this.holdAgents(qualifiedId, group, given);
       // Through the SESSION's binding door, not the registry's: that is where a
       // contextful wrapper is recognised (D21), so every mount door gets the
       // capture envelope without four call sites each remembering to ask.
       this.bindHandler(
         group,
-        this.#registryKey(qualifiedId, opts?.instance),
+        registryKey(qualifiedId, opts?.instance),
         handler,
         enabled,
         busy,
@@ -383,7 +390,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
       setEnabled: (actionId: string, enabled: boolean) => {
         const qualifiedId = this.#resolveActionOnNode(path, actionId);
         if (qualifiedId === null) return;
-        this.setActionEnabled(this.#registryKey(qualifiedId, opts?.instance), enabled);
+        this.setActionEnabled(registryKey(qualifiedId, opts?.instance), enabled);
       },
       // The same key mapping, deliberately: a card of a repeats container says
       // busy about ITSELF, and it must land on that card's registration rather
@@ -391,8 +398,12 @@ export class InteractionSession<Paths extends string = string> extends Session {
       setBusy: (actionId: string, busy: string | undefined) => {
         const qualifiedId = this.#resolveActionOnNode(path, actionId);
         if (qualifiedId === null) return;
-        this.setActionBusy(this.#registryKey(qualifiedId, opts?.instance), busy);
+        this.setActionBusy(registryKey(qualifiedId, opts?.instance), busy);
       },
+      // By what was connected, not looked up anew: the part that declared the action can have left by now.
+      ...takesGiven((name, said) => {
+        if (idOf.has(name) && !released) this.holdAgents(idOf.get(name)!, group, said);
+      }),
       unregister,
     };
   }
@@ -409,9 +420,8 @@ export class InteractionSession<Paths extends string = string> extends Session {
   ): ActionHandle {
     // Declare a NEW leaf only where nothing in the map goes by this name.
     const node = this.#requireNode(path);
-    const group = declaredHere(this.spec.affordances, node, actionId) !== undefined
-      ? this.registerActions(path, { handlers: { [actionId]: def.handler } })
-      : this.registerActions(path, { actions: { [actionId]: def } });
+    const joins = declaredHere(this.spec.affordances, node, actionId) !== undefined;
+    const group = this.registerActions(path, joins ? joining(actionId, def) : { actions: { [actionId]: def } });
     return {
       id: group.id,
       /* v8 ignore next -- the `{}` arm is unreachable: registerActions always answers with `node: path`, and a path the graph does not declare has already thrown. It is written this way because ActionGroup.node is optional at the type level, and copying an `undefined` onto the handle would read as "this group is on no node" rather than "nobody asked". */
@@ -447,14 +457,11 @@ export class InteractionSession<Paths extends string = string> extends Session {
       // Declared-wins precedence: the central declaration is the audited one.
       this.warn(
         `hcifootprint: mount('${path}') re-declares '${qualifiedId}' — the declared action wins; ` +
-          `only the handler was bound.`,
+          `only the handler was bound, and for an agent its confirm and principalPolicy count as well.`,
       );
+      this.holdAgents(qualifiedId, group, actionDef);
       if (actionDef.handler)
-        this.bindHandler(
-          group,
-          this.#registryKey(qualifiedId, instance),
-          actionDef.handler,
-        );
+        this.bindHandler(group, registryKey(qualifiedId, instance), actionDef.handler);
       return null;
     }
     if (!actionDef.does || !actionDef.does.trim()) {
@@ -658,12 +665,9 @@ export class InteractionSession<Paths extends string = string> extends Session {
       { owner, affordance },
     ]);
     this.#mergedSpec = null;
+    this.holdAgents(qualifiedId, group, actionDef);
     if (actionDef.handler)
-      this.bindHandler(
-        group,
-        this.#registryKey(qualifiedId, instance),
-        actionDef.handler,
-      );
+      this.bindHandler(group, registryKey(qualifiedId, instance), actionDef.handler);
     return qualifiedId;
   }
 
@@ -683,10 +687,6 @@ export class InteractionSession<Paths extends string = string> extends Session {
           .filter((id) => id.startsWith(`${path}.`) || (!id.includes(".") && affordances[id].on.includes(node.page)))
           .join(", ")}.`,
     );
-  }
-
-  #registryKey(qualifiedId: string, instance: string | undefined): string {
-    return instance === undefined ? qualifiedId : `${qualifiedId}[${instance}]`;
   }
 
   #guardChain(path: string): Record<string, unknown>[] {
@@ -1083,7 +1083,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
       // everywhere: keyed handler > base handler > navigate-derived gesture.
       return (
         this.registry.handlerFor(
-          this.#registryKey(affordanceId, opts.instance),
+          registryKey(affordanceId, opts.instance),
         ) ?? super.handlerFor(affordanceId, opts)
       );
     }
@@ -1155,7 +1155,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
     if (this.declaredDisabled(affordanceId)) return true;
     if (opts.instance !== undefined) {
       const keyed = this.registry.isEnabled(
-        this.#registryKey(affordanceId, opts.instance),
+        registryKey(affordanceId, opts.instance),
       );
       if (keyed !== undefined) return keyed === false;
     }

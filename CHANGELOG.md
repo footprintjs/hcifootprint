@@ -1,6 +1,53 @@
 # Changelog
 
-## [Unreleased]
+## [5.4.3] - 2026-12-27
+
+### Fixed
+
+- **`confirm` and `principalPolicy` are no longer lost when a function joins an
+  action that is declared already.** A part of the app can bring a function to an
+  action of the map, or to one that another part or another row declared. The
+  function was connected, and what was said beside it was dropped. So an agent
+  could run a function marked `confirm: true` without a yes, or one marked for
+  people only. It happened through `registerAction`, `registerActions({ actions })`
+  and a live store, and in a list whenever a newer row did not say the same.
+  Now all of them count together for an agent, for as long as their parts are
+  mounted: a yes is needed as soon as one part asks for it, and an agent is let in
+  only where every part lets it in. A part can add a rule and never take one away.
+- A row of a live store that says `confirm` or a `principalPolicy` later is held to
+  it from the next read. It cannot take a rule back while its first function is
+  connected. A row that leaves and comes back, or changes its `blockedBecause`, is
+  connected anew and starts afresh.
+- A row of a live store that works out its rule, such as `get confirm()` of a class,
+  is held to it too, also where the row itself declares the action.
+- The served row (`highEffect`, `mayInvoke`, `decisionOwner`) shows the same.
+
+What a person or the app itself can press is judged by the declaration, as before,
+and so is what a port asks that speaks for them (`serveToAgent` with
+`source: 'user'` or `'system'`).
+The words, the input, the conditions and the address stay those of the declaration
+too. In a list whose rows have words of their own, a card can therefore still show
+the words of another row.
+
+**Check this when you upgrade.** An agent can now be refused where it was let
+through: with `APPROVAL_REQUIRED` or `PRINCIPAL_NOT_ALLOWED`, or for lack of a
+`verify` under `effectPolicy: { highEffectRequiresVerify: true }`, where the action
+itself has to declare it. `principalPolicy` still needs its switch,
+`enforcePrincipalPolicy`, and `fire()` holds an agent to a `confirm` only under
+`requireHumanApproval`. But a port made with `serveToAgent` asks before every action
+marked `confirm`, unless `confirmHighEffect` is `false` and the session does not
+require approvals. So it can now answer `needs-confirm` where it ran the action. A
+session that says nothing about `requireHumanApproval` also warns, once, when an
+agent fires such an action without a yes.
+
+A `principalPolicy` that cannot be read, such as `mayInvoke: ['user']`, was dropped
+without a word when its function joined an action. Now a warning says so, once for
+each action, and it counts as a policy that lets no agent in, for as long as that part
+is mounted. The function is connected, and a person can press it.
+
+A live store now uses the handle that `registerActions` gives back. If a test of your
+app hands it a session of its own making, that one has to give back a handle, as the
+types say.
 
 ## [5.4.2] - 2026-12-26
 

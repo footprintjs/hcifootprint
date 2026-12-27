@@ -23,6 +23,11 @@
  * other way to move. A reader form never counts as changed: it is already
  * called fresh at every row assembly.
  *
+ * AND WHAT HOLDS BACK AN AGENT IS ADDED IN PLACE: a `confirm` or `principalPolicy`
+ * that a row says later counts from the next read. Nothing is registered anew for
+ * it, so what a person can press does not move. A row cannot take a rule back while
+ * it is there, because the handler bound at first sight stays bound as well.
+ *
  * WHEN IT RE-READS — the invalidation contract, stated so an app can hold up its
  * end: your store must emit whenever the action surface changes, and NAVIGATION
  * is covered for you by a re-read on every page change the app REPORTS through
@@ -49,6 +54,9 @@
  */
 import type { LiveAction, LiveActionStore, LiveBindingPort, LiveSource } from './types.js';
 import type { ActionGroupHandle } from '../../traverse/nav-session.js';
+
+/** The key of traverse/given-with.ts, spelled again because this leaf imports no values. */
+const GIVEN = Symbol.for('hcifootprint.given-with');
 
 /** One live registration this attachment currently owns. */
 interface Held {
@@ -78,6 +86,9 @@ function sentenceOf(blockedBecause: LiveAction['blockedBecause']): string {
   return `${String(blockedBecause.says)}\u0000${String(blockedBecause.clearedBy)}`;
 }
 
+/** The part of a session's handle that takes a rule said later. A session of another version may not have it. */
+type TakesRules = { [GIVEN]?: (name: string, said: LiveAction) => void };
+
 /** The shape handed to registerActions — a LiveAction minus its addressing fields. */
 type ActionDef = Omit<LiveAction, 'node' | 'name' | 'instance' | 'enabled' | 'busy'>;
 
@@ -94,11 +105,12 @@ const READ_FAILED_REQUEST = 'live action store read failed; serving bindings fro
  * Bind first, declare second. "Live actions attach last and only BIND" — so an
  * action the graph already DECLARES takes the handlers door, which
  * binds silently (the declared-wins warning would otherwise spam every attach
- * for the merge order's PRIMARY case). Only when the session refuses
- * the bind ("binds unknown action") is the action genuinely NEW here, and it
- * takes the mount-declaration door — the same two doors a hand-written mount
- * chooses between, chosen the only way a zero-value-import leaf can: by
- * asking the session and listening to the answer.
+ * for the merge order's PRIMARY case). What the store says beside the function
+ * goes along, because its `confirm` and its policy count for an agent there too.
+ * Only when the session refuses the bind ("binds unknown action") is the action
+ * genuinely NEW here, and it takes the mount-declaration door — the same two
+ * doors a hand-written mount chooses between, chosen the only way a
+ * zero-value-import leaf can: by asking the session and listening to the answer.
  */
 function register(
   session: LiveBindingPort,
@@ -106,18 +118,30 @@ function register(
   name: string,
   def: ActionDef,
   instance: string | undefined,
+  row: LiveAction,
 ): ActionGroupHandle {
   const instanceOpt = instance !== undefined ? { instance } : {};
   if (def.handler) {
+    const joining = { handlers: { [name]: def.handler }, [GIVEN]: { [name]: row }, ...instanceOpt };
     try {
-      return session.registerActions(node, { handlers: { [name]: def.handler }, ...instanceOpt });
+      return session.registerActions(node, joining);
     } catch {
       // Not declared on the graph — fall through to declaring it here-and-now.
       // (The refusal happens BEFORE any registration side effect, so nothing
       // is half-mounted.) A bad name/shape still dies loudly below.
     }
   }
-  return session.registerActions(node, { actions: { [name]: def }, ...instanceOpt });
+  const handle = session.registerActions(node, { actions: { [name]: def }, ...instanceOpt });
+  tellRules(handle, name, row);
+  return handle;
+}
+
+/**
+ * Tells the session what a row says to hold back an agent. Always the row itself and never a copy: a copy leaves out
+ * what an object of a class works out, such as `get confirm() { return this.amount > 100; }`.
+ */
+function tellRules(handle: ActionGroupHandle, name: string, row: LiveAction): void {
+  (handle as TakesRules)[GIVEN]?.(name, row);
 }
 
 /** An action's identity across snapshots — same key, same action. */
@@ -158,6 +182,14 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
             entry.handle.unregister();
             held.delete(key);
           }
+        }
+
+        // What holds back an agent comes first, and for every row: a setter below can
+        // throw and end this read, and no rule may be lost to that. The session keeps
+        // what is new and forgets nothing, so it is told on every read.
+        for (const [key, action] of desired) {
+          const known = held.get(key);
+          if (known) tellRules(known.handle, known.name, action);
         }
 
         for (const [key, action] of desired) {
@@ -206,7 +238,7 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
             continue;
           }
           const { node, name, instance, enabled: _enabled, busy: _busy, ...def } = action;
-          const handle = register(session, node, name, def, instance);
+          const handle = register(session, node, name, def, instance, action);
           // Initial disabled state goes through the handle AFTER registration:
           // the mount-declared path registers handlers enabled, and the handle
           // is the one instance-aware door for flipping that — same door the

@@ -52,6 +52,7 @@ import type {
   Principal,
 } from '../atom/types.js';
 import type { Session } from '../traverse/session.js';
+import { asksFirst } from './asks-first.js';
 import { errorText } from './error-text.js';
 import { createActionProjection } from './action-projection.js';
 import {
@@ -737,9 +738,8 @@ export function serveToAgent(
   }
   /**
    * Under enforcement the port ALWAYS asks for a high-effect edge, whatever
-   * `confirmHighEffect` says. Fail-closed and usable: silently honouring `false`
-   * would leave every high-effect fire refused with no ask ever landing, which is
-   * a dead app rather than a safe one.
+   * `confirmHighEffect` says. Fail-closed and usable: silently honouring `false` would
+   * leave every high-effect fire refused with no ask ever landing: a dead app, not a safe one.
    */
   const askBeforeHighEffect = confirmHighEffect || gated;
   /** The step schema, with the confirm/decline arguments described mode-honestly. */
@@ -986,7 +986,7 @@ export function serveToAgent(
       };
     }
     const edge = edgeById().get(stepId);
-    if (askBeforeHighEffect && edge?.highEffect && args.confirm !== true && !greyedOut(edge)) {
+    if (askBeforeHighEffect && edge && asksFirst(session, edge, source) && args.confirm !== true && !greyedOut(edge)) {
       // A refusal is relayed: record it and do NOT fire. It closes the ask in the
       // default mode; under enforcement it is the caller's report and closes
       // nothing, which relayedDeclineData says out loud in the result.
@@ -1221,7 +1221,7 @@ export function serveToAgent(
       };
     }
     const edge = matches[0];
-    if (askBeforeHighEffect && edge.highEffect && args.confirm !== true && !greyedOut(edge)) {
+    if (askBeforeHighEffect && asksFirst(session, edge, source) && args.confirm !== true && !greyedOut(edge)) {
       if (args.decline === true) {
         const declined = session.declineConfirm(edge.affordanceId, { principal: source });
         return {
