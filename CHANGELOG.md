@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [5.4.3] - 2026-12-27
 
 ### Fixed
 
@@ -44,6 +44,10 @@ A `principalPolicy` that cannot be read, such as `mayInvoke: ['user']`, was drop
 without a word when its function joined an action. Now a warning says so, once for
 each action, and it counts as a policy that lets no agent in, for as long as that part
 is mounted. The function is connected, and a person can press it.
+
+A live store now uses the handle that `registerActions` gives back. If a test of your
+app hands it a session of its own making, that one has to give back a handle, as the
+types say.
 
 ## [5.4.2] - 2026-12-26
 
