@@ -809,7 +809,7 @@ export class Session {
   /** Contextful teardowns owned by a mount group — released with its handlers. */
   readonly #contextReleases = new Map<string, Array<() => void>>();
   /** What the mounted parts say to hold back an agent. The gates below read it from here and nowhere else. */
-  readonly #agentRules = new AgentRules();
+  readonly #agentRules = new AgentRules((message) => this.#warn(message));
   /** Contextful complaints already made (the #warnedOnce discipline). */
   readonly #contextWarned = new Set<string>();
   /**
@@ -2091,7 +2091,7 @@ export class Session {
 
   /** What a mounted part says to hold back an agent, kept until the part leaves (agent-rules.ts). */
   protected holdAgents(actionId: string, group: string, said: SaidRules): void {
-    this.#agentRules.set(actionId, group, said);
+    this.#agentRules.add(actionId, group, said);
   }
 
   /** Why an affordance is (or is not) available right now — per-condition evidence. */

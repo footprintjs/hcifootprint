@@ -1863,8 +1863,8 @@ export interface AvailableEdge {
    */
   humanDecides?: true;
   /**
-   * WHO THE APP SAYS MAY PERFORM THIS — a copy of `principalPolicy.mayInvoke`,
-   * served before anything is reached for.
+   * WHO THE APP SAYS MAY PERFORM THIS — `principalPolicy.mayInvoke`, less the agent
+   * where a mounted part does not let it in. Served before anything is reached for.
    *
    * DISCLOSURE ON EVERY SESSION, enforcement only where the integrator turned it
    * on: the row says the same thing either way, because what the app declared is

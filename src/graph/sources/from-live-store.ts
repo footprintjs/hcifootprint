@@ -23,10 +23,10 @@
  * other way to move. A reader form never counts as changed: it is already
  * called fresh at every row assembly.
  *
- * AND WHAT HOLDS BACK AN AGENT CHANGES IN PLACE: a row's `confirm` and
- * `principalPolicy` count from the next read. Nothing is registered anew for them,
- * so what a person can press does not move. The row that DECLARED the action can
- * add a rule this way and not take back the ones it declared.
+ * AND WHAT HOLDS BACK AN AGENT IS ADDED IN PLACE: a `confirm` or `principalPolicy`
+ * that a row says later counts from the next read. Nothing is registered anew for
+ * it, so what a person can press does not move. A row cannot take a rule back while
+ * it is there, because the handler bound at first sight stays bound as well.
  *
  * WHEN IT RE-READS — the invalidation contract, stated so an app can hold up its
  * end: your store must emit whenever the action surface changes, and NAVIGATION
@@ -67,8 +67,6 @@ interface Held {
   busy: string | undefined;
   /** The blocked sentence this registration was DECLARED with (see sentenceOf). */
   sentence: string;
-  /** What it said last to hold back an agent (see rulesOf). */
-  rules: string;
 }
 
 /**
@@ -88,10 +86,7 @@ function sentenceOf(blockedBecause: LiveAction['blockedBecause']): string {
   return `${String(blockedBecause.says)}\u0000${String(blockedBecause.clearedBy)}`;
 }
 
-/** What a row says to hold back an agent, flattened for the same reason. */
-const rulesOf = ({ confirm, principalPolicy }: LiveAction): string => JSON.stringify([Boolean(confirm), principalPolicy]);
-
-/** The part of a session's handle that takes a changed rule. A session of another version may not have it. */
+/** The part of a session's handle that takes a rule said later. A session of another version may not have it. */
 type TakesRules = { [GIVEN]?: (name: string, said: LiveAction) => void };
 
 /** The shape handed to registerActions — a LiveAction minus its addressing fields. */
@@ -178,6 +173,14 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
           }
         }
 
+        // What holds back an agent comes first, and for every row: a setter below can
+        // throw and end this read, and no rule may be lost to that. The session keeps
+        // what is new and forgets nothing, so it is told on every read.
+        for (const [key, action] of desired) {
+          const known = held.get(key);
+          (known?.handle as TakesRules | undefined)?.[GIVEN]?.(known!.name, action);
+        }
+
         for (const [key, action] of desired) {
           let existing = held.get(key);
           const enabled = action.enabled ?? true;
@@ -186,7 +189,6 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
           // travels the rest of the way (never a manufactured "not busy").
           const busy = action.busy;
           const sentence = sentenceOf(action.blockedBecause);
-          const rules = rulesOf(action);
           // A DECLARATION IS NOT A WIRE. `enabled` and `busy` are live facts
           // about a control and each has its own setter; `blockedBecause` is the
           // app's own SENTENCE, authored at the same door `does` is — so it moves
@@ -222,10 +224,6 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
               existing.handle.setBusy(existing.name, busy);
               existing.busy = busy;
             }
-            if (rules !== existing.rules) {
-              (existing.handle as TakesRules)[GIVEN]?.(existing.name, action);
-              existing.rules = rules;
-            }
             continue;
           }
           const { node, name, instance, enabled: _enabled, busy: _busy, ...def } = action;
@@ -238,7 +236,7 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
           // Same reasoning for a control that is ALREADY working when the store
           // first publishes it (a reload mid-save): one door, one path.
           if (busy !== undefined) handle.setBusy(name, busy);
-          held.set(key, { handle, name, enabled, busy, sentence, rules });
+          held.set(key, { handle, name, enabled, busy, sentence });
         }
       };
 

@@ -11,7 +11,7 @@ export function registryKey(actionId: string, instance: string | undefined): str
  * ask about the action. `[` is a reserved segment character, so the first one
  * is always the instance suffix and never part of a name.
  */
-export function baseActionId(registryKey: string): string {
-  const at = registryKey.indexOf("[");
-  return at === -1 ? registryKey : registryKey.slice(0, at);
+export function baseActionId(key: string): string {
+  const at = key.indexOf("[");
+  return at === -1 ? key : key.slice(0, at);
 }

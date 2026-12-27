@@ -14,12 +14,15 @@
   Now all of them count together for an agent, for as long as their parts are
   mounted: a yes is needed as soon as one part asks for it, and an agent is let in
   only where every part lets it in. A part can add a rule and never take one away.
-- A row of a live store that changes its `confirm` or `principalPolicy` is held to
-  it from the next read. The row that declared the action can add a rule this way,
-  and not take back the ones it declared.
+- A row of a live store that says `confirm` or a `principalPolicy` later is held to
+  it from the next read. It cannot take a rule back while it is there, because its
+  first function stays connected as well. A row that leaves and comes back starts
+  anew.
 - The served row (`highEffect`, `mayInvoke`, `decisionOwner`) shows the same.
 
-What a person or the app itself can press is judged by the declaration, as before.
+What a person or the app itself can press is judged by the declaration, as before,
+and so is what a port asks that speaks for them (`serveToAgent` with
+`source: 'user'` or `'system'`).
 The words, the input, the conditions and the address stay those of the declaration
 too. In a list whose rows have words of their own, a card can therefore still show
 the words of another row.
@@ -27,10 +30,14 @@ the words of another row.
 **Check this when you upgrade.** An agent can now be refused where it was let
 through: with `APPROVAL_REQUIRED` or `PRINCIPAL_NOT_ALLOWED`, or for lack of a
 `verify` under `effectPolicy: { highEffectRequiresVerify: true }`, where the action
-itself has to declare it. The two rules still need their switches,
-`requireHumanApproval` and `enforcePrincipalPolicy`. And a `principalPolicy` that
-cannot be read, such as `mayInvoke: ['user']`, is now refused with an error at
-these doors as well, where it used to be dropped.
+itself has to declare it. `principalPolicy` still needs its switch,
+`enforcePrincipalPolicy`, and `fire()` holds an agent to a `confirm` only under
+`requireHumanApproval`. But a port made with `serveToAgent` asks before every action
+marked `confirm` unless `confirmHighEffect` is `false`, so it can now answer
+`needs-confirm` where it ran the action. And a `principalPolicy` that cannot be
+read, such as `mayInvoke: ['user']`, was dropped without a word when its function
+joined an action. Now a warning says so, and no agent is let in there for as long as
+that part is mounted. The function is connected, and a person can press it.
 
 ## [5.4.2] - 2026-12-26
 

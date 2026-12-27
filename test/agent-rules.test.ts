@@ -41,6 +41,14 @@ const press = (session: InteractionSession, source: string, id = 'cart.wipe', in
 const edge = (session: InteractionSession, id = 'cart.wipe'): Any =>
   session.available().edges.find((one) => one.affordanceId === id);
 
+/** Policies for people only that an app can hand over and that do not copy, or not as they look. */
+const ODD: Record<string, () => Any> = {
+  'in a proxy, as reactive stores give them': () => new Proxy({ mayInvoke: new Proxy(['human'], {}) }, {}),
+  'with a function beside it': () => ({ mayInvoke: ['human'], note: () => {} }),
+  'with a link back to itself': () => { const policy: Any = { mayInvoke: ['human'] }; policy.self = policy; return policy; },
+  'of a class with getters': () => new (class { get mayInvoke() { return ['human']; } })(),
+};
+
 /** Every way in which a function joins an action that the map declares. */
 const JOINS: [string, (session: Any, rules: Rules, handler: () => void) => { unregister(): void }][] = [
   ['registerAction', (session, rules, handler) => session.registerAction('cart', 'wipe', { does: 'x', ...rules, handler })],
@@ -94,6 +102,13 @@ describe.each(JOINS)('a function that joins an action of the map: %s', (_name, j
     expect(edge(session)).toMatchObject({ highEffect: true, mayInvoke: ['human'] });
   });
 
+  it('the approval that the map wants stays, whatever policy a part brings', () => {
+    const { session, run } = open({ principalPolicy: { requiresHumanApproval: true, decisionOwner: 'agent' } });
+    join(session, { principalPolicy: { mayInvoke: ['human', 'agent'], decisionOwner: 'human' } }, run('wipe'));
+    expect(press(session, 'agent')).toBe('APPROVAL_REQUIRED');
+    expect(edge(session).decisionOwner).toBe('agent');
+  });
+
   it('a part can add a rule and never take one away', () => {
     const strict = { confirm: true, principalPolicy: { mayInvoke: ['human', 'agent'], decisionOwner: 'human' } };
     const { session, run } = open(strict);
@@ -138,12 +153,30 @@ describe.each(JOINS)('a function that joins an action of the map: %s', (_name, j
     expect(press(session, 'agent')).toBe('ran');
   });
 
-  it('a policy that cannot be read is refused, and its function is not connected', async () => {
-    const { session, ran, run } = open();
-    expect(() => join(session, { principalPolicy: { mayInvoke: ['user'] } }, run('wipe'))).toThrow(/write 'human'/);
-    press(session, 'user');
+  it('a policy that cannot be read lets no agent in, says so once, and takes nothing from a person', async () => {
+    const { session, ran, warned, run } = open();
+    join(session, { principalPolicy: { mayInvoke: ['user'] } }, run('wipe'));
+    expect(press(session, 'agent')).toBe('PRINCIPAL_NOT_ALLOWED');
+    expect(press(session, 'user')).toBe('ran');
     await tick();
-    expect(ran).toEqual([]);
+    expect(ran).toEqual(['wipe']);
+    expect(warned.filter((text) => /'cart.wipe' came with a principalPolicy that cannot be read.*write 'human'/.test(text))).toHaveLength(1);
+  });
+
+  it.each(Object.entries(ODD))('a policy that can be read counts, whatever object it comes in: %s', (_what, make) => {
+    const { session, run } = open();
+    join(session, { principalPolicy: make() }, run('wipe'));
+    expect(press(session, 'user')).toBe('ran');
+    expect(press(session, 'agent')).toBe('PRINCIPAL_NOT_ALLOWED');
+  });
+
+  it('a port that speaks for a person or for the app asks by the declaration, a port for an agent by the row', () => {
+    const { session, run } = open({}, {});
+    join(session, { confirm: true }, run('wipe'));
+    const said = (source: string) => serveToAgent(session as Any, { source } as Any).call('shop.do_action', { action: 'wipe' });
+    expect(said('user').ok).toBe(true);
+    expect(said('system').ok).toBe(true);
+    expect(said('agent')).toMatchObject({ ok: false, judgment: 'needs-confirm' });
   });
 });
 
@@ -177,6 +210,14 @@ describe('rows of a list', () => {
     expect(press(session, 'agent', 'cart.row.open', 'A')).toBe('APPROVAL_REQUIRED');
   });
 
+  it('the rule of a row with an address and no function goes with the row', () => {
+    const { session } = open({}, { ...GATES, navigate: () => {} });
+    const link = session.registerActions('cart.row' as Any, { instance: 'A', actions: { open: { does: 'Open', binding: { kind: 'url', href: '/open' }, confirm: true } } } as Any);
+    session.registerActions('cart.row' as Any, { instance: 'B', actions: { open: { does: 'Open', binding: { kind: 'url', href: '/open' } } } } as Any);
+    link.unregister();
+    expect(edge(session, 'cart.row.open').highEffect).toBe(false);
+  });
+
   it('the rule stays for as long as one row still says it', () => {
     const { session, run } = open();
     const [a, b] = rows(session, { A: HUMAN, B: HUMAN, C: {} }, run);
@@ -204,12 +245,12 @@ describe('a live store', () => {
     expect(press(session, 'user', 'cart.row.drop', 'B')).toBe('ran');
   });
 
-  it.each([0, 1])('a rule that changes on row %i counts from the next read, both ways, and moves nothing else', (at) => {
+  it.each([0, 1])('a rule that row %i says later counts from the next read, stays with the row, and moves nothing else', (at) => {
     const { session } = open();
     const { source, says } = store([row('A'), row('B')]);
     source.attach(session);
     const list = (rules: Rules) => [row('A', at === 0 ? rules : {}), row('B', at === 1 ? rules : {})];
-    const { version } = session;
+    const { structureVersion } = session;
     expect(press(session, 'agent', 'cart.row.drop', 'B')).toBe('ran');
     says(list({ confirm: true }));
     expect(press(session, 'agent', 'cart.row.drop', 'B')).toBe('APPROVAL_REQUIRED');
@@ -218,18 +259,65 @@ describe('a live store', () => {
     says(list(HUMAN));
     expect(press(session, 'agent', 'cart.row.drop', 'B')).toBe('PRINCIPAL_NOT_ALLOWED');
     says(list({}));
-    expect(session.structureVersion).toBe(version);
+    expect(press(session, 'agent', 'cart.row.drop', 'B')).toBe('PRINCIPAL_NOT_ALLOWED');
+    expect(edge(session, 'cart.row.drop').highEffect).toBe(true);
+    expect(session.structureVersion).toBe(structureVersion);
+  });
+
+  it('a read that ends half-way has still taken in every rule', () => {
+    const { session, warned } = open();
+    const { source, says } = store([row('A'), row('B'), row('C')]);
+    source.attach(session, (text) => void warned.push(text));
+    // The row that declared the action leaves, so greying out B throws, and the read never gets to C.
+    says([row('B', { enabled: false }), row('C', { confirm: true })]);
+    expect(warned.join()).toMatch(/could not be reconciled/);
+    session.registerActions('cart.row', { instance: 'D', actions: { drop: { does: 'x', handler: () => {} } } });
+    expect(press(session, 'agent', 'cart.row.drop', 'C')).toBe('APPROVAL_REQUIRED');
+    expect(press(session, 'user', 'cart.row.drop', 'C')).toBe('ran');
+  });
+
+  it('a live store works with a session of another version, whose handle takes no rule', () => {
+    const { session } = open();
+    const { registerActions } = session as Any;
+    (session as Any).registerActions = (...args: Any[]) => {
+      const { unregister, setEnabled, setBusy } = registerActions.apply(session, args);
+      return { unregister, setEnabled, setBusy };
+    };
+    const { source, says } = store([row('A'), row('B')]);
+    const warned: string[] = [];
+    source.attach(session, (text: string) => void warned.push(text));
+    says([row('A', { confirm: true }), row('B', { enabled: false })]);
+    expect(warned).toEqual([]);
+    expect(press(session, 'user', 'cart.row.drop', 'B')).toBe('TOOL_DISABLED');
+  });
+
+  it('a row that is taken out and comes back has only the rules it says then', () => {
+    const { session } = open();
+    const { source, says } = store([row('A'), row('B', { confirm: true, ...HUMAN })]);
+    source.attach(session);
+    says([row('A')]);
+    says([row('A'), row('B')]);
     expect(press(session, 'agent', 'cart.row.drop', 'B')).toBe('ran');
   });
 
-  it('the row that declared the action can add a rule and not take back what it declared', () => {
-    const { session } = open();
-    const { source, says } = store([row('A', { confirm: true })]);
+  it('a row that changes its function and drops the rule in one read: the function from before stays, and so does its rule', async () => {
+    const { session, ran, run } = open();
+    const { source, says } = store([row('A'), row('B', { confirm: true }, run('delete'))]);
     source.attach(session);
-    says([row('A', HUMAN)]);
-    expect(edge(session, 'cart.row.drop')).toMatchObject({ highEffect: true, mayInvoke: ['human', 'system'] });
-    says([row('A')]);
-    expect(press(session, 'agent', 'cart.row.drop', 'A')).toBe('APPROVAL_REQUIRED');
+    says([row('A'), row('B', {}, run('undo'))]);
+    expect(press(session, 'agent', 'cart.row.drop', 'B')).toBe('APPROVAL_REQUIRED');
+    press(session, 'user', 'cart.row.drop', 'B');
+    await tick();
+    expect(ran).toEqual(['delete']);
+  });
+
+  it('a rule said later about a root-level action counts for that action', () => {
+    const session: Any = defineJourneyMap('m', { pages: { p: {} }, actions: { invite: { does: 'Invite', on: ['p'] } } }).createSession({ node: 'p', state: {}, onWarn: () => {}, ...GATES });
+    const { source, says } = store([{ node: 'p', name: 'invite', does: 'x', handler: () => {} }]);
+    source.attach(session);
+    expect(press(session, 'agent', 'invite')).toBe('ran');
+    says([{ node: 'p', name: 'invite', does: 'x', handler: () => {}, confirm: true }]);
+    expect(press(session, 'agent', 'invite')).toBe('APPROVAL_REQUIRED');
   });
 
   it('a row says something new after the row that declared the action has left: it is kept, and the list goes on', () => {
@@ -243,17 +331,19 @@ describe('a live store', () => {
     expect(press(session, 'agent', 'cart.row.drop', 'B')).toBe('APPROVAL_REQUIRED');
   });
 
-  it.each([
-    ['read', { mayInvoke: [] }, /mayInvoke is empty/],
-    ['copied', { mayInvoke: ['human', 'system'], note: () => {} }, /could not be cloned/],
-  ])('a changed policy that cannot be %s is disclosed, and the rule from before stays', (_what, principalPolicy, why) => {
+  it('a row whose policy cannot be read stops nobody else: the rows after it are read, and a person keeps every button', () => {
     const { session, warned } = open();
-    const { source, says } = store([row('A'), row('B', HUMAN)]);
+    const { source, says } = store([row('A'), row('B')]);
     source.attach(session, (text) => void warned.push(text));
-    says([row('A'), row('B', { principalPolicy })]);
-    expect(warned.join()).toMatch(/could not be reconciled/);
-    expect(warned.join()).toMatch(why);
-    expect(press(session, 'agent', 'cart.row.drop', 'B')).toBe('PRINCIPAL_NOT_ALLOWED');
+    const next = () => [row('A', { principalPolicy: { mayInvoke: [] } }), row('B', { enabled: false }), row('C')];
+    says(next());
+    says(next());
+    expect(press(session, 'user', 'cart.row.drop', 'A')).toBe('ran');
+    expect(press(session, 'user', 'cart.row.drop', 'B')).toBe('TOOL_DISABLED');
+    expect(press(session, 'user', 'cart.row.drop', 'C')).toBe('ran');
+    expect(press(session, 'agent', 'cart.row.drop', 'A')).toBe('PRINCIPAL_NOT_ALLOWED');
+    expect(warned.filter((text) => /cannot be read.*mayInvoke is empty/.test(text))).toHaveLength(1);
+    expect(warned.join()).not.toMatch(/could not be reconciled/);
   });
 
   it('says the same again: nothing is registered anew', () => {
@@ -329,15 +419,67 @@ it('a part that has left cannot say anything more', () => {
   expect(edge(session).highEffect).toBe(false);
 });
 
-it('nothing is left behind when the last rule goes: the declaration itself comes back', () => {
-  const rules = new AgentRules();
-  const declared: Any = { id: 'cart.wipe', highEffect: false };
-  rules.set('cart.wipe', 'one', { confirm: true });
-  rules.set('cart.wipe', 'two', HUMAN);
-  rules.drop('one');
-  expect(rules.strictest(declared)).toEqual({ highEffect: false, principalPolicy: { mayInvoke: ['human', 'system'] } });
-  rules.set('cart.wipe', 'two', {});
-  expect(rules.strictest(declared)).toBe(declared);
+it('a registration with two actions takes both rules with it, and leaves nothing behind', () => {
+  const rules = new AgentRules(() => {});
+  const one: Any = { id: 'one', highEffect: false };
+  const two: Any = { id: 'two', highEffect: false };
+  rules.add('one', 'part', { confirm: true });
+  rules.add('two', 'part', HUMAN);
+  rules.add('two', 'other', { confirm: true });
+  expect(rules.strictest(two)).toMatchObject({ highEffect: true, principalPolicy: { mayInvoke: ['human', 'system'] } });
+  rules.drop('part');
+  expect(rules.strictest(one)).toBe(one);
+  expect(rules.strictest(two)).toMatchObject({ highEffect: true, principalPolicy: { mayInvoke: undefined } });
+  rules.drop('other');
+  expect(rules.strictest(two)).toBe(two);
+});
+
+it('what one registration says later is added to what it said, whichever half comes first', () => {
+  const warned: string[] = [];
+  const rules = new AgentRules((text) => void warned.push(text));
+  const one: Any = { id: 'one', highEffect: false };
+  rules.add('one', 'part', {});
+  expect(rules.strictest(one)).toBe(one);
+
+  rules.add('one', 'part', { principalPolicy: { requiresHumanApproval: true } });
+  rules.add('one', 'part', { confirm: true, principalPolicy: { mayInvoke: ['human'], decisionOwner: 'human' } });
+  expect(rules.strictest(one)).toEqual({
+    highEffect: true,
+    principalPolicy: { mayInvoke: ['human', 'system'], decisionOwner: 'human', requiresHumanApproval: true },
+  });
+  rules.drop('part');
+
+  rules.add('one', 'part', { confirm: true });
+  rules.add('one', 'part', { principalPolicy: { mayInvoke: ['agent'] } });
+  expect(rules.strictest(one).principalPolicy?.mayInvoke).toEqual(['human', 'agent', 'system']);
+  rules.drop('part');
+
+  rules.add('one', 'part', { confirm: true, principalPolicy: { mayInvoke: [] } });
+  expect(rules.strictest(one)).toMatchObject({ highEffect: true, principalPolicy: { mayInvoke: ['human', 'system'] } });
+  rules.add('one', 'part', {});
+  rules.add('one', 'part', { confirm: true });
+  rules.add('one', 'part', { principalPolicy: { mayInvoke: [] } });
+  expect(warned).toHaveLength(1);
+});
+
+it('a port for a person still asks where the declaration itself wants a confirm', () => {
+  const { session } = open({ confirm: true }, {});
+  session.registerActions('cart', { handlers: { wipe: () => {} } });
+  expect(serveToAgent(session, { source: 'user' } as Any).call('shop.do_action', { action: 'wipe' })).toMatchObject({ ok: false, judgment: 'needs-confirm' });
+});
+
+it('a journey step asks the same way: a person by the declaration, an agent by every part', () => {
+  const session: Any = defineJourneyMap('m', {
+    pages: { p: { actions: { wipe: { does: 'Wipe' } } } }, journeys: { tidy: { does: 'Tidy up', steps: ['p.wipe'] } },
+  } as Any).createSession({ node: 'p', state: {}, onWarn: () => {} });
+  session.registerAction('p', 'wipe', { does: 'x', confirm: true, handler: () => {} });
+  const step = (source: string) => {
+    const door = serveToAgent(session, { source } as Any);
+    door.call('m.journey.tidy', {});
+    return door.call('m.journey.tidy', { step: 'p.wipe' });
+  };
+  expect(step('agent')).toMatchObject({ ok: false, judgment: 'needs-confirm' });
+  expect(step('user').ok).toBe(true);
 });
 
 it('the app cannot change a rule by editing the object it came in', () => {

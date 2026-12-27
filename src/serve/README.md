@@ -2,7 +2,7 @@
 
 **Job:** turn the current slice into what a planner consumes: per-edge MCP tool descriptors (+ the synthetic `leave-journey` escape tool while a frame is open).
 
-**Depends on:** `atom/` (+ footprintjs `detectSchema`/`normalizeSchema` for payload schemas).
+**Depends on:** `atom/` (+ footprintjs `detectSchema`/`normalizeSchema` for payload schemas). `asks-first.ts` also asks `traverse/agent-rules.ts` who is judged by the declaration alone.
 **Used by:** `traverse/` (`session.toMCPTools()`); also callable directly over any edge list.
 
 Rules this layer enforces:

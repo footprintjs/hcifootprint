@@ -3,7 +3,7 @@
  * served, and only the rules for an agent are read from it (agent-rules.ts).
  *
  * It travels under a key that is no public option: with the function into `registerActions`, and into the handle that
- * comes back, for a rule that changes later. The key is a shared symbol, and the live source spells it for itself
+ * comes back, for a rule said later. The key is a shared symbol, and the live source spells it for itself
  * (graph/sources/from-live-store.ts): that file imports no values, and it can come from another bundle than the session.
  */
 import type { ActionHandler } from '../registry/registry.js';
@@ -21,5 +21,5 @@ export const joining = (name: string, def: SaidRules & { handler: ActionHandler 
 export const givenWith = (options: object | undefined, name: string): SaidRules | undefined =>
   (options as { [GIVEN]?: Record<string, SaidRules> } | undefined)?.[GIVEN]?.[name];
 
-/** The part of a handle that takes a changed rule. */
+/** The part of a handle that takes a rule said later. */
 export const takesGiven = (take: (name: string, said: SaidRules) => void) => ({ [GIVEN]: take });

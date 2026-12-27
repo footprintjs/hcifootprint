@@ -97,12 +97,16 @@ part said beside the function to hold back an agent, `confirm` and
 - All of them count together, and with the declaration: a yes is needed as soon as
   one part asks for it, and an agent is let in only where every part lets it in.
 - Only an agent, or somebody unknown, is held to them. A person and the app itself
-  go by the declaration alone.
+  go by the declaration alone, and so does a port that speaks for them
+  (`serve/asks-first.ts`).
+- Nothing here throws, because a mount that fails would take the button away from
+  the person too. A policy that cannot be read lets no agent in, with a warning.
 - `fire()` reads them at the moment it picks the function, and `available()` shows
   them on the row.
 
 `given-with.ts` is how they travel: under a shared symbol beside `handlers`, and in
-the handle, for a live store's row that changes its rule. It is no public option.
+the handle, for a live store's row that says a rule later. A rule is added and never
+taken back, for the function it came with stays connected too. It is no public option.
 
 What it does not do: the words, the input, the conditions and the address stay
 those of the declaration.
