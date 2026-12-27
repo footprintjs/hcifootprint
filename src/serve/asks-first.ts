@@ -8,10 +8,14 @@ import type { AvailableEdge, NavigationGraphSpec, Principal } from '../atom/type
 import { answersForItself } from '../traverse/agent-rules.js';
 import type { Session } from '../traverse/session.js';
 
-/** The declarations are no public part of a session, and this is the one place outside it that reads them. */
-const declarationsOf = (session: Session): NavigationGraphSpec['affordances'] =>
-  (session as unknown as { spec: NavigationGraphSpec }).spec.affordances;
+/**
+ * The declaration behind a row. It is no public part of a session, and this is the one place outside it that reads it.
+ * An app can hand over a session of its own making that does not show it. Then the row has to do.
+ */
+const declared = (session: Session, edge: AvailableEdge): Pick<AvailableEdge, 'highEffect'> =>
+  (session as unknown as { spec?: NavigationGraphSpec }).spec?.affordances[edge.affordanceId] ?? edge;
 
 export function asksFirst(session: Session, edge: AvailableEdge, source: Principal): boolean {
-  return (answersForItself(source) ? declarationsOf(session)[edge.affordanceId]?.highEffect : edge.highEffect) === true;
+  // Any value that says yes: an app without types can write `confirm: 'yes'`.
+  return Boolean((answersForItself(source) ? declared(session, edge) : edge).highEffect);
 }

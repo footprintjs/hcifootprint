@@ -118,10 +118,11 @@ function register(
   name: string,
   def: ActionDef,
   instance: string | undefined,
+  row: LiveAction,
 ): ActionGroupHandle {
   const instanceOpt = instance !== undefined ? { instance } : {};
   if (def.handler) {
-    const joining = { handlers: { [name]: def.handler }, [GIVEN]: { [name]: def }, ...instanceOpt };
+    const joining = { handlers: { [name]: def.handler }, [GIVEN]: { [name]: row }, ...instanceOpt };
     try {
       return session.registerActions(node, joining);
     } catch {
@@ -130,7 +131,17 @@ function register(
       // is half-mounted.) A bad name/shape still dies loudly below.
     }
   }
-  return session.registerActions(node, { actions: { [name]: def }, ...instanceOpt });
+  const handle = session.registerActions(node, { actions: { [name]: def }, ...instanceOpt });
+  tellRules(handle, name, row);
+  return handle;
+}
+
+/**
+ * Tells the session what a row says to hold back an agent. Always the row itself and never a copy: a copy leaves out
+ * what an object of a class works out, such as `get confirm() { return this.amount > 100; }`.
+ */
+function tellRules(handle: ActionGroupHandle, name: string, row: LiveAction): void {
+  (handle as TakesRules)[GIVEN]?.(name, row);
 }
 
 /** An action's identity across snapshots — same key, same action. */
@@ -178,7 +189,7 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
         // what is new and forgets nothing, so it is told on every read.
         for (const [key, action] of desired) {
           const known = held.get(key);
-          (known?.handle as TakesRules | undefined)?.[GIVEN]?.(known!.name, action);
+          if (known) tellRules(known.handle, known.name, action);
         }
 
         for (const [key, action] of desired) {
@@ -227,7 +238,7 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
             continue;
           }
           const { node, name, instance, enabled: _enabled, busy: _busy, ...def } = action;
-          const handle = register(session, node, name, def, instance);
+          const handle = register(session, node, name, def, instance, action);
           // Initial disabled state goes through the handle AFTER registration:
           // the mount-declared path registers handlers enabled, and the handle
           // is the one instance-aware door for flipping that — same door the

@@ -31,7 +31,7 @@ interface Rule {
   /** Whether its list lets an agent in. None where it gave no list. */
   readonly letsIn?: boolean;
   readonly owner?: PrincipalPolicy['decisionOwner'];
-  /** Why its policy could not be read. */
+  /** Why it could not be read. */
   readonly unreadable?: string;
 }
 
@@ -41,23 +41,27 @@ export const answersForItself = (source: Principal): boolean => source === 'user
 export class AgentRules {
   /** By action, and there by the registration that said it. */
   readonly #said = new Map<string, Map<string, Rule>>();
+  /** The actions that came with something that cannot be read. A list can bring it with every row, and once is enough. */
+  readonly #told = new Set<string>();
   readonly #warn: (message: string) => void;
 
   constructor(warn: (message: string) => void) {
     this.#warn = warn;
   }
 
-  /** Adds what a registration says to what it said before. A policy that cannot be read lets no agent in, and says so. */
+  /** Adds what a registration says to what it said before. What cannot be read lets no agent in, and is told. */
   add(actionId: string, group: string, said: SaidRules): void {
     const rule = read(actionId, said);
     if (rule === undefined) return;
     const rules = this.#said.get(actionId) ?? new Map<string, Rule>();
     const before = rules.get(group);
     this.#said.set(actionId, rules.set(group, before === undefined ? rule : both(before, rule)));
-    if (rule.unreadable === undefined || before?.unreadable !== undefined) return;
+    if (rule.unreadable === undefined || this.#told.has(actionId)) return;
+    this.#told.add(actionId);
     this.#warn(
-      `hcifootprint: '${actionId}' came with a principalPolicy that cannot be read, so no agent is let in as long as ` +
-        `the part that brought it is mounted. Its function is connected. ${rule.unreadable}`,
+      `hcifootprint: '${actionId}' came with a confirm or a principalPolicy that cannot be read. Its function is ` +
+        `connected, but it counts as closed to agents (a mayInvoke without 'agent') as long as the part that brought ` +
+        `it is mounted. ${rule.unreadable}`,
     );
   }
 
@@ -92,13 +96,13 @@ const both = (one: Rule, other: Rule): Rule => ({
   approval: one.approval || other.approval,
   letsIn: one.letsIn === false || other.letsIn === false ? false : (one.letsIn ?? other.letsIn),
   owner: one.owner ?? other.owner,
-  unreadable: one.unreadable ?? other.unreadable,
 });
 
-/** Nothing, where a part says nothing. */
+/** Nothing, where a part says nothing. The app's object can fail at every read, so all of them are in the `try`. */
 function read(actionId: string, said: SaidRules): Rule | undefined {
-  const asks = Boolean(said.confirm);
+  let asks = true;
   try {
+    asks = Boolean(said.confirm);
     const { principalPolicy } = said;
     if (principalPolicy === undefined) return asks ? { asks, approval: false } : undefined;
     validatePrincipalPolicy(`mounted action '${actionId}'`, principalPolicy);

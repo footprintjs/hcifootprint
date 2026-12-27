@@ -449,8 +449,8 @@ assembly — its answer changes without the store having to say anything.
 
 A `confirm` or `principalPolicy` that a row says later counts from the next read too. Nothing is
 declared again for it, so `structureVersion` does not move: read `available()` again to see it on the
-row. A row cannot take such a rule back while it is there, because the handler bound at first sight
-stays bound as well. A row that leaves the store and comes back starts anew.
+row. A row cannot take such a rule back while the handler bound at first sight stays bound. A row that
+leaves the store and comes back, or changes its `blockedBecause`, is bound anew and starts afresh.
 
 ## When it re-reads — the invalidation contract
 

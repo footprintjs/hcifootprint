@@ -6,7 +6,7 @@ title: fromLiveStore
 
 > **fromLiveStore**(`store`): [`LiveSource`](/api/index/interfaces/LiveSource)
 
-Defined in: [src/graph/sources/from-live-store.ts:148](https://github.com/footprintjs/hcifootprint/blob/main/src/graph/sources/from-live-store.ts#L148)
+Defined in: [src/graph/sources/from-live-store.ts:159](https://github.com/footprintjs/hcifootprint/blob/main/src/graph/sources/from-live-store.ts#L159)
 
 Read a live action store into a LiveSource. Declare it in `sources` so every
 createSession() wires it (and detachSources() releases it) — or use the

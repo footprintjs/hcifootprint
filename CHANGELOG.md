@@ -15,9 +15,9 @@
   mounted: a yes is needed as soon as one part asks for it, and an agent is let in
   only where every part lets it in. A part can add a rule and never take one away.
 - A row of a live store that says `confirm` or a `principalPolicy` later is held to
-  it from the next read. It cannot take a rule back while it is there, because its
-  first function stays connected as well. A row that leaves and comes back starts
-  anew.
+  it from the next read. It cannot take a rule back while its first function is
+  connected. A row that leaves and comes back, or changes its `blockedBecause`, is
+  connected anew and starts afresh.
 - The served row (`highEffect`, `mayInvoke`, `decisionOwner`) shows the same.
 
 What a person or the app itself can press is judged by the declaration, as before,
@@ -33,11 +33,15 @@ through: with `APPROVAL_REQUIRED` or `PRINCIPAL_NOT_ALLOWED`, or for lack of a
 itself has to declare it. `principalPolicy` still needs its switch,
 `enforcePrincipalPolicy`, and `fire()` holds an agent to a `confirm` only under
 `requireHumanApproval`. But a port made with `serveToAgent` asks before every action
-marked `confirm` unless `confirmHighEffect` is `false`, so it can now answer
-`needs-confirm` where it ran the action. And a `principalPolicy` that cannot be
-read, such as `mayInvoke: ['user']`, was dropped without a word when its function
-joined an action. Now a warning says so, and no agent is let in there for as long as
-that part is mounted. The function is connected, and a person can press it.
+marked `confirm`, unless `confirmHighEffect` is `false` and the session does not
+require approvals. So it can now answer `needs-confirm` where it ran the action. A
+session that does not require approvals also warns, once for each action, that an
+agent fired it without a yes.
+
+A `principalPolicy` that cannot be read, such as `mayInvoke: ['user']`, was dropped
+without a word when its function joined an action. Now a warning says so, once for
+each action, and it counts as a policy that lets no agent in, for as long as that part
+is mounted. The function is connected, and a person can press it.
 
 ## [5.4.2] - 2026-12-26
 

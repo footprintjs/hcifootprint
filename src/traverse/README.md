@@ -100,7 +100,8 @@ part said beside the function to hold back an agent, `confirm` and
   go by the declaration alone, and so does a port that speaks for them
   (`serve/asks-first.ts`).
 - Nothing here throws, because a mount that fails would take the button away from
-  the person too. A policy that cannot be read lets no agent in, with a warning.
+  the person too. What cannot be read lets no agent in, with one warning for each
+  action.
 - `fire()` reads them at the moment it picks the function, and `available()` shows
   them on the row.
 
