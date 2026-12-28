@@ -336,6 +336,9 @@ export function validateHumanDecides(owner: string, value: unknown): void {
  * in the abstract — they are writing a list that would refuse the very person
  * they meant to allow, and the failure would be silent, at run time, in the
  * fail-closed direction. So it dies at the keyboard with the correction in hand.
+ *
+ * A WORD THAT IS NOT KNOWN is refused as well, as in a `freshness`: ignored, it
+ * would hold nobody back, and the app would believe that it does.
  */
 export function validatePrincipalPolicy(owner: string, value: unknown): void {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -343,6 +346,13 @@ export function validatePrincipalPolicy(owner: string, value: unknown): void {
       `${owner}: principalPolicy must be an object { mayInvoke?, decisionOwner?, requiresHumanApproval? } — ` +
         `who may perform this, whose choice it is, and whether a recorded human yes is required. Three ` +
         `separate facts, deliberately not one word.`,
+    );
+  }
+  const unknown = Object.keys(value).find((word) => !POLICY_WORDS.has(word));
+  if (unknown !== undefined) {
+    throw new GraphValidationError(
+      `${owner}: principalPolicy has no '${unknown}' — its words are ${[...POLICY_WORDS].join(', ')}. ` +
+        `Ignored, it would hold nobody back, and nothing would say so.`,
     );
   }
   const { mayInvoke, decisionOwner, requiresHumanApproval } = value as {
@@ -397,6 +407,9 @@ export function validatePrincipalPolicy(owner: string, value: unknown): void {
  * (`CERTAINTY_OF` in traverse/attribution.ts is the same lock, for the same
  * reason.)
  */
+const POLICY_WORDS = new Set(
+  Object.keys({ mayInvoke: true, decisionOwner: true, requiresHumanApproval: true } satisfies Record<keyof PrincipalPolicy, true>),
+);
 const ACTOR_KIND_WORDS = new Set(Object.keys({ human: true, agent: true, system: true } satisfies Record<ActorKind, true>));
 /** `'either'` is an answer, not a shrug: the app looked and says both may. */
 const DECISION_OWNER_WORDS = new Set(

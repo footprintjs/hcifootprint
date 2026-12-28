@@ -59,7 +59,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { Fragment, createElement, StrictMode } from 'react';
+import { Fragment, createElement, StrictMode, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { buildNavigationGraph, serveToAgent } from '../src/index.js';
 import type { InteractionSession, NavigationGraph, ActionHandle } from '../src/index.js';
@@ -112,6 +112,28 @@ function wired(): Wired {
     busyOf: (action) => session.available().edges.find((edge) => edge.affordanceId === action)?.busy,
   };
 }
+
+/** A page and a dialog on it that both save the draft, each with the hook. The dialog can go. */
+function Saving(props: { session: InteractionSession; busy: boolean; label: string }): null {
+  const { session, busy, label } = props;
+  const [control, setControl] = useState<ActionHandle>();
+  useEffect(() => {
+    const save = session.registerAction('compose', 'save', { does: 'Save the draft', handler: () => undefined });
+    setControl(save);
+    return () => save.unregister();
+  }, [session]);
+  useWorking({ session, busy, label, actions: control });
+  return null;
+}
+
+it.each([false, true])('a dialog that closes leaves the word of the page alone, which still saves (dialog busy: %s)', (busy) => {
+  const { session, busyOf } = wired();
+  const page = createElement(Saving, { key: 'page', session, busy: true, label: 'Saving your draft…' });
+  const dialog = createElement(Saving, { key: 'dialog', session, busy, label: 'Saving from the dialog…' });
+  const tree = mountTree(createElement(StrictMode, null, page, dialog));
+  tree.render(createElement(StrictMode, null, page));
+  expect(busyOf('compose.save')).toBe('Saving your draft…');
+});
 
 type WorkCall =
   | { kind: 'begin'; label: string | undefined; transitionId: string | undefined; named: boolean }

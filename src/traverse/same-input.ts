@@ -103,7 +103,11 @@ export function renderInput(payload: unknown): string | undefined {
  * literal 'nothing' token and the return type keeps `undefined` for one job.
  */
 function canonical(value: unknown): string | undefined {
-  return render(value, 0, new Set<object>());
+  try {
+    return render(value, 0, new Set<object>());
+  } catch {
+    return undefined; // a field that throws when it is read: nobody can say what stands there
+  }
 }
 
 function render(value: unknown, depth: number, seen: Set<object>): string | undefined {

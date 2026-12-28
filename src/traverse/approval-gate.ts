@@ -22,6 +22,8 @@
  * cannot be taken back.
  */
 import type { Cause, ConfirmRecord, Principal } from '../atom/types.js';
+import { UNCOPYABLE_INPUT, boundInput } from './bound-input.js';
+import { isBlankPayload } from './payload-shape.js';
 import { sameInput } from './same-input.js';
 
 /**
@@ -100,6 +102,8 @@ export interface ApprovalQuestion {
   askId?: string;
   affordanceId: string;
   instance?: string;
+  /** Without rows, a name for one is made up, and it never gets anybody past a no. */
+  hasRows: boolean;
   /** The fire's payload, already through `normalizeInput`. */
   input: unknown;
   openAsks: ReadonlyMap<string, OpenAsk>;
@@ -225,33 +229,58 @@ export function checkApproval(question: ApprovalQuestion): ApprovalVerdict {
   return { ok: true, via: 'approved', askId };
 }
 
+const isNothing = (input: unknown): boolean => input === null || isBlankPayload(input);
+
 /**
- * The human's NO about this exact thing, if their last word on it was no.
+ * Was that answer about this very input? What cannot be compared counts for a no and never for a yes: the gate does
+ * not guess in the permissive direction (same-input.ts, THE ASYMMETRY). And nothing is nothing, however it is spelled:
+ * a model that has to send something says `{}`, `''` or `null`, and to a person that is all the same.
+ */
+function isAbout(ask: OpenAsk, input: unknown): boolean {
+  const verdict = sameInput(input, ask.input);
+  if (verdict === 'different') return isNothing(input) && isNothing(ask.input);
+  return verdict === 'same' || ask.answer === 'declined';
+}
+
+/**
+ * The human's NO about this exact thing, if their last word on it was no. It holds an agent
+ * back also where the action does not ask for a yes, or no longer does: a no is a no.
  *
  * LAST WORD, not "any no ever": decline → re-ask → approve is the flow the docs
  * promise ("a re-ask after a no mints a NEW askId"), and a no that outlived a
- * later yes would break the person's own second decision. Ties break toward the
+ * later yes would break the person's own second decision. A yes that they took
+ * back counts as never given, so the no before it holds again. Ties break toward the
  * later entry — the ask book is in mint order, so the newer card is the more
  * recent conversation with the person.
  */
-function lastNoAbout(question: ApprovalQuestion): OpenAsk | undefined {
+function lastNoAbout(question: NoQuestion): OpenAsk | undefined {
   let latest: OpenAsk | undefined;
   for (const ask of question.openAsks.values()) {
     // An unanswered card is not a decision, and a RELAYED decline never sets an
     // answer (session.declineConfirm records a report) — so an agent cannot
     // manufacture the refusal that closes its own future fires either.
-    if (ask.answer === undefined) continue;
+    if (ask.answer === undefined || ask.revoked === true) continue;
     if (ask.affordanceId !== question.affordanceId) continue;
-    if ((ask.instance ?? undefined) !== (question.instance ?? undefined)) continue;
-    // 'different' is the ONLY answer that clears this fire of that decision. An
-    // input we cannot judge stays covered by it: we cannot prove this is not the
-    // thing the person refused, and the gate never guesses in the permissive
-    // direction (same-input.ts, THE ASYMMETRY).
-    if (sameInput(question.input, ask.input) === 'different') continue;
+    if (question.hasRows && (ask.instance ?? undefined) !== (question.instance ?? undefined)) continue;
+    if (!isAbout(ask, question.input)) continue;
     /* v8 ignore next -- both `?? 0` arms are unreachable: #answerAsk is the only writer of `answer`, and it stamps `answeredAt` in the same breath, so every ask that survives the `answer === undefined` skip above carries a timestamp. (The tie-break the line makes IS exercised — "the person answered twice, and not in the order the cards were made" in human-approval.test.ts — but v8 cannot exempt part of a line.) */
     if (latest === undefined || (ask.answeredAt ?? 0) >= (latest.answeredAt ?? 0)) latest = ask;
   }
   return latest?.answer === 'declined' ? latest : undefined;
+}
+
+type NoQuestion = Pick<ApprovalQuestion, 'openAsks' | 'affordanceId' | 'instance' | 'hasRows' | 'input'>;
+
+/**
+ * A fire that needs no yes: has the person said no to it? Otherwise `input` is what may run. Once they have said no to
+ * anything about this control, that is a copy, so that what was compared is what runs. What nobody can copy, nobody can
+ * compare, and that counts for a no.
+ */
+export function pastTheNo(question: NoQuestion): { no: OpenAsk } | { no?: undefined; input: unknown } {
+  if (lastNoAbout({ ...question, input: UNCOPYABLE_INPUT }) === undefined) return { input: question.input };
+  const input = boundInput(question.input);
+  const no = lastNoAbout({ ...question, input });
+  return no === undefined ? { input } : { no };
 }
 
 /**

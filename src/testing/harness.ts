@@ -28,11 +28,8 @@ import { encodeToolName } from '../serve/tool-name.js';
 import { serveToAgent } from '../serve/modes.js';
 import type { DoActionArgs, ServeResult, JourneyCallArgs, JourneyToolsPort } from '../serve/modes.js';
 import type { NavigationGraph } from '../tree/types.js';
-import type {
-  InteractionSession,
-  InteractionSessionOptions,
-  ActionGroupHandle,
-} from '../traverse/nav-session.js';
+import type { ActionGroupHandle } from '../traverse/action-group.js';
+import type { InteractionSession, InteractionSessionOptions } from '../traverse/nav-session.js';
 import type { FireResult, GapRecord, StimulusKind, TransitionRecord } from '../atom/types.js';
 import type { MCPToolDescription } from 'footprintjs';
 

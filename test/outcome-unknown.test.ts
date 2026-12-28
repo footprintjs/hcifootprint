@@ -583,10 +583,10 @@ describe("nothing the app's own code throws turns a lost reply into a failure", 
   }
 
   it.each([
-    ['its warning function', {}, false],
-    ['its warning function, with no state tap', { stateTap: false as const }, false],
-    ['a listener and then its warning function', {}, true],
-  ])('%s', async (_, session, listener) => {
+    ['its warning function', {}, false, [down]],
+    ['its warning function, with no state tap', { stateTap: false as const }, false, [down]],
+    ['a listener and then its warning function, once for each of the two warnings', {}, true, [down, down]],
+  ])('%s', async (_, session, listener, reachesTheApp) => {
     const world = shop({
       concurrency: { mode: 'once' },
       handler: () => ({ ok: 'unknown', error: 'reply lost' }),
@@ -594,7 +594,7 @@ describe("nothing the app's own code throws turns a lost reply into a failure", 
     });
     if (listener) world.session.on('transition', (row) => void (row.outcomeUnknown && broken()));
     const fired = ok(world.press());
-    expect(await thrownDuring(async () => void (await fired.whenSettled))).toEqual([down]);
+    expect(await thrownDuring(async () => void (await fired.whenSettled))).toEqual(reachesTheApp);
     expect(await fired.whenSettled).toMatchObject({ effectStatus: 'unobservable', outcome: 'pending' });
     expect(world.session.transitions()[0]).toMatchObject({ outcome: 'pending', outcomeUnknown: true });
     expect(world.press().ok).toBe(false);

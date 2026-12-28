@@ -7,7 +7,8 @@
     "src/react/index.ts",
     "src/sensor/index.ts",
     "src/testing/index.ts",
-    "src/testing/lint.ts"
+    "src/testing/lint.ts",
+    "src/action-list/index.ts"
   ],
   "plugin": ["typedoc-plugin-markdown"],
   "readme": "none",

@@ -48,7 +48,7 @@ session.updateState({ balance: 40 });          // nothing named this delta
 | `direct-call` | the app called its own [`contextful`](doc:contextful-actions) function | observed |
 | `declared-stimulus` | the caller said the world moved (`stimulus` / `principal`) | observed |
 | `external-report` | `observeEffect` — a source outside this client, named by the app | observed |
-| `sensed-click` | an anchor saw a trusted click; *which* action is a guess | inferred |
+| `sensed-click` | an anchor saw a trusted click, or the app called one [`contextful`](doc:contextful-actions) function that stands for several buttons; *which* action is a guess | inferred |
 | `signature-match` | the delta matched one action's declared writes — a shape, not an identity | inferred |
 | `queue-order` | the oldest pending fire, in arrival order | inferred |
 | `unknown` | nobody named anything and nothing matched | unknown |
@@ -125,13 +125,14 @@ served sentence says so rather than inviting a retry.
 **Two vocabularies, one bridge.** A record *files* an act under a principal (`'user'`); a policy
 *names* a kind of actor (`'human'`). `mayInvoke: ['user']` is refused loudly at both authoring doors,
 with the correction in hand — ignoring it would silently lock a person out of their own control. And
-`mayInvoke: []` is refused too: an action nobody may ever perform is an action not to declare.
+`mayInvoke: []` is refused too: an action nobody may ever perform is an action not to declare. So is a word that a policy
+does not have, such as `needsHumanApproval`: ignored, it would hold nobody back, and nothing would say so.
 
 Several parts of the app can bring a function for one action, each with a policy of its own, and so can code
 that brings one for an action of the map. For an agent the strictest counts, as long as its part is mounted: it
 may act only where every one of them lets it, and one `requiresHumanApproval` or `confirm: true` is enough to
 need a yes. A person's own press is judged by the declaration alone. A policy that cannot be read when its
-function joins an action lets no agent in, and a warning says so.
+function joins an action, or that has a word it does not know, counts as closed to agents, and a warning says so.
 
 It never refuses reality. The app self-reporting motion it already performed (`invoke: false`, the
 record-only DOM sensor) passes untouched.

@@ -32,8 +32,8 @@ The certainty each one is worth is a TABLE, not a judgement call:
   The ASSOCIATION is observed (the id was given, nothing was matched); what
   the report SAYS is a claim nobody here watched, and no word in this union
   grades that — [TransitionRecord.observations](/api/index/interfaces/TransitionRecord#observations) names who said it.
-- `'sensed-click'`      — an anchor observed a trusted click. Evidence a
-  person acted; WHICH action is inferred (see [Cause.inferred](/api/index/interfaces/Cause#inferred)).
+- `'sensed-click'`      — an anchor observed a trusted click, or the app called one contextful function that stands
+  for several actions. Evidence a person acted; WHICH action is inferred (see [Cause.inferred](/api/index/interfaces/Cause#inferred)).
 - `'signature-match'`   — the delta matched exactly one action's declared
   writes. A shape, never an identity.
 - `'queue-order'`       — the oldest pending fire, in arrival order. Order is

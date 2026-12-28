@@ -214,8 +214,8 @@ Defined in: [src/atom/types.ts:1261](https://github.com/footprintjs/hcifootprint
 The repeats-container card this fire named (`FireOptions.instance`), when
 it named one. Recorded because a receipt that says WHAT was pressed but
 not WHICH ROW cannot answer "did we already cancel order #57?" — the
-blindness the duplicate-execution corpus row turned on. Absent on a fire
-that named no card, and on every non-fire row.
+blindness the duplicate-execution corpus row turned on. Absent on a fire that named no card, on every non-fire row,
+and where nobody can say which card it was: the app called one contextful function that stands for several.
 
 ***
 

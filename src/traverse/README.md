@@ -8,7 +8,7 @@ The commit discipline that makes foottrace's toolchain work unchanged on UI sess
 
 ```
 one settled transition → one fresh RecordFrame at the root address (under the session's ONE encoding)
-  → noted reads (guard keys) + staged writes (the settled delta)
+  → noted reads (guard keys, as they stood when the action was fired) + staged writes (the settled delta)
   → commit() → one CommitBundle
 ```
 
@@ -18,7 +18,7 @@ Also lives here: CAS on `cursorVersion` + guard re-evaluation at fire time · se
 
 Longevity rules (from the footprint execution-model adjudication): a fresh frame per transition (nothing holds it after its commit), every write at the root address, monotonic `runtimeStageId` counter.
 
-**One record per session, written through `foottrace/write`.** The record layer introduced in footprintjs 9.47.0 now lives in foottrace 1.0.0: the heap (`SharedMemory`), the log (`EventLog`) and one step's frame (`RecordFrame`). The session holds the heap, the log and ONE frozen encoding, and builds a fresh frame per transition (`session.ts · #state`, `#log`, `#encoding`, `#commitDelta`). Before 2.7.0 it borrowed the engine's frame for this (`ExecutionRuntime` + `newRoot` + a `ScopeFacade` with a read tap); the record is byte-identical across both moves:
+**One record per session, written through `foottrace/write`.** The record layer introduced in footprintjs 9.47.0 now lives in foottrace 1.0.0: the heap (`SharedMemory`), the log (`EventLog`) and one step's frame (`RecordFrame`). The session holds the heap, the log and ONE frozen encoding, and builds a fresh frame per transition (`session.ts · #state`, `#log`, `#encoding`, `#frameReading`, `#commitDelta`). A fire's frame is built when its guard is read, and waits with it. So an answer that comes after another commit says when the guard was read (`beganAt`), and `why()` does not take that other commit for what the guard has read. Before 2.7.0 it borrowed the engine's frame for this (`ExecutionRuntime` + `newRoot` + a `ScopeFacade` with a read tap); the record is byte-identical across both moves:
 
 ```ts
 import { EventLog, RecordFrame, SharedMemory } from 'foottrace/write';
@@ -27,10 +27,14 @@ import { EventLog, RecordFrame, SharedMemory } from 'foottrace/write';
 const state = new SharedMemory(undefined, initial);
 const log = new EventLog(state.getState());
 const encoding = Object.freeze({ commitValues, writeProvenance: 'reads-prefix' });
-// every transition
+// every transition; for a fire, these lines run when it is fired
 const frame = new RecordFrame(state, log);
 frame.useEncoding(encoding);
-for (const key of guardKeys) frame.noteRead([], key);
+for (const key of guardKeys) {
+  frame.readLive(key); // dates the read
+  frame.noteRead([], key);
+}
+// … and these when the answer is there
 for (const [key, value] of Object.entries(delta)) {
   frame.write(frame.at([], key), value, 'set', redactedKeys.has(key) ? { whole: true } : undefined);
 }
@@ -112,6 +116,13 @@ taken back, for the function it came with stays connected too. It is no public o
 What it does not do: the words, the input, the conditions and the address stay
 those of the declaration.
 
+## app-listeners.ts — a broken log is no reason for a button to do nothing
+
+The app's own listeners and its `onWarn` run in the middle of a press.
+`tellListeners` calls them one by one, and what one throws is a warning.
+`safeSink` holds the log: what that throws reaches the app as an unhandled
+rejection. Every call of the app's listeners goes through these two.
+
 ## approval-gate.ts + same-input.ts + bound-input.ts — an approval we cannot prove is not an approval
 
 `confirm: true` was the AGENT asserting that a human approved: a boolean in the
@@ -133,6 +144,13 @@ in-process agent fire is gated while the app-self-report tier is not.
 standing grants, the clock and the policy — no `Session` import — because the
 verdict has ten branches and every one is something somebody will try; testing
 it without a session is what makes each mutation proof three lines.
+`pastTheNo` in it is asked for every press of an agent, also where no yes is
+needed: a no is a no. Once the person has said no to anything about that button,
+the input is copied, and the copy is what is compared and what runs. What cannot
+be compared, or not be copied, counts as the one declined, and never as the one a
+yes was given to. Nor does a row count that an agent names where there are none:
+it gets nobody past a no. To send nothing, `{}`, `''` or `null` is all the same. A yes that the person took back counts as never given: the no
+before it holds again.
 
 `same-input.ts` answers "is this the input the human was shown?" and is the one
 module in the library that declines toward **REFUSE**: `payload-shape.ts` passes
@@ -199,7 +217,8 @@ suppressions can never disagree about identity. They differ only in window:
   a non-execution — the same decline-toward-refuse stance as the payload rule.
 
 Scopes are shared words (`action` | `instance` | `payload`), the payload
-identity is the approval gate's own canonical rendering, and both verdicts ride
+identity is the approval gate's own canonical rendering, a row that an agent
+names where there are none makes no other fire of it, and both verdicts ride
 the served row (`heldByPriorFire` / `alreadyPerformed`, action scope only) so a
 serving layer never sends a person to approve a fire about to be turned away.
 

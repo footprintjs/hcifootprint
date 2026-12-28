@@ -68,15 +68,9 @@ import type {
   NavigationGraphSpec,
 } from '../atom/types.js';
 import type { ActionDef, JourneyDef, NavigationGraphDef, PageNodeDef } from '../tree/types.js';
-import type { InteractionSession, RegisteredActionDef } from '../traverse/nav-session.js';
-import type {
-  GraphSource,
-  JourneysSource,
-  LiveAction,
-  LiveActionStore,
-  LiveSource,
-  RoutesSource,
-} from '../graph/sources/types.js';
+import type { RegisteredActionDef } from '../traverse/action-group.js';
+import type { InteractionSession } from '../traverse/nav-session.js';
+import type { GraphSource, JourneysSource, LiveAction, LiveActionStore, LiveSource, RoutesSource } from '../graph/sources/types.js';
 // Type-only, for the page manifest's compile lock below: `typeof fromRoutes` names
 // the route table's REAL shape, so that manifest tracks the factory instead of a
 // hand copy of it. Erased at build — this drags no module in.

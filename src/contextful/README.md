@@ -37,6 +37,13 @@ path funnels through — reads it to bind the site and attach the anchor;
 parallel table to keep in step, and the opt-in stays visible in the app's own
 source.
 
+## One function for each row
+
+A function that stands for two rows or two buttons cannot tell which of them the
+app meant. So the record names no row, and a button only as a guess
+(`cause.inferred`: the newest one), and a warning says so. For one row or button
+it does not matter how many parts bring it.
+
 ## What it may keep
 
 Key NAMES and event TYPES. A value crosses only through the app's `include`

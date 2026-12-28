@@ -53,7 +53,7 @@
  * machinery.
  */
 import type { LiveAction, LiveActionStore, LiveBindingPort, LiveSource } from './types.js';
-import type { ActionGroupHandle } from '../../traverse/nav-session.js';
+import type { ActionGroupHandle } from '../../traverse/action-group.js';
 
 /** The key of traverse/given-with.ts, spelled again because this leaf imports no values. */
 const GIVEN = Symbol.for('hcifootprint.given-with');

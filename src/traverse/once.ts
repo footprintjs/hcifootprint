@@ -32,8 +32,9 @@
  *
  * ATTRIBUTION IS RECORDED, NOT VERIFIED — here as everywhere. The reopening
  * evidence carries the motion row's `basis` (`'sensed-click'` vs
- * `'caller-asserted'`), so a consumer can weigh a person the library saw
- * against a person a caller merely claimed.
+ * `'caller-asserted'`), so a consumer can weigh a person the library saw, or a
+ * contextful function that the app called itself, against a person a caller
+ * merely claimed.
  */
 import type { AttributionBasis, TransitionRecord } from '../atom/types.js';
 import { sameFire } from './single-flight.js';

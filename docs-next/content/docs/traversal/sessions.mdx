@@ -9,6 +9,14 @@ settled transition lands in a real [footprintjs](https://github.com/footprintjs/
 commit log, which is why `session.why(key)` answers *"why is the app in this state?"* as a
 causal slice, not a guess.
 
+When two presses overlap, each goes back to what stood there when it was pressed. An agent's slow
+voucher for order A leads to the click that opened A, also when a person has opened B meanwhile.
+Only the keys of `when` count as read. What your function reads for itself with `session.state()`
+is not noted. [Report a loading flag](doc:waiting-for-the-app#when-the-reply-is-lost) with
+`{ stimulus: 'push' }`. A plain one closes the press. A result that names the press is then refused
+(`UNKNOWN_TRANSITION`), and one without a name is at best a guess (`cause.inferred`) that goes back
+to what stands there when it arrives.
+
 ## fire() — two answers, because there are two truths
 
 `fire()` is synchronous, but the handler it invokes is always deferred. So the result carries

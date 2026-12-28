@@ -1,5 +1,83 @@
 # Changelog
 
+## [5.5.0] - 2026-12-28
+
+### Added
+
+- **`hcifootprint/action-list` (experimental): the session's actions in a list that other libraries share.**
+  `joinActionList(session, list)` puts them in and tells the list what happens, with who did it: one step for each row.
+  An agent then gets one set of actions for the whole page. [FootTrail](https://github.com/footprintjs/foottrailjs)
+  makes such a list. This library knows it by its shape only, so nothing more is installed with it. `package.json` names
+  the versions that go with it, as an optional peer: npm stops at one that does not.
+  The session judges, runs and records as before, and a person is never held up. An agent that comes through
+  the list needs a person's yes for an action with `confirm`, or with a policy that wants one, in every session.
+  Without a list nothing changes.
+
+### Fixed
+
+- **The way back names the right press when two overlap.** The rule of a slow press was
+  taken as read when its answer came. When a person opened order B while an agent's
+  voucher for order A was on its way, `why()` traced the voucher to the click that
+  opened B. Now a rule counts as read when the button was pressed, also for a press
+  that is lost and answered later. Only the keys of `when` count: what a function
+  reads again after waiting is not noted. An entry of `commitLog()` has foottrace's
+  `beganAt` when another entry came between the press and its answer, and a `when`
+  applies to the action. Report a loading flag with `{ stimulus: 'push' }`. A plain one
+  closes the press. A result that names the press is then refused
+  (`UNKNOWN_TRANSITION`), and one without a name is at best a guess (`cause.inferred`)
+  that goes back to what stands there when it arrives. The state itself was right
+  before, too.
+- **A press does its work, whatever the app's listeners or its log throw.** A
+  listener of `session.on(…)` that threw something without words, such as an object
+  without a prototype, or an `onWarn` that threw while it was told of a broken
+  listener, made `fire()` throw. The function did not run, and a person's click did
+  nothing. Now what a listener throws is a warning, and what `onWarn` throws reaches
+  the app as an unhandled rejection.
+- **A part that stays has its function back when a newer one leaves.** With two Save
+  buttons on a page, the function of the second replaced that of the first for good.
+  When the second left, a press on the first answered `ok` and ran nothing. Now the
+  first one's function is back, switched off or busy as its own part has said
+  meanwhile, and the newer part has no say in it any more. While both are there,
+  nothing is different. When the older part switches the button off and leaves, it
+  stays off, as before. When both bring one and the same `contextful` function, a
+  person's click on it is still noted, too. A part that registers at each redraw and
+  never calls `unregister()` is now kept each time, since it could come back. A warning
+  says so, as before.
+- **A click is never written down for the wrong row.** One `contextful` function for
+  all rows of a list noted each click of a person for the newest row. It cannot tell
+  which one was meant. Now such a click is noted without a row. With `once` or
+  `single-flight` for each row it still holds back the newest one, as before. A warning
+  says to wrap a function of its own for each row. A function for two different buttons
+  is noted for the newest one, marked as a guess (`cause.inferred`). With one row or
+  button left the click is noted for that one.
+- **A word that `principalPolicy` does not have is refused**, such as
+  `needsHumanApproval`. It was ignored, so it held nobody back. Beside a function that
+  joins an action of the map it counts as closed to agents: under
+  `enforcePrincipalPolicy: true` they are refused, and a warning says so.
+- **A person's no holds an agent back also where the action asks for no yes**, or no
+  longer does because the part that asked has left. It counts for that action, that
+  row and that input, under `requireHumanApproval`, until the person says yes to the
+  same thing, and again if they take that yes back. What cannot be compared, such as a
+  text over 200 letters, counts as the thing declined: after a no to it, only an input
+  that can be compared, with a yes of its own, gets through. An agent hears
+  `APPROVAL_DECLINED`. A person can always press. An agent that names a row where an
+  action has none does not get past a no with that. And what was compared is what runs:
+  after a no, the function gets a copy that nobody can change in between.
+- **An agent cannot do the same thing twice by making up a row.** With `once` or
+  `single-flight` and `scope: 'payload'`, it only had to name a row where an action has
+  none. For a person (`source: 'user'`) nothing changes, nor where the app itself goes
+  by that name (`scope: 'instance'`). A press that does not say who makes it counts as
+  one of an agent, as everywhere.
+- `LICENSE` has the last words of the MIT licence again.
+
+**Check this when you upgrade.** A `principalPolicy` in your map with a word of its own,
+such as a `reason` beside `mayInvoke`, now throws, so the app does not start until that
+word is gone. TypeScript does not always notice it. When your `onWarn` throws, that is
+now an unhandled rejection: you cannot catch it at the call any more, and it ends a Node
+program. An agent can now hear `APPROVAL_DECLINED` where it ran before. Where an action
+has no rows, an `instance` no longer tells two presses of an agent apart. So it can also
+hear `PRIOR_FIRE_PENDING` or `DUPLICATE_EXECUTION`. Put the name into the input.
+
 ## [5.4.3] - 2026-12-27
 
 ### Fixed

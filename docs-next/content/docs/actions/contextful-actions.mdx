@@ -64,6 +64,17 @@ your code — a fire that also invoked would run one click twice) and the row st
 function reports. So a person's click on a no-writes action reads `effectStatus: 'performed'`
 instead of `'unobservable'`, and an async handler holds its own row open until it resolves.
 
+### In a list: one function for each row
+
+A function that stands for two rows, or for two buttons, cannot tell which of them your app meant
+when it calls it. Then the record names **no row** where they differ, and a button only as a guess: the
+newest one, marked with `cause.inferred`. A warning says so once for each action. The session also goes to the
+page of that newest button (`goTo`). If yours lead to different pages, report the page with
+`session.sync()` after each such call, also when it has not changed. Better is to wrap one for each
+row, such as `contextful(() => open(order.id))`. An
+agent names the row itself, so nothing changes for it. Two parts of a page may well share one
+function for the same button. Where two sessions share one, the newest session notes its calls.
+
 ### Values: key names by default
 
 The envelope carries key **names** and event **types**. A value crosses only through `include`, and

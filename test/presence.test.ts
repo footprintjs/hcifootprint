@@ -68,4 +68,19 @@ describe('what is on the screen right now — counted, never inferred', () => {
     index.setVisible('modal', true);
     expect(index.fingerprint()).toContain('modal=1');
   });
+
+  it('tells when a node comes on the screen anew, and nothing of one that is there or of a card', () => {
+    const anew: string[] = [];
+    const index = new PresenceIndex((node) => anew.push(node));
+    const first = index.open('a.b');
+    index.open('a.b').release();
+    index.open('orders.card', 'o-1');
+    index.setVisible('a.c', false);
+    expect(anew).toEqual(['a.b']);
+    first.release();
+    index.open('a.b');
+    index.setVisible('a.c', true);
+    index.setVisible('a.c', true);
+    expect(anew).toEqual(['a.b', 'a.b', 'a.c']);
+  });
 });

@@ -151,6 +151,13 @@ describe('the values a card CAN show are compared, and the comparison is total',
     expect(sameInput({ z: { a: 1, b: 2 } }, { z: { a: 2, b: 1 } })).toBe('different');
   });
 
+  it('a field that throws when it is read cannot be judged, and throws no further', () => {
+    const gone = Proxy.revocable({}, {});
+    gone.revoke();
+    for (const input of [{ get text() { throw new Error('gone'); } }, gone.proxy, [gone.proxy]])
+      expect(sameInput(input, input)).toBe('cannot-judge');
+  });
+
   it('CANNOT-JUDGE IS INFECTIOUS: one unshowable item makes the whole array unjudgeable', () => {
     // The gate never guesses in the permissive direction. An array whose second
     // item cannot be rendered faithfully cannot be compared at all — answering

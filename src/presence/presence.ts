@@ -37,11 +37,18 @@ export class PresenceIndex {
   readonly #instanceCounts = new Map<string, Map<string, number>>();
   /** node → last explicit visibility signal. */
   readonly #visibility = new Map<string, boolean>();
+  readonly #cameAnew: (node: string) => void;
+
+  /** @param cameAnew Is called when a node comes on the screen anew: it can be about something else by then. */
+  constructor(cameAnew: (node: string) => void = () => {}) {
+    this.#cameAnew = cameAnew;
+  }
 
   open(node: string, instance?: string): PresenceHandle {
     const token = this.#nextToken++;
     this.#open.set(token, { node, instance });
     if (instance === undefined) {
+      if (!this.isPresent(node)) this.#cameAnew(node);
       this.#nodeCounts.set(node, (this.#nodeCounts.get(node) ?? 0) + 1);
     } else {
       const byInstance = this.#instanceCounts.get(node) ?? new Map<string, number>();
@@ -116,6 +123,7 @@ export class PresenceIndex {
   }
 
   setVisible(node: string, visible: boolean): void {
+    if (visible && this.#visibility.get(node) !== true) this.#cameAnew(node);
     this.#visibility.set(node, visible);
   }
 

@@ -2,7 +2,9 @@
  * DOES THIS INPUT FIT WHAT THE ACTION DECLARED? Duck-typed validators first,
  * then the structural subset of plain JSON Schema.
  */
+import { describeThrown } from '../action/describe-thrown.js';
 import { detectSchema } from "footprintjs";
+import { UNCOPYABLE_INPUT, boundInput } from "./bound-input.js";
 import { checkJsonShape } from "./payload-shape.js";
 
 /**
@@ -25,7 +27,7 @@ export function validatePayload(
         ? { ok: true }
         : { ok: false, issues: String(result.error) };
     } catch (error) {
-      return { ok: false, issues: String(error) };
+      return { ok: false, issues: describeThrown(error) };
     }
   }
   if (typeof validator.parse === "function") {
@@ -33,7 +35,7 @@ export function validatePayload(
       validator.parse(payload);
       return { ok: true };
     } catch (error) {
-      return { ok: false, issues: String(error) };
+      return { ok: false, issues: describeThrown(error) };
     }
   }
   // Plain JSON Schema carries no validator of its own, so until now it only
@@ -46,4 +48,16 @@ export function validatePayload(
     return checkJsonShape(schema, payload);
   }
   return { ok: true };
+}
+
+/**
+ * An input as its function would get it: a checker can write into what it checks. It can also keep that and change it
+ * later, so this is a copy of what it has left. `undefined`: it does not fit, or it cannot be copied.
+ */
+export function tidied(schema: unknown, given: unknown, checkShape: boolean): { readonly payload: unknown } | undefined {
+  const checked = boundInput(given);
+  if (checked === UNCOPYABLE_INPUT) return undefined;
+  if (schema !== undefined && !validatePayload(schema, checked, checkShape).ok) return undefined;
+  const payload = boundInput(checked);
+  return payload === UNCOPYABLE_INPUT ? undefined : { payload };
 }

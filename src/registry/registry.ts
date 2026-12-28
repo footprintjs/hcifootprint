@@ -10,7 +10,9 @@
  *
  * Semantics:
  * - Last registration wins per affordance (React StrictMode double-mounts;
- *   a dev warning fires so real duplicates are visible).
+ *   a dev warning fires so real duplicates are visible). The ones before it
+ *   wait, and the newest of them is back when it leaves: a button that stays on
+ *   the page keeps doing its work.
  * - Structured binding registrations are many-per-definition. The old
  *   affordance-level lookup remains a last-wins compatibility projection;
  *   binding-level lookup always selects the exact live connection.
@@ -29,6 +31,8 @@ import type {
   HumanReporting,
 } from '../action/types.js';
 import { assertBindingCoverage } from '../action/coverage.js';
+import { baseActionId } from './registry-key.js';
+import { Renewals } from './renewals.js';
 
 export type ActionHandler = (payload?: unknown) => unknown | Promise<unknown>;
 
@@ -111,6 +115,8 @@ interface RegistryEntry extends Registration {
   readEnabled?: () => boolean | undefined;
   readBusy?: () => string | undefined;
   revision?: number;
+  /** A newer part has brought a function for the same action. This one waits until that leaves. */
+  waits?: true;
 }
 
 /**
@@ -122,13 +128,21 @@ function bumpRevision(entry: RegistryEntry): void {
   entry.revision = (entry.revision as number) + 1;
 }
 
+/** An unsaid label is an absent key, never a stored `undefined`. */
+function label(entry: RegistryEntry, busy: string | undefined): void {
+  if (busy === undefined) delete entry.busy;
+  else entry.busy = busy;
+}
+
 export class ActionRegistry {
   /** The canonical live store. Every connection exists exactly once, by token. */
   readonly #byToken = new Map<string, RegistryEntry>();
   /** Existing action-level APIs project through the newest token for that action. */
   readonly #activeByAffordance = new Map<string, string>();
-  /** The legacy winner is tracked separately so it can never erase a sibling binding. */
-  readonly #legacyByAffordance = new Map<string, string>();
+  /** What whole parts brought (the legacy door), by action, the newest last. That one runs and the others wait. */
+  readonly #partsOf = new Map<string, RegistryEntry[]>();
+  /** @internal What was put on the page anew. The session adds its pages and pop-ups. */
+  readonly renewals = new Renewals();
   readonly #warn: (message: string) => void;
   #legacySeq = 0;
 
@@ -155,12 +169,15 @@ export class ActionRegistry {
           `components claiming the same action.`,
       );
     }
-    // Preserve the legacy door's last-wins semantics without deleting a
-    // structured sibling that happens to be the action-level projection.
-    const previousLegacy = this.#legacyByAffordance.get(affordanceId);
-    if (previousLegacy !== undefined) this.#byToken.delete(previousLegacy);
+    // A part that joins again replaces its own. A structured sibling is not touched, also
+    // where it happens to be the action-level projection.
+    const before = this.#partsOf.get(affordanceId) ?? [];
+    for (const entry of before) {
+      if (entry.group === group) this.#byToken.delete(entry.token);
+      else entry.waits = true;
+    }
     const token = `legacy-binding#${(this.#legacySeq += 1)}`;
-    this.#byToken.set(token, {
+    const entry: RegistryEntry = {
       token,
       affordanceId,
       group,
@@ -170,9 +187,10 @@ export class ActionRegistry {
       // Presence-only, all the way down: an unsaid busy is an ABSENT key here
       // too, so nothing downstream can read a stored `undefined` as a state.
       ...(busy !== undefined ? { busy } : {}),
-    });
-    this.#legacyByAffordance.set(affordanceId, token);
-    this.#activeByAffordance.set(affordanceId, token);
+    };
+    this.#byToken.set(token, entry);
+    this.#partsOf.set(affordanceId, [...before.filter((other) => other.group !== group), entry]);
+    this.#servedBy(affordanceId, token);
   }
 
   /**
@@ -234,15 +252,18 @@ export class ActionRegistry {
       revision: (existing?.revision ?? -1) + 1,
       ...(busy !== undefined ? { busy } : {}),
     });
-    this.#activeByAffordance.set(affordanceId, token);
+    this.#servedBy(affordanceId, token);
   }
 
   /**
    * Flip a registered tool between clickable and greyed-out. Returns true if
    * the state actually changed (so the caller can bump the version / emit only
-   * on a real change). No-op + false if the id isn't registered.
+   * on a real change). No-op + false if the id isn't registered. `group` is the
+   * part that says it: while it waits, it keeps this for when it is back.
    */
-  setEnabled(affordanceId: string, enabled: boolean): boolean {
+  setEnabled(affordanceId: string, enabled: boolean, group?: string): boolean {
+    const waiting = this.#waiting(affordanceId, group);
+    if (waiting !== undefined) waiting.enabled = enabled;
     const reg = this.#activeRegistration(affordanceId);
     if (!reg || reg.enabled === enabled) return false;
     reg.enabled = enabled;
@@ -256,11 +277,12 @@ export class ActionRegistry {
    * world exactly once. `undefined` DELETES the key rather than storing one —
    * absence is how this library spells "the app has not said".
    */
-  setBusy(affordanceId: string, busy: string | undefined): boolean {
+  setBusy(affordanceId: string, busy: string | undefined, group?: string): boolean {
+    const waiting = this.#waiting(affordanceId, group);
+    if (waiting !== undefined) label(waiting, busy);
     const reg = this.#activeRegistration(affordanceId);
     if (!reg || reg.busy === busy) return false;
-    if (busy === undefined) delete reg.busy;
-    else reg.busy = busy;
+    label(reg, busy);
     if (reg.binding !== undefined) bumpRevision(reg);
     return true;
   }
@@ -275,19 +297,25 @@ export class ActionRegistry {
     return this.#activeRegistration(affordanceId)?.busy;
   }
 
-  /** Remove every registration currently owned by `group`. Returns the removed ids. */
+  /**
+   * Does a whole part that is there bring this very function for the action? One that waits counts.
+   * @internal
+   */
+  brings(affordanceId: string, handler: ActionHandler): boolean {
+    return this.#partsOf.get(affordanceId)?.some((entry) => entry.handler === handler) ?? false;
+  }
+
+  /** Remove every registration owned by `group`. Returns the ids of those that did not wait: what they ran has changed. */
   unregisterGroup(group: string): string[] {
     const removed: string[] = [];
     for (const [token, reg] of [...this.#byToken]) {
-      if (reg.group === group) {
-        this.#byToken.delete(token);
-        removed.push(reg.affordanceId);
-        if (this.#activeByAffordance.get(reg.affordanceId) === token) {
-          this.#promoteNewest(reg.affordanceId);
-        }
-        if (this.#legacyByAffordance.get(reg.affordanceId) === token) {
-          this.#legacyByAffordance.delete(reg.affordanceId);
-        }
+      if (reg.group !== group) continue;
+      this.#byToken.delete(token);
+      if (reg.binding === undefined) this.#wakeTheOneBefore(reg);
+      if (reg.waits) continue;
+      removed.push(reg.affordanceId);
+      if (this.#activeByAffordance.get(reg.affordanceId) === token) {
+        this.#promoteNewest(reg.affordanceId);
       }
     }
     return [...new Set(removed)];
@@ -306,10 +334,11 @@ export class ActionRegistry {
     return this.#byToken.size > 0;
   }
 
+  /** All that run something now. One that waits is not among them. */
   registrations(): Registration[] {
-    return [...this.#byToken.values()].map(({ token: _token, ...r }) => ({
-      ...r,
-    }));
+    return [...this.#byToken.values()]
+      .filter(({ waits }) => !waits)
+      .map(({ token: _token, ...r }) => ({ ...r }));
   }
 
   /** Every structured live binding, without the legacy compatibility rows. */
@@ -371,8 +400,7 @@ export class ActionRegistry {
   setBindingBusy(binding: ActionBindingRef, busy: string | undefined): boolean {
     const entry = this.#bindingEntry(binding);
     if (entry === undefined || entry.busy === busy) return false;
-    if (busy === undefined) delete entry.busy;
-    else entry.busy = busy;
+    label(entry, busy);
     bumpRevision(entry);
     return true;
   }
@@ -462,6 +490,21 @@ export class ActionRegistry {
     return entry;
   }
 
+  #waiting(affordanceId: string, group: string | undefined): RegistryEntry | undefined {
+    return this.#partsOf.get(affordanceId)?.find((entry) => entry.waits && entry.group === group);
+  }
+
+  /** `left` is out of the book. The newest of the parts that stay runs from now on. */
+  #wakeTheOneBefore(left: RegistryEntry): void {
+    const stay = this.#partsOf.get(left.affordanceId)!.filter((entry) => entry !== left);
+    const newest = stay.at(-1);
+    if (newest === undefined) this.#partsOf.delete(left.affordanceId);
+    else {
+      delete newest.waits;
+      this.#partsOf.set(left.affordanceId, stay);
+    }
+  }
+
   #activeRegistration(affordanceId: string): RegistryEntry | undefined {
     const token = this.#activeByAffordance.get(affordanceId);
     return token === undefined ? undefined : this.#byToken.get(token);
@@ -472,7 +515,13 @@ export class ActionRegistry {
     for (const [token, entry] of this.#byToken) {
       if (entry.affordanceId === affordanceId) newest = token;
     }
-    if (newest === undefined) this.#activeByAffordance.delete(affordanceId);
-    else this.#activeByAffordance.set(affordanceId, newest);
+    this.#servedBy(affordanceId, newest);
+  }
+
+  /** Another connection is another button. A row is named by the press itself, so nobody takes it for another one. */
+  #servedBy(key: string, token: string | undefined): void {
+    if (token === undefined) this.#activeByAffordance.delete(key);
+    else this.#activeByAffordance.set(key, token);
+    if (key === baseActionId(key)) this.renewals.renew(key);
   }
 }

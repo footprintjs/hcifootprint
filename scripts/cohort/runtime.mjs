@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildNavigationGraph, connectAction, createActionRuntime, defineAction, serveToAgent } from 'hcifootprint';
+import { joinActionList } from 'hcifootprint/action-list';
 import { mcpServer } from 'hcifootprint/mcp';
 import { registerWebMcpTools } from 'hcifootprint/webmcp';
 import { ControlSurfaceProvider, useControlSurface } from 'hcifootprint/react';
@@ -12,8 +13,8 @@ import { createElement, isValidElement } from 'react';
 import { commitValueAt } from 'foottrace';
 import { verifyIdentity } from './identity.mjs';
 
-const imports = ['hcifootprint', 'hcifootprint/mcp', 'hcifootprint/webmcp', 'hcifootprint/react',
-  'hcifootprint/sensor', 'hcifootprint/testing', 'hcifootprint/testing/lint'].sort();
+const imports = ['hcifootprint', 'hcifootprint/action-list', 'hcifootprint/mcp', 'hcifootprint/webmcp',
+  'hcifootprint/react', 'hcifootprint/sensor', 'hcifootprint/testing', 'hcifootprint/testing/lint'].sort();
 assert.deepEqual(imports, JSON.parse(readFileSync(new URL('./public-imports.json', import.meta.url), 'utf8')));
 const identity = verifyIdentity(fileURLToPath(new URL('.', import.meta.url)));
 
@@ -70,6 +71,26 @@ assert.ok(Array.isArray(lintGraph(graph)));
 registration.dispose();
 assert.equal(tools.size, 0);
 
+// FootTrail is not installed here. Any list of its shape will do.
+const offered = new Map();
+const begun = [];
+const joined = joinActionList(session, {
+  add(name, entry) {
+    offered.set(name, entry);
+    return { remove: () => offered.delete(name) };
+  },
+  begin(name, { by }) {
+    begun.push(`${name} by ${by}`);
+    return { by: { kind: by }, landed() {}, done() {}, failed() {}, noAnswer() {} };
+  },
+  listen: (look) => ({ heard: look, stop() {} }),
+});
+assert.deepEqual([...offered.keys()], ['save']);
+await session.fire('save', { source: 'user', payload: { value: 4 } }).whenSettled;
+assert.equal(begun.at(-1), 'save by user');
+joined.leave();
+assert.equal(offered.size, 0);
+
 const runtime = createActionRuntime();
 const action = defineAction('cohort.capture', {
   does: 'Capture a receipt', invocation: 'scalar',
@@ -97,5 +118,5 @@ await server.close();
 
 console.log(JSON.stringify({ kind: 'actual-packed-runtime-contract', imports, identity,
   checks: ['guard-and-schema', 'webmcp-registration-and-disposal', 'event-owned-asynchronous-settlement',
-    'one-native-record-and-replay', 'testing-harness', 'callable-action-receipt',
+    'one-native-record-and-replay', 'testing-harness', 'action-list-without-foottrail', 'callable-action-receipt',
     'optional-public-imports'], browserProof: false, modelCalls: 0 }, null, 2));

@@ -4,7 +4,7 @@ title: RegisterActionGroupOptions
 
 # Interface: RegisterActionGroupOptions
 
-Defined in: [src/traverse/nav-session.ts:100](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L100)
+Defined in: [src/traverse/action-group.ts:11](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/action-group.ts#L11)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/traverse/nav-session.ts:100](https://github.com/footprintjs/hci
 
 > `optional` **actions?**: `Record`\<`string`, [`RegisteredActionDef`](/api/index/interfaces/RegisteredActionDef)\>
 
-Defined in: [src/traverse/nav-session.ts:104](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L104)
+Defined in: [src/traverse/action-group.ts:15](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/action-group.ts#L15)
 
 Declare new leaf actions here-and-now (the register-with-just-a-description path).
 
@@ -22,7 +22,7 @@ Declare new leaf actions here-and-now (the register-with-just-a-description path
 
 > `optional` **busy?**: `Record`\<`string`, `string`\>
 
-Defined in: [src/traverse/nav-session.ts:121](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L121)
+Defined in: [src/traverse/action-group.ts:32](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/action-group.ts#L32)
 
 Which controls are ALREADY WORKING as this mounts, in your own words (leaf
 name — or qualified id — → the label). The registration-time half of
@@ -39,7 +39,7 @@ absent from this map says NOTHING about that control — not "idle".
 
 > `optional` **enabled?**: `Record`\<`string`, `boolean`\>
 
-Defined in: [src/traverse/nav-session.ts:110](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L110)
+Defined in: [src/traverse/action-group.ts:21](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/action-group.ts#L21)
 
 Initial disabled state per action (leaf name → enabled). Flip later via handle.setEnabled.
 
@@ -49,7 +49,7 @@ Initial disabled state per action (leaf name → enabled). Flip later via handle
 
 > `optional` **handlers?**: `Record`\<`string`, [`ActionHandler`](/api/index/type-aliases/ActionHandler)\>
 
-Defined in: [src/traverse/nav-session.ts:102](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L102)
+Defined in: [src/traverse/action-group.ts:13](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/action-group.ts#L13)
 
 Bind the app's EXISTING handlers (by reference) to actions declared on this node, or root-level ones its page offers.
 
@@ -59,7 +59,7 @@ Bind the app's EXISTING handlers (by reference) to actions declared on this node
 
 > `optional` **holds?**: `Record`\<`string`, () => `unknown`\>
 
-Defined in: [src/traverse/nav-session.ts:137](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L137)
+Defined in: [src/traverse/action-group.ts:48](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/action-group.ts#L48)
 
 What each control HOLDS right now (leaf name — or qualified id — → a reader
 the served row calls at serve time). The registration-time half of
@@ -81,7 +81,7 @@ that throws costs the row its value and nothing else.
 
 > `optional` **instance?**: `string`
 
-Defined in: [src/traverse/nav-session.ts:106](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L106)
+Defined in: [src/traverse/action-group.ts:17](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/action-group.ts#L17)
 
 Instance key when registering one card of a repeats container ('o-123').
 
@@ -91,6 +91,6 @@ Instance key when registering one card of a repeats container ('o-123').
 
 > `optional` **visible?**: `boolean`
 
-Defined in: [src/traverse/nav-session.ts:108](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/nav-session.ts#L108)
+Defined in: [src/traverse/action-group.ts:19](https://github.com/footprintjs/hcifootprint/blob/main/src/traverse/action-group.ts#L19)
 
 Initial visibility signal (same wire as setVisible).

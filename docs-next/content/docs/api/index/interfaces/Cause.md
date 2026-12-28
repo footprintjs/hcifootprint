@@ -60,9 +60,9 @@ constant refusing.
 
 Defined in: [src/atom/types.ts:88](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L88)
 
-True when the attribution was GUESSED by effect-signature inference (an
-unattributed delta matched exactly one registered affordance's declared
-writes) rather than observed. Honesty marker — never laundered as fact.
+True when the attribution was GUESSED rather than observed: an unattributed delta matched exactly one registered
+affordance's declared writes, or the app called one contextful function that stands for several actions, and the
+newest one is named. Honesty marker — never laundered as fact.
 
 ***
 

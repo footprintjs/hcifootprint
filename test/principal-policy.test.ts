@@ -137,6 +137,15 @@ describe('the declaration: authored on the action, carried on the affordance', (
     expect(build({ requiresHumanApproval: 'yes' })).toThrow(/must be true or false/);
   });
 
+  it('refuses a word that a policy does not have, and names those it has', () => {
+    const build = (principalPolicy: object) => () =>
+      buildNavigationGraph('bank', { pages: { bank: { actions: { pay: { does: 'Pay', principalPolicy } } } } });
+    // Ignored, it would hold nobody back, and nothing would say so.
+    expect(build({ needsHumanApproval: true })).toThrow(/has no 'needsHumanApproval'.*mayInvoke, decisionOwner, requiresHumanApproval/);
+    expect(build({ mayInvoke: ['human'], owner: 'human' })).toThrow(/has no 'owner'/);
+    expect(build({})).not.toThrow();
+  });
+
   it('refuses them at the mount door too', () => {
     const live = session();
     expect(() =>
@@ -144,6 +153,11 @@ describe('the declaration: authored on the action, carried on the affordance', (
         actions: { wire: { does: 'Wire', principalPolicy: { mayInvoke: [] } } },
       }),
     ).toThrow(/nobody may ever perform/);
+    expect(() =>
+      live.registerActions('bank', {
+        actions: { wire: { does: 'Wire', principalPolicy: { onlyHumans: true } as never } },
+      }),
+    ).toThrow(/has no 'onlyHumans'/);
   });
 });
 

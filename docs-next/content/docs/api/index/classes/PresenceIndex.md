@@ -10,7 +10,17 @@ Defined in: [src/presence/presence.ts:30](https://github.com/footprintjs/hcifoot
 
 ### Constructor
 
-> **new PresenceIndex**(): `PresenceIndex`
+> **new PresenceIndex**(`cameAnew?`): `PresenceIndex`
+
+Defined in: [src/presence/presence.ts:43](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L43)
+
+#### Parameters
+
+##### cameAnew?
+
+(`node`) => `void`
+
+Is called when a node comes on the screen anew: it can be about something else by then.
 
 #### Returns
 
@@ -22,7 +32,7 @@ Defined in: [src/presence/presence.ts:30](https://github.com/footprintjs/hcifoot
 
 > **fingerprint**(): `string`
 
-Defined in: [src/presence/presence.ts:131](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L131)
+Defined in: [src/presence/presence.ts:139](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L139)
 
 The served-structure identity used for coalesced world-motion detection:
 node presence + visibility signals. Instance churn is EXCLUDED by design.
@@ -37,7 +47,7 @@ node presence + visibility signals. Instance churn is EXCLUDED by design.
 
 > **hasAny**(): `boolean`
 
-Defined in: [src/presence/presence.ts:114](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L114)
+Defined in: [src/presence/presence.ts:121](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L121)
 
 True when ANY handle (node OR instance) is open — "the mount layer is in use".
 
@@ -51,7 +61,7 @@ True when ANY handle (node OR instance) is open — "the mount layer is in use".
 
 > **hasAnyHandles**(): `boolean`
 
-Defined in: [src/presence/presence.ts:109](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L109)
+Defined in: [src/presence/presence.ts:116](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L116)
 
 True when ANY node handle is open — the signal that presence is in use at all.
 
@@ -65,7 +75,7 @@ True when ANY node handle is open — the signal that presence is in use at all.
 
 > **hasInstance**(`node`, `instance`): `boolean`
 
-Defined in: [src/presence/presence.ts:104](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L104)
+Defined in: [src/presence/presence.ts:111](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L111)
 
 #### Parameters
 
@@ -87,7 +97,7 @@ Defined in: [src/presence/presence.ts:104](https://github.com/footprintjs/hcifoo
 
 > **instancesOf**(`node`): `string`[]
 
-Defined in: [src/presence/presence.ts:100](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L100)
+Defined in: [src/presence/presence.ts:107](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L107)
 
 Mounted instance keys of a repeats node (the mounted WINDOW, not existence).
 
@@ -107,7 +117,7 @@ Mounted instance keys of a repeats node (the mounted WINDOW, not existence).
 
 > **isPresent**(`node`): `boolean`
 
-Defined in: [src/presence/presence.ts:91](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L91)
+Defined in: [src/presence/presence.ts:98](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L98)
 
 A node is present when at least one NODE handle is open on it.
 
@@ -127,7 +137,7 @@ A node is present when at least one NODE handle is open on it.
 
 > **open**(`node`, `instance?`): [`PresenceHandle`](/api/index/interfaces/PresenceHandle)
 
-Defined in: [src/presence/presence.ts:41](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L41)
+Defined in: [src/presence/presence.ts:47](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L47)
 
 #### Parameters
 
@@ -149,7 +159,7 @@ Defined in: [src/presence/presence.ts:41](https://github.com/footprintjs/hcifoot
 
 > **presentNodes**(): `string`[]
 
-Defined in: [src/presence/presence.ts:95](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L95)
+Defined in: [src/presence/presence.ts:102](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L102)
 
 #### Returns
 
@@ -161,7 +171,7 @@ Defined in: [src/presence/presence.ts:95](https://github.com/footprintjs/hcifoot
 
 > **setVisible**(`node`, `visible`): `void`
 
-Defined in: [src/presence/presence.ts:118](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L118)
+Defined in: [src/presence/presence.ts:125](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L125)
 
 #### Parameters
 
@@ -183,7 +193,7 @@ Defined in: [src/presence/presence.ts:118](https://github.com/footprintjs/hcifoo
 
 > **visibility**(`node`): `boolean` \| `undefined`
 
-Defined in: [src/presence/presence.ts:123](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L123)
+Defined in: [src/presence/presence.ts:131](https://github.com/footprintjs/hcifootprint/blob/main/src/presence/presence.ts#L131)
 
 The explicit signal, or undefined when none was ever given (→ honesty markers above).
 

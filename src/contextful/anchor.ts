@@ -30,6 +30,7 @@
  * PresenceIndex (presence.ts:10-13) — the refcount lives in the session's
  * anchor table, and `stop()` here is called exactly once, by the last release.
  */
+import { describeThrown } from '../action/describe-thrown.js';
 import type {
   AnchorChangeRecord,
   AnchorElement,
@@ -275,7 +276,7 @@ function safely(run: () => boolean | void, what: string, warn: (message: string)
   try {
     return run() === true;
   } catch (error) {
-    warn(`hcifootprint: a contextful ${what} callback threw: ${String(error)} — ignored.`);
+    warn(`hcifootprint: a contextful ${what} callback threw: ${describeThrown(error)} — ignored.`);
     return false;
   }
 }
