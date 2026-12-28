@@ -91,4 +91,18 @@ describe('the layer that knows which declared actions are really wired up', () =
     expect(said).toHaveLength(1);
     expect(String(said[0])).toContain('a');
   });
+
+  it('counts each other connection of an action as a renewal, also when one goes, and none of a row', () => {
+    const r = new ActionRegistry(() => {});
+    r.register('panel', 'pay', () => 1);
+    const first = r.renewals.lastOf('pay');
+    r.register('window', 'pay', () => 2);
+    const second = r.renewals.lastOf('pay');
+    r.unregisterGroup('window');
+    const third = r.renewals.lastOf('pay');
+    expect([first > 0, second > first, third > second]).toEqual([true, true, true]);
+    r.register('row', 'line.drop[A]', () => 3);
+    r.unregisterGroup('row');
+    expect(r.renewals.count).toBe(third);
+  });
 });

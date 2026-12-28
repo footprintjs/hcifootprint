@@ -223,7 +223,12 @@ the caller saying the first one finished.
 
 Under `scope: 'payload'`, a second fire goes through only when the two inputs are **provably**
 different. An input this library cannot render faithfully (a `Map`, a `Date`, a cycle) is treated as
-the same one: on a repeat-suppression boundary an unprovable difference is not a difference.
+the same one: on a repeat-suppression boundary an unprovable difference is not a difference. A repeats card
+counts, too. A name for one that an agent gives where there are none does not.
+
+When one `contextful` function stands for all cards, nobody can say which one was clicked. With `scope:
+'instance'` or `'payload'`, such a click holds back the newest card, which can be the wrong one. So wrap
+a function of its own for each card.
 
 And it never refuses reality — the app self-reporting motion it already performed (`invoke: false`,
 the record-only DOM sensor) passes untouched.
@@ -255,6 +260,10 @@ session.fire('counter.pay', { source: 'agent' });
 `repeated: { priorTransitionId, personActedSince: { transitionId, basis } }`, so the trace shows a
 knowing second occurrence, never a gate that missed one. The `basis` is on the evidence because a
 person the library sensed and a person a caller asserted are not worth the same.
+
+A call of a `contextful` function counts as a person's press, also when the function of an agent's
+press makes that call. So an agent can reopen it that way. A function that only your own code calls is
+wrapped with [`{ principal: 'system' }`](doc:contextful-actions). Then its calls reopen nothing.
 
 Two more edges of the law: a **refused** first occurrence minted no receipt (it provably did not
 execute — the retry is clean), while an **unobservable** one counts, because on a repeat-suppression

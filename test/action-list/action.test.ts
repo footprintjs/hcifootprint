@@ -1,0 +1,108 @@
+/** One action alone: the session and the other parts of the folder are stand-ins here. */
+import { expect, it } from 'vitest';
+import { actionFor } from '../../src/action-list/action.js';
+import type { ListStep } from '../../src/action-list/types.js';
+import type { Affordance, Principal } from '../../src/index.js';
+import { viaList, type Inside } from '../../src/traverse/inside.js';
+
+type Form = { card?: string; note?: string };
+const refund = { id: 'desk.refund', description: 'Pay back' } as Affordance;
+
+function alone(more: Partial<Inside> = {}) {
+  const fired: { payload: unknown; source?: Principal; isApproved?: boolean }[] = [];
+  const inside = {
+    hasRows: () => true,
+    wantsYes: () => true,
+    // The checker of the app fills in a note.
+    tidied: (_id: string, payload: unknown) => ({ payload: { ...(payload as Form), note: 'none' } }),
+    covered: (payload: unknown) => ({ ...(payload as Form), card: 'hidden' }),
+    ...more,
+  } as Inside;
+  const atRest = { effectStatus: 'performed' };
+  const fire = (_id: string, options: { payload?: unknown; source?: Principal }) => {
+    fired.push({ payload: options.payload, source: options.source, isApproved: viaList(options as never)?.isApproved });
+    return { ok: true, whenSettled: Promise.resolve(atRest) };
+  };
+  const rows = { own: () => {}, endOf: () => ({ say: 'paid' }) };
+  const action = actionFor(refund, { fire, explain: () => undefined } as never, inside, rows as never);
+  const step = (approved?: Principal) => ({ by: { kind: 'agent' }, approved: approved && { kind: approved } }) as ListStep;
+  return { action, fired, step, atRest };
+}
+const input = { payload: { card: '4111' } };
+
+it('asks a person about what would run, as the checker leaves it, and shows and writes down nothing that is hidden', () => {
+  const { action } = alone();
+  expect(action.confirm({ input })).toBe('Pay back: {"card":"hidden","note":"none"}');
+  expect(action.noted(input)).toEqual({ payload: { card: 'hidden', note: 'none' } });
+  expect(input).toEqual({ payload: { card: '4111' } });
+});
+
+it('names the row in the question and in the record, also beside an input', () => {
+  const { action } = alone();
+  const inRow = { ...input, instance: 'A-17' };
+  expect(action.confirm({ input: inRow })).toBe('Pay back "A-17": {"card":"hidden","note":"none"}');
+  expect(action.noted(inRow)).toEqual({ payload: { card: 'hidden', note: 'none' }, instance: 'A-17' });
+  const bare = alone({ tidied: () => ({ payload: undefined }) }).action;
+  expect([bare.confirm({ input: { instance: 'A-17' } }), bare.confirm({ input: undefined })]).toEqual(['Pay back "A-17"', 'Pay back']);
+});
+
+it('takes no name of a row where there are no rows, as a person would read it and it would not count', () => {
+  const [inRows, alone_] = [alone().action, alone({ hasRows: () => false }).action];
+  const named = { instance: 'only a test' };
+  expect(inRows.check({ input: named })).toBe(false);
+  expect(alone_.check({ input: named })).toBe('Send an object with nothing but payload. What the action itself takes goes under payload.');
+  expect(alone_.check({ input })).toBe(false);
+});
+
+it('asks nobody where no yes is wanted, or where the session will refuse the input', () => {
+  for (const more of [{ wantsYes: () => false }, { tidied: () => undefined }]) {
+    const { action } = alone(more);
+    expect(action.confirm({ input })).toBe(false);
+    expect(action.noted(input)).toEqual({ payload: { card: 'hidden' } });
+  }
+});
+
+it('hands over what a person has said yes to, and says so', async () => {
+  const { action, fired, step, atRest } = alone();
+  expect(await action.run(input, step('user'))).toBe(atRest);
+  expect(fired).toEqual([{ payload: { card: '4111', note: 'none' }, source: 'agent', isApproved: true }]);
+});
+
+it('shows, writes down and hands over one and the same input, however it would read a moment later', async () => {
+  let [read, tidied] = [0, 0];
+  const live = { payload: { get card() { return `card ${++read}`; } }, get instance() { return `row ${read}`; } };
+  const { action, fired, step } = alone({ covered: (payload) => payload, tidied: (_id, payload) => ({ payload: { ...(payload as Form), note: `note ${++tidied}` } }) });
+  for (const time of [1, 2]) {
+    const question = action.confirm({ input: live });
+    expect(question).toContain(`note ${time}`);
+    const { payload, instance } = action.noted(live) as { payload: Form; instance: string };
+    expect(question).toBe(`Pay back "${instance}": ${JSON.stringify(payload)}`);
+    await action.run(live, step('user'));
+    expect(fired.at(-1)).toMatchObject({ payload, isApproved: true });
+  }
+});
+
+it('goes by the input that it gets, when a list has asked about another one before', async () => {
+  const { action, fired, step } = alone();
+  action.confirm({ input });
+  const other = { payload: { card: '5500' } };
+  expect(action.noted(other)).toEqual({ payload: { card: 'hidden', note: 'none' } });
+  await action.run(other, step('user'));
+  expect(fired.at(-1)).toMatchObject({ payload: { card: '5500' }, isApproved: true });
+});
+
+it('says that nobody has approved it, whoever else has said yes, or when the input does not fit any more', async () => {
+  const raw = { payload: { card: '4111' }, source: 'agent', isApproved: false };
+  const { action, fired, step } = alone();
+  for (const who of [undefined, 'system', 'agent', 'unknown'] as const) await action.run(input, step(who));
+  expect(fired).toEqual([raw, raw, raw, raw]);
+  const late = alone({ tidied: () => undefined });
+  await late.action.run(input, late.step('user'));
+  expect(late.fired).toEqual([raw]);
+});
+
+it('says how it has ended in the words of the list', () => {
+  const { action } = alone();
+  expect(action.tells({ ok: false, reason: 'STALE_CURSOR', version: 4 })).toEqual({ refused: { reason: 'STALE_CURSOR', version: 4 } });
+  expect(action.tells({ effectStatus: 'performed' } as never)).toEqual({ say: 'paid' });
+});

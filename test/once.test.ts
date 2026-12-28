@@ -256,6 +256,19 @@ describe('once — the scopes are the same words as single-flight', () => {
       ).reason,
     ).toBe('DUPLICATE_EXECUTION');
   });
+
+  it.each([[undefined, 'x'], ['x', undefined], ['x', 'y']])("under 'payload', no agent makes another occurrence of it with a row where there are none (%s, then %s)", async (first, second) => {
+    const press = (session: ReturnType<typeof till>['session'], source: 'agent' | 'user', instance?: string) =>
+      session.fire('counter.pay', { source, instance, payload: { amount: 10 } });
+    const { session } = till({ concurrency: { mode: 'once', scope: 'payload' } });
+    const { transition } = ok(press(session, 'agent', first));
+    expect(refused(press(session, 'agent', second)).reason).toBe('PRIOR_FIRE_PENDING');
+    session.updateState({ 'invoice.paid': true }, { transitionId: transition.id });
+    await tick();
+    expect(refused(press(session, 'agent', second)).reason).toBe('DUPLICATE_EXECUTION');
+    // A person is not stopped by that: their click goes by what the app says of it, as before.
+    expect(press(session, 'user', second).ok).toBe(true);
+  });
 });
 
 // ---------------------------------------------------------------------------

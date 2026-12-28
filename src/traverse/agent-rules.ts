@@ -61,7 +61,7 @@ export class AgentRules {
     this.#warn(
       `hcifootprint: '${actionId}' came with a confirm or a principalPolicy that cannot be read. Its function is ` +
         `connected, but it counts as closed to agents (a mayInvoke without 'agent') as long as the part that brought ` +
-        `it is mounted. ${rule.unreadable}`,
+        `it is mounted. With enforcePrincipalPolicy: true the press of an agent is refused. ${rule.unreadable}`,
     );
   }
 
@@ -109,6 +109,6 @@ function read(actionId: string, said: SaidRules): Rule | undefined {
     const { mayInvoke, decisionOwner: owner, requiresHumanApproval } = principalPolicy;
     return { asks, approval: requiresHumanApproval === true, letsIn: mayInvoke?.includes('agent'), owner };
   } catch (error) {
-    return { asks, approval: false, letsIn: false, unreadable: errorText(error) };
+    return { asks, approval: true, letsIn: false, unreadable: errorText(error) };
   }
 }

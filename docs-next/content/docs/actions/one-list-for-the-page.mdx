@@ -1,0 +1,137 @@
+---
+title: One list for the whole page
+description: "`joinActionList` puts the session's actions into a list that other libraries share, so an agent gets one set of actions and one record. The session judges as before. Experimental."
+---
+
+> **Experimental.** What is here may still change in a minor release.
+
+A page often has more than one library that can do things: this one knows the buttons and pop-ups, another one knows the
+charts. An agent that serves both would need two sets of tools, and two records of what happened.
+
+`joinActionList` brings the actions of a session into one list that all of them share.
+[FootTrail](https://github.com/footprintjs/foottrailjs) makes such a list:
+
+```sh
+npm install foottrailjs foottrace
+```
+
+```ts
+import { createActions, createTrail } from 'foottrailjs';
+import { joinActionList } from 'hcifootprint/action-list';
+
+const trail = createTrail(); // the one record
+const list = createActions(trail); // the one set of actions
+const screen = joinActionList(session, list);
+
+const agent = list.agent(); // what your model gets
+agent.look(); // all that it has to know
+await agent.ask('orders.refund', { payload: { order: 'A-17' } }); // and its one tool
+
+// later, for example when the page goes away
+screen.leave();
+```
+
+`joinActionList` gives back a `JoinedActionList`, with nothing on it but the way out. This library needs no list and brings
+none. Any object with the shape of `ActionListPort` fits. The versions of FootTrail that go with it stand in `package.json`
+as an optional peer, so npm stops at one that does not fit.
+
+## What stays the same
+
+The session checks, refuses, runs and records as before, in its own order and words. A click of a person goes to
+`session.fire()` as always. Nothing in the list can stop it, and the list hears of it.
+
+## What an agent is asked for
+
+- **The yes of a person,** for an action with `confirm` or with a [policy](doc:attribution-and-authority) that wants one.
+  The list asks for it. One yes is enough, also in a session with `requireHumanApproval`. The question is what the action
+  `does`, the row, and the input as your checker leaves it: `Pays the order back "A-17": {"euros":5}`. The function gets
+  just that. `does` is a fixed text, as everywhere here. So let the input say what it is about, such as the number of the
+  order. A row is named by its `instance`, so let that be a name of its own, and never its place in the table. Whether that
+  row is there, the session checks after the yes.
+- **To have seen the last changes.** The list compares what has changed with what the action `reads`, `writes` and has in
+  its conditions. An action that does not say what it reads and what it writes is stopped by every change. So declare both,
+  with `writes: []` for one that changes nothing. It can name what another library keeps in the list, such as what a chart
+  shows: `reads: ['refunds', 'shown']`. Then an agent that has not seen the last click on the chart has to look again.
+- **To press the very button that it was offered,** so to look first. What is put on the page anew is another button under
+  the same name: a second window, a pop-up that opens again, a page that is entered again. Then the agent has to look again,
+  and a yes for the one does not count for the other. When a second window goes, the function of the first one is back, and
+  that is another button again. So let a part stay connected while it is there. Where it is connected at each redraw, no yes
+  ever counts.
+- **A row is known by its `instance` alone.** When it is connected anew under the same name, it is the same button, and a yes
+  for it still counts. Declare the action of a row in the map, and let each row bring only its function. Where each one
+  brings the whole action, a row that comes or goes makes it another button for all of them.
+
+**One part, or one page, that shows one order after the other stays the same button.** A yes for the first order would run
+for the second one. So let the state say which one it shows, and name that in `reads`. Or connect the part anew for each
+order. In React that is an effect that names the order, and nothing that is new at each redraw: `[session, order.id]`.
+
+An agent that calls `session.fire()` past the list is judged as ever. Say `requireHumanApproval: true` when that can
+happen. Who may do something (`mayInvoke`) counts with `enforcePrincipalPolicy: true`, here as everywhere.
+
+## What goes in
+
+The actions of the session go in. What you bind with [`useActionBinding`](doc:react-binding) or `connectAction` belongs to
+a runtime of its own and to no session, so it is not in the list.
+
+An action goes by its whole name, such as `orders.refund`: the place, and what it is called there. Many models take no dot
+in the name of a tool. So give the model one tool that takes the name and the input, and hand both on.
+
+An action takes `payload`, for what it takes itself, and `instance` when it belongs to a row. The refusal of a press
+that names no row, or a wrong one, says which there are. What stands in the way comes as the session says it. So
+`{ reason: 'NOT_ON_NODE', node: 'home' }` for `orders.refund` says that another page is open, `home`.
+
+## What the list hears
+
+Each press is one step, with who did it, what it changed and how it ended. When your app takes it back later with
+`reject()`, that stands on the same step. What comes in from outside with `observeEffect()` counts as its end only while
+the press is not over.
+
+**Whose change it is.** When an action says what it `writes`, the first report of your function is its own, if it comes
+before the function waits for anything. So is a report that names its press. Any other one counts for a press at work when
+it has a new value for all that this one `writes`, and no other press at work can have written any of that. One that does
+not say what it `writes` can have written anything. A press is at work until its function is through and the session has
+taken a report for its answer. If it is not sure, the list hears that nobody knows whose change it is, and an agent has to
+look again.
+
+`session.fire()` gives back its `transition`, and a report can name that: `updateState(changes, { transitionId: transition.id })`.
+It takes an action that says what it `writes`: else the press is over at once, and the session refuses a report that names
+it. Nobody tells the name to your function.
+
+**An agent can hear `done` too early.** The first report that fits ends a press. One that your function makes before it waits
+for anything ends it whatever it holds. When the server says no after that, the agent does not hear it. So for every button
+that changes the state, also for one that only people press:
+
+- **Say what the action `writes`, and report all of that in one go,** also what has kept its value. Two reports with a half
+  each leave an agent waiting. When your function has waited for something and one of the values is still the old one, the
+  press is over, but nobody can tell whose change it was. The agent then hears `changed: 'not known'`.
+- **Give back the promise** of what the function waits for, **and report the answer before the function is through.** Else
+  nobody knows that it is still at work, and its change can be told as the one of another press. So it is when an effect
+  of the page reports it later, with a click that is only recorded (`watchPage`, or `invoke: false`), and with one on a
+  button whose page is closed.
+- **Do not report the whole store with each change.** Else any change ends the press, such as a letter that somebody types.
+- **Report as a push what is not the answer:** `updateState({ loading: true }, { stimulus: 'push' })`. That is a loading
+  flag, a word such as "being cancelled", what comes in from outside, and what the screen shows before the server has
+  answered, also when it is taken back. **A no that the screen shows goes as a push too.** Then throw it, or give back
+  `{ ok: false }`. Else the agent hears `done`. More on that in [waiting for the app](doc:waiting-for-the-app).
+
+**An agent can also wait too long.** When some presses that write the same are at work at one time, such as three rows
+ticked quickly, one or more of them can stay open. Each later report of anything ends one of those first. So an agent can
+hear the end of its own press some reports later, or never when no more reports come. A double click does not do that when
+the action says `concurrency: { mode: 'single-flight' }`.
+
+What your function [gives back](doc:reading-data) reaches the agent as `say`, unless the change is reported before the
+function is through: then the press is over already. So let the state say what the agent has to know.
+
+What you hide in a session stays hidden here: `redactedKeys` in the state, and `redactedFields` in an input (`payload`)
+and in what a function gives back (`produced`). They cover no error of your functions, nothing that your checker says, and
+not the name of a row (`instance`).
+A rule of another library's action that needs such a value cannot tell, so it lets no agent through.
+
+When a session joins, the list hears first what it holds by then, as one step `joined`. Do not begin the record of the list
+with `session.state()`: it has the hidden values in clear, and a record gets saved.
+
+## The types
+
+A list that fits is an `ActionListPort`. It gets a `ListAction` for each action, and hands it a `ListStep` when it runs, with
+a `ListActor` on it. A `PressAnswer` is what comes back, and `ListEnding` says the same in the words of the list.
+`ListBeginning` is something that happened without the list, and `Changes` are the names that changed, with their values.

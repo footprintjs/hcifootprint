@@ -45,6 +45,11 @@ const BRAND = Symbol.for('hcifootprint.contextful');
  */
 export interface ContextfulSite {
   /**
+   * What the parts of the session bring this handler for: an action, or one row of it,
+   * each by its registry key. While that is one thing, a direct call is noted for it.
+   */
+  readonly broughtFor: Set<string>;
+  /**
    * True while the session is invoking THIS action's handler right now. The
    * agent's fire is already being captured by the session, so the wrapper stays
    * out of the way rather than opening a second row for one act.
@@ -65,10 +70,9 @@ export interface ContextfulBrand {
    */
   readonly invokeOriginal: (...args: unknown[]) => unknown;
   /**
-   * The registration that owns this handler right now, or null. Last
-   * registration wins — the registry's own rule (registry.ts:23-25), one field
-   * over — and a release only clears the site it put there (token identity), so
-   * a StrictMode remount leaves the survivor wired.
+   * Where a direct call reports to, or null. The newest registration decides, and
+   * the last part of that session that brings the handler takes it back. So a
+   * StrictMode remount leaves the survivor wired.
    */
   site: ContextfulSite | null;
 }

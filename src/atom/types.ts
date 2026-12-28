@@ -81,9 +81,9 @@ export interface Cause {
   /** Set when kind === 'stimulus'. */
   stimulus?: StimulusKind;
   /**
-   * True when the attribution was GUESSED by effect-signature inference (an
-   * unattributed delta matched exactly one registered affordance's declared
-   * writes) rather than observed. Honesty marker — never laundered as fact.
+   * True when the attribution was GUESSED rather than observed: an unattributed delta matched exactly one registered
+   * affordance's declared writes, or the app called one contextful function that stands for several actions, and the
+   * newest one is named. Honesty marker — never laundered as fact.
    */
   inferred?: boolean;
 }
@@ -113,8 +113,8 @@ export interface Cause {
  *   The ASSOCIATION is observed (the id was given, nothing was matched); what
  *   the report SAYS is a claim nobody here watched, and no word in this union
  *   grades that — {@link TransitionRecord.observations} names who said it.
- * - `'sensed-click'`      — an anchor observed a trusted click. Evidence a
- *   person acted; WHICH action is inferred (see {@link Cause.inferred}).
+ * - `'sensed-click'`      — an anchor observed a trusted click, or the app called one contextful function that stands
+ *   for several actions. Evidence a person acted; WHICH action is inferred (see {@link Cause.inferred}).
  * - `'signature-match'`   — the delta matched exactly one action's declared
  *   writes. A shape, never an identity.
  * - `'queue-order'`       — the oldest pending fire, in arrival order. Order is
@@ -1255,8 +1255,8 @@ export interface TransitionRecord {
    * The repeats-container card this fire named (`FireOptions.instance`), when
    * it named one. Recorded because a receipt that says WHAT was pressed but
    * not WHICH ROW cannot answer "did we already cancel order #57?" — the
-   * blindness the duplicate-execution corpus row turned on. Absent on a fire
-   * that named no card, and on every non-fire row.
+   * blindness the duplicate-execution corpus row turned on. Absent on a fire that named no card, on every non-fire row,
+   * and where nobody can say which card it was: the app called one contextful function that stands for several.
    */
   instance?: string;
   outcome: Settlement;

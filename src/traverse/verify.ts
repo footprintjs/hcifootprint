@@ -27,6 +27,7 @@
  * a wrong rejection is worse than a miss, because it blocks an action the app
  * would have accepted and the caller has no appeal.
  */
+import { describeThrown } from '../action/describe-thrown.js';
 import type { WhereFilter } from 'footprintjs';
 import type { FilterCondition } from 'footprintjs/advanced';
 import type { VerifyContract, VerifyFailure } from '../atom/types.js';
@@ -88,7 +89,7 @@ export function checkVerify(
       // rule) — and unevaluable rather than refused, because a predicate that
       // blew up said nothing about whether the action happened.
       warn(
-        `hcifootprint: a verify predicate threw: ${String(error)} — the settlement reports ` +
+        `hcifootprint: a verify predicate threw: ${describeThrown(error)} — the settlement reports ` +
           `'unevaluable' rather than refusing an action that may well have happened.`,
       );
       return { verdict: 'unevaluable' };

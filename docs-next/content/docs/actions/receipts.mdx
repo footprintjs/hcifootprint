@@ -89,7 +89,17 @@ The whole surface, with its honest limits, is [A pause is not a failure](doc:pau
 - **Decline** — the app calls `session.declineAsk(askId, { by })`. Under enforcement, a decline
   relayed by the **agent** (Mode B `decline: true`, or `session.declineConfirm(id)`) is recorded as
   *its report*, closes nothing, and leaves the ask open — so **an agent cannot bury a pending ask
-  or manufacture a human no**, and a real no is terminal for that `askId` forever.
+  or manufacture a human no**, and a real no is terminal for that `askId` forever. For an agent it
+  holds for that action, that row and that input, **also where the action asks for no yes**, or no
+  longer does. A later yes of the person to the same thing ends it, unless they take that yes back.
+  To send nothing, `{}`, `''` or `null` is all the same here. One more word makes it another input, which the person has not
+  said no to. So let your checker refuse what it does not know, such as with `additionalProperties: false`. A row that the
+  agent names where there are none changes nothing. After a no, the function gets a plain copy of what was compared. The person
+  can always press.
+  What **cannot be compared** (a text over 200 letters, a date, a list over 30 items) counts as the
+  thing declined. So after a no to such a thing, an agent stays held for that action and row until the
+  session ends, also under *always allow*. Only an input that can be compared, with a yes of its own,
+  gets through.
 
 `session.confirms()` returns the **ask → decision → fire** chain; `session.onConfirm(fn)`
 streams rows to your audit sink live. This journal is deliberately SEPARATE from the
@@ -236,7 +246,8 @@ A human's no arrives through **`declineAsk(askId, { by })`** — keyed to the ca
 with no principal argument to lie with, exactly like `approveAsk`. It is terminal for that `askId`
 for the session's life, and it outranks a standing grant for the thing the person was shown, with
 or without the pointer: dropping the `askId` does not walk around it. A **different** input is
-still authorized by a live grant, because a grant is deliberately not input-bound — and a re-ask
+still authorized by a live grant, where the two can be compared, because a grant is deliberately not
+input-bound — and a re-ask
 after a no mints a **new** `askId`, so an agent grinding a person toward yes leaves a countable
 trail.
 

@@ -14,7 +14,7 @@
  * --exit-code) to enforce freshness — see .github/workflows/ci.yml.
  *
  * Unlike agentfootprint's single-entry setup, typedoc.docs-next.json declares EVERY
- * public entry point (., ./mcp, ./react, ./sensor, ./testing, ./testing/lint) so the
+ * public entry point (., ./mcp, ./react, ./sensor, ./testing, ./testing/lint, ./action-list) so the
  * subpath exports are documented too — the gap that forced af to grow a docs-truth
  * ratchet never opens here.
  *
@@ -55,6 +55,8 @@ const MODULE_TITLES = {
   testing: 'hcifootprint/testing',
   'testing/index': 'hcifootprint/testing',
   'testing/lint': 'hcifootprint/testing/lint',
+  'action-list': 'hcifootprint/action-list',
+  'action-list/index': 'hcifootprint/action-list',
 };
 
 /** Strip TypeDoc's "Kind: Name()" H1 down to a clean sidebar/title string. */

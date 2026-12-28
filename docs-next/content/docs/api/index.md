@@ -6,6 +6,7 @@ title: hcifootprint
 
 ## Modules
 
+- [action-list](/api/action-list)
 - [index](/api/index)
 - [mcp](/api/mcp)
 - [react](/api/react)

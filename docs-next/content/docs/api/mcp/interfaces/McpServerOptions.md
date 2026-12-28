@@ -4,7 +4,7 @@ title: McpServerOptions
 
 # Interface: McpServerOptions
 
-Defined in: [src/serve/mcp-server.ts:34](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/mcp-server.ts#L34)
+Defined in: [src/serve/mcp-server.ts:35](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/mcp-server.ts#L35)
 
 ## Extends
 
@@ -98,7 +98,7 @@ tool names sees one tool instead. Names that no longer exist are answered
 
 > `optional` **name?**: `string`
 
-Defined in: [src/serve/mcp-server.ts:36](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/mcp-server.ts#L36)
+Defined in: [src/serve/mcp-server.ts:37](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/mcp-server.ts#L37)
 
 Server name advertised over MCP. Default: the graph id.
 
@@ -108,7 +108,7 @@ Server name advertised over MCP. Default: the graph id.
 
 > `optional` **settleWithinMs?**: `number`
 
-Defined in: [src/serve/mcp-server.ts:58](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/mcp-server.ts#L58)
+Defined in: [src/serve/mcp-server.ts:59](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/mcp-server.ts#L59)
 
 How long a `tools/call` that FIRED something waits for the app to finish
 before it answers. Default 250.
@@ -154,6 +154,6 @@ serves stops claiming a gate it does not have.
 
 > `optional` **version?**: `string`
 
-Defined in: [src/serve/mcp-server.ts:38](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/mcp-server.ts#L38)
+Defined in: [src/serve/mcp-server.ts:39](https://github.com/footprintjs/hcifootprint/blob/main/src/serve/mcp-server.ts#L39)
 
 Server version advertised over MCP. Default '0.1.0'.

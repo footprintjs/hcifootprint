@@ -117,6 +117,7 @@ this table, search `src/index.ts` for the nearest noun before writing code.
 | declaring that an action's proof is a NEW thing (a dataset, a receipt) instead of naming a fake state key so `verified` is allowed | `settle.evidence` + `ActionEvidenceDeclaration` (not `produces` — that is the handler's return, which the walk carries) | `src/action/types.ts` | 2.6.0 |
 | settling when the handler returns, written once on the definition instead of an `onInvocation` observer per connection | `settle.onReturn` + `ActionReturnOutcome` | `src/action/types.ts` | 2.6.0 |
 | what the person set with a control, still standing, for the next turn — the newest value per view, minus what they released | `ActionRuntime.declareContext` + `DeclaredContextHandle` | `src/action/declared-context.ts` | 2.6.0 |
+| offering the session's actions beside those of another library, in one list with one record — without a second set of tools for the agent | `joinActionList` (from `hcifootprint/action-list`, experimental) | `src/action-list/join.ts` | 5.5.0 |
 
 **The honest limit, said plainly.** This table can go stale by OMISSION — nothing cheap
 forces a new capability to add a row, so absence from it is weak evidence, and
@@ -133,7 +134,7 @@ found it.
 ## Module map
 
 Entry points: `hcifootprint` (authoring + session) · `/mcp` (the only place the MCP SDK is
-imported) · `/webmcp` (browser registration, no SDK) · `/sensor` · `/react` · `/testing` · `/testing/lint` (engine-free static lint).
+imported) · `/webmcp` (browser registration, no SDK) · `/sensor` · `/react` · `/testing` · `/testing/lint` (engine-free static lint) · `/action-list` (experimental).
 
 | src/ | one job |
 |---|---|
@@ -147,6 +148,7 @@ imported) · `/webmcp` (browser registration, no SDK) · `/sensor` · `/react` �
 | sensor/ | the record-only human sensor (`hcifootprint/sensor`). Zero-value-import leaf |
 | react/ | a skin over the sensor — a context and two hooks, nothing else. The only folder naming `react` |
 | contextful/ | one wrapper at registration, so both doors into an action land in the same capture envelope |
+| action-list/ | the session's actions in a list that other libraries share (`hcifootprint/action-list`, experimental). It reads the session's log and compares; the session judges as before |
 | testing/ | static `lintGraph`/`checkGraph`, dynamic `testApp`, and `conformSource` for adapter drift |
 
 ## Gates

@@ -166,6 +166,14 @@ describe.each(JOINS)('a function that joins an action of the map: %s', (_name, j
     expect(warned.filter((text) => /'cart.wipe' came with .* that cannot be read.*write 'human'/.test(text))).toHaveLength(1);
   });
 
+  it('a word that a policy does not have lets no agent in either: ignored, it would hold nobody back', () => {
+    const { session, warned, run } = open();
+    join(session, { principalPolicy: { needsHumanApproval: true } }, run('wipe'));
+    expect(press(session, 'agent')).toBe('PRINCIPAL_NOT_ALLOWED');
+    expect(press(session, 'user')).toBe('ran');
+    expect(warned.join()).toMatch(/cannot be read.*has no 'needsHumanApproval'/);
+  });
+
   it.each(Object.entries(ODD))('a policy that can be read counts, whatever object it comes in: %s', (_what, make) => {
     const { session, run } = open();
     join(session, { principalPolicy: make() }, run('wipe'));

@@ -4,7 +4,7 @@ title: ResolverContext<State>
 
 # Interface: ResolverContext\<State\>
 
-Defined in: [src/testing/harness.ts:43](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L43)
+Defined in: [src/testing/harness.ts:40](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L40)
 
 ## Type Parameters
 
@@ -18,6 +18,6 @@ Defined in: [src/testing/harness.ts:43](https://github.com/footprintjs/hcifootpr
 
 > **state**: `State`
 
-Defined in: [src/testing/harness.ts:45](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L45)
+Defined in: [src/testing/harness.ts:42](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L42)
 
 The current projected state, as the real handler would read it.

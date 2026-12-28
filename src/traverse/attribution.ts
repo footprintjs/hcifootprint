@@ -76,6 +76,7 @@ export const CERTAINTY_OF: Record<AttributionBasis, AttributionCertainty> = {
   'external-report': 'observed',
   // An anchor saw a trusted click. That is evidence a PERSON acted; which
   // action they performed is the library's guess (the `Cause.inferred` law).
+  // Or the app called one contextful function that stands for several actions.
   'sensed-click': 'inferred',
   // The delta looks like what exactly one action declared it writes. A shape,
   // never an identity.

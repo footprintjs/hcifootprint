@@ -79,6 +79,7 @@ function question(over: Partial<ApprovalQuestion> = {}): ApprovalQuestion {
   return {
     askId: 'ask#1',
     affordanceId: ACTION,
+    hasRows: true,
     input: { total: 42 },
     openAsks: entry ? new Map([[entry.askId, entry]]) : new Map(),
     rowFor: (id) => (id === row.askId ? row : undefined),
@@ -409,6 +410,21 @@ describe('a human no', () => {
         }),
       ),
     ).toMatchObject({ ok: true, via: 'always-approved' });
+  });
+
+  it('where there are no rows, a name for one gets nobody past a no, and helps no yes', () => {
+    const about = (answer: OpenAsk['answer']) =>
+      checkApproval(
+        question({
+          askId: answer === 'approved' ? 'ask#1' : undefined,
+          hasRows: false,
+          instance: 'made up',
+          openAsks: new Map([['ask#1', ask({ answer, answeredAt: 1_100 })]]),
+          standingGrants: answer === 'approved' ? [] : [grantRow()],
+        }),
+      );
+    expect(about('declined')).toMatchObject({ ok: false, reason: 'APPROVAL_DECLINED' });
+    expect(about('approved')).toMatchObject({ ok: false, reason: 'APPROVAL_MISMATCH', differs: 'instance' });
   });
 
   /**

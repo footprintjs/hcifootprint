@@ -220,12 +220,8 @@ export type {
   ActionDef,
 } from './tree/types.js';
 export { InteractionSession } from './traverse/nav-session.js';
-export type {
-  RegisterActionGroupOptions,
-  ActionGroupHandle,
-  RegisteredActionDef,
-  InteractionSessionOptions,
-} from './traverse/nav-session.js';
+export type { InteractionSessionOptions } from './traverse/nav-session.js';
+export type { RegisterActionGroupOptions, ActionGroupHandle, RegisteredActionDef } from './traverse/action-group.js';
 // Registration + event handle types
 export type {
   SessionEventName,

@@ -34,7 +34,12 @@ import {
   sliceForKey,
 } from "foottrace";
 import type { CommitBundle, ExecutionCounter } from "foottrace";
-import { EventLog, RecordFrame, SharedMemory } from "foottrace/write";
+import {
+  EventLog,
+  LOG_PLACEHOLDER,
+  RecordFrame,
+  SharedMemory,
+} from "foottrace/write";
 import type { RecordEncoding, WriteScrub } from "foottrace/write";
 import { matchRoute } from "../graph/route-match.js";
 import type {
@@ -103,6 +108,8 @@ import type {
 } from "../atom/types.js";
 import { edgesToMCPTools, leaveJourneyTool } from "../serve/mcp.js";
 import { errorText } from "../serve/error-text.js";
+import { describeThrown } from "../action/describe-thrown.js";
+import { safeSink, tellListeners } from "./app-listeners.js";
 import { sanitizeProduced } from "./data-channel.js";
 import { failureOf, guardReads, projectInput } from "../contextful/capture.js";
 import { readContextful } from "../contextful/contextful.js";
@@ -119,8 +126,8 @@ import type {
 } from "../contextful/types.js";
 import { createSettlementLatch, settledNow } from "./settlement.js";
 import type { SettlementLatch } from "./settlement.js";
-import { checkApproval, stale } from "./approval-gate.js";
-import type { ApprovalVerdict, OpenAsk } from "./approval-gate.js";
+import { checkApproval, pastTheNo, stale } from "./approval-gate.js";
+import type { ApprovalQuestion, ApprovalVerdict, OpenAsk } from "./approval-gate.js";
 import { normalizeInput, sameInput } from "./same-input.js";
 import { UNCOPYABLE_INPUT, boundInput } from "./bound-input.js";
 import {
@@ -140,11 +147,11 @@ import {
 } from "./freshness.js";
 import {
   HOW_TO_SETTLE,
-  flightRender,
   priorFlight,
+  repeatOf,
   scopeOf,
 } from "./single-flight.js";
-import type { Flight } from "./single-flight.js";
+import type { Flight, FlightQuestion } from "./single-flight.js";
 import {
   HOW_TO_REPEAT,
   HOW_TO_REPEAT_UNKNOWN,
@@ -166,13 +173,23 @@ import {
 } from "./unknown-outcomes.js";
 import type { UnknownOutcome } from "./unknown-outcomes.js";
 import { AgentRules, answersForItself, type HeldTo, type SaidRules } from "./agent-rules.js";
+import { INSIDE, viaList, type Inside } from "./inside.js";
 import { actionLabel, briefLine, nodeLabel } from "./brief-line.js";
 import { evaluateGuard } from "./guard-eval.js";
 import type { GuardEvaluation } from "./guard-eval.js";
 import { cloneSafe, copyRecord } from "./record-copy.js";
+import {
+  DECISION_WITH_THE_HUMAN,
+  FACTS_HEADER,
+  HOW_TO_OPEN_A_CARD,
+  NOTHING_ATTEMPTED,
+  NO_DECLARED_CAUSE,
+  READ_FAILED_LINE,
+  WORK_NOT_TIED_TO_AN_ACTION,
+} from "./authored-lines.js";
 import { redactFields } from "./redact-fields.js";
 import { checkNoInput } from "./payload-shape.js";
-import { validatePayload } from "./validate-payload.js";
+import { tidied, validatePayload } from "./validate-payload.js";
 import { gestureHref } from "./gesture-href.js";
 import { NO_INPUT, expectsOf } from "./expects.js";
 import { checkVerify, filterVerdict } from "./verify.js";
@@ -206,7 +223,7 @@ import {
 import { routeBetween, type RouteStep } from "../graph/reach.js";
 import { ActionRegistry } from "../registry/registry.js";
 import type { ActionHandler } from "../registry/registry.js";
-import { baseActionId } from "../registry/registry-key.js";
+import { baseActionId, rowOfKey } from "../registry/registry-key.js";
 import { registrationMark } from "../registry/registration-mark.js";
 
 /** The exact executable selected before a transition becomes observable. */
@@ -241,97 +258,6 @@ export const UNATTRIBUTED_FIRE: FireOptions = Object.freeze({
 });
 
 /**
- * The one sentence that makes the facts block a FLOOR rather than another
- * opinion. A model weighs everything in its context; without being told which
- * source wins, its own earlier prose competes with the app's record — and the
- * field watched that competition be lost.
- */
-const FACTS_HEADER =
-  "FACTS FROM THE APP (authoritative). Every line below is the app’s own record of what happened. " +
-  "Where anything said in this conversation disagrees with it — including anything you or the user " +
-  "stated was done — these lines are what actually happened; the conversation is a claim about them.";
-
-/** Said outright, because a silence here is exactly what a model fills with invention. */
-const NOTHING_ATTEMPTED =
-  "No actions have been performed in this app this session.";
-
-/**
- * THE DEV WARNING FOR A SWITCH-OFF NOBODY EXPLAINED — authored, and it names
- * BOTH doors, because they answer different halves and a reader picking one
- * should know the other exists.
- *
- * Only the action id is interpolated. What the app is waiting for is exactly
- * what this warning is complaining it was never told.
- */
-const NO_DECLARED_CAUSE =
-  "was switched off with nothing declared about why — no enabledWhen and no blockedBecause — so a " +
-  "caller that reaches for it is refused with the state and no evidence at all: told no, and taught " +
-  "nothing. Declare enabledWhen for derived evidence, or blockedBecause for your own sentence.";
-
-/**
- * The facts-block line for work the app opened without tying it to any action
- * ({@link Session.beginWork}, home 3).
- *
- * AUTHORED, and it ignores the row's own `label` — that is the app's runtime
- * text, and this is the block a model is told to trust above its own account
- * (the same refusal `by` and `note` get on the ask lines). What it says is the
- * fact and the whole fact: something is running, and nothing named what.
- */
-const WORK_NOT_TIED_TO_AN_ACTION =
-  "The app is still working on something it did not tie to an action here.";
-
-/**
- * THE FACTS-BLOCK LINE FOR A DECISION THAT BELONGS TO A PERSON.
- *
- * It asserts OWNERSHIP and nothing else. That is why `false` and `'unknown'`
- * print the same true sentence and nothing collapses: whether the decision has
- * been made is a state reading, and state readings ride the data channel
- * ({@link Session.decisions}, the `withTheHuman` rows) where the asymmetry
- * between "not yet" and "nobody could tell" survives intact. A line that claimed
- * a made-state would have to pick one of them.
- *
- * The action id is the only interpolation, through `#actionLabel` like every
- * other line here. `about` never enters it — that is the app's own runtime text,
- * and this is the one block a model is told to weigh above its own account.
- * There is no id suffix either, because a decision mints no card and there is no
- * id to name.
- */
-const DECISION_WITH_THE_HUMAN = (what: string): string =>
-  `A decision is with the human: ${what} — the agent presents options and does not make it.`;
-
-/**
- * The facts-block line for a row that reported the served action list could not
- * be refreshed ({@link ReportGapOptions.actionsMayBeStale}).
- *
- * AUTHORED, and it ignores the row's own `request`: that field is caller text,
- * and this block is the one a model is told to trust above its own account. What
- * it says is a FACT ABOUT A MOMENT — the read failed here — and the consequence
- * is hedged, because stale bindings may well still be correct and the library
- * cannot tell.
- */
-const READ_FAILED_LINE =
-  "the app could not re-read its own list of actions here — anything listed after this may be from " +
-  "before that.";
-
-/**
- * HOW TO OPEN A CARD — the second half of the refused-crossing warning.
- *
- * The first half names the GATE ("only an approval it recorded from a person can
- * cross"). An integration read that, kept firing its own `confirm: true`, and got
- * the same refusal every time: the message named the wall and not the door, so
- * the loop it produced looked like the library refusing to work. The mechanism
- * had shipped whole — this sentence is the part that says where it is.
- *
- * AUTHORED and interpolation-free, unlike the half it joins (which names the
- * action and the reason word). It is the same three calls in every app, so it is
- * the same bytes in every app.
- */
-const HOW_TO_OPEN_A_CARD =
-  " To put the decision in front of a person, call session.confirmAsk(affordanceId): it hands back the " +
-  "receipts to show them, their yes goes in through session.approveAsk(askId, { by }) (their no through " +
-  "session.declineAsk), and the fire then carries that askId.";
-
-/**
  * How many times a page-change broadcast will run again for a listener that
  * moved the cursor from inside it. Two listeners CAN bounce a cursor between
  * them forever; this is where the library stops and says so.
@@ -362,8 +288,8 @@ function carriedDoes(does: string | undefined): { does?: string } {
  * Module scope and three lines, because it is a reading of ONE value and the
  * order of its questions is the law: a sense-only anchor's guess is checked
  * FIRST, so a channel that is both direct and inferred could never round up to
- * the observation. (No such channel exists today; the order is written down so
- * that a future one cannot quietly launder itself.)
+ * the observation. (Such a channel: the app's own call of one function that
+ * stands for several buttons.)
  */
 function fireBasis(assist: ContextAssist | null): AttributionBasis {
   if (assist?.inferred === true) return "sensed-click";
@@ -448,12 +374,6 @@ interface PendingTransition {
   record: TransitionRecord;
   affordance: Affordance;
   /**
-   * True while this fire's registered handler is still executing (or has
-   * failed). Bare-FIFO attribution skips such entries: the handler has first
-   * claim on its own record — another fire's report must never steal it.
-   */
-  handlerInFlight?: boolean;
-  /**
    * Tapless-session mode (stateTap false): nothing will ever call
    * updateState(), so the handler's successful completion settles this record
    * with an empty delta and effectVerified 'unobservable' — instead of the v1
@@ -476,8 +396,10 @@ interface AnchorEntry {
 interface ContextAssist {
   /** The app is invoking its own handler around this fire — hold the settlement open. */
   direct?: true;
-  /** A listener attributed this row rather than an observation (law 3). */
-  inferred?: true;
+  /** Which action it was is a guess rather than an observation (law 3). */
+  inferred?: boolean;
+  /** Nobody can say which row it was, so the record names none. */
+  noRow?: boolean;
   /** What the RECORD may carry as payload — the allowlist projection, never the raw input. */
   recordPayload?: unknown;
   /** The declaration owned by the exact direct-call wrapper, not a registry successor. */
@@ -657,6 +579,8 @@ export class Session {
    * would turn a legitimate late question into a fabricated "unknown".
    */
   readonly #settlements = new Map<string, FireSettlement>();
+  /** The frame of each fire till it lands: its guard was read when it was fired. One that never lands keeps it as long as its row. */
+  readonly #firedFrames = new WeakMap<TransitionRecord, RecordFrame>();
   /** runtimeStageId → the guard keys its transition read, noted by `#commitDelta`. */
   readonly #readsByStep = new Map<string, string[]>();
   /**
@@ -768,6 +692,8 @@ export class Session {
    * neighbour's fire and the ledger would name the wrong action.
    */
   #invokingActionId: string | null = null;
+  /** The fires whose function is still at work, by record. It has first claim on its own record, also when a guess has closed it. */
+  readonly #running = new Set<string>();
   /**
    * D21 — the one-shot channel a contextful fire opens for itself, read and
    * CLEARED on the first line of `fire()`.
@@ -808,6 +734,7 @@ export class Session {
   #trailsDropped = 0;
   /** Contextful teardowns owned by a mount group — released with its handlers. */
   readonly #contextReleases = new Map<string, Array<() => void>>();
+  readonly #sites = new WeakMap<ActionHandler, ContextfulSite>();
   /** What the mounted parts say to hold back an agent. The gates below read it from here and nowhere else. */
   readonly #agentRules = new AgentRules((message) => this.#warn(message));
   /** Contextful complaints already made (the #warnedOnce discipline). */
@@ -981,6 +908,8 @@ export class Session {
   #navClaim: { recordId: string; target: string } | null = null;
   /** Monotonic counter for generated tool-group ids (never caller-supplied). */
   #groupSeq = 0;
+  /** The parts that are there. One that has left says nothing more: its word would land on the part that is back. */
+  readonly #parts = new Set<string>();
 
   constructor(spec: NavigationGraphSpec, opts: SessionOptions) {
     // `opts?.` where the type says the argument is required: a JS caller who
@@ -1051,7 +980,7 @@ export class Session {
         ? { produced: [...opts.redactedFields.produced] }
         : {}),
     };
-    this.#warn = opts.onWarn ?? ((message) => console.warn(message));
+    this.#warn = safeSink(opts.onWarn ?? ((message) => console.warn(message)));
     this.#registry = new ActionRegistry(this.#warn);
     // Detached at construction, exactly as `redactedFields` above is and for the
     // same reason: an enforcement rule is read ONCE, so a consumer mutating the
@@ -1134,6 +1063,55 @@ export class Session {
     return this.#humanApproval !== undefined && principal === "agent";
   }
 
+  /** @internal For the library's own folders, see inside.ts. */
+  [INSIDE](): Inside {
+    const rulesOf = (id: string): HeldTo | undefined => {
+      const aff = this.spec.affordances[id];
+      return aff && this.#agentRules.strictest(aff);
+    };
+    return {
+      spec: () => this.spec,
+      renewals: this.#registry.renewals,
+      rows: () => this.#transitions,
+      atRest: (rowId) => this.#settlements.get(rowId),
+      isRunning: (rowId) => this.#running.has(rowId),
+      commitCount: () => this.#log.length,
+      commits: () => this.#log.recorded(),
+      state: () => {
+        const covered = Object.entries(this.#stateView()).map(
+          ([key, value]) => [
+            key,
+            this.#redacted.has(key) ? LOG_PLACEHOLDER : value,
+          ],
+        );
+        return structuredClone(Object.fromEntries(covered));
+      },
+      broke: (what, error) =>
+        this.#warn(`hcifootprint: ${what}: ${errorText(error)}`),
+      covered: (payload) => redactFields(payload, this.#redactedFields.payload),
+      tidied: (id, payload) =>
+        tidied(this.spec.affordances[id]?.schema, payload, this.#checkPayloadShape),
+      hasRows: (id) => this.hasRows(id),
+      heldByTree: () => undefined,
+      isOff: (id, by) => {
+        if (!this.isActionDisabled(id, { source: by })) return undefined;
+        const evidence = this.#disabledEvidence(id);
+        return { reason: "TOOL_DISABLED", ...(evidence ? { evidence } : {}) };
+      },
+      isClosedTo: (id, principal) =>
+        !checkPrincipalPolicy({
+          policy: rulesOf(id)?.principalPolicy,
+          principal,
+          enforcing: this.#enforcePrincipals,
+        }).ok,
+      couldRun: (id) => this.#allowUnmaterialized || this.couldMaterialise(id),
+      wantsYes: (id) => {
+        const held = rulesOf(id);
+        return held !== undefined && wantsYes(held);
+      },
+    };
+  }
+
   /**
    * D18 version split — `version` stays the single total-order cursor; these
    * two say WHAT moved. A scrolling list must never staleness-fail a plan the
@@ -1151,6 +1129,11 @@ export class Session {
   /** The compiled spec every lookup goes through — NavSession overlays mount-declared tools here. */
   protected get spec(): NavigationGraphSpec {
     return this.#spec;
+  }
+
+  /** Whether a fire of this action has to name a row. Without a tree there are none. */
+  protected hasRows(_affordanceId: string): boolean {
+    return false;
   }
 
   /** The live-binding registry (protected seam for NavSession's per-instance handlers). */
@@ -1194,17 +1177,7 @@ export class Session {
   }
 
   #emit<N extends SessionEventName>(event: N, payload: SessionEvents[N]): void {
-    const set = this.#listeners.get(event);
-    if (!set) return;
-    for (const listener of set) {
-      try {
-        listener(payload);
-      } catch (error) {
-        // Observer rule (inherited from footprintjs recorders): a listener
-        // error never aborts the session.
-        this.#warn(`hcifootprint: '${event}' listener threw: ${String(error)}`);
-      }
-    }
+    tellListeners(this.#listeners.get(event), () => payload, `'${event}'`, this.#warn);
   }
 
   #emitTransition(record: TransitionRecord): void {
@@ -1267,7 +1240,9 @@ export class Session {
 
   /** Generate an opaque group identity (never caller-supplied — see ActionGroup). */
   protected nextGroupId(prefix = "group"): string {
-    return `${prefix}#${(this.#groupSeq += 1)}`;
+    const group = `${prefix}#${(this.#groupSeq += 1)}`;
+    this.#parts.add(group);
+    return group;
   }
 
   /**
@@ -1275,8 +1250,8 @@ export class Session {
    * ActionGroup handle). A real change is world motion — it bumps the structure
    * axis so a stale plan is caught and the surface re-serves.
    */
-  protected setActionEnabled(affordanceId: string, enabled: boolean): void {
-    if (!this.#registry.setEnabled(affordanceId, enabled)) return;
+  protected setActionEnabled(affordanceId: string, enabled: boolean, group: string): void {
+    if (!this.#parts.has(group) || !this.#registry.setEnabled(affordanceId, enabled, group)) return;
     if (!enabled) this.#warnNoDeclaredCause(affordanceId);
     this.noteStructureChange();
   }
@@ -1331,6 +1306,7 @@ export class Session {
   protected setActionBusy(
     affordanceId: string,
     busy: string | undefined,
+    group: string,
   ): void {
     const label = this.busyLabel(affordanceId, busy);
     // A REFUSED label is not a CLEAR. `undefined` in means "stop saying it";
@@ -1338,7 +1314,7 @@ export class Session {
     // it was, because clearing it would be this library deciding, off a
     // malformed call, that the app had finished.
     if (label === undefined && busy !== undefined) return;
-    if (this.#registry.setBusy(affordanceId, label)) this.noteStructureChange();
+    if (this.#parts.has(group) && this.#registry.setBusy(affordanceId, label, group)) this.noteStructureChange();
   }
 
   /**
@@ -1760,7 +1736,7 @@ export class Session {
     } catch (error) {
       this.#warnBlockedOnce(
         aff.id,
-        `hcifootprint: the blockedBecause reader for '${aff.id}' threw: ${String(error)} — the row says ` +
+        `hcifootprint: the blockedBecause reader for '${aff.id}' threw: ${describeThrown(error)} — the row says ` +
           `nothing about why this control is off rather than reporting a reason nobody read.`,
       );
       return {};
@@ -1936,7 +1912,7 @@ export class Session {
     } catch (error) {
       this.#warnHoldsOnce(
         `threw:${aff.id}`,
-        `hcifootprint: the holds reader for '${aff.id}' threw: ${String(error)} — the row says nothing ` +
+        `hcifootprint: the holds reader for '${aff.id}' threw: ${describeThrown(error)} — the row says nothing ` +
           `about what this control holds rather than reporting a value nobody read.`,
       );
       return {};
@@ -1978,11 +1954,11 @@ export class Session {
       setEnabled:
         setEnabled ??
         ((actionId: string, enabled: boolean) =>
-          this.setActionEnabled(actionId, enabled)),
+          this.setActionEnabled(actionId, enabled, group)),
       setBusy:
         setBusy ??
         ((actionId: string, busy: string | undefined) =>
-          this.setActionBusy(actionId, busy)),
+          this.setActionBusy(actionId, busy, group)),
       unregister: () => this.unregisterGroup(group),
     };
   }
@@ -2004,6 +1980,7 @@ export class Session {
           `(known: ${Object.keys(this.spec.affordances).join(", ")}).`,
       );
     }
+    this.#parts.add(opts.group);
     const triggers: Record<string, (payload?: unknown) => FireResult> = {};
     for (const [affordanceId, handler] of Object.entries(opts.handlers)) {
       this.bindHandler(opts.group, affordanceId, handler);
@@ -2030,7 +2007,7 @@ export class Session {
           actionId,
           "enable/disable",
         );
-        this.setActionEnabled(actionId, enabled);
+        this.setActionEnabled(actionId, enabled, opts.group);
       },
       // THE THIRD STATE, through the same door and under the same scope. A
       // control is clickable, switched off, or working; two of the three had a
@@ -2044,7 +2021,7 @@ export class Session {
           actionId,
           "set busy on",
         );
-        this.setActionBusy(actionId, label);
+        this.setActionBusy(actionId, label, opts.group);
       },
       unregister: () => this.unregisterGroup(opts.group),
     };
@@ -2071,10 +2048,10 @@ export class Session {
 
   /** Remove every live binding currently owned by `group` (component unmount). */
   unregisterGroup(group: string): string[] {
+    this.#parts.delete(group);
     const removed = this.#registry.unregisterGroup(group);
     // D21 — a contextful wrapper's site and its anchor go with the handlers that
-    // brought them, on the same terms: each release takes back only what IT put
-    // there, so a group that re-registered after this one keeps its wire.
+    // brought them, on the same terms: a group that still brings one keeps its wire.
     for (const release of this.#contextReleases.get(group) ?? []) release();
     this.#contextReleases.delete(group);
     // The group's value readers go with its handlers: an unmounted component's
@@ -2806,6 +2783,7 @@ export class Session {
     // — an opts object built at runtime can arrive with `source` missing even
     // though the default above covered the no-arguments call.
     const source = principalOf(opts);
+    const via = viaList(opts);
     const aff = this.spec.affordances[affordanceId];
     if (!aff) {
       const available = this.available().edges.map((e) => e.affordanceId);
@@ -2835,6 +2813,7 @@ export class Session {
       this.recordRejection(affordanceId, "GUARD_FAILED", source, conditions);
       return { ok: false, reason: "GUARD_FAILED", evidence: conditions };
     }
+    const frame = this.#frameReading(Object.keys(aff.guard ?? {}));
     // The input-less action's door, and the ONE place its law applies. An
     // action the author declared `'none'` on takes nothing: a real payload is
     // refused with the shape it sent (PAYLOAD_INVALID — an existing arm every
@@ -2867,7 +2846,8 @@ export class Session {
     // wherever it came from, and this gate has always been source-blind: it is
     // where zod ran in 0.3.0, unchanged. Exempting a source here would quietly
     // change what a published zod consumer already gets.
-    if (aff.schema !== undefined) {
+    // What a person has said yes to in a list was checked there, and a checker can write: it does not get it again.
+    if (aff.schema !== undefined && !via?.isApproved) {
       const validation = validatePayload(
         aff.schema,
         opts.payload,
@@ -3000,13 +2980,8 @@ export class Session {
       repeated?: NonNullable<Extract<FireResult, { ok: true }>["repeated"]>;
     } = {};
     if (aff.concurrency?.mode === "once" && opts.invoke !== false) {
-      const onceScope = scopeOf(aff.concurrency);
-      const receipt = this.#onceReceipts.prior({
-        actionId: aff.id,
-        scope: onceScope,
-        instance: opts.instance,
-        render: onceScope === "payload" ? flightRender(opts.payload) : undefined,
-      });
+      const question = this.#repeatOf(aff, opts);
+      const receipt = this.#onceReceipts.prior(question);
       if (receipt !== undefined) {
         const reopened = personActedSince(this.#transitions, receipt.asOfIndex);
         if (reopened === undefined) {
@@ -3016,7 +2991,7 @@ export class Session {
             reason: "DUPLICATE_EXECUTION",
             affordanceId,
             priorTransitionId: receipt.transitionId,
-            scope: onceScope,
+            scope: question.scope,
             howToRepeat: this.#unknown.get(receipt.transitionId)
               ? HOW_TO_REPEAT_UNKNOWN
               : HOW_TO_REPEAT,
@@ -3037,7 +3012,12 @@ export class Session {
     // sits after everything that is about the control and before the authority
     // question — same reasoning as the gate above, and the same one line of law:
     // nobody is asked to approve a fire that is already being turned away.
-    const worldMoved = this.#freshnessRefusal(aff, opts, source);
+    //
+    // A list judges by itself whether something has changed that matters, by the same names.
+    const worldMoved =
+      via === undefined
+        ? this.#freshnessRefusal(aff, opts, source)
+        : undefined;
     if (worldMoved !== undefined) return worldMoved;
     // THE PRINCIPAL GATE (enforcePrincipalPolicy — opt-in, absent by default).
     //
@@ -3139,11 +3119,21 @@ export class Session {
     const needsApproval =
       held.highEffect ||
       needsRecordedApproval(held.principalPolicy, this.#enforcePrincipals);
-    if (
-      this.#holdsFiresFrom(source) &&
-      needsApproval &&
-      opts.invoke !== false
-    ) {
+    // A LIST ASKS FOR THE YES ITSELF, and in every session: it offers the action beside those of other libraries. What it
+    // brings is the word of a person, as good as one on a card here. The rules are those of the function that was picked.
+    if (via?.isApproved === false && !answersForItself(source) && wantsYes(held)) {
+      this.recordRejection(affordanceId, "APPROVAL_REQUIRED", source);
+      return { ok: false, reason: "APPROVAL_REQUIRED", affordanceId };
+    }
+    const isJudged = via?.isApproved !== true && this.#holdsFiresFrom(source) && opts.invoke !== false;
+    // Nobody asks for a yes here. A person's no to exactly this holds all the same, and what was compared is what runs.
+    if (isJudged && !needsApproval) {
+      const past = pastTheNo(this.#approvalQuestion(affordanceId, aff, opts));
+      if (past.no !== undefined)
+        return this.#refuseApproval(affordanceId, { ok: false, reason: "APPROVAL_DECLINED", askId: past.no.askId }, source);
+      opts = { ...opts, payload: past.input };
+    }
+    if (isJudged && via === undefined && needsApproval) {
       // THE PAYLOAD THE GATE PROVED IS THE PAYLOAD THAT EXECUTES.
       //
       // `confirmAsk` detaches the ask's input (bound-input.ts) so the human's yes
@@ -3183,7 +3173,7 @@ export class Session {
       const bound = boundInput(opts.payload);
       const proven =
         bound === UNCOPYABLE_INPUT ? opts : { ...opts, payload: bound };
-      const verdict = this.#approvalVerdict(affordanceId, aff, proven);
+      const verdict = checkApproval(this.#approvalQuestion(affordanceId, aff, proven));
       if (!verdict.ok)
         return this.#refuseApproval(affordanceId, verdict, source);
       if (bound === UNCOPYABLE_INPUT) {
@@ -3276,7 +3266,7 @@ export class Session {
       // WHICH CARD, on the receipt itself. A record that says what was pressed
       // but not which row cannot answer "did we already cancel order #57?" —
       // recorded for every fire that named one, not only under a policy.
-      ...(opts.instance !== undefined ? { instance: opts.instance } : {}),
+      ...(opts.instance !== undefined && assist?.noRow !== true ? { instance: opts.instance } : {}),
       outcome: "pending",
       evidence: conditions,
       // Unevaluated conditions are taken on faith (the app is the enforcer at
@@ -3303,6 +3293,7 @@ export class Session {
       // once-action because a person acted, not that the gate missed it.
       ...repeatMark,
     };
+    this.#firedFrames.set(record, frame);
     // Link the fire to the decision that authorized it, BEFORE the first emit, so
     // every observer sees the record already joined to its receipts.
     //
@@ -3319,7 +3310,8 @@ export class Session {
     // AND IF NOBODY APPROVED IT, SAY SO — once, to the integrator, never to the
     // model. Read AFTER the two lines above because they are what decides
     // whether this fire has an approval on record at all.
-    this.#warnUngatedFireOnce(affordanceId, held, record, source, opts);
+    if (via === undefined)
+      this.#warnUngatedFireOnce(affordanceId, held, record, source, opts);
     // A new fire closes any older navigation claim's window, and — when this one
     // declares a destination — opens its own.
     //
@@ -3351,6 +3343,7 @@ export class Session {
       assist,
     );
     this.#transitions.push(record);
+    via?.wrote(record);
     this.#emitTransition(record);
     this.#version++; // firing changes the world the next plan must see
 
@@ -3375,18 +3368,9 @@ export class Session {
     if (source === "agent") this.#staleCarried.delete(affordanceId);
 
     // WHAT A LATER REPEAT WOULD BE COMPARED AGAINST, built ONCE and handed to
-    // whichever arm below opens a latch — the card this fire named, and a
-    // canonical rendering of what it carried (only where the declaration says
-    // the payload is part of the identity; there is no reason to render an
-    // input nothing will ever compare).
-    const flight: Flight = {
-      actionId: affordanceId,
-      instance: opts.instance,
-      render:
-        scopeOf(aff.concurrency) === "payload"
-          ? flightRender(opts.payload)
-          : undefined,
-    };
+    // whichever arm below opens a latch. The card is the one this fire NAMED: a
+    // click that could be in any row holds the newest one, though its record names none.
+    const flight: Flight = this.#repeatOf(aff, opts);
     // THE RECEIPT THAT SURVIVES SETTLEMENT (mode 'once'). Minted at fire time —
     // including `invoke: false`, because the app reporting the person performed
     // it is the occurrence arriving, not a repeat to gate — and erased later
@@ -3523,14 +3507,14 @@ export class Session {
     // The app reporting motion it already performed is not this session firing
     // twice — see the gate's own comment in fire().
     if (opts.invoke === false) return undefined;
-    const scope = scopeOf(aff.concurrency);
-    const transitionId = priorFlight(this.#flights, {
-      actionId: aff.id,
-      scope,
-      instance: opts.instance,
-      render: scope === "payload" ? flightRender(opts.payload) : undefined,
-    });
-    return transitionId === undefined ? undefined : { transitionId, scope };
+    const question = this.#repeatOf(aff, opts);
+    const transitionId = priorFlight(this.#flights, question);
+    return transitionId === undefined ? undefined : { transitionId, scope: question.scope };
+  }
+
+  /** What this fire would be a repeat of. A person's word for a row is taken as it is. */
+  #repeatOf(aff: Affordance, opts: FireOptions): FlightQuestion {
+    return repeatOf(aff, opts, !answersForItself(principalOf(opts)) && !this.hasRows(aff.id));
   }
 
   /**
@@ -3767,8 +3751,7 @@ export class Session {
     if (opts.invoke === false) return; // record-only (the DOM sensor's mode)
     const handler = invocation?.handler;
     if (handler === undefined) return;
-    const pendingEntry = this.#pending.find((p) => p.record.id === record.id);
-    if (pendingEntry) pendingEntry.handlerInFlight = true;
+    this.#running.add(record.id);
     void Promise.resolve()
       .then(() => {
         this.#invokingRecordId = record.id;
@@ -3810,6 +3793,7 @@ export class Session {
      */
     returnedToTheApp = false,
   ): void {
+    this.#running.delete(record.id);
     const affordanceId = declared.id;
     const aff = this.spec.affordances[affordanceId];
     // A handler that FAILED BY RETURNING takes the throw's path, exactly —
@@ -3823,7 +3807,7 @@ export class Session {
       // Distinct wording from "threw:" so a log reader can tell a protocol
       // refusal from an exception.
       this.#warn(
-        `hcifootprint: handler for '${affordanceId}' returned failure: ${String(reason)}`,
+        `hcifootprint: handler for '${affordanceId}' returned failure: ${describeThrown(reason)}`,
       );
       return;
     }
@@ -3885,7 +3869,7 @@ export class Session {
       this.#comeToRest(entry.record, entry.affordance);
       return;
     }
-    entry.handlerInFlight = false; // async app: the tap's later report may FIFO-settle it
+    // Async app: it stays pending, and the tap's later report may FIFO-settle it.
   }
 
   /** Out of the queue, if it is still in it. */
@@ -3900,9 +3884,10 @@ export class Session {
     affordanceId: string,
     error: unknown,
   ): void {
+    this.#running.delete(record.id);
     this.#handleHandlerFailure(record, error);
     this.#warn(
-      `hcifootprint: handler for '${affordanceId}' threw: ${String(error)}`,
+      `hcifootprint: handler for '${affordanceId}' threw: ${describeThrown(error)}`,
     );
   }
 
@@ -3936,18 +3921,11 @@ export class Session {
       else this.#settlements.set(record.id, this.#effectSnapshot(record, "unobservable", reason));
       this.#version++;
     }
-    // ONLY NOW THE APP'S OWN CODE (a listener, a predicate, `onWarn`). What it throws
-    // goes to the app as an unhandled rejection. Thrown on from here it would be taken
-    // for the handler failing, and that settles the fire as refused.
-    try {
-      if (!answered) this.#announceUnknown(record);
-      this.#warn(
-        `hcifootprint: handler for '${declared.id}' lost contact, ` +
-          `${answered ? "after the app had answered for it" : "so its outcome is unknown"}: ${errorText(error)}`,
-      );
-    } catch (thrown) {
-      void Promise.reject(thrown);
-    }
+    if (!answered) this.#announceUnknown(record);
+    this.#warn(
+      `hcifootprint: handler for '${declared.id}' lost contact, ` +
+        `${answered ? "after the app had answered for it" : "so its outcome is unknown"}: ${errorText(error)}`,
+    );
   }
 
   /** Tell the listeners, with the outside answer that came before contact was lost, if any. */
@@ -4243,7 +4221,7 @@ export class Session {
    * registry is deliberately session-blind and stores plain handlers, so the
    * declaration travels on the handler itself. Registering binds the site the
    * wrapper reports through and attaches its anchor; unregistering takes both
-   * back, token-identity, with the group that owns them.
+   * back, the site with the last part here that brings the handler.
    */
   protected bindHandler(
     group: string,
@@ -4255,20 +4233,16 @@ export class Session {
     this.#registry.register(group, registryKey, handler, enabled, busy);
     const brand = readContextful(handler);
     if (brand === undefined) return;
-    const actionId = baseActionId(registryKey);
-    const instance =
-      registryKey === actionId
-        ? undefined
-        : registryKey.slice(actionId.length + 1, -1);
-    const site = this.#siteFor(actionId, instance, brand.options);
+    const site = this.#siteOf(handler, brand.options);
+    site.broughtFor.delete(registryKey); // the newest comes last
+    site.broughtFor.add(registryKey);
     brand.site = site;
-    const releaseAnchor = this.#openAnchor(actionId, brand.options);
+    const releaseAnchor = this.#openAnchor(baseActionId(registryKey), brand.options);
     const releases = this.#contextReleases.get(group) ?? [];
     releases.push(() => {
-      // Only the site THIS registration installed may be taken back — a newer
-      // registration has already superseded it, and clearing that one is how a
-      // StrictMode remount ends up with a wrapper reporting to nobody.
-      if (brand.site === site) brand.site = null;
+      if (!this.#registry.brings(registryKey, handler)) site.broughtFor.delete(registryKey);
+      // Never the site of a newer session: that is how a StrictMode remount ends up reporting to nobody.
+      if (site.broughtFor.size === 0 && brand.site === site) brand.site = null;
       releaseAnchor();
     });
     this.#contextReleases.set(group, releases);
@@ -4476,26 +4450,40 @@ export class Session {
   }
 
   /**
-   * The wire a wrapped handler reports through — one per registration, and it
-   * CARRIES the declaration it was built from.
-   *
-   * Carried rather than looked up again: the brand is right there at
-   * registration, and a second lookup at call time would have to guess a
-   * registry key and could answer differently from the site that is calling it.
+   * The wire a wrapped handler reports through: one for each handler, whatever
+   * number of parts brings it. It CARRIES the declaration it was built from.
    */
-  #siteFor(
-    actionId: string,
-    instance: string | undefined,
-    options: ContextfulOptions,
-  ): ContextfulSite {
-    return {
+  #siteOf(handler: ActionHandler, options: ContextfulOptions): ContextfulSite {
+    const known = this.#sites.get(handler);
+    if (known !== undefined) return known;
+    const broughtFor = new Set<string>();
+    const site: ContextfulSite = {
+      broughtFor,
       // Keyed on the ACTION: a wrapped handler called from inside ANOTHER
       // action's handler must answer no, or its call would attach itself to the
       // neighbour's fire and the ledger would name the wrong action.
-      invoking: () => this.#invokingActionId === actionId,
-      direct: (payload, run) =>
-        this.#directRun(actionId, instance, options, payload, run),
+      invoking: () => [...broughtFor].some((key) => baseActionId(key) === this.#invokingActionId),
+      direct: (payload, run) => {
+        // A group can have put another function in its place, and an old button still calls this one.
+        const now = [...broughtFor].filter((key) => this.#registry.brings(key, handler));
+        const keys = now.length > 0 ? now : [...broughtFor];
+        const newest = keys[keys.length - 1];
+        const isShared = keys.length > 1;
+        const isGuess = keys.some((key) => baseActionId(key) !== baseActionId(newest));
+        if (isShared) {
+          this.#warnContextOnce(
+            `shared:${baseActionId(newest)}`,
+            `hcifootprint: one contextful function stands for '${keys[0]}' and for '${newest}'. When your app calls it, ` +
+              `nobody can say which of them was meant. So where they differ, the record names no row, and a button only as a guess ` +
+              `(cause.inferred). Wrap a function of its own for each.`,
+          );
+        }
+        const noRow = keys.some((key) => rowOfKey(key) !== rowOfKey(newest));
+        return this.#directRun(newest, { noRow, inferred: isGuess }, options, payload, run);
+      },
     };
+    this.#sites.set(handler, site);
+    return site;
   }
 
   /**
@@ -4512,12 +4500,13 @@ export class Session {
    * app's own button from working. The refusal is on the record either way.
    */
   #directRun(
-    actionId: string,
-    instance: string | undefined,
+    key: string,
+    doubt: Pick<ContextAssist, "noRow" | "inferred">,
     options: ContextfulOptions,
     payload: unknown,
     run: () => unknown,
   ): unknown {
+    const [actionId, instance] = [baseActionId(key), rowOfKey(key)];
     const declared = this.spec.affordances[actionId];
     const result = this.#fireAssisted(
       actionId,
@@ -4530,14 +4519,14 @@ export class Session {
       },
       {
         direct: true,
+        ...doubt,
         recordPayload: projectInput(payload, options),
         captureOptions: options,
       },
     );
     if (!result.ok) return run();
     const record = result.transition;
-    const entry = this.#pending.find((p) => p.record.id === record.id);
-    if (entry) entry.handlerInFlight = true;
+    this.#running.add(record.id);
     // The same attribution window #invokeHandler opens: an updateState() the
     // app's function makes inline lands on THIS record rather than being
     // FIFO-matched to a neighbour.
@@ -5006,7 +4995,7 @@ export class Session {
     try {
       structuredClone(delta);
     } catch (error) {
-      return { ok: false, reason: "UNCLONEABLE_DELTA", issues: String(error) };
+      return { ok: false, reason: "UNCLONEABLE_DELTA", issues: describeThrown(error) };
     }
 
     if (opts?.transitionId !== undefined) {
@@ -5060,7 +5049,7 @@ export class Session {
       // below and, failing that, the unknown-stimulus floor: the motion is still
       // recorded, and no fire is closed by a guess.
       if (!this.#attributionStrict) {
-        const index = this.#pending.findIndex((p) => !p.handlerInFlight);
+        const index = this.#pending.findIndex((p) => !this.#running.has(p.record.id));
         if (index >= 0) return this.#credit(this.#pending[index], delta, "queue-order");
       }
       // THE SIGNATURE RUNG. Under the default policy this is reached only when
@@ -5312,12 +5301,12 @@ export class Session {
    * The principal a FIRE carries, for the book — or nothing, when the row itself
    * says its attribution was guessed.
    *
-   * Belt and braces, and said out loud as such: a row flagged `inferred` is the
-   * library's own admission that nobody observed who acted, and such a row must
-   * never mint an entry on ANY path, not only on the arm that creates it.
+   * A row flagged `inferred` is the library's own admission that nobody observed
+   * who did this, and such a row must never mint an entry on ANY path, not only on
+   * the arm that creates it: one function that stands for several buttons is a
+   * guess about which one it was, and a guess is no maker.
    */
   #decisionPrincipalOf(record: TransitionRecord): Principal | null {
-    /* v8 ignore next -- unreachable today: an inferred row is minted by the inference arm alone, which never joins #pending, so no pending record can carry the flag. The line is the invariant written where it is relied on, so a future path that DID pend an inferred row could not launder a guess into a maker. */
     if (record.cause.inferred === true) return null;
     return record.cause.principal;
   }
@@ -5770,6 +5759,7 @@ export class Session {
     // Empty commit — footprint's own idiom: empty commits are deliberate cursor stops.
     this.#commitDelta(`sync:${observedNode}`, record.id, [], {});
     this.#node = observedNode;
+    this.#registry.renewals.renew(observedNode);
     this.#positionReported = true; // this report is what established the new position
     this.#transitions.push(record);
     this.#emitTransition(record);
@@ -6003,15 +5993,7 @@ export class Session {
     try {
       for (let round = 0; round < MAX_PAGE_CHANGE_ROUNDS; round++) {
         this.#pageChangeMissed = false;
-        for (const listener of [...this.#pageChangeListeners]) {
-          try {
-            listener();
-          } catch (error) {
-            this.#warn(
-              `hcifootprint: a page-change listener threw: ${String(error)}`,
-            );
-          }
-        }
+        tellListeners([...this.#pageChangeListeners], () => undefined, "a page-change", this.#warn);
         if (!this.#pageChangeMissed) return;
       }
       this.#warn(
@@ -6228,16 +6210,7 @@ export class Session {
     this.#gaps.push(row);
     // Per-listener deep copy: exporter mutation must never touch the ledger,
     // nor another listener's view. Routes through the 'gap' observer channel.
-    const set = this.#listeners.get("gap");
-    if (!set) return;
-    for (const listener of set) {
-      try {
-        listener(structuredClone(row));
-      } catch (error) {
-        // Consumer export code must never break the session (recorder rule).
-        this.#warn(`hcifootprint: gap listener threw: ${String(error)}`);
-      }
-    }
+    tellListeners(this.#listeners.get("gap"), () => structuredClone(row), "gap", this.#warn);
   }
 
   // -------------------------------------------------------------------------
@@ -7011,16 +6984,17 @@ export class Session {
     });
   }
 
-  /** Ask the gate whether a recorded human decision authorizes this fire. */
-  #approvalVerdict(
+  /** What the gate has to know of this fire to say whether a person has allowed it, or said no to it. */
+  #approvalQuestion(
     affordanceId: string,
     aff: Affordance,
     opts: FireOptions,
-  ): ApprovalVerdict {
-    return checkApproval({
+  ): ApprovalQuestion {
+    return {
       ...(opts.askId !== undefined ? { askId: opts.askId } : {}),
       affordanceId,
       ...(opts.instance !== undefined ? { instance: opts.instance } : {}),
+      hasRows: this.hasRows(affordanceId),
       // The same helper the ask used — parity is what keeps a click-only control
       // from refusing its own legitimate approval.
       input: normalizeInput(opts.payload, aff.noInput === true),
@@ -7031,7 +7005,7 @@ export class Session {
       now: this.#now(),
       /* v8 ignore next -- the `?? {}` arm is unreachable: the gate is only consulted for a fire this session HOLDS, which is exactly the case where a policy exists. */
       rules: this.#humanApproval ?? {},
-    });
+    };
   }
 
   /**
@@ -7072,7 +7046,10 @@ export class Session {
     this.#warnOnceAboutApproval(
       affordanceId,
       verdict.reason,
-      `hcifootprint: refused a high-effect fire of '${affordanceId}' — ${verdict.reason}. This session runs with requireHumanApproval, so only an approval it recorded from a person can cross that gate.` +
+      `hcifootprint: refused a fire of '${affordanceId}' — ${verdict.reason}. ` +
+        (verdict.reason === "APPROVAL_DECLINED"
+          ? "A person has said no to this, and that holds an agent back until a person says yes to it."
+          : "This session runs with requireHumanApproval, so only an approval it recorded from a person can cross that gate.") +
         HOW_TO_OPEN_A_CARD,
     );
     switch (verdict.reason) {
@@ -7298,16 +7275,7 @@ export class Session {
     this.#confirms.push(row);
     // Per-listener deep copy (the gap-ledger discipline): exporter mutation must
     // never touch the journal, nor another listener's view.
-    const set = this.#listeners.get("confirm");
-    if (!set) return;
-    for (const listener of set) {
-      try {
-        listener(structuredClone(row));
-      } catch (error) {
-        // Consumer export code must never break the session (recorder rule).
-        this.#warn(`hcifootprint: confirm listener threw: ${String(error)}`);
-      }
-    }
+    tellListeners(this.#listeners.get("confirm"), () => structuredClone(row), "confirm", this.#warn);
   }
 
   /**
@@ -8216,7 +8184,8 @@ export class Session {
     },
   ): void {
     // Read provenance = the guard keys this transition's availability rested on.
-    this.#commitDelta(aff.id, record.id, Object.keys(aff.guard ?? {}), delta);
+    this.#commitDelta(aff.id, record.id, Object.keys(aff.guard ?? {}), delta, this.#firedFrames.get(record));
+    this.#firedFrames.delete(record); // it holds a copy of what it wrote
 
     const deltaKeys = Object.keys(delta);
     record.effectVerified = settleOpts?.forceUnobservable
@@ -8247,6 +8216,7 @@ export class Session {
         this.#node !== aff.effect.navigatesTo
       ) {
         this.#node = aff.effect.navigatesTo;
+        this.#registry.renewals.renew(this.#node);
         // Moved on the app's WORD. Nothing has reported this position, so the
         // router's confirmation — a sync that changes no node — still counts as
         // the first report of it.
@@ -8354,15 +8324,11 @@ export class Session {
 
   /**
    * One transition = one record frame = one CommitBundle, written through
-   * `foottrace/write`: a fresh frame at the root address over the session's
-   * heap and log, encoding under the session's dials. Nothing holds the frame
-   * after its commit.
+   * `foottrace/write`: a frame at the root address over the session's heap and
+   * log, under the session's dials. Nothing holds the frame after its commit.
    *
-   * - Reads: every guard key is NOTED on the frame (`noteRead`), so each row
-   *   the transition writes names the keys read before it (`readKeys`, under
-   *   'reads-prefix'), and filed under the transition's id for `why()`
-   *   (`#readsByStep`). An empty key is noted but not filed, as 2.6.1's read
-   *   tap skipped it.
+   * - Reads: see `#frameReading`. Filed under the transition's id for `why()`
+   *   (`#readsByStep`); an empty key is not filed, as 2.6.1's read tap skipped it.
    * - Writes: every reported key is staged as a `set`; a key in `#redacted`
    *   with the whole-value scrub, so the log carries footprintjs's 'REDACTED'
    *   and the heap the value.
@@ -8375,10 +8341,8 @@ export class Session {
     runtimeStageId: string,
     readKeys: string[],
     delta: Record<string, unknown>,
+    frame = this.#frameReading(readKeys),
   ): void {
-    const frame = new RecordFrame(this.#state, this.#log);
-    frame.useEncoding(this.#encoding);
-    for (const key of readKeys) frame.noteRead([], key);
     const filed = readKeys.filter((key) => key !== "");
     if (filed.length > 0) this.#readsByStep.set(runtimeStageId, filed);
     for (const [key, value] of Object.entries(delta)) {
@@ -8387,7 +8351,26 @@ export class Session {
     }
     frame.commit(() => ({ stage: stageName, stageId: stageName, runtimeStageId }));
   }
+
+  /**
+   * A frame that reads these guard keys NOW, and names them to every row it writes
+   * (`readKeys`). `readLive` dates the read (`beganAt`) and holds no state: a fire
+   * can wait with it, and its writes are compared with the state they land on.
+   */
+  #frameReading(keys: string[]): RecordFrame {
+    const frame = new RecordFrame(this.#state, this.#log);
+    frame.useEncoding(this.#encoding);
+    for (const key of keys) {
+      frame.readLive(key);
+      frame.noteRead([], key);
+    }
+    return frame;
+  }
 }
+
+/** Whether the app wants the yes of a person for it, whatever this session does about that by itself. */
+const wantsYes = ({ highEffect, principalPolicy }: HeldTo): boolean =>
+  highEffect || principalPolicy?.requiresHumanApproval === true;
 
 /** The scrub a `redactedKeys` write carries: the log shows the placeholder for the whole value. */
 const REDACT_WHOLE: WriteScrub = Object.freeze({ whole: true });

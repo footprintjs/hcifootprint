@@ -5,9 +5,9 @@
 
 <!-- hcifootprint:metadata:start -->
 <!-- Generated from package.json by npm run docs:agents:sync. -->
-> Package: `hcifootprint` 5.4.3.
+> Package: `hcifootprint` 5.5.0.
 > Node.js: `>=22`.
-> Public imports (7): `hcifootprint`, `hcifootprint/mcp`, `hcifootprint/webmcp`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`.
+> Public imports (8): `hcifootprint`, `hcifootprint/mcp`, `hcifootprint/webmcp`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`, `hcifootprint/action-list`.
 <!-- hcifootprint:metadata:end -->
 
 App-building agents can use the portable [adoption skill](skills/hcifootprint-adoption/SKILL.md).
@@ -79,6 +79,14 @@ not use is ever pulled in (`sideEffects: false`, ESM-only, `dist/` is what ships
   It tracks presence, never position. Every cure is a runtime call no static check can see
   (`observeFocus`, a fire inside the tab, a mount that declares its controls), so it is never an
   error).
+- `hcifootprint/action-list` — **experimental.** `joinActionList(session, list)` puts the session's actions into a list
+  that other libraries share, and gives back `JoinedActionList` with `leave()`. `list` is any `ActionListPort` (`add`,
+  `begin`, `listen`), such as the one of `foottrailjs`; this package brings none. The list hears one step for each row, and first what the session holds, as one
+  step `joined` with `redactedKeys` covered: do not begin its record with `session.state()`. An agent that comes through
+  the list needs a person's yes for `confirm` actions and for those whose policy wants one, and has to have seen what
+  changed in what the action `reads`, `writes` and has in its conditions. The input is `{ payload, instance }`.
+  `session.fire()` is judged as ever. Read
+  [one list for the whole page](https://footprintjs.github.io/hcifootprint/docs/actions/one-list-for-the-page).
 <!-- hcifootprint:imports:end -->
 
 ---
@@ -293,6 +301,10 @@ the agent's `fire()`, and the app's own call through its own `onClick`. Source:
 const addToCart = contextful(shop.add, { watch: true, anchor: () => ref.current, include: ['qty'] });
 session.registerActions('catalog', { handlers: { 'add-to-cart': addToCart } });
 ```
+
+One function for each row or button: one that stands for several cannot tell which was meant, so for
+the app's own call of it the record names no `instance`, and an action only as a guess
+(`cause.inferred`). In a list wrap one for each instance.
 
 `ContextfulOptions`: `watch?` (attach listeners + one observer at the anchor), `anchor?`
 (the element or a getter — the getter is the SSR-safe form, nothing reads the DOM until the session

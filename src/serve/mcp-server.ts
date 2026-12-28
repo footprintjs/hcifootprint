@@ -23,6 +23,7 @@
  *   const server = mcpServer(session);
  *   await server.connect(new StdioServerTransport());
  */
+import { describeThrown } from '../action/describe-thrown.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
@@ -140,7 +141,7 @@ export function mcpServer(session: Session, opts?: McpServerOptions): Server {
       };
     } catch (error) {
       return {
-        content: [{ type: 'text' as const, text: `hcifootprint: tool '${name}' failed: ${String(error)}` }],
+        content: [{ type: 'text' as const, text: `hcifootprint: tool '${name}' failed: ${describeThrown(error)}` }],
         isError: true,
       };
     }

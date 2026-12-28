@@ -93,6 +93,22 @@ describe('importing one source factory ships only its leaf closure', () => {
     expect(Object.keys(result.metafile!.inputs)).toEqual(['src/graph/sources/from-live-store.ts']);
   });
 
+  it('the action-list subpath loads no session, no graph and no list of its own', async () => {
+    const result = await build({
+      entryPoints: [path.join(repoRoot, 'src/action-list/index.ts')],
+      bundle: true,
+      write: false,
+      metafile: true,
+      format: 'esm',
+      platform: 'node',
+      logLevel: 'silent',
+    });
+    const loaded = Object.keys(result.metafile!.inputs);
+    expect(loaded).toContain('src/action-list/join.ts');
+    for (const forbidden of ['src/traverse/session.ts', 'src/traverse/nav-session.ts', 'src/tree/', 'src/serve/', 'src/index.ts', 'foottrail'])
+      expect(loaded.filter((file) => file.includes(forbidden))).toEqual([]);
+  });
+
   /**
    * The sensor subpath is the same shape as that leaf, one folder wider: it drives
    * the session INSTANCE it is handed through a type-only port (SensorSession), so a

@@ -3,6 +3,12 @@ export function registryKey(actionId: string, instance: string | undefined): str
   return instance === undefined ? actionId : `${actionId}[${instance}]`;
 }
 
+/** The row that a registry key names, if it names one: `'orders.cancel[o-57]'` → `'o-57'`. */
+export function rowOfKey(key: string): string | undefined {
+  const { length } = baseActionId(key);
+  return length === key.length ? undefined : key.slice(length + 1, -1);
+}
+
 /**
  * The ACTION behind a registry key — `'orders.cancel[o-57]'` → `'orders.cancel'`.
  *

@@ -22,7 +22,7 @@ import type { ReportGapOptions } from '../../atom/types.js';
 import type { JourneyDef, PageNodeDef } from '../../tree/types.js';
 // Type-only imports from the session layer (erased at build): a source module
 // or a consumer importing these types never drags session machinery.
-import type { RegisteredActionDef, RegisterActionGroupOptions, ActionGroupHandle } from '../../traverse/nav-session.js';
+import type { RegisteredActionDef, RegisterActionGroupOptions, ActionGroupHandle } from '../../traverse/action-group.js';
 
 /**
  * A route table read as pages — the spine. `PageIds` carries the page names

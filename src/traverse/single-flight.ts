@@ -31,7 +31,7 @@
  */
 import { renderInput } from './same-input.js';
 import { GraphValidationError } from '../graph/guards.js';
-import type { ConcurrencyPolicy } from '../atom/types.js';
+import type { Affordance, ConcurrencyPolicy, FireOptions } from '../atom/types.js';
 
 /**
  * The doors that can settle a fire — named on the refusal, so "how" is
@@ -67,16 +67,31 @@ export interface Flight {
 }
 
 /** What a fire is asking about. */
-export interface FlightQuestion {
-  actionId: string;
+export interface FlightQuestion extends Flight {
   scope: NonNullable<ConcurrencyPolicy['scope']>;
-  instance: string | undefined;
-  render: string | undefined;
+  /** An agent asks, and there are no rows here. A row that it names is made up, so it makes no other fire of this one. */
+  isRowMadeUp?: boolean;
 }
 
-/** The payload as this module compares it — one renderer, shared with the approval gate. */
-export function flightRender(payload: unknown): string | undefined {
-  return renderInput(payload);
+/**
+ * What a fire carries, as far as a repeat goes by it. The payload is rendered only where the declaration says that it is
+ * part of the identity: there is no reason to render an input that nothing will ever compare. Where it says `'instance'`,
+ * the app itself goes by the name, so that counts, whoever gives it.
+ */
+export function repeatOf(
+  { id, concurrency }: Affordance,
+  { instance, payload }: Pick<FireOptions, 'instance' | 'payload'>,
+  isRowMadeUp: boolean,
+): FlightQuestion {
+  const scope = scopeOf(concurrency);
+  const goesByPayload = scope === 'payload';
+  return {
+    actionId: id,
+    scope,
+    instance,
+    isRowMadeUp: goesByPayload && isRowMadeUp,
+    render: goesByPayload ? renderInput(payload) : undefined,
+  };
 }
 
 /**
@@ -124,7 +139,7 @@ export function priorFlight(
  */
 export function sameFire(flight: Flight, q: FlightQuestion): boolean {
   if (flight.actionId !== q.actionId) return false;
-  if (q.scope !== 'action' && flight.instance !== q.instance) return false;
+  if (q.scope !== 'action' && !q.isRowMadeUp && flight.instance !== q.instance) return false;
   if (
     q.scope === 'payload' &&
     flight.render !== undefined &&

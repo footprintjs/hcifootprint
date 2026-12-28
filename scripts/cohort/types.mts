@@ -1,5 +1,7 @@
 import { buildNavigationGraph, connectAction, createActionRuntime, defineAction } from 'hcifootprint';
 import type { ActionRuntime, WhereFilter } from 'hcifootprint';
+import { joinActionList } from 'hcifootprint/action-list';
+import type { ActionListPort, JoinedActionList } from 'hcifootprint/action-list';
 import { mcpServer } from 'hcifootprint/mcp';
 import type { McpServerOptions } from 'hcifootprint/mcp';
 import { registerWebMcpTools } from 'hcifootprint/webmcp';
@@ -26,6 +28,7 @@ const runtime: ActionRuntime = createActionRuntime();
 const action = defineAction('typed.capture', { does: 'Capture', invocation: 'scalar', mutate: (value: string) => value });
 const connection = connectAction(runtime, action, { node: 'home' });
 const pending = connection.invoke('typed-input');
+const join = (list: ActionListPort): JoinedActionList => joinActionList(session, list);
 const mcpOptions: McpServerOptions = { settleWithinMs: 0 };
 const provider: ControlSurfaceProviderProps = { watch: null };
 const harnessOptions = { session } satisfies TestAppOptions;
@@ -33,6 +36,6 @@ const findings: LintFinding[] = lintGraph(graph);
 const browser: WebMcpContext = { registerTool: (_tool, _options) => undefined };
 const sensor = (options: WatchOptions) => watchPage(session, options);
 
-void [records, pending, mcpServer(session, mcpOptions), ControlSurfaceProvider, provider,
+void [records, pending, join, mcpServer(session, mcpOptions), ControlSurfaceProvider, provider,
   testApp(harnessOptions), findings, registerWebMcpTools, browser, sensor,
   RecordFrame, EventLog, SharedMemory, evaluateFilter, normalizeSchema];

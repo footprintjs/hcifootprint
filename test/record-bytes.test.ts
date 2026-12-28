@@ -16,6 +16,9 @@
  * A byte that moves here is a foottrace record change or a session change: never
  * re-pin to make it pass without naming which (footprintjs test/fixtures/README.md).
  *
+ * ONE THING IS NEW SINCE 2.6.1, and named below: `beganAt`. A fire whose answer comes
+ * after another commit says when its rule was read. 2.6.1 dated it to the answer.
+ *
  * Test types: Byte-identity (seven sessions) · Contract (the vendored set is the set played).
  */
 import { readFileSync } from 'node:fs';
@@ -140,7 +143,10 @@ describe('record bytes — the sessions 2.6.1 wrote, played on this release', ()
     const s = SESSIONS[name]!();
     // A session that registers handlers queues an empty `stimulus:structure-swap` commit for a later turn.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(pinnedText(s.commitLog())).toBe(pinnedText(recorded.commitLog));
+    const log = s.commitLog();
+    expect(pinnedText(log.map(({ beganAt: _new, ...bundle }) => bundle))).toBe(pinnedText(recorded.commitLog));
+    const dated = log.filter(({ beganAt }) => beganAt !== undefined).map(({ runtimeStageId, beganAt }) => [runtimeStageId, beganAt]);
+    expect(dated).toEqual(name.startsWith('out of mint order') ? [['login#0', 0]] : []);
     expect(pinnedText(s.state())).toBe(pinnedText(recorded.state));
     expect(pinnedText([...s.readsByStep()])).toBe(pinnedText(recorded.reads));
   });
