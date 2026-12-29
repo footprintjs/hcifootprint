@@ -1,7 +1,7 @@
 /** One action alone: the session and the other parts of the folder are stand-ins here. */
+import type { Question, Step } from 'foottrailjs';
 import { expect, it } from 'vitest';
 import { actionFor } from '../../src/action-list/action.js';
-import type { ListStep } from '../../src/action-list/types.js';
 import type { Affordance, Principal } from '../../src/index.js';
 import { viaList, type Inside } from '../../src/traverse/inside.js';
 
@@ -25,14 +25,16 @@ function alone(more: Partial<Inside> = {}) {
   };
   const rows = { own: () => {}, endOf: () => ({ say: 'paid' }) };
   const action = actionFor(refund, { fire, explain: () => undefined } as never, inside, rows as never);
-  const step = (approved?: Principal) => ({ by: { kind: 'agent' }, approved: approved && { kind: approved } }) as ListStep;
+  const step = (approved?: Principal) => ({ by: { kind: 'agent' }, approved: approved && { kind: approved } }) as Step;
   return { action, fired, step, atRest };
 }
 const input = { payload: { card: '4111' } };
+/** As a list asks. */
+const about = (input?: unknown): Question => ({ input, state: {}, by: { kind: 'agent', saidBy: 'app' } });
 
 it('asks a person about what would run, as the checker leaves it, and shows and writes down nothing that is hidden', () => {
   const { action } = alone();
-  expect(action.confirm({ input })).toBe('Pay back: {"card":"hidden","note":"none"}');
+  expect(action.confirm(about(input))).toBe('Pay back: {"card":"hidden","note":"none"}');
   expect(action.noted(input)).toEqual({ payload: { card: 'hidden', note: 'none' } });
   expect(input).toEqual({ payload: { card: '4111' } });
 });
@@ -40,24 +42,24 @@ it('asks a person about what would run, as the checker leaves it, and shows and 
 it('names the row in the question and in the record, also beside an input', () => {
   const { action } = alone();
   const inRow = { ...input, instance: 'A-17' };
-  expect(action.confirm({ input: inRow })).toBe('Pay back "A-17": {"card":"hidden","note":"none"}');
+  expect(action.confirm(about(inRow))).toBe('Pay back "A-17": {"card":"hidden","note":"none"}');
   expect(action.noted(inRow)).toEqual({ payload: { card: 'hidden', note: 'none' }, instance: 'A-17' });
   const bare = alone({ tidied: () => ({ payload: undefined }) }).action;
-  expect([bare.confirm({ input: { instance: 'A-17' } }), bare.confirm({ input: undefined })]).toEqual(['Pay back "A-17"', 'Pay back']);
+  expect([bare.confirm(about({ instance: 'A-17' })), bare.confirm(about(undefined))]).toEqual(['Pay back "A-17"', 'Pay back']);
 });
 
 it('takes no name of a row where there are no rows, as a person would read it and it would not count', () => {
   const [inRows, alone_] = [alone().action, alone({ hasRows: () => false }).action];
   const named = { instance: 'only a test' };
-  expect(inRows.check({ input: named })).toBe(false);
-  expect(alone_.check({ input: named })).toBe('Send an object with nothing but payload. What the action itself takes goes under payload.');
-  expect(alone_.check({ input })).toBe(false);
+  expect(inRows.check(about(named))).toBe(false);
+  expect(alone_.check(about(named))).toBe('Send an object with nothing but payload. What the action itself takes goes under payload.');
+  expect(alone_.check(about(input))).toBe(false);
 });
 
 it('asks nobody where no yes is wanted, or where the session will refuse the input', () => {
   for (const more of [{ wantsYes: () => false }, { tidied: () => undefined }]) {
     const { action } = alone(more);
-    expect(action.confirm({ input })).toBe(false);
+    expect(action.confirm(about(input))).toBe(false);
     expect(action.noted(input)).toEqual({ payload: { card: 'hidden' } });
   }
 });
@@ -73,7 +75,7 @@ it('shows, writes down and hands over one and the same input, however it would r
   const live = { payload: { get card() { return `card ${++read}`; } }, get instance() { return `row ${read}`; } };
   const { action, fired, step } = alone({ covered: (payload) => payload, tidied: (_id, payload) => ({ payload: { ...(payload as Form), note: `note ${++tidied}` } }) });
   for (const time of [1, 2]) {
-    const question = action.confirm({ input: live });
+    const question = action.confirm(about(live));
     expect(question).toContain(`note ${time}`);
     const { payload, instance } = action.noted(live) as { payload: Form; instance: string };
     expect(question).toBe(`Pay back "${instance}": ${JSON.stringify(payload)}`);
@@ -84,7 +86,7 @@ it('shows, writes down and hands over one and the same input, however it would r
 
 it('goes by the input that it gets, when a list has asked about another one before', async () => {
   const { action, fired, step } = alone();
-  action.confirm({ input });
+  action.confirm(about(input));
   const other = { payload: { card: '5500' } };
   expect(action.noted(other)).toEqual({ payload: { card: 'hidden', note: 'none' } });
   await action.run(other, step('user'));

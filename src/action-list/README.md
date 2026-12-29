@@ -12,10 +12,10 @@ const screen = joinActionList(session, list);
 screen.leave();
 ```
 
-The list is known by its shape (`types.ts`). None is brought, and none is imported.
-[FootTrail](https://github.com/footprintjs/foottrailjs) makes one. `package.json` names the versions that go with it, as an
-optional peer, and `test/action-list/with-foottrail.test.ts` runs with the real one. What `connectAction` binds belongs to a
-runtime of its own and to no session, so it is not in the list.
+The list is the one of [FootTrail](https://github.com/footprintjs/foottrailjs), and its shapes are used as they are:
+`Action`, `Step`, `Told`. This package needs it as a peer, so the page and each library on it share one copy. Only its types
+are imported, and nothing of it is loaded here: the page makes the list. `test/action-list/with-foottrail.test.ts` runs with
+the real one. What `connectAction` binds belongs to a runtime of its own and to no session, so it is not in the list.
 
 | File           | One job                                                             |
 | -------------- | ------------------------------------------------------------------- |

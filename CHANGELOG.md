@@ -1,5 +1,23 @@
 # Changelog
 
+## [5.6.0] - 2026-12-29
+
+### Changed
+
+- **FootTrail comes with this library.** `foottrailjs` is a required peer now, `^0.2.0`. npm installs it, and your page and
+  each library on it share one copy. Only its types are used here: no door of this library loads it, so a page without a
+  list loads nothing of it. If your `package.json` names an older FootTrail, npm stops. So name both at once:
+  `npm install hcifootprint@latest "foottrailjs@^0.2.0"`.
+- **`hcifootprint/action-list` has the types of FootTrail** (experimental). `ListAction`, `ListStep`, `ListActor`,
+  `ListBeginning`, `ListEnding`, `Changes` and `PressAnswer` are gone. Take `Action`, `Step`, `Actor`, `BeginOptions`,
+  `Told` and `Changes` from `foottrailjs`. `ActionListPort` is the part of its list that is used here, so a page can still
+  put a rule of its own in front with `{ ...list, add }`. Not every action has rules now, and a rule need not give back a
+  list, so TypeScript wants `[action.needs ? action.needs(asked) : false, mine].flat()` in there. A list of your own has to
+  fit the types of FootTrail. This door needs TypeScript 5.4 where `skipLibCheck` is `false`.
+- **An agent hears what its press has changed,** by name and with the values: `changes: { voucher: 'V-1' }` in the place of
+  `changed: 'yes'`. It gets short looks, also on a page with hundreds of buttons, and can want several things in one turn.
+  All of that comes with FootTrail 0.2.0.
+
 ## [5.5.0] - 2026-12-28
 
 ### Added

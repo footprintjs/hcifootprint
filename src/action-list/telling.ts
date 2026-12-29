@@ -2,25 +2,25 @@
  * What the list has been told of one row. One job: say how the row stands by now, each thing once. A row has one step, so
  * whatever turns out later goes there too.
  */
+import type { Changes, Step, Told } from 'foottrailjs';
 import type { FireSettlement, TransitionRecord } from '../atom/types.js';
-import type { Changes, ListEnding, ListStep } from './types.js';
 import { wordOf, type AtRest, type Word } from './word.js';
 
 type Row = Readonly<TransitionRecord>;
-type Words = Pick<ListStep, 'landed' | Word['ended']>;
+type Words = Pick<Step, 'landed' | Word['ended']>;
 
 /** The same for all rows. */
 export interface Door {
   /** How it came to rest. `undefined`: it is at work. */
   atRest(row: Row): AtRest | undefined;
   /** Makes a step of it in the list. */
-  begin(row: Row): ListStep;
+  begin(row: Row): Step;
 }
 
 const LEFT = 'The session has left the list, so nobody here follows it any more.';
 
 /** Not the whole step: it holds the state of its time, and the words are kept as long as the session. */
-const wordsOf = ({ landed, done, failed, noAnswer }: ListStep): Words => ({ landed, done, failed, noAnswer });
+const wordsOf = ({ landed, done, failed, noAnswer }: Step): Words => ({ landed, done, failed, noAnswer });
 
 export class Telling {
   /** The session's own, so it always says how things are now. */
@@ -37,7 +37,7 @@ export class Telling {
   #isIncomplete: boolean;
 
   /** @param step The list has made the press itself, and this is its step. */
-  constructor(row: Row, writes: readonly string[] | undefined, door: Door, step?: ListStep) {
+  constructor(row: Row, writes: readonly string[] | undefined, door: Door, step?: Step) {
     this.row = row;
     this.writes = writes;
     this.#door = door;
@@ -69,7 +69,7 @@ export class Telling {
     if (news) this.#words![news.ended](news.why as never); // `done` comes without a `why`, and then nobody says what changed
   }
   /** How a press of the list has ended. All that the session wrote for it is told before that. */
-  endOf(atRest: FireSettlement): ListEnding {
+  endOf(atRest: FireSettlement): Told {
     const { ended, why } = wordOf(this.row, atRest);
     this.#isAwaited = false;
     this.#told = ended;

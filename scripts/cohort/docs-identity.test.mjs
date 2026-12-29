@@ -12,6 +12,7 @@ import * as identity from './identity.mjs';
 const FP = '13.2.0';
 const FP_MOVED = '13.1.0';
 const FT = '2.1.0';
+const TRAIL = '0.7.2';
 const AF = '15.0.0-rc.0';
 const AF_OTHER = '15.0.0-rc.1';
 const HCI = '4.1.0';
@@ -33,10 +34,11 @@ function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'hci-docs-identity-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   packageAt(root, 'hcifootprint', HCI);
-  writeLock(root, { footprintjs: FP, foottrace: FT, agentfootprint: AF });
+  writeLock(root, { footprintjs: FP, foottrace: FT, foottrailjs: TRAIL, agentfootprint: AF });
   const modules = join(root, 'node_modules');
   const fp = packageAt(join(modules, 'footprintjs'), 'footprintjs', FP);
   const ft = packageAt(join(modules, 'foottrace'), 'foottrace', FT);
+  const trail = packageAt(join(modules, 'foottrailjs'), 'foottrailjs', TRAIL);
   const af = packageAt(join(modules, 'agentfootprint'), 'agentfootprint', AF);
   symlinkSync(root, join(modules, 'hcifootprint'), 'dir');
   const desk = packageAt(join(root, 'demos/live-desk'), 'live-desk');
@@ -49,23 +51,23 @@ function fixture(t) {
   mkdirSync(docsModules);
   const docsHci = join(docsModules, 'hcifootprint');
   symlinkSync(root, docsHci, 'dir');
-  return { root, modules, fp, ft, af, desk, wizard, docs, docsModules, docsHci };
+  return { root, modules, fp, ft, trail, af, desk, wizard, docs, docsModules, docsHci };
 }
 
 test('joins docs, linked parent, HCI and engine to the root-lock cohort and rechecks both demos', (t) => {
-  const { root, docs, fp, ft } = fixture(t);
+  const { root, docs, fp, ft, trail } = fixture(t);
   // The docs lock is not the authority for this expected root cohort.
-  writeLock(docs, { footprintjs: FP_MOVED, foottrace: UNVERSIONED });
+  writeLock(docs, { footprintjs: FP_MOVED, foottrace: UNVERSIONED, foottrailjs: TRAIL });
   const proof = identity.verifyDocsIdentity(root);
   assert.equal(proof.kind, 'actual-docs-cohort-identity');
   assert.equal(proof.root, root);
   assert.equal(proof.docs, docs);
   assert.equal(proof.hci, root);
-  assert.deepEqual(proof.versions, { footprintjs: FP, foottrace: FT });
-  assert.deepEqual(proof.copies, { footprintjs: [fp], foottrace: [ft] });
-  for (const name of ['footprintjs', 'foottrace']) {
+  assert.deepEqual(proof.versions, { footprintjs: FP, foottrace: FT, foottrailjs: TRAIL });
+  assert.deepEqual(proof.copies, { footprintjs: [fp], foottrace: [ft], foottrailjs: [trail] });
+  for (const [name, one] of Object.entries({ footprintjs: fp, foottrace: ft, foottrailjs: trail })) {
     assert.deepEqual(Object.keys(proof.resolutions[name]).sort(), ['consumer', 'footprintjs', 'hcifootprint', 'root']);
-    assert.ok(Object.values(proof.resolutions[name]).every(path => path === (name === 'footprintjs' ? fp : ft)));
+    assert.ok(Object.values(proof.resolutions[name]).every(path => path === one));
   }
   assert.equal(proof.workspace.kind, 'actual-workspace-cohort-identity');
   assert.equal(proof.workspace.resolutions.footprintjs['live-desk:agentfootprint'], fp);
@@ -74,7 +76,7 @@ test('joins docs, linked parent, HCI and engine to the root-lock cohort and rech
 
 test('a different exact root lock and installed version pass without a checker change', (t) => {
   const { root, fp } = fixture(t);
-  writeLock(root, { footprintjs: FP_MOVED, foottrace: FT, agentfootprint: AF });
+  writeLock(root, { footprintjs: FP_MOVED, foottrace: FT, foottrailjs: TRAIL, agentfootprint: AF });
   packageAt(fp, 'footprintjs', FP_MOVED);
   assert.equal(identity.verifyDocsIdentity(root).versions.footprintjs, FP_MOVED);
 });
@@ -100,7 +102,7 @@ test('rejects a separate docs engine even at the exact root-lock version', (t) =
   assert.throws(() => identity.verifyDocsIdentity(root), /root resolves a second physical footprintjs/);
 });
 
-for (const [name, version] of [['footprintjs', FP], ['foottrace', FT]]) {
+for (const [name, version] of [['footprintjs', FP], ['foottrace', FT], ['foottrailjs', TRAIL]]) {
   test(`censuses an unused hidden docs alias containing ${name}`, (t) => {
     const { root, docsModules } = fixture(t);
     const parent = join(docsModules, '.cache/unused/.hidden');
@@ -135,7 +137,7 @@ test('reruns workspace HCI resolution after the docs graph passes', (t) => {
 
 test('reruns the existing locked agent version checks for both demos', (t) => {
   const { root } = fixture(t);
-  writeLock(root, { footprintjs: FP, foottrace: FT, agentfootprint: AF_OTHER });
+  writeLock(root, { footprintjs: FP, foottrace: FT, foottrailjs: TRAIL, agentfootprint: AF_OTHER });
   assert.throws(() => identity.verifyDocsIdentity(root), /live-desk must use the locked agentfootprint/);
 });
 
@@ -144,7 +146,7 @@ test('missing or nonexact root-lock core versions refuse and name the actual roo
   writeLock(root, { footprintjs: FP, agentfootprint: AF });
   assert.throws(() => identity.verifyDocsIdentity(root),
     error => error.message === `${join(root, 'package-lock.json')} packages["node_modules/foottrace"].version: expected an exact version, found undefined`);
-  writeLock(root, { footprintjs: '^' + FP, foottrace: FT, agentfootprint: AF });
+  writeLock(root, { footprintjs: '^' + FP, foottrace: FT, foottrailjs: TRAIL, agentfootprint: AF });
   assert.throws(() => identity.verifyDocsIdentity(root), /package-lock\.json.*expected an exact version/);
 });
 

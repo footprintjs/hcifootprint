@@ -12,7 +12,7 @@ dependency boundary:
 | `hcifootprint` | the whole authoring + session + serving surface | none (zero-dependency core over footprintjs) |
 | `hcifootprint/mcp` | `mcpServer` | `@modelcontextprotocol/sdk` (optional peer) |
 | `hcifootprint/webmcp` | browser WebMCP registration over a supplied serving port | none |
-| `hcifootprint/action-list` | `joinActionList` (experimental) | `foottrailjs` (optional peer), only where you want its list |
+| `hcifootprint/action-list` | `joinActionList` (experimental) | the types of `foottrailjs` (a peer). Your page makes the list, so nothing of it is loaded here |
 | `hcifootprint/testing` | the drift harness (`testApp`, `lintGraph`, …) | none |
 | `hcifootprint/testing/lint` | static graph lint only — loads no engine code | none |
 

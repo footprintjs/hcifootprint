@@ -11,6 +11,7 @@ import { checkPins } from './check-pins.mjs';
 // lock, so these are only the "repository" the tests build.
 const FP_RANGE = '^11.0.0 || ^12.0.0';
 const FT_RANGE = '^1.11.1';
+const TRAIL_RANGE = '^0.7.0';
 const AF_RANGE = '^14.0.0';
 const FP = '11.2.0';
 const FP_OTHER_IN_RANGE = '11.1.0';
@@ -21,6 +22,7 @@ const FP_PRERELEASE = '12.0.0-rc.0';
 const FP_ONE_MAJOR = '^11.0.0';
 const FP_OLD_RANGE = '^10.0.0';
 const FT = '1.11.1';
+const TRAIL = '0.7.2';
 const FT_OLD_RANGE = '^1.0.0';
 const AF = '14.4.0';
 const AF_OLD_RANGE = '^10.1.0';
@@ -35,12 +37,13 @@ function fixture(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const demos = ['demos/live-desk', 'demos/onboarding-wizard'];
   const pkg = { name: 'hcifootprint', version: HCI, dependencies: { footprintjs: FP_RANGE, foottrace: FT_RANGE },
-    devDependencies: { vite: VITE }, workspaces: demos };
+    peerDependencies: { foottrailjs: TRAIL_RANGE }, devDependencies: { vite: VITE }, workspaces: demos };
   const demo = { dependencies: { agentfootprint: AF_RANGE } };
   const lock = { packages: { '': structuredClone(pkg),
     ...Object.fromEntries(demos.map((path) => [path, structuredClone(demo)])),
     'node_modules/footprintjs': { version: FP },
     'node_modules/foottrace': { version: FT },
+    'node_modules/foottrailjs': { version: TRAIL },
     'node_modules/agentfootprint': { version: AF },
     'node_modules/vite': { version: VITE },
   } };
@@ -74,14 +77,14 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 test('reports metadata scope explicitly for a coherent workspace declaration', (t) => {
   const { root } = fixture(t);
   assert.deepEqual(checkPins(root), { kind: 'declaration-and-lock-check', runtimeCompatibility: 'not-tested', locks: 2,
-    declared: { footprintjs: FP_RANGE, foottrace: FT_RANGE, agentfootprint: AF_RANGE },
-    locked: { footprintjs: FP, foottrace: FT, agentfootprint: AF } });
+    declared: { footprintjs: FP_RANGE, foottrace: FT_RANGE, foottrailjs: TRAIL_RANGE, agentfootprint: AF_RANGE },
+    locked: { footprintjs: FP, foottrace: FT, foottrailjs: TRAIL, agentfootprint: AF } });
 });
 
 test('a required engine peer is checked in both committed lock authorities', (t) => {
   const { root, pkg, lock, docs, write } = fixture(t);
   for (const value of [pkg, lock.packages[''], docs.packages['..']]) {
-    value.peerDependencies = { footprintjs: value.dependencies.footprintjs };
+    value.peerDependencies.footprintjs = value.dependencies.footprintjs;
     delete value.dependencies.footprintjs;
   }
   write('package.json', pkg); write('package-lock.json', lock); write('docs-next/package-lock.json', docs);
@@ -94,7 +97,7 @@ test('a required engine peer is checked in both committed lock authorities', (t)
 test('an optional or ambiguous engine declaration cannot stand for a required peer', (t) => {
   for (const ambiguous of [false, true]) {
     const { root, pkg, write } = fixture(t);
-    pkg.peerDependencies = { footprintjs: FP_RANGE };
+    pkg.peerDependencies.footprintjs = FP_RANGE;
     if (!ambiguous) {
       delete pkg.dependencies.footprintjs;
       pkg.peerDependenciesMeta = { footprintjs: { optional: true } };

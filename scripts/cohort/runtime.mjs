@@ -11,6 +11,7 @@ import { testApp } from 'hcifootprint/testing';
 import { lintGraph } from 'hcifootprint/testing/lint';
 import { createElement, isValidElement } from 'react';
 import { commitValueAt } from 'foottrace';
+import { createActions, createTrail } from 'foottrailjs';
 import { verifyIdentity } from './identity.mjs';
 
 const imports = ['hcifootprint', 'hcifootprint/action-list', 'hcifootprint/mcp', 'hcifootprint/webmcp',
@@ -71,25 +72,22 @@ assert.ok(Array.isArray(lintGraph(graph)));
 registration.dispose();
 assert.equal(tools.size, 0);
 
-// FootTrail is not installed here. Any list of its shape will do.
-const offered = new Map();
-const begun = [];
-const joined = joinActionList(session, {
-  add(name, entry) {
-    offered.set(name, entry);
-    return { remove: () => offered.delete(name) };
-  },
-  begin(name, { by }) {
-    begun.push(`${name} by ${by}`);
-    return { by: { kind: by }, landed() {}, done() {}, failed() {}, noAnswer() {} };
-  },
-  listen: (look) => ({ heard: look, stop() {} }),
-});
-assert.deepEqual([...offered.keys()], ['save']);
+// The list that the page shares with other libraries, from the one FootTrail that is installed.
+const list = createActions(createTrail());
+const joined = joinActionList(session, list);
+const agent = list.agent();
+assert.deepEqual(agent.look().offers.map(({ action }) => action), ['save']);
 await session.fire('save', { source: 'user', payload: { value: 4 } }).whenSettled;
-assert.equal(begun.at(-1), 'save by user');
+await new Promise((resolve) => setImmediate(resolve)); // the list hears of it a moment later
+const [stopped, seen] = await agent.turn([{ ask: 'save', input: { payload: { value: 5 } } }, { look: 'save' }]);
+assert.equal(stopped.refused, 'gone on');
+assert.deepEqual(stopped.now.happened.at(-1), { step: 'save#1', action: 'save', by: 'user', input: { payload: { value: 4 } }, ended: 'done', changed: ['count'] });
+assert.equal(seen.refused, 'not done');
+const { ended, changes } = await agent.ask('save', { payload: { value: 5 } });
+assert.deepEqual({ ended, changes }, { ended: 'done', changes: { count: 5 } });
+assert.equal(session.state().count, 5);
 joined.leave();
-assert.equal(offered.size, 0);
+assert.deepEqual(agent.look().offers, []);
 
 const runtime = createActionRuntime();
 const action = defineAction('cohort.capture', {
@@ -118,5 +116,5 @@ await server.close();
 
 console.log(JSON.stringify({ kind: 'actual-packed-runtime-contract', imports, identity,
   checks: ['guard-and-schema', 'webmcp-registration-and-disposal', 'event-owned-asynchronous-settlement',
-    'one-native-record-and-replay', 'testing-harness', 'action-list-without-foottrail', 'callable-action-receipt',
+    'one-native-record-and-replay', 'testing-harness', 'one-action-list-with-foottrail', 'callable-action-receipt',
     'optional-public-imports'], browserProof: false, modelCalls: 0 }, null, 2));

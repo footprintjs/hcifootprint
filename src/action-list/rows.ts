@@ -5,6 +5,7 @@
  * announced first. What counts is how the log stands when somebody looks.
  */
 import type { CommitBundle } from 'foottrace';
+import type { Changes, Step, Told } from 'foottrailjs';
 import type { FireSettlement, TransitionRecord } from '../atom/types.js';
 import type { Inside } from '../traverse/inside.js';
 import type { InteractionSession } from '../traverse/nav-session.js';
@@ -12,7 +13,7 @@ import { beginningOf, nameOf } from './beginning.js';
 import { changesOf } from './changes.js';
 import { createLog } from './log.js';
 import { Telling, type Door } from './telling.js';
-import type { ActionListPort, Changes, ListEnding, ListStep } from './types.js';
+import type { ActionListPort } from './types.js';
 import { isSurelyOf } from './whose.js';
 
 type Row = Readonly<TransitionRecord>;
@@ -48,7 +49,7 @@ export function createRows(
       .then(() => session.settlementOf(id))
       .then(() => heard(id));
   }
-  function open(row: Row, step?: ListStep) {
+  function open(row: Row, step?: Step) {
     const telling = new Telling(row, actionOf(row)?.effect?.writes, door, step);
     tellings.set(row.id, telling);
     return telling;
@@ -99,9 +100,9 @@ export function createRows(
       if (telling) moved.add(telling);
     },
     /** This row is the one of a press that the list has made. */
-    own: (row: Row, step: ListStep): void => void open(row, step),
+    own: (row: Row, step: Step): void => void open(row, step),
     /** How such a press has ended. The list asks in the very moment when it writes that down. */
-    endOf: (atRest: FireSettlement): ListEnding => tellings.get(atRest.transition.id)!.endOf(atRest),
+    endOf: (atRest: FireSettlement): Told => tellings.get(atRest.transition.id)!.endOf(atRest),
     leave: (): void => tellings.forEach((telling) => telling.leaves()),
   };
 }

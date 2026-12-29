@@ -1,6 +1,6 @@
 {
   "name": "hcifootprint",
-  "version": "5.5.0",
+  "version": "5.6.0",
   "description": "TypeScript action and journey graphs for agent-accessible web apps, with live availability and recorded interaction outcomes.",
   "homepage": "https://footprintjs.github.io/hcifootprint/",
   "repository": {
@@ -99,13 +99,10 @@
     "@modelcontextprotocol/sdk": ">=1.32.0",
     "react": "*",
     "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0",
-    "foottrailjs": "^0.1.0"
+    "foottrailjs": "^0.2.0"
   },
   "peerDependenciesMeta": {
     "@modelcontextprotocol/sdk": {
-      "optional": true
-    },
-    "foottrailjs": {
       "optional": true
     },
     "react": {
@@ -138,7 +135,7 @@
     "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0",
     "publint": "0.3.25",
     "@arethetypeswrong/cli": "0.18.5",
-    "foottrailjs": "^0.1.0"
+    "foottrailjs": "^0.2.0"
   },
   "typesVersions": {
     "*": {

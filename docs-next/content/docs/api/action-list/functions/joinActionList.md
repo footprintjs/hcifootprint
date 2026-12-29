@@ -22,7 +22,7 @@ the list, and whether an agent knows of the last changes.
 
 ### list
 
-[`ActionListPort`](/api/action-list/interfaces/ActionListPort)
+[`ActionListPort`](/api/action-list/type-aliases/ActionListPort)
 
 ## Returns
 

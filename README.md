@@ -19,7 +19,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/npm/v/hcifootprint?style=flat&color=e0a400" alt="npm version">
-  <img src="https://img.shields.io/badge/tests-4179%20passing-f5b301?style=flat" alt="4179 tests passing">
+  <img src="https://img.shields.io/badge/tests-4182%20passing-f5b301?style=flat" alt="4182 tests passing">
   <img src="https://img.shields.io/badge/core-zero--dependency-f5b301?style=flat" alt="zero-dependency core">
   <img src="https://img.shields.io/badge/serves-a%20real%20MCP%20server-f5b301?style=flat" alt="serves a real MCP server">
   <a href="https://github.com/footprintjs/hcifootprint/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
@@ -34,6 +34,10 @@
 ```bash
 npm install hcifootprint
 ```
+
+npm brings [footprintjs](https://github.com/footprintjs/footPrint), [foottrace](https://github.com/footprintjs/foottrace) and
+[FootTrail](https://github.com/footprintjs/foottrailjs) along. A page loads FootTrail only when it makes
+[one list for the whole page](https://footprintjs.github.io/hcifootprint/docs/actions/one-list-for-the-page).
 
 > **1.0 — the names are frozen.** You author **actions**, you name **journeys**, and a **tool** is
 > what is served to a model. The pre-1.0 spellings (`tools:`, `skills:`) are gone, not deprecated —

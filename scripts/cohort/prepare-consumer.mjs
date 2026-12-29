@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COHORT_PACKAGES } from './identity.mjs';
 
-// WHY THE COHORT IS READ FROM THE LOCK. The consumer pins footprintjs and foottrace to the exact
+// WHY THE COHORT IS READ FROM THE LOCK. The consumer pins each cohort package to the exact
 // versions the root lock installs, read here with `lockedVersion` like react and typescript, never
 // typed into a script. identity.mjs then reads those pins back from the consumer's package.json, so a
 // lock change inside HCI's declared ranges needs no edit in this folder.

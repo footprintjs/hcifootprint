@@ -40,8 +40,15 @@ it('an agent has to look first, and then waits for the yes of a person', async (
   agent.look();
   const answer = await agent.ask('desk.send');
   expect([answer, sent]).toMatchObject([{ refused: 'needs a yes', why: ['Send a voucher'] }, []]);
-  expect(await answer.yes?.()).toMatchObject({ ended: 'done', changed: 'yes' });
+  expect(await answer.yes?.()).toMatchObject({ ended: 'done', changes: { voucher: 'V-1' } });
   expect(sent).toEqual(['A']);
+});
+
+it('a look says what an action takes, so a model knows what to hand over', async () => {
+  const { agent } = await opened();
+  const payload = { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] };
+  const open = agent.look().offers.find(({ action }) => action === 'desk.open');
+  expect(open).toMatchObject({ does: 'Open an order', takes: { properties: { payload }, required: ['payload'] } });
 });
 
 it('what runs is what the person has said yes to, however late the input reads differently', async () => {
@@ -99,10 +106,11 @@ it('when the session has left, the list offers nothing, and a person goes on', a
   expect(session.state()['order']).toBe('B');
 });
 
-it('the package names the versions that were tried here, and brings none', () => {
+it('the package needs FootTrail, in a version that was tried here, and shares it with the page', () => {
   const { dependencies, devDependencies, peerDependencies, peerDependenciesMeta } = JSON.parse(readFileSync('package.json', 'utf8'));
-  // npm stops at one that does not fit, also where nobody uses the list. For react that would be wrong. Here it is right:
-  // the list asks for the yes of a person, and one that means something else by it is worse than an install that stops.
-  expect([peerDependencies.foottrailjs, peerDependenciesMeta.foottrailjs]).toEqual([devDependencies.foottrailjs, { optional: true }]);
-  expect(dependencies).not.toHaveProperty('foottrailjs');
+  // npm stops at a version that does not fit, or warns at least. That is right here: the list asks for the yes of a person,
+  // and one that means something else by it is worse than an install that stops.
+  expect(peerDependencies.foottrailjs).toBe(devDependencies.foottrailjs);
+  expect(peerDependenciesMeta).not.toHaveProperty('foottrailjs');
+  expect(dependencies).not.toHaveProperty('foottrailjs'); // that could bring a second one, beside the one of the page
 });

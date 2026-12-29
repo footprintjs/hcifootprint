@@ -1,11 +1,12 @@
 /** One action of the session as one action of the list. The session judges, runs and records it as it always does. */
+import type { Action } from 'foottrailjs';
 import type { Affordance } from '../atom/types.js';
 import { VIA_LIST, type FireViaList, type Inside, type ViaList } from '../traverse/inside.js';
 import type { InteractionSession } from '../traverse/nav-session.js';
 import { flawOf, pressInputOf, shapeOf, type PressInput } from './input.js';
 import { needsOf } from './needs.js';
 import type { Rows } from './rows.js';
-import type { ListAction } from './types.js';
+import type { PressAnswer } from './types.js';
 import { usesOf } from './uses.js';
 
 /** For a person: what it does, in which row, and all that it would hand over. */
@@ -19,7 +20,7 @@ export function actionFor(
   session: Pick<InteractionSession, 'explain' | 'fire'>,
   inside: Inside,
   rows: Pick<Rows, 'own' | 'endOf'>,
-): ListAction {
+) {
   const { id, description } = action;
   const written = ({ payload, ...rest }: PressInput) => (payload === undefined ? rest : { payload: inside.covered(payload), ...rest });
   /** What would run, as the app's checker leaves it. `undefined`: nobody has to say yes, or the session will refuse it. */
@@ -55,5 +56,5 @@ export function actionFor(
       const { ok: _no, ...why } = answer;
       return { refused: why };
     },
-  };
+  } satisfies Action<unknown, PressAnswer | Promise<PressAnswer>>;
 }

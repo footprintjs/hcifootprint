@@ -1,7 +1,7 @@
 /** Something that was not done through the list. One job: say who did what, from its row. */
+import type { BeginOptions } from 'foottrailjs';
 import type { Affordance, TransitionRecord } from '../atom/types.js';
 import { cloneSafe } from '../traverse/record-copy.js';
-import type { ListBeginning } from './types.js';
 import { usesOf } from './uses.js';
 import { isMadeUp } from './whose.js';
 
@@ -17,7 +17,7 @@ export const nameOf = (row: Pick<Row, 'cause'>): string =>
   isMadeUp(row) ? 'unknown' : nameFor(row.cause.affordanceId ?? row.cause.stimulus ?? row.cause.kind);
 
 /** All of it is a copy: nobody can change by it what a function gets. `action` is what the app says of it, if anything. */
-export function beginningOf(row: Row, action: Affordance | undefined): ListBeginning {
+export function beginningOf(row: Row, action: Affordance | undefined): BeginOptions {
   const { id, cause, payload, instance, attribution, fromNode, toNode } = row;
   const input = { ...(payload === undefined ? {} : { payload: cloneSafe(payload) }), ...(instance === undefined ? {} : { instance }) };
   return {
