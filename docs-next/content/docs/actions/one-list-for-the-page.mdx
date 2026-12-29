@@ -128,6 +128,10 @@ ticked quickly, one or more of them can stay open. Each later report of anything
 hear the end of its own press some reports later, or never when no more reports come. A double click does not do that when
 the action says `concurrency: { mode: 'single-flight' }`.
 
+**Report also when nothing has changed.** An action that says what it `writes` is over with a report of just that. A press
+that finds everything as it should be, such as a filter that is set already, has nothing new to say. Without a report the
+agent waits until the next one comes, and that can be never. So let your function report the values all the same.
+
 What your function [gives back](doc:reading-data) reaches the agent as `say`, unless the change is reported before the
 function is through: then the press is over already. So let the state say what the agent has to know.
 
