@@ -5,7 +5,7 @@
 
 <!-- hcifootprint:metadata:start -->
 <!-- Generated from package.json by npm run docs:agents:sync. -->
-> Package: `hcifootprint` 5.5.0.
+> Package: `hcifootprint` 5.6.0.
 > Node.js: `>=22`.
 > Public imports (8): `hcifootprint`, `hcifootprint/mcp`, `hcifootprint/webmcp`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`, `hcifootprint/action-list`.
 <!-- hcifootprint:metadata:end -->
@@ -80,9 +80,10 @@ not use is ever pulled in (`sideEffects: false`, ESM-only, `dist/` is what ships
   (`observeFocus`, a fire inside the tab, a mount that declares its controls), so it is never an
   error).
 - `hcifootprint/action-list` — **experimental.** `joinActionList(session, list)` puts the session's actions into a list
-  that other libraries share, and gives back `JoinedActionList` with `leave()`. `list` is any `ActionListPort` (`add`,
-  `begin`, `listen`), such as the one of `foottrailjs`; this package brings none. The list hears one step for each row, and first what the session holds, as one
-  step `joined` with `redactedKeys` covered: do not begin its record with `session.state()`. An agent that comes through
+  that other libraries share, and gives back `JoinedActionList` with `leave()`. `list` is the one of `foottrailjs`,
+  a required peer that npm brings along; `ActionListPort` is the part of it that is used (`add`, `begin`, `listen`). Only its
+  types are imported here. The list hears one step for each row, and first what the session holds, as one step `joined` with
+  `redactedKeys` covered: do not begin its record with `session.state()`. An agent that comes through
   the list needs a person's yes for `confirm` actions and for those whose policy wants one, and has to have seen what
   changed in what the action `reads`, `writes` and has in its conditions. The input is `{ payload, instance }`.
   `session.fire()` is judged as ever. Read

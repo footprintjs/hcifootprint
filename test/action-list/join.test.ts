@@ -1,4 +1,5 @@
 /** The session's actions in an action list: the session judges and records as before, and the list hears of all of it. */
+import type { Step } from 'foottrailjs';
 import { expect, it, vi } from 'vitest';
 import { joinActionList } from '../../src/action-list/index.js';
 import type { Principal } from '../../src/index.js';
@@ -196,7 +197,7 @@ it('whoever is no person needs the yes, whatever another list calls it', async (
   const { actions, runs } = await joined({ state: { order: 'A' } });
   const nothing = () => undefined;
   for (const kind of ['agent', 'unknown', 'robot'] as Principal[]) {
-    const step = { by: { kind }, landed: nothing, done: nothing, failed: nothing, noAnswer: nothing };
+    const step = { by: { kind }, landed: nothing, done: nothing, failed: nothing, noAnswer: nothing } as unknown as Step;
     expect(await actions.get('desk.send')!.run(undefined, step), kind).toMatchObject({ ok: false, reason: 'APPROVAL_REQUIRED' });
   }
   expect(runs).toEqual([]);
@@ -403,8 +404,7 @@ it('a list that writes into all that it is handed changes neither what a functio
     add: (name, action) => (spoil(action.reads), spoil(action.writes), spoil(action.takes), list.add(name, action)),
     begin(name, options) {
       spoil(options);
-      const { by, approved } = list.begin(name, options);
-      return { by, approved, landed: spoil, done: spoil, failed: (_error, changes) => spoil(changes), noAnswer: (_why, changes) => spoil(changes) };
+      return { ...list.begin(name, options), landed: spoil, done: spoil, failed: (_error, changes) => spoil(changes), noAnswer: (_why, changes) => spoil(changes) };
     },
   });
   const fired = session.fire('desk.extra', { source: 'user', payload: { card: '4111' } });

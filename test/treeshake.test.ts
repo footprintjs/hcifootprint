@@ -247,6 +247,19 @@ describe('the built package (dist) stays shakeable for a real consumer', () => {
     expect(bytes).toBeLessThanOrEqual(15 * 1024);
   });
 
+  it('no door loads FootTrail: only its types are used, so a page without a list loads nothing of it', async () => {
+    const { exports } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+    const doors = Object.values<{ default: string }>(exports).map((door) => path.join(repoRoot, door.default));
+    const { metafile } = await build({
+      entryPoints: doors, bundle: true, packages: 'external', format: 'esm', platform: 'node',
+      ignoreAnnotations: true, // as Node does: it also loads what is imported and not used
+      write: false, metafile: true, outdir: 'out', logLevel: 'silent',
+    });
+    const loaded = Object.values(metafile.outputs).flatMap(({ imports }) => imports.map((each) => each.path));
+    expect(loaded, 'probe must actually see what is loaded').toContain('foottrace');
+    expect(loaded.filter((name) => name.startsWith('foottrail'))).toEqual([]);
+  });
+
   it('matchRoute alone stays a sub-kilobyte leaf (regression pin on 510 B)', async () => {
     const { files, bytes } = await bundleFromDist('matchRoute');
     const leaked = files.filter((f) => f !== 'dist/index.js' && !f.startsWith('dist/graph/'));

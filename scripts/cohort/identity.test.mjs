@@ -14,6 +14,7 @@ const FP = '11.2.0';
 const FP_OTHER_IN_RANGE = '11.1.0';
 const FP_STALE = '10.0.0';
 const FT = '1.11.1';
+const TRAIL = '0.7.2';
 const AF = '14.4.0';
 const AF_OTHER = '14.0.0';
 const HCI = '3.3.1';
@@ -31,20 +32,21 @@ function fixture(t) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'hci-cohort-identity-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   // A prepared consumer pins the cohort exactly in its own package.json (prepare-consumer.mjs).
-  packageAt(root, 'identity-fixture', UNVERSIONED, { dependencies: { footprintjs: FP, foottrace: FT } });
+  packageAt(root, 'identity-fixture', UNVERSIONED, { dependencies: { footprintjs: FP, foottrace: FT, foottrailjs: TRAIL } });
   const modules = join(root, 'node_modules');
   const fp = packageAt(join(modules, 'footprintjs'), 'footprintjs', FP);
   const ft = packageAt(join(modules, 'foottrace'), 'foottrace', FT);
+  const trail = packageAt(join(modules, 'foottrailjs'), 'foottrailjs', TRAIL);
   const hci = packageAt(join(modules, 'hcifootprint'), 'hcifootprint', HCI);
-  return { root, modules, fp, ft, hci };
+  return { root, modules, fp, ft, trail, hci };
 }
 
 test('accepts one installed physical cohort, without tying HCI to an unreleased version', (t) => {
-  const { root, fp, ft } = fixture(t);
+  const { root, fp, ft, trail } = fixture(t);
   const proof = verifyIdentity(root);
-  assert.deepEqual(proof.copies, { footprintjs: [fp], foottrace: [ft] });
+  assert.deepEqual(proof.copies, { footprintjs: [fp], foottrace: [ft], foottrailjs: [trail] });
   assert.equal(proof.hci.version, HCI);
-  assert.deepEqual(proof.versions, { footprintjs: FP, foottrace: FT });
+  assert.deepEqual(proof.versions, { footprintjs: FP, foottrace: FT, foottrailjs: TRAIL });
 });
 
 test('rejects nested FP with the same version even when top-level version is correct', (t) => {
@@ -66,7 +68,7 @@ for (const container of [
   'unused/internal/deep',
   '@fixture/unused/.cache/deep',
 ]) {
-  for (const [name, version] of [['footprintjs', FP], ['foottrace', FT]]) {
+  for (const [name, version] of [['footprintjs', FP], ['foottrace', FT], ['foottrailjs', TRAIL]]) {
     test(`rejects a Node-resolvable ${name} inside ${container}`, (t) => {
       const { root, modules } = fixture(t);
       const parent = packageAt(join(modules, container), 'unrelated-container');
@@ -181,7 +183,7 @@ test('rejects a coherent but stale cohort', (t) => {
 
 test('a consumer manifest with a range where an exact version is expected fails and names the file', (t) => {
   const { root } = fixture(t);
-  packageAt(root, 'identity-fixture', UNVERSIONED, { dependencies: { footprintjs: RANGE, foottrace: FT } });
+  packageAt(root, 'identity-fixture', UNVERSIONED, { dependencies: { footprintjs: RANGE, foottrace: FT, foottrailjs: TRAIL } });
   assert.throws(() => verifyIdentity(root),
     (error) => error.message.startsWith(`${join(root, 'package.json')} dependencies.footprintjs: expected an exact version`));
 });
@@ -201,7 +203,7 @@ function writeLock(root, versions) {
 function workspaceFixture(t) {
   const paths = fixture(t);
   packageAt(paths.root, 'hcifootprint', HCI);
-  writeLock(paths.root, { footprintjs: FP, foottrace: FT, agentfootprint: AF });
+  writeLock(paths.root, { footprintjs: FP, foottrace: FT, foottrailjs: TRAIL, agentfootprint: AF });
   rmSync(paths.hci, { recursive: true });
   symlinkSync(paths.root, paths.hci, 'dir');
   packageAt(join(paths.modules, 'agentfootprint'), 'agentfootprint', AF);
@@ -234,19 +236,19 @@ test('rejects record duplication inside the demo agent dependency', (t) => {
 test('a lock and install on another version inside the declared range pass with no script change', (t) => {
   const { root, fp } = workspaceFixture(t);
   packageAt(fp, 'footprintjs', FP_OTHER_IN_RANGE);
-  writeLock(root, { footprintjs: FP_OTHER_IN_RANGE, foottrace: FT, agentfootprint: AF });
+  writeLock(root, { footprintjs: FP_OTHER_IN_RANGE, foottrace: FT, foottrailjs: TRAIL, agentfootprint: AF });
   assert.equal(verifyWorkspaceIdentity(root).versions.footprintjs, FP_OTHER_IN_RANGE);
 });
 
 test('rejects an install that differs from the version the root lock chose', (t) => {
   const { root } = workspaceFixture(t);
-  writeLock(root, { footprintjs: FP_OTHER_IN_RANGE, foottrace: FT, agentfootprint: AF });
+  writeLock(root, { footprintjs: FP_OTHER_IN_RANGE, foottrace: FT, foottrailjs: TRAIL, agentfootprint: AF });
   assert.throws(() => verifyWorkspaceIdentity(root), new RegExp(`Expected actual footprintjs@${FP_OTHER_IN_RANGE.replaceAll('.', '\\.')}`));
 });
 
 test('the demos must resolve the agentfootprint the root lock holds', (t) => {
   const { root } = workspaceFixture(t);
-  writeLock(root, { footprintjs: FP, foottrace: FT, agentfootprint: AF_OTHER });
+  writeLock(root, { footprintjs: FP, foottrace: FT, foottrailjs: TRAIL, agentfootprint: AF_OTHER });
   assert.throws(() => verifyWorkspaceIdentity(root),
     new RegExp(`live-desk must use the locked agentfootprint@${AF_OTHER.replaceAll('.', '\\.')}, found ${AF.replaceAll('.', '\\.')}`));
 });

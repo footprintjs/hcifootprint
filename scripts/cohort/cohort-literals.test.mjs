@@ -15,7 +15,7 @@ const SCRIPTS = ['check-pins.mjs', 'identity.mjs', 'prepare-consumer.mjs'];
 const RULES = [
   ['a version', /\d+\.\d+\.\d+/],
   ['a caret or tilde range, or a regex pinning a major', /[\^~]\s*\d/],
-  ['a family name followed by a number', /\b(?:footprintjs|foottrace|agentfootprint|AF|FP|FT)\s*@?\s*v?\d/i],
+  ['a family name followed by a number', /\b(?:footprintjs|foottrace|foottrailjs|agentfootprint|AF|FP|FT)\s*@?\s*v?\d/i],
   ['a list of majors', /\[\s*\d+\s*,\s*\d+/],
 ];
 

@@ -1,8 +1,8 @@
 # Current-cohort compatibility proof
 
-This folder verifies the intended installation: the footprintjs and Foottrace
-that the root lock installs, shared as ONE physical copy by HCI, its two demo
-workspaces and their agentfootprint. Its checks add no completion timer,
+This folder verifies the intended installation: the footprintjs, Foottrace and
+FootTrail that the root lock installs, each as ONE physical copy, shared by HCI,
+its two demo workspaces and their agentfootprint. Its checks add no completion timer,
 polling, retry, model call or credential loading. They do not replace Browser
 proof or the existing runtime/docs/coverage gates.
 
@@ -22,8 +22,8 @@ scripts.
 
 | check | reads the range from | reads the version from |
 |---|---|---|
-| `check-pins.mjs` | root `package.json · dependencies` or required `peerDependencies` (footprintjs, foottrace); each demo's `package.json · dependencies.agentfootprint` | root `package-lock.json` |
-| `identity.mjs --workspaces ROOT` | — | ROOT's `package-lock.json`, `packages['node_modules/<name>'].version` (footprintjs, foottrace, agentfootprint) |
+| `check-pins.mjs` | root `package.json · dependencies` or required `peerDependencies` (footprintjs, foottrace, foottrailjs); each demo's `package.json · dependencies.agentfootprint` | root `package-lock.json` |
+| `identity.mjs --workspaces ROOT` | — | ROOT's `package-lock.json`, `packages['node_modules/<name>'].version` (footprintjs, foottrace, foottrailjs, agentfootprint) |
 | `identity.mjs` (consumer) | — | the consumer's own `package.json · dependencies`, which `prepare-consumer.mjs` wrote |
 | `prepare-consumer.mjs` | — | root `package-lock.json` (`lockedVersion`, as for react and typescript) |
 
@@ -36,8 +36,8 @@ and the version.
 
 - `check-pins.mjs` (metadata only; uses the `semver` devDependency, so it runs
   after `npm ci`):
-  - `package.json` declares a real semver range for footprintjs and foottrace
-    (not missing, empty, `*` or `file:`);
+  - `package.json` declares a real semver range for footprintjs, foottrace and
+    foottrailjs (not missing, empty, `*` or `file:`);
   - both locks repeat those declarations for the linked HCI, at
     `package.json · version` (the staleness check);
   - the root lock holds exactly one entry of each, hoisted at
@@ -48,9 +48,10 @@ and the version.
   - the demos have no nested lock, the root declares its Vite8 coverage
     transformer and the lock keeps it (a toolchain choice, not a family
     version).
-- `identity.mjs --workspaces ROOT` checks actual root/demo/AF/HCI/FP/FT
-  resolution after the root's normal install. Every consumer must reach the
-  same physical FP and FT packages, at the versions the root lock holds, and
+- `identity.mjs --workspaces ROOT` checks what root, demos, agentfootprint, HCI,
+  footprintjs and Foottrace really resolve to after the root's normal install.
+  Every consumer must reach the same physical footprintjs, Foottrace and
+  FootTrail packages, at the versions the root lock holds, and
   both demos must resolve the agentfootprint the root lock holds. The inventory
   counts installed module entries, including scoped packages and aliases. It
   finds nested `node_modules` through every directory container inside those
@@ -68,7 +69,7 @@ and the version.
   normal root lock and takes optional peers and TypeScript tools from it too.
   It does not install or run anything. The directory must not already exist.
 - The consumer's `check:identity`, `check:types` and `check:runtime` scripts prove
-  its physical cohort, all seven public import/type doors and representative
+  its physical cohort, all eight public import/type doors and representative
   real guard/schema, asynchronous settlement, receipt, native record/replay,
   serving and testing contracts. React/sensor import and declarations are
   checked here; their existing CI tests retain actual scheduling/DOM coverage.

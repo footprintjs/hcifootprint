@@ -9,11 +9,15 @@ A page often has more than one library that can do things: this one knows the bu
 charts. An agent that serves both would need two sets of tools, and two records of what happened.
 
 `joinActionList` brings the actions of a session into one list that all of them share.
-[FootTrail](https://github.com/footprintjs/foottrailjs) makes such a list:
+[FootTrail](https://github.com/footprintjs/foottrailjs) makes that list. npm brings it along with this library. Your page
+imports it too, so name both in your own `package.json`. Named together, npm takes the FootTrail that goes with this library:
 
 ```sh
-npm install foottrailjs foottrace
+npm install hcifootprint foottrailjs
 ```
+
+If your `package.json` names an older FootTrail already, npm stops there. Then say which one you want:
+`npm install hcifootprint@latest "foottrailjs@^0.2.0"`.
 
 ```ts
 import { createActions, createTrail } from 'foottrailjs';
@@ -24,16 +28,19 @@ const list = createActions(trail); // the one set of actions
 const screen = joinActionList(session, list);
 
 const agent = list.agent(); // what your model gets
-agent.look(); // all that it has to know
-await agent.ask('orders.refund', { payload: { order: 'A-17' } }); // and its one tool
+agent.look(); // what it has to know, short also on a big page
+await agent.ask('orders.refund', { payload: { order: 'A-17' } }); // and one thing that it wants
 
 // later, for example when the page goes away
 screen.leave();
 ```
 
-`joinActionList` gives back a `JoinedActionList`, with nothing on it but the way out. This library needs no list and brings
-none. Any object with the shape of `ActionListPort` fits. The versions of FootTrail that go with it stand in `package.json`
-as an optional peer, so npm stops at one that does not fit.
+`joinActionList` gives back a `JoinedActionList`, with nothing on it but the way out. The versions of FootTrail that go with
+this library stand in `package.json` as a peer, so the page and all its libraries share one copy. At a version that does not
+fit npm stops, or warns at least. A page without a list loads nothing of it.
+
+To put a rule of your page in front of all that the session brings, hand over `{ ...list, add }` with an `add` of your own.
+[The guide of FootTrail](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#recipes) shows it.
 
 ## What stays the same
 
@@ -74,7 +81,9 @@ The actions of the session go in. What you bind with [`useActionBinding`](doc:re
 a runtime of its own and to no session, so it is not in the list.
 
 An action goes by its whole name, such as `orders.refund`: the place, and what it is called there. Many models take no dot
-in the name of a tool. So give the model one tool that takes the name and the input, and hand both on.
+in the name of a tool. So give the model two tools: one looks, and one takes the name and the input.
+[The guide of FootTrail](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#a-model) has both, the words for
+the model, and the loop.
 
 An action takes `payload`, for what it takes itself, and `instance` when it belongs to a row. The refusal of a press
 that names no row, or a wrong one, says which there are. What stands in the way comes as the session says it. So
@@ -103,7 +112,7 @@ that changes the state, also for one that only people press:
 
 - **Say what the action `writes`, and report all of that in one go,** also what has kept its value. Two reports with a half
   each leave an agent waiting. When your function has waited for something and one of the values is still the old one, the
-  press is over, but nobody can tell whose change it was. The agent then hears `changed: 'not known'`.
+  press is over, but nobody can tell whose change it was. The agent then hears `changes: 'not known'`.
 - **Give back the promise** of what the function waits for, **and report the answer before the function is through.** Else
   nobody knows that it is still at work, and its change can be told as the one of another press. So it is when an effect
   of the page reports it later, with a click that is only recorded (`watchPage`, or `invoke: false`), and with one on a
@@ -132,6 +141,5 @@ with `session.state()`: it has the hidden values in clear, and a record gets sav
 
 ## The types
 
-A list that fits is an `ActionListPort`. It gets a `ListAction` for each action, and hands it a `ListStep` when it runs, with
-a `ListActor` on it. A `PressAnswer` is what comes back, and `ListEnding` says the same in the words of the list.
-`ListBeginning` is something that happened without the list, and `Changes` are the names that changed, with their values.
+An `ActionListPort` is the part of FootTrail's list that is used here: `add`, `begin` and `listen`. All else has the types of
+FootTrail, such as `Action` for what goes in, and `Step` for what it is told of.

@@ -17,7 +17,7 @@ import { declaredRange, linkedMetadata, lockedInRange, oneHoistedEntry, readJson
 // (This file states no version even in a comment: cohort-literals.test.mjs refuses one.)
 
 /** Runtime dependencies or required peers the root lock must hold exactly once. */
-export const RUNTIME_PACKAGES = Object.freeze(['footprintjs', 'foottrace']);
+export const RUNTIME_PACKAGES = Object.freeze(['footprintjs', 'foottrace', 'foottrailjs']);
 const LOCKS = [
   ['package-lock.json', '', true],
   ['docs-next/package-lock.json', '..', false],

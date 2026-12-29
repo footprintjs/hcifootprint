@@ -1,32 +1,30 @@
-/** Which lists fit. `npm run typecheck` judges it: a list that does not fit is an error there. */
+/** Which lists fit. `npm run typecheck` judges it: one that does not fit is an error there. */
+import { createActions, createTrail } from 'foottrailjs';
 import { expect, it } from 'vitest';
-import type { ActionListPort } from '../../src/action-list/index.js';
+import { joinActionList, type ActionListPort } from '../../src/action-list/index.js';
+import { createSession } from './shop.js';
 
 interface Desk {
   order?: string;
-  paid: string[];
-}
-type NameIn<State> = keyof State & string;
-interface Step<State> {
-  by: { kind: 'user' | 'agent' | 'system' | 'unknown' };
-  landed(changes: Partial<State>): void;
-  done(changes?: Partial<State>): void;
-  failed(error: unknown, changes?: Partial<State>): void;
-  noAnswer(why: string, changes?: Partial<State>): void;
-}
-interface Named<State> {
-  reads?: readonly NameIn<State>[];
-  writes?: readonly NameIn<State>[];
-}
-/** A list whose state has a type, so its own actions can name nothing else. */
-interface TypedList<State> {
-  add<Input>(name: string, action: Named<State> & { does: string; run?: (input: Input, step: Step<State>) => unknown }): { remove(): void };
-  begin(name: string, options: Named<State> & { by?: string }): Step<State>;
-  listen(look: () => void): { heard(): void; stop(): void };
+  popUp: boolean;
 }
 
 it('a list with a typed state fits as well as one without', () => {
-  const lists: { typed?: TypedList<Desk>; open?: TypedList<Record<string, unknown>> } = {};
-  const fitting: (ActionListPort | undefined)[] = [lists.typed, lists.open];
-  expect(fitting).toEqual([undefined, undefined]);
+  const [typed, open] = [createActions(createTrail<Desk>()), createActions(createTrail())];
+  joinActionList(createSession(), typed);
+  joinActionList(createSession(), open);
+  expect(typed.offers('user')).toEqual(open.offers('user'));
+  expect(open.offers('user')).not.toEqual([]);
+});
+
+it('a page can put a rule of its own in front of all that a session brings', () => {
+  const list = createActions(createTrail<Desk>({ start: { popUp: true } }));
+  const isInFront = ({ state }: { readonly state: Readonly<Partial<Desk>> }) => !!state.popUp && 'A pop-up is open';
+  const withRule: ActionListPort = {
+    ...list,
+    add: (name, action) => list.add(name, { ...action, needs: (asked) => [action.needs ? action.needs(asked) : false, isInFront(asked)].flat() }),
+  };
+  joinActionList(createSession(), withRule);
+  expect(list.offers('agent').length).toBeGreaterThan(0);
+  for (const { why } of list.offers('agent')) expect(why).toContain('A pop-up is open');
 });

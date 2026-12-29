@@ -1,6 +1,6 @@
+import type { Step } from 'foottrailjs';
 import { expect, it } from 'vitest';
 import { Telling } from '../../src/action-list/telling.js';
-import type { ListStep } from '../../src/action-list/types.js';
 import type { FireSettlement, TransitionRecord } from '../../src/index.js';
 
 const performed = { effectStatus: 'performed' } as const;
@@ -8,7 +8,7 @@ const performed = { effectStatus: 'performed' } as const;
 function press(writes: readonly string[] = ['paid'], kind: 'fired' | 'stimulus' = 'fired') {
   const said: unknown[][] = [];
   const word = (name: string) => (...given: unknown[]) => void said.push([name, ...given]);
-  const step = { by: { kind: 'user' }, landed: word('landed'), done: word('done'), failed: word('failed'), noAnswer: word('noAnswer') } as ListStep;
+  const step = { by: { kind: 'user' }, landed: word('landed'), done: word('done'), failed: word('failed'), noAnswer: word('noAnswer') } as Step;
   const row = { id: 'pay#4', cause: { kind }, outcome: 'pending', effectVerified: writes.length === 0 ? 'unobservable' : true } as TransitionRecord;
   let rest: FireSettlement | undefined;
   let begun = 0;

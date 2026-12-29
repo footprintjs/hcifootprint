@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 // therefore checks "exact version" with the pattern below rather than with the `semver` package.
 
 /** The packages that must exist as ONE physical copy, at the expected version. */
-export const COHORT_PACKAGES = Object.freeze(['footprintjs', 'foottrace']);
+export const COHORT_PACKAGES = Object.freeze(['footprintjs', 'foottrace', 'foottrailjs']);
 // An exact semver version (prerelease and build allowed: this check is equality; check-pins.mjs
 // refuses a prerelease in the lock). A range such as `^x.y.z` is not exact.
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
