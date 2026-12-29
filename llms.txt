@@ -5,7 +5,7 @@
 
 <!-- hcifootprint:metadata:start -->
 <!-- Generated from package.json by npm run docs:agents:sync. -->
-> Package: `hcifootprint` 5.6.0.
+> Package: `hcifootprint` 5.7.0.
 > Node.js: `>=22`.
 > Public imports (8): `hcifootprint`, `hcifootprint/mcp`, `hcifootprint/webmcp`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`, `hcifootprint/action-list`.
 <!-- hcifootprint:metadata:end -->
@@ -88,6 +88,11 @@ not use is ever pulled in (`sideEffects: false`, ESM-only, `dist/` is what ships
   changed in what the action `reads`, `writes` and has in its conditions. The input is `{ payload, instance }`.
   `session.fire()` is judged as ever. Read
   [one list for the whole page](https://footprintjs.github.io/hcifootprint/docs/actions/one-list-for-the-page).
+  `joinLiveControls(runtime, list, { valueFor, stateName, actionName, noted, onFault })` does the same for the controls of an
+  action runtime (`connectAction`, `useActionBinding`), without a session, and gives back `{ heard, leave }`: call `heard()`
+  after each change of the app's state. An agent may press each control whose definition does not say
+  `principal: { mayInvoke: ['human'] }`, and it runs `mutate` alone, so the whole work belongs in there. Read
+  [live controls in the list](https://footprintjs.github.io/hcifootprint/docs/actions/live-controls-in-the-list).
 <!-- hcifootprint:imports:end -->
 
 ---

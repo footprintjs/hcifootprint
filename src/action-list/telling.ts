@@ -18,6 +18,7 @@ export interface Door {
 }
 
 const LEFT = 'The session has left the list, so nobody here follows it any more.';
+const POP_UP = 'It has not ended yet. A pop-up has opened in front of it.';
 
 /** Not the whole step: it holds the state of its time, and the words are kept as long as the session. */
 const wordsOf = ({ landed, done, failed, noAnswer }: Step): Words => ({ landed, done, failed, noAnswer });
@@ -75,6 +76,11 @@ export class Telling {
     this.#told = ended;
     if (ended !== 'done') return { [ended]: why };
     return { changes: this.#isAll() ? {} : undefined, say: atRest.produced };
+  }
+  /** A pop-up came in between, and the list waits no more. So the end is said here, like that of any other press. */
+  goesOn(): Told {
+    this.#isAwaited = false;
+    return { noAnswer: POP_UP };
   }
   /** What is at work now goes on without the list. How it stands by then is still said. */
   leaves(): void {

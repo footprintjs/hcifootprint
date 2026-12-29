@@ -7,6 +7,8 @@ title: action-list
 ## Interfaces
 
 - [JoinedActionList](/api/action-list/interfaces/JoinedActionList)
+- [JoinedLiveControls](/api/action-list/interfaces/JoinedLiveControls)
+- [LiveControlsOptions](/api/action-list/interfaces/LiveControlsOptions)
 
 ## Type Aliases
 
@@ -15,3 +17,4 @@ title: action-list
 ## Functions
 
 - [joinActionList](/api/action-list/functions/joinActionList)
+- [joinLiveControls](/api/action-list/functions/joinLiveControls)

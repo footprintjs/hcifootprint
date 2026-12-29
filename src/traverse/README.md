@@ -198,7 +198,18 @@ record-only sensor fire all answer for the payload. That is where zod already
 sat in 0.3.0 — a schema is the app's statement about its own door, and a fire
 that disagrees with it is drift worth a ledger row whoever made it.
 
-## single-flight.ts + once.ts — one law at two ranges
+## named-row.ts — the row that a press names
+
+On a node with rows a press has to say which one it means. This file says what
+stands against it: none was named, or it is not there. It looks among ALL rows,
+and an answer names fifty of them at most. Only the app's own list of rows can
+prove that one does not exist; rows that are merely mounted cannot.
+
+## repeats.ts, with single-flight.ts + once.ts — one law at two ranges
+
+`repeats.ts` is the law: what a second press is told. It only looks, so `fire()`
+goes by it, and an action list hears the same before it asks a person for a yes.
+The other two keep the books it reads.
 
 Both answer "what counts as the same fire again", through ONE shared matcher
 (`sameFire`) and one declaration door (`ActionDef.concurrency`), so the two

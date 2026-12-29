@@ -83,12 +83,13 @@ function session(opts?: { enforce?: boolean; approvals?: boolean }): Interaction
 
 describe('the declaration: authored on the action, carried on the affordance', () => {
   it('compiles verbatim, and the graph owns its bytes', () => {
-    const declared: PrincipalPolicy = { mayInvoke: ['human'], decisionOwner: 'human' };
+    const mayInvoke: NonNullable<PrincipalPolicy['mayInvoke']>[number][] = ['human'];
+    const declared: PrincipalPolicy = { mayInvoke, decisionOwner: 'human' };
     const graph = buildNavigationGraph('bank', {
       pages: { bank: { actions: { pay: { does: 'Pay', principalPolicy: declared } } } },
     });
 
-    declared.mayInvoke!.push('agent'); // the author edits the object they passed
+    mayInvoke.push('agent'); // the author edits the list they passed
 
     expect(graph.spec.affordances['bank.pay'].principalPolicy).toEqual({
       mayInvoke: ['human'],

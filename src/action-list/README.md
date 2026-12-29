@@ -15,21 +15,29 @@ screen.leave();
 The list is the one of [FootTrail](https://github.com/footprintjs/foottrailjs), and its shapes are used as they are:
 `Action`, `Step`, `Told`. This package needs it as a peer, so the page and each library on it share one copy. Only its types
 are imported, and nothing of it is loaded here: the page makes the list. `test/action-list/with-foottrail.test.ts` runs with
-the real one. What `connectAction` binds belongs to a runtime of its own and to no session, so it is not in the list.
+the real one. What `connectAction` binds belongs to a runtime of its own and to no session. `../live-controls/` brings that
+into the list, and the door of this folder gives it out too.
 
 | File           | One job                                                             |
 | -------------- | ------------------------------------------------------------------- |
 | `join.ts`      | The door: puts the parts together, and takes them apart             |
 | `entries.ts`   | Which actions stand in the list: those of the session, each once    |
 | `action.ts`    | One action of the session as one action of the list                 |
+| `does.ts`      | What is read of it: the app's words, where it leads, whose choice   |
 | `needs.ts`     | What an action waits for before anybody can do it                   |
+| `refusal.ts`   | The session's no in the words of the list                           |
+| `way.ts`       | Which button leads to another page                                  |
 | `uses.ts`      | Which names of the state it uses                                    |
 | `input.ts`     | The form of what an agent hands over: `payload` and `instance`      |
+| `look-ups.ts`  | What an agent can ask without doing anything                        |
 | `rows.ts`      | Goes through the session's log, and has each row told               |
 | `log.ts`       | What is new in that log                                             |
 | `telling.ts`   | What the list has been told of one row                              |
 | `beginning.ts` | Who did what, read from a row                                       |
 | `word.ts`      | How a press has ended, read from its row                            |
+| `pop-up.ts`    | Whether a press of an agent has ended, or waits behind a pop-up     |
+| `question.ts`  | What a person is asked: what it does, which one, and with what      |
+| `once.ts`      | Who stands in which list, each of them once                         |
 | `whose.ts`     | Whether a change is surely the one of this press                    |
 | `changes.ts`   | What one commit has changed, as whole values                        |
 
@@ -45,9 +53,9 @@ that. An agent that calls `session.fire()` past the list is judged as ever.
 
 - **The yes of a person,** for an action with `confirm` or with a policy that wants one, in every session. It is the
   list's yes, and one is enough: a session with `requireHumanApproval` does not ask for a second one. It stands on the
-  step in the list, and not on the row of the session. The question is what the action `does`, the row, and the input as
-  your checker leaves it: `Pays the order back "A-17": {"euros":5}`. The function gets a copy of just that, which the
-  checker does not see again. `does` is a fixed text, as everywhere in this library, so let the input say what it is about,
+  step in the list, and not on the row of the session. The question is what the action `does`, the row, and the input, with
+  what your checker has changed in place: `Pays the order back "A-17": {"euros":5}`. The function gets a copy of just that,
+  which the checker does not see again. `does` is a fixed text, as everywhere in this library, so let the input say what it is about,
   such as the number of the order. A row is named by its `instance`, so let that be a name of its own, and never its place
   in the table. Where there are no rows, an `instance` is refused: a person would read it, and it would not count. Who may
   do it (`mayInvoke`) counts as in the session, so only with `enforcePrincipalPolicy`.
@@ -86,19 +94,42 @@ that. An agent that calls `session.fire()` past the list is judged as ever.
   action `writes`.
 - **What an agent has handed over,** as it was before your checker had it. With a yes, it stands there as the checker leaves it.
 - **What a function gives back,** for the answer to an agent, unless the change is reported before the function is through.
-  The press is over then. Nobody waits for the function: it can wait for somebody itself, such as in a pop-up that asks.
+  The press is over then, and nobody waits for the function.
+- **That a press goes on behind a pop-up.** An agent waits for the end of its press. When a pop-up opens before that, it hears
+  so at once, `no answer` with the pop-up's buttons in `now`: maybe only its next press can go on. The step says by itself how
+  the first one ends. A press that is over in the moment when the pop-up opens is `done`, as that was all it had to do. A
+  function that waits for another button without any new pop-up is not seen, so its press stays open: let the function end,
+  and let the other button do the rest. When both buttons say that they write the same, nobody can tell whose change it is, and
+  one of the steps can stay open, also after later reports. So let only the one in the pop-up say it, and the first one `[]`.
 - **What a change is, never what is hidden.** `redactedKeys` stand covered in the state, and `redactedFields` in an input
   (`payload`) and in what a function gives back (`produced`). They cover no error of your functions, nothing that your
-  checker says, and not the name of a row (`instance`): the list has to cover those. The rules of the session know the real values as before. A rule of somebody
+  checker says, and not the name of a row (`instance`): the list has to cover those. What the list hides by its name is
+  covered in the question for a yes too. The rules of the session know the real values as before. A rule of somebody
   else's action in the same list does not: it cannot tell, and lets no agent through.
 - **First of all what the session holds,** as one step `joined` by nobody known. So it can come late. Do not begin the
   record of the list with `session.state()`: that has the hidden values in clear.
 
+## What an agent learns of the page
+
+- **Which page is open:** `youAreOn` in the state, with the step that led there. An app that has this name for something of its
+  own keeps it, and then nobody says which page is open.
+- **The way to another one:** the no of an action on another page names the button to press now, as `goBy`. It is none that
+  says that it writes something, and none that needs a yes. One that does more and does not say so can be named. Nobody looks
+  whether it can be pressed just now. After it comes a new look, with the next step of the way.
+- **What the app has said of a button,** behind its `does`: the page to which it leads, that a person decides, and that it is not
+  meant for an agent. Nobody is stopped by these words. A button that is off says the app's own reason (`blockedBecause`).
+- **Why a value is as it is:** `hci.why` with the name of a value gives what `session.why()` gives. It only looks something up, so it
+  leaves no step. For a name that the session does not hold, such as `youAreOn`, it says so.
+
 ## What an offer does not know
 
-It names no row. An action of a row needs `instance`, and the refusal of a press without one names those there are. Nor
-does it say that a button is busy, where it leads, or that a person should decide (`humanDecides`). And a person can be
-asked for a press that the session then refuses, such as a second one with `mode: 'once'`. Nothing runs then.
+It names no row, and it does not say that a button is busy. An action of a row needs `instance`, and the refusal of a press
+without one names those there are.
+
+Nobody is asked for a yes to a press that the session would turn away. The list asks it first, about this very press: its row,
+the button of that row, an input where none is taken, and a second press under `concurrency`. It gets the words of
+`session.fire()`, from the same code. Only a condition stands otherwise: under the name that it is about, `{ card: { eq: …, is: … } }`,
+and only when it does not hold. So the list, which hides by name, hides its values too. What the list refuses by itself never comes to `fire()`, so it is not in `session.gaps()`.
 
 The signs `#`, `/` and `~` mean something in a record, so they become `-` in a name. Of two actions that get the same name
 by that, only the last one is offered. So it is with two sessions of the same map in one list: the newer one covers the

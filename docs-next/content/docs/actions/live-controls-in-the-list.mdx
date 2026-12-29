@@ -1,0 +1,204 @@
+---
+title: Live controls in the list
+description: "`joinLiveControls` brings what `connectAction` and `useActionBinding` have connected into the list of the whole page. An agent gets each control as the runtime offers it, and hears what people do with it. Experimental."
+---
+
+> **Experimental.** What is here may still change in a minor release.
+
+[`joinActionList`](doc:one-list-for-the-page) brings the actions of a session into the list of the page. What you connect
+with [`connectAction`](doc:live-bindings#callable-definitions-and-exact-live-instances) or
+[`useActionBinding`](doc:react-binding) belongs to an action runtime, and to no session. `joinLiveControls` brings that into
+the same list:
+
+```ts
+import { createActions, createTrail } from 'foottrailjs';
+import { joinLiveControls } from 'hcifootprint/action-list';
+
+const list = createActions(createTrail());
+const controls = joinLiveControls(runtime, list, {
+  // What stands there now, as plain data: of one table, or of the whole page.
+  valueFor: (key, { instance }) => (instance ? store.tables[instance] : store.page)?.[key],
+});
+store.subscribe(controls.heard); // say it after each change
+
+const agent = list.agent(); // what your model gets
+agent.look();
+await agent.ask('table.sort[orders]', { column: 'price' });
+
+// later, for example when the page goes away
+controls.leave();
+```
+
+Say it once for each runtime, before your controls are there or after that. Each of them stands in the list as long as it is
+connected. A session and a runtime can both be in one list.
+
+## What stays the same
+
+The runtime checks, refuses, runs and records as before. A click of a person runs at once, with the same answer as always,
+also when something in here breaks. Nothing in the list can stop it, and the list hears of it.
+
+**What the list only looks at uses up nothing.** An offer that you take from the runtime yourself (`runtime.forPrincipal(…)`),
+for a person or for an agent of your own beside the list, counts as long as it would without the list.
+
+## Before an agent gets it
+
+**An agent may press each control that you do not keep from it.** `invokedBy: 'user'` says who presses, and keeps nobody out.
+Where only people may, say so in the definition: `principal: { mayInvoke: ['human'] }`. The button "Yes" in a question of your
+own is one of these. Otherwise an agent can say yes to itself.
+
+**The whole work belongs in `mutate`.** An agent runs this function, and nothing around it. What your click handler does
+before or after `invoke()`, such as putting the new view on the page, does not happen for an agent, and it hears `done` all
+the same.
+
+**It must not wait for another button,** such as "Yes" in a dialog that it opens. An agent waits until the function is through,
+and here nobody can tell it that a dialog has opened. So it waits until a person presses there. Let the function end, and let
+that button do the rest. Or let the list ask for [the yes of a person](#the-yes-of-a-person).
+
+**The function hears its input, and not which instance was pressed.** Where it has to know that, the input has to name it.
+
+## What an agent gets
+
+- **One action for each control,** by the name of its definition and its `instance`: `table.sort[orders]`. Without an
+  instance it is the `node`. `actionName` gives it another name. Of two controls with one name, only the one that has changed last is
+  offered.
+- **What it does,** with what you have said of it: the page to which it leads (`goTo`), that a person decides
+  (`decisionOwner`), and what your app is doing with it just now (`busy`).
+- **The form of the input,** where an agent has to hand something over. It is checked as the runtime checks it, and what your
+  checker says goes to the agent as it is. For one press it is asked more than once. So it must not count, and has to make the
+  same of the same input each time. It may write into what it gets, as Ajv does with `coerceTypes` or `useDefaults`. The person
+  who is asked for a yes then reads what comes out of that, and so your function gets it. Let it write plain data: with a
+  `Map`, a `Set` or a big integer in it, the person reads only `REDACTED`.
+- **What stands in a control that brings its own `input`,** such as a form. When an agent presses, it is read, checked and sent,
+  as when a person presses. Nothing has to be handed over.
+- **What stands in the way.** One that is switched off says the app's own reason (`blockedBecause`). One that you keep for
+  others says that it is not for agents.
+
+**An agent does not see your page.** It gets these controls and the state, and no more. What else it has to know, such as the
+rows of a table, it can look up when you put that into the list yourself. A lookup changes nothing, and is no step:
+
+```ts
+list.add('table.rows[orders]', {
+  does: 'Reads the orders that the table shows',
+  looks: () => ordersOnTheScreen(), // plain data, and not too much at once
+});
+```
+
+**When somebody types, the agent has to look again,** and a yes for what stood there before does not count. For that, the list
+has to see what stands in the control:
+
+- **Give what stands in the form, and not the form itself:** `input: () => Object.fromEntries(new FormData(form))`. The list can
+  look into plain data, a `Set`, a `Map`, and the `FormData` itself, also with files in it. Where it cannot look, such as into a
+  form or an object of a class, no agent can press the control, and the `onFault` of the trail hears why. An object with a
+  `toJSON` of its own, such as a date, goes by what that gives.
+- **Give the same at each reading,** as long as nobody has typed. Make a new number or a time in `mutate`, and not in `input`.
+
+**Your checker is asked when the agent presses, and not before.** So an agent is offered a form also when it does not fit yet.
+At the press it hears that it does not fit, and not why: what a person has typed is private. Where a person has to say yes,
+they would say it in vain. So keep the control off until the form is right, and say
+[why](doc:guards#blockedbecause--your-own-reason-and-who-clears-it):
+
+```ts
+const pay = defineAction('order.pay', {
+  // … the rest as before
+  guard: { blockedBecause: { says: 'The amount is missing.', clearedBy: 'user' } },
+});
+connectAction(runtime, pay, { node: 'order', input: () => ({ ...form }), enabled: () => form.euros !== '' });
+```
+
+Let `enabled` only read, as the list asks it often. Does your checker write into what it checks, as Ajv does with
+`coerceTypes`? Then give it a copy, here and in `input`: `{ ...form }`, or a deeper one where rows stand in the form. Otherwise
+it changes what somebody is typing. And switch the button itself off too: with `connectAction`, the press of a person throws
+while the control is off.
+
+## What stands in the state
+
+The runtime holds no state. It knows the names that you give in `settle.reads` and `settle.writes`, and `valueFor` says what
+stands under each of them. Two tables can both have a `sort`. So in the list each name begins with the place, as for the
+actions: `orders.sort` for the instance `orders`, or for the node `orders` where there is no instance. **Two instances of one
+name count as one place, also on different nodes,** and so do an instance and a node of one name. So give each its own name, or
+say what the names are (`stateName`, `actionName`).
+
+**What several places share, such as a cart, needs one name for all of them:**
+`stateName: (key) => (key === 'cart' ? 'cart' : undefined)`. The list goes by the names, so `toolbar.cart` and `checkout.cart` are
+two values for it. When a person changes the one, an agent that has read the other goes on, and orders what it has not seen.
+Only where `valueFor` says for both names what stands there now, the list sees that both have changed.
+
+- **Without `valueFor`, or where it breaks, the list knows only that a press has changed something,** and not what stands there
+  now. An agent has to look again then before it does something with the same names. But what your app changes by itself the
+  list does not notice, also when you say `heard()`. So an agent goes on with what it has read before.
+- Give plain data: a list in the place of a `Set`.
+- **Say `heard()` after each change.** In React that is an effect that names the state. Without it, the list sees the change
+  at the next look or press, and by then nobody may know who has made it.
+- Hide a value by its name, in the trail: `createTrail({ redact: ['card'] })` also covers `orders.card`.
+
+## How a press ends
+
+Each press is one step: who did it, what it has changed, and how it ended. When the function is through and nobody has said
+what came of it, an agent hears `done` with `changes: 'not known'`, and has to look again. So it is also when the function
+gives back `{ ok: false }`: that is a no in a session, and not here. When it throws, the press has failed, and the agent reads
+the text of the error. (Where the trail hides anything, it reads only which kind of error it was.) So say what comes of it: with
+`settle.onReturn`, or later with `connection.settle(…)`. Both need `coverage: 'verifiable'`. The list then tells all that the
+action `writes`, and the agent can go on. The evidence that you give goes to the agent as `say`. So keep it short, and as
+plain data: of a `Map` the agent hears nothing, and the `onFault` of the trail says so. **Give a `reason` with each `refused`.**
+Without one the runtime does not take it, and the agent hears `done`.
+
+A press that your function makes, of another control in the same runtime, counts for whoever has made the first one. After
+your function has waited for something, nobody can see that any more. So it counts then as the connection says (`invokedBy`).
+That is also so when the action of another library in the list presses a control of yours, even if an agent has asked for it.
+
+What the runtime turns away by itself never began: a control that is off, or gone. So it is no step.
+
+## With `useActionBinding`
+
+This hook watches your own listener. So four things differ from `connectAction`:
+
+- **A press of a person stands in the list as `unknown`.** Nobody tells the hook who has pressed.
+- **`settle.onReturn` is not asked about such a press.** Say in `onInvocation` what has come of it, with `effects.settle(…)`.
+- **Neither your checker nor `noted` is asked about such a press.** Your listener has run by then. So check there what a person
+  has typed.
+- **Give it an `availabilityKey`** where your adapter has `readEnabled` or `readBusy`. Without it, each new drawing is a new
+  offer, and an agent that has looked before has to look again.
+
+**For a form, change the `inputKey` with all that stands in it,** such as `inputKey: form` where each change makes a new `form`.
+The hook keeps the `input` of one drawing until the key changes. Until then an agent sends what stood there before.
+
+If you want to say who presses, connect with `connectAction` in an effect, with `invokedBy: 'user'`, and give back its
+`disconnect`.
+
+## The yes of a person
+
+A definition with `principal: { requiresHumanApproval: true }` gets it from the list. The runtime itself cannot ask anybody,
+and says so when you connect such a control. So say that somebody else does:
+`createActionRuntime({ contractActivation: 'disclosure' })`. For all controls of this runtime that also leaves out some of
+what you have said:
+
+- **An input whose form is plain JSON Schema is not checked any more.** One with a `parse` or `safeParse` of its own is, as with
+  Zod. So is each form that your `inputSchemaAdapter` supports.
+- Your other conditions are not looked at either: `guard.when`, `guard.enabledWhen` and `settle.verify`.
+
+An agent that takes an offer from the runtime, past the list, is asked for no yes.
+
+The question is what the control does, its instance, and what the agent hands over, as your function would get it:
+`Pays the order back "A-17": {"euros":5}`. The agent reads the question too. So what is hidden reads `REDACTED` in it, and
+[your app shows it to the person](doc:one-list-for-the-page#what-is-hidden).
+
+For a form the question says that it sends what stands in the control. The person has that on the screen. **What your checker
+fills in or changes there, they do not see.** So show it in the form, such as an amount that is there when nobody types one.
+
+## What is written down
+
+Nothing of an input, as in the runtime. `noted` says what may be, and of which control:
+
+```ts
+noted: (input, { definition }) => (definition.definitionId === 'table.sort' ? input : undefined),
+```
+
+It hears what the function gets. For a control that brings its own `input`, that is all that stands in it when a person presses,
+so mind what is private there. **It must not change what it hears,** as a person's press sends that very object. To leave
+something out, give back a new one: `({ card, ...rest }) => rest`. When an agent presses such a control, it has handed nothing
+over, and `noted` is not asked. Whoever says yes reads all that an agent hands over, whatever `noted` says.
+
+What goes wrong in here beside the work of your app, such as a `valueFor` that breaks, goes to `onFault`, or else to the
+console. What breaks when an agent looks or asks, such as an `input`, goes to the `onFault` of the trail, as with every action
+of the list. Of what breaks only in the press itself, such as a checker with a fault in it, only the agent hears: that the
+control does not fit, or could not be read.

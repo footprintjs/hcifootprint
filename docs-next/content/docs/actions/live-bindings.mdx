@@ -104,7 +104,7 @@ active runtime rails: `settle.progress` records reported stages, `settle.evidenc
 effect evidence and validates its value when a supported catalog schema exists, and
 `settle.onReturn` sends the definition's authored verdict through the normal settlement funnel.
 Use a Session or another integration with the required state and approval ports when those
-clauses must be active.
+clauses must be active. [The list of the page](doc:live-controls-in-the-list) can ask a person for the yes.
 
 ```ts
 import { connectAction, createActionRuntime, defineAction } from 'hcifootprint';
@@ -276,8 +276,13 @@ const runtime = createActionRuntime({
 });
 ```
 
-The adapter is synchronous, gates execution, and never transforms the payload handed to the
-application handler. Without it, a non-parseable schema is rejected by `require-active`; disclosure
+The adapter is synchronous and gates execution. The runtime hands the payload itself to the application
+handler, and never what a checker returns. But a checker can write into the very object that it checks,
+as Ajv does with `coerceTypes`, `useDefaults` and `removeAdditional`. Then the handler gets it so. And
+when an `input` reader returns your own form, that is written into as well, also when you only ask for
+`offers()` while somebody types. Return a copy there: `input: () => structuredClone(form)`, in Vue
+`structuredClone(toRaw(form))`. (In [the list of the page](doc:live-controls-in-the-list) no agent can press a form that gives
+a chosen file as another one at each reading, as `structuredClone` does. There `{ ...form }` keeps the file.) Without an adapter, a non-parseable schema is rejected by `require-active`; disclosure
 mode carries it honestly as metadata without claiming validation. The runtime captures adapter and
 self-validating schema methods for the binding generation; opaque validators may still own mutable
 application state and must be replaced through a new binding/runtime generation when that state is

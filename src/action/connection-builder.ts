@@ -40,6 +40,7 @@ import type {
   ReadonlyActionDefinitionContract,
 } from './types.js';
 import type { ActionHandler, ActionRegistry, BindingRegistration } from '../registry/registry.js';
+import type { Made, Press } from './inside.js';
 import { COVERAGE_RANK, NO_BINDINGS } from './stored.js';
 import type { AttachedFacts, CachedOffer, EvidenceContract, MutableBindingFacts, RuntimeBindingInvoker, TransitionEffectContract } from './stored.js';
 import { assertContractActivation, assertHumanReporting, assertOptionalReader, hasEvidenceBearingSettlement } from './authoring.js';
@@ -47,9 +48,8 @@ import { assertPrincipal, verdictForPrincipal } from './principals.js';
 import { assertBindingCoverage } from './coverage.js';
 import { readEnabled } from './binding-facts.js';
 import { captureInputValidationSchema, evidenceCheckFor, resolveEvidenceValidation, resolveInputValidation, validateActionInput } from './input-validation.js';
-import { freezeBindings, snapshotDeclaration } from './declarations.js';
-import { INVOCATION_OBSERVER_CAPTURE, withObserverCapture } from './observer-capture.js';
-import { takesNoInput } from '../traverse/expects.js';
+import { freezeBindings } from './declarations.js';
+import { INVOCATION_OBSERVER_CAPTURE } from './observer-capture.js';
 
 type FirstParameter<F extends (...args: any[]) => any> =
   Parameters<F> extends [] ? undefined : Parameters<F>[0];
@@ -96,6 +96,7 @@ export interface ConnectionCore {
     hasInput: boolean,
     input: unknown,
     offer: ActionOfferRef<Id> | undefined,
+    invokedBy: Principal | undefined,
     behavior: Behavior,
     invocationInput: Behavior extends 'host-continuation'
       ? Extract<ActionInvocationInput, { readonly source: 'host' }>
@@ -107,9 +108,16 @@ export interface ConnectionCore {
       | NonNullable<ReadonlyActionDefinitionContract['settle']>['progress']
       | undefined,
     reportInstrumentationError: (error: unknown) => void,
-    invokedBy?: Principal,
     effect?: TransitionEffectContract,
   ): ActionInvocation<Output, Id, Behavior>;
+  /** Whoever follows the presses stands around `go`: the function, and the app's own observer after it. */
+  around<Answer extends Made>(
+    binding: ActionBindingRef,
+    input: Press['input'],
+    offer: ActionOfferRef | undefined,
+    invokedBy: Principal | undefined,
+    go: () => Answer,
+  ): Answer;
 }
 
 export function buildConnection<
@@ -412,27 +420,16 @@ export function buildConnection<
         onInvocation,
         reportInstrumentationError,
       );
-      const invocation = runtime.invoke<Output, Id, Behavior>(
-        binding,
-        handler,
-        hasInput,
-        input,
-        offer,
-        behavior,
-        invocationInput,
-        coverage,
-        phase,
-        verificationDeclared,
-        record.contract.settle?.progress,
-        reportInstrumentationError,
-        invokedBy,
-        effectContract,
-      );
-      return publishInvocation(
-        invocation,
-        observer,
-        reportInstrumentationError,
-      );
+      const go = () =>
+        publishInvocation(
+          runtime.invoke<Output, Id, Behavior>(
+            binding, handler, hasInput, input, offer, invokedBy, behavior, invocationInput, coverage, phase,
+            verificationDeclared, record.contract.settle?.progress, reportInstrumentationError, effectContract,
+          ),
+          observer,
+          reportInstrumentationError,
+        );
+      return runtime.around(binding, hasInput ? [input] : [], offer, invokedBy, go);
     };
 
     const invokeSelected = (
@@ -481,11 +478,13 @@ export function buildConnection<
       // principal port refuses that before the invoker is asked
       // (connection.ts · #invokeOffer), and the direct door selects no offer.
       // So a 'none' offer matches no arm below and captures nothing.
-      if (selectedOffer?.offer.inputMode === 'bound') {
-        capturedInput = selectedOffer.capturedInput as FirstParameter<F>;
+      // What was offered only to look at holds no input: that is read here.
+      const captured = selectedOffer?.offer.ref.input;
+      if (captured !== undefined) {
+        capturedInput = selectedOffer!.capturedInput as FirstParameter<F>;
         hasInput = true;
-        inputRef = selectedOffer.offer.input;
-      } else if (offered === undefined && registration.input !== undefined) {
+        inputRef = captured;
+      } else if (registration.input !== undefined) {
         if (hasExplicitInput) {
           throw new TypeError(
             `hcifootprint: binding '${binding.bindingId}' owns a bound input reader; invoke it without a replacement payload.`,
@@ -505,7 +504,7 @@ export function buildConnection<
             },
             false,
             undefined,
-            undefined,
+            offered,
             'mutation',
             Object.freeze({ source: 'bound', provided: false }),
             registration.coverage,
@@ -541,10 +540,10 @@ export function buildConnection<
               // offer and a scalar direct call always carry a payload by now
               // (the port and the scalar check above refuse one without).
               Object.freeze({ source: 'none', provided: false });
-      // A bound offer already validated this exact retained value when it was
-      // minted. Do not execute an application-owned validator a second time at
-      // invocation; open and direct doors still validate at their ingress.
-      if (selectedOffer?.offer.inputMode !== 'bound') {
+      // A captured input was validated, this exact retained value, when it was
+      // offered. Do not execute an application-owned validator a second time at
+      // invocation; what is read or handed over here is validated here.
+      if (captured === undefined) {
         let validationError: unknown;
         try {
           validateActionInput(

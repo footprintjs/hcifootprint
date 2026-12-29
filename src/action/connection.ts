@@ -1,49 +1,24 @@
-import type { Binding, Principal } from '../atom/types.js';
+import type { Principal } from '../atom/types.js';
 import {
   ActionRegistry,
   type ActionHandler,
   type BindingRegistration,
 } from '../registry/registry.js';
-import { takesNoInput } from '../traverse/expects.js';
-import { checkPrincipalPolicy } from '../traverse/principal-policy.js';
 import { attributionOf } from '../traverse/attribution.js';
 import { actionDefinitionOf } from './definition.js';
-import { COVERAGE_RANK, NO_BINDINGS } from './stored.js';
+import { COVERAGE_RANK } from './stored.js';
 import type {
-  AttachedFacts,
   CachedOffer,
-  MutableBindingFacts,
   RuntimeBindingInvoker,
   StoredTransition,
   TransitionEffectContract,
 } from './stored.js';
 import { createTransitionProgress } from './progress-ledger.js';
-import type { TransitionProgress } from './progress-ledger.js';
-import { INVOCATION_OBSERVER_CAPTURE, withObserverCapture } from './observer-capture.js';
 import { readBusy, readEnabled, snapshotBindingFacts } from './binding-facts.js';
-import { snapshotAbandonmentAuthority, snapshotTransition } from './settlement.js';
-import {
-  cloneDeclaration,
-  freezeBinding,
-  freezeBindings,
-  snapshotDeclaration,
-} from './declarations.js';
+import { snapshotDeclaration } from './declarations.js';
 import { assertPrincipal, verdictForPrincipal } from './principals.js';
-import {
-  assertContractActivation,
-  assertHumanReporting,
-  assertOptionalReader,
-  hasEvidenceBearingSettlement,
-} from './authoring.js';
-import {
-  ActionInputValidationError,
-  captureInputValidationSchema,
-  isSelfValidatingSchema,
-  isThenable,
-  resolveInputValidation,
-  silenceRejectedThenable,
-  validateActionInput,
-} from './input-validation.js';
+import { isForAPromise, isThenable, silenceRejectedThenable, validateActionInput } from './input-validation.js';
+import { goThrough, openInside, type Follower, type LiveControl, type NotOffered } from './inside.js';
 
 // Compatibility re-exports: these names were born in this file and the
 // barrel and tests address them here; the implementations now live with
@@ -81,26 +56,17 @@ import type {
   ActionRuntime,
   ActionRuntimeOptions,
   ActionBindingSnapshot,
-  ActionBindingUpdate,
   ActionConnection,
   ActionContractActivation,
-  ActionAbandonmentAuthority,
-  ActionLateSettlement,
   ActionEffectSettlement,
   ActionEffectSettlementInput,
   ActionInvocation,
   ActionInvocationInput,
   ActionInvocationSettlement,
   ActionInvocationMode,
-  ActionObservedInvocation,
-  ActionLifecycle,
-  ActionProgress,
-  ActionProgressObservation,
-  ActionProgressSnapshot,
   ActionInputRef,
   ActionInputSchemaAdapter,
   ActionInputSource,
-  ActionInputValidationDisposition,
   ActionOffer,
   ActionOfferRef,
   ActionHistoryPolicy,
@@ -109,10 +75,8 @@ import type {
   ActionTransitionRef,
   ActionTransitionSnapshot,
   BindingCoverage,
-  BindingProjection,
   ConnectActionOptions,
   DefinedAction,
-  HumanReporting,
   PrincipalActionPort,
   ReadonlyActionDefinitionContract,
 } from './types.js';
@@ -244,6 +208,13 @@ function readHistoryKeep(history: ActionHistoryPolicy | undefined): number | und
   return keep;
 }
 
+/** WHO: the offer's principal on a port invoke, the connection's declared `invokedBy` on a direct door, else 'unknown'. */
+const whoInvokes = (offer: ActionOfferRef | undefined, invokedBy: Principal | undefined): Principal =>
+  offer?.principal ?? invokedBy ?? 'unknown';
+
+/** Of each control, the last offer to each kind of somebody. */
+type Shelf = Map<string, Map<Principal, CachedOffer>>;
+
 class DefaultActionRuntime implements ActionRuntime {
   readonly #contractActivation: ActionContractActivation;
   readonly #inputSchemaAdapter: ActionInputSchemaAdapter | undefined;
@@ -254,12 +225,15 @@ class DefaultActionRuntime implements ActionRuntime {
   readonly #board: SurfaceBoard;
   readonly #registry = new ActionRegistry();
   readonly #offers = new Map<string, ActionOffer>();
-  readonly #offerByBinding = new Map<string, Map<Principal, CachedOffer>>();
+  readonly #offerByBinding: Shelf = new Map();
+  /** What a list looks at stands apart: a look uses up nothing that the app was offered. */
+  readonly #looks: Shelf = new Map();
   readonly #invokers = new Map<string, RuntimeBindingInvoker>();
   readonly #ledger: TransitionLedger;
   readonly #contexts: DeclaredContexts;
   readonly #definitions = new Map<string, DefinedAction>();
   readonly #definitionRecords = new Map<string, ActionDefinitionRecord>();
+  readonly #followers = new Set<Follower>();
   #bindingSequence = 0;
   #offerSequence = 0;
   #inputSequence = 0;
@@ -343,7 +317,24 @@ class DefaultActionRuntime implements ActionRuntime {
       validateOffer: (binding, offer, registration, enabled) =>
         this.#validateOffer(binding, offer, registration, enabled),
       invoke: (...args) => (this.#invoke as (...a: unknown[]) => never)(...args),
+      around: (binding, input, offer, invokedBy, go) =>
+        goThrough(this.#followers, { control: this.#liveControl(binding), by: whoInvokes(offer, invokedBy), offer, input }, go),
     } satisfies ConnectionCore as ConnectionCore);
+    openInside(this, {
+      controls: () => this.#registry.bindingRegistrations().map(({ binding }) => this.#liveControl(binding)),
+      offerFor: (principal, binding) => {
+        const row = this.#registry.registrationFor(binding);
+        return row === undefined ? 'gone on' : this.#offerFor(principal, row, this.#looks);
+      },
+      validate: (binding, input) => {
+        const { inputSchema, inputValidation } = this.#invokers.get(binding.bindingId)!;
+        validateActionInput(binding, inputSchema, input, 'caller', this.#inputSchemaAdapter, inputValidation);
+      },
+      follow: (follower) => {
+        this.#followers.add(follower);
+        return () => void this.#followers.delete(follower);
+      },
+    });
   }
 
   // An own, non-writable data property defined in the constructor — a
@@ -473,7 +464,6 @@ class DefaultActionRuntime implements ActionRuntime {
     return buildConnection(this.#core, definition, options, record) as
       | ActionConnection<F, Id, true, Mode>
       | ActionConnection<F, Id, false, Mode>;
-
   }
 
   bindings(definition?: ActionDefinitionRef): ActionBindingSnapshot[] {
@@ -500,6 +490,11 @@ class DefaultActionRuntime implements ActionRuntime {
   bindingFor(binding: ActionBindingRef): ActionBindingSnapshot | undefined {
     const row = this.#registry.registrationFor(binding);
     return row === undefined ? undefined : this.#snapshotCurrentBinding(row);
+  }
+
+  #liveControl(binding: ActionBindingRef): LiveControl {
+    const { contract } = this.#definitionRecords.get(binding.definition.definitionId)!;
+    return { binding, contract, input: this.#registry.registrationFor(binding)?.input };
   }
 
   #invokeOffer(
@@ -533,7 +528,7 @@ class DefaultActionRuntime implements ActionRuntime {
     //     absence must be established, never assumed.
     // The valid branch requires BOTH maps to agree on the exact object —
     // byte-for-byte the same authority the old check enforced.
-    const current = this.#offerByBinding
+    const current = this.#shelfOf(ref)
       .get(ref.binding.bindingId)
       ?.get(ref.principal)?.offer;
     if (current !== offer || this.#offers.get(ref.offerId) !== offer) {
@@ -557,7 +552,7 @@ class DefaultActionRuntime implements ActionRuntime {
       );
     }
     // No principal re-check here: an offer is minted for a principal only
-    // after verdictForPrincipal said yes (#availableFor), and that verdict is
+    // after verdictForPrincipal said yes (#offerFor), and that verdict is
     // a pure function of the definition's FROZEN contract and the principal.
     if (input.length > 1) {
       throw new TypeError(
@@ -616,174 +611,181 @@ class DefaultActionRuntime implements ActionRuntime {
       definitionRef === undefined
         ? this.#registry.bindingRegistrations()
         : this.#registry.bindingsFor(definitionRef);
-    const offers: ActionOffer<Id, (...args: any[]) => any, P>[] = [];
-    for (const snapshot of rows) {
-      assertBindingCoverage(
-        snapshot.coverage,
-        `binding '${snapshot.binding.bindingId}'`,
-      );
-      // Connect records the definition before any caller can read its row,
-      // and a runtime never forgets a definition — so the record is there.
-      const definitionRecord = this.#definitionRecords.get(
-        snapshot.binding.definition.definitionId,
-      )!;
-      // A refused principal was never minted an offer for this binding (the
-      // verdict is fixed by the frozen contract), so there is none to retire.
-      if (!verdictForPrincipal(definitionRecord.contract, principal).ok) {
-        continue;
-      }
-      let enabled: boolean | undefined;
-      try {
-        enabled = readEnabled(snapshot);
-      } catch (error) {
-        this.#invalidateOffers(snapshot.binding);
-        throw error;
-      }
-      let row = this.#currentIfUnchanged(snapshot.binding, snapshot);
-      if (row === undefined) {
-        this.#invalidateOffers(snapshot.binding);
-        continue;
-      }
-      if (
-        COVERAGE_RANK[row.coverage] < COVERAGE_RANK.executable ||
-        enabled === false
-      ) {
-        this.#invalidateOffers(row.binding);
-        continue;
-      }
-      let busy: string | undefined;
-      try {
-        busy = readBusy(row);
-      } catch (error) {
-        this.#invalidateOffers(row.binding);
-        throw error;
-      }
-      const afterBusy = this.#currentIfUnchanged(row.binding, row);
-      if (afterBusy === undefined) {
-        this.#invalidateOffers(row.binding);
-        continue;
-      }
-      row = afterBusy;
-      const invoker = this.#invokers.get(row.binding.bindingId);
-      if (invoker?.directScalar !== true) {
-        this.#invalidateOffers(row.binding);
-        continue;
-      }
-      let byPrincipal = this.#offerByBinding.get(row.binding.bindingId);
-      const offerRevision = row.revision;
-      const offerCoverage = row.coverage;
-      const offerLocators = row.locators;
-      const matchesGeneration = (candidate: CachedOffer): boolean =>
-        candidate.revision === offerRevision &&
-        candidate.enabled === enabled &&
-        candidate.busy === busy &&
-        candidate.coverage === offerCoverage &&
-        candidate.locators === offerLocators;
-      const cached = byPrincipal?.get(principal);
-      if (cached !== undefined && matchesGeneration(cached)) {
-        offers.push(
-          cached.offer as ActionOffer<Id, (...args: any[]) => any, P>,
-        );
-        continue;
-      }
-      if (
-        byPrincipal !== undefined &&
-        [...byPrincipal.values()].some(
-          (candidate) => !matchesGeneration(candidate),
-        )
-      ) {
-        this.#invalidateOffers(row.binding);
-        byPrincipal = undefined;
-      }
+    return Object.freeze(
+      rows.map((row) => this.#offerFor<P, Id>(principal, row)).filter((offer) => typeof offer !== 'string'),
+    );
+  }
 
-      let inputMode: ActionOffer['inputMode'];
-      let capturedInput: unknown;
-      let inputRef: ActionInputRef | undefined;
-      if (row.input !== undefined) {
-        const shared = [...(byPrincipal?.values() ?? [])].find(
-          (candidate) =>
-            candidate.offer.inputMode === 'bound' &&
-            matchesGeneration(candidate),
-        );
-        if (shared?.offer.inputMode === 'bound') {
-          capturedInput = shared.capturedInput;
-          inputRef = shared.offer.input;
-        } else {
-          try {
-            capturedInput = row.input();
-            row = this.#requireCurrent(
-              row.binding,
-              row,
-              'capturing offered input',
-            );
-            validateActionInput(
-              row.binding,
-              invoker.inputSchema,
-              capturedInput,
-              'bound',
-              this.#inputSchemaAdapter,
-              invoker.inputValidation,
-            );
-            row = this.#requireCurrent(
-              row.binding,
-              row,
-              'validating offered input',
-            );
-          } catch (error) {
-            this.#invalidateOffers(row.binding);
-            throw error;
-          }
-          inputRef = this.#newInputRef('bound');
-        }
-        inputMode = 'bound';
-      } else if (
-        this.#invokers.get(row.binding.bindingId)?.takesNoInput === true
-      ) {
-        inputMode = 'none';
-      } else if (definitionRecord.contract.inputSchema === undefined) {
-        // The direct connection still accepts its application-owned scalar
-        // input, but a broker cannot ask a user/agent to construct an
-        // undeclared payload honestly. A bound reader remains offerable above.
-        continue;
-      } else {
-        inputMode = 'open';
-      }
-      const ref = Object.freeze({
-        kind: 'action-offer' as const,
-        offerId: `offer#${(this.#offerSequence += 1)}`,
-        binding: row.binding,
-        principal,
-        revision: row.revision,
-        ...(inputRef !== undefined ? { input: inputRef } : {}),
-      });
-      const offer = Object.freeze({
-        ref,
-        definition: definitionRecord,
-        locators: row.locators,
-        coverage: row.coverage,
-        contractActivation: this.#contractActivation,
-        inputValidation: invoker.inputValidation,
-        inputMode,
-        ...(inputMode === 'open' ? { inputRequired: true } : {}),
-        ...(inputRef !== undefined ? { input: inputRef } : {}),
-      }) as ActionOffer<Id, (...args: any[]) => any, P>;
-      this.#offers.set(ref.offerId, offer);
-      byPrincipal =
-        this.#offerByBinding.get(row.binding.bindingId) ??
-        new Map<Principal, CachedOffer>();
-      byPrincipal.set(principal, {
-        revision: row.revision,
-        enabled,
-        busy,
-        coverage: row.coverage,
-        locators: row.locators,
-        offer,
-        ...(inputMode === 'bound' ? { capturedInput } : {}),
-      });
-      this.#offerByBinding.set(row.binding.bindingId, byPrincipal);
-      offers.push(offer);
+  /** What this principal may invoke of one control now, or why there is nothing. */
+  #offerFor<P extends Principal, Id extends string = string>(
+    principal: P,
+    snapshot: BindingRegistration,
+    shelf = this.#offerByBinding,
+  ): ActionOffer<Id, (...args: any[]) => any, P> | NotOffered {
+    assertBindingCoverage(
+      snapshot.coverage,
+      `binding '${snapshot.binding.bindingId}'`,
+    );
+    // Connect records the definition before any caller can read its row,
+    // and a runtime never forgets a definition — so the record is there.
+    const definitionRecord = this.#definitionRecords.get(
+      snapshot.binding.definition.definitionId,
+    )!;
+    // A refused principal was never minted an offer for this binding (the
+    // verdict is fixed by the frozen contract), so there is none to retire.
+    if (!verdictForPrincipal(definitionRecord.contract, principal).ok) {
+      return 'for others';
     }
-    return Object.freeze(offers);
+    let enabled: boolean | undefined;
+    try {
+      enabled = readEnabled(snapshot);
+    } catch (error) {
+      this.#invalidateOffers(snapshot.binding, [shelf]);
+      throw error;
+    }
+    let row = this.#currentIfUnchanged(snapshot.binding, snapshot);
+    if (row === undefined) {
+      this.#invalidateOffers(snapshot.binding, [shelf]);
+      return 'gone on';
+    }
+    if (
+      COVERAGE_RANK[row.coverage] < COVERAGE_RANK.executable ||
+      enabled === false
+    ) {
+      this.#invalidateOffers(row.binding, [shelf]);
+      return enabled === false ? 'off' : 'not executable';
+    }
+    let busy: string | undefined;
+    try {
+      busy = readBusy(row);
+    } catch (error) {
+      this.#invalidateOffers(row.binding, [shelf]);
+      throw error;
+    }
+    const afterBusy = this.#currentIfUnchanged(row.binding, row);
+    if (afterBusy === undefined) {
+      this.#invalidateOffers(row.binding, [shelf]);
+      return 'gone on';
+    }
+    row = afterBusy;
+    const invoker = this.#invokers.get(row.binding.bindingId);
+    if (invoker?.directScalar !== true) {
+      this.#invalidateOffers(row.binding, [shelf]);
+      return 'host only';
+    }
+    let byPrincipal = shelf.get(row.binding.bindingId);
+    const offerRevision = row.revision;
+    const offerCoverage = row.coverage;
+    const offerLocators = row.locators;
+    const matchesGeneration = (candidate: CachedOffer): boolean =>
+      candidate.revision === offerRevision &&
+      candidate.enabled === enabled &&
+      candidate.busy === busy &&
+      candidate.coverage === offerCoverage &&
+      candidate.locators === offerLocators;
+    const cached = byPrincipal?.get(principal);
+    if (cached !== undefined && matchesGeneration(cached)) {
+      return cached.offer as ActionOffer<Id, (...args: any[]) => any, P>;
+    }
+    if (
+      byPrincipal !== undefined &&
+      [...byPrincipal.values()].some(
+        (candidate) => !matchesGeneration(candidate),
+      )
+    ) {
+      this.#invalidateOffers(row.binding, [shelf]);
+      byPrincipal = undefined;
+    }
+
+    let inputMode: ActionOffer['inputMode'];
+    let capturedInput: unknown;
+    let inputRef: ActionInputRef | undefined;
+    if (row.input !== undefined && shelf === this.#looks) {
+      // Nothing is read or checked to look at it. The press does both, as the direct door does.
+      inputMode = 'bound';
+    } else if (row.input !== undefined) {
+      const shared = [...(byPrincipal?.values() ?? [])].find(
+        (candidate) =>
+          candidate.offer.inputMode === 'bound' &&
+          matchesGeneration(candidate),
+      );
+      if (shared?.offer.inputMode === 'bound') {
+        capturedInput = shared.capturedInput;
+        inputRef = shared.offer.input;
+      } else {
+        try {
+          capturedInput = row.input();
+          row = this.#requireCurrent(
+            row.binding,
+            row,
+            'capturing offered input',
+          );
+          validateActionInput(
+            row.binding,
+            invoker.inputSchema,
+            capturedInput,
+            'bound',
+            this.#inputSchemaAdapter,
+            invoker.inputValidation,
+          );
+          row = this.#requireCurrent(
+            row.binding,
+            row,
+            'validating offered input',
+          );
+        } catch (error) {
+          this.#invalidateOffers(row.binding, [shelf]);
+          throw error;
+        }
+        inputRef = this.#newInputRef('bound');
+      }
+      inputMode = 'bound';
+    } else if (
+      this.#invokers.get(row.binding.bindingId)?.takesNoInput === true
+    ) {
+      inputMode = 'none';
+    } else if (definitionRecord.contract.inputSchema === undefined) {
+      // The direct connection still accepts its application-owned scalar
+      // input, but a broker cannot ask a user/agent to construct an
+      // undeclared payload honestly. A bound reader remains offerable above.
+      return 'not described';
+    } else {
+      inputMode = 'open';
+    }
+    const ref = Object.freeze({
+      kind: 'action-offer' as const,
+      offerId: `offer#${(this.#offerSequence += 1)}`,
+      binding: row.binding,
+      principal,
+      revision: row.revision,
+      ...(inputRef !== undefined ? { input: inputRef } : {}),
+    });
+    const offer = Object.freeze({
+      ref,
+      definition: definitionRecord,
+      locators: row.locators,
+      coverage: row.coverage,
+      contractActivation: this.#contractActivation,
+      inputValidation: invoker.inputValidation,
+      inputMode,
+      ...(inputMode === 'open' ? { inputRequired: true } : {}),
+      ...(inputRef !== undefined ? { input: inputRef } : {}),
+    }) as ActionOffer<Id, (...args: any[]) => any, P>;
+    this.#offers.set(ref.offerId, offer);
+    byPrincipal =
+      shelf.get(row.binding.bindingId) ??
+      new Map<Principal, CachedOffer>();
+    byPrincipal.set(principal, {
+      revision: row.revision,
+      enabled,
+      busy,
+      coverage: row.coverage,
+      locators: row.locators,
+      offer,
+      ...(inputMode === 'bound' ? { capturedInput } : {}),
+    });
+    shelf.set(row.binding.bindingId, byPrincipal);
+    return offer;
   }
 
   transitionFor(
@@ -886,15 +888,14 @@ class DefaultActionRuntime implements ActionRuntime {
   ): CachedOffer | undefined {
     if (offer === undefined) return undefined;
     const stored = this.#offers.get(offer.offerId);
-    const cached = this.#offerByBinding
-      .get(binding.bindingId)
-      ?.get(offer.principal);
+    const shelf = this.#shelfOf(offer);
+    const cached = shelf.get(binding.bindingId)?.get(offer.principal);
     let busy: string | undefined;
     try {
       busy = readBusy(registration);
       this.#requireCurrent(binding, registration, 'reading busy state');
     } catch (error) {
-      this.#invalidateOffers(binding);
+      this.#invalidateOffers(binding, [shelf]);
       throw error;
     }
     if (
@@ -909,7 +910,7 @@ class DefaultActionRuntime implements ActionRuntime {
       cached.coverage !== registration.coverage ||
       cached.locators !== registration.locators
     ) {
-      this.#invalidateOffers(binding);
+      this.#invalidateOffers(binding, [shelf]);
       throw new Error(
         `hcifootprint: offer '${offer.offerId}' does not select binding '${binding.bindingId}'.`,
       );
@@ -917,14 +918,19 @@ class DefaultActionRuntime implements ActionRuntime {
     return cached;
   }
 
+  /** Where this offer stands, or where one of the app would stand. */
+  #shelfOf(offer: ActionOfferRef): Shelf {
+    const looked = this.#looks.get(offer.binding.bindingId)?.get(offer.principal);
+    return looked?.offer.ref === offer ? this.#looks : this.#offerByBinding;
+  }
 
-  #invalidateOffers(binding: ActionBindingRef): void {
-    const byPrincipal = this.#offerByBinding.get(binding.bindingId);
-    if (byPrincipal === undefined) return;
-    for (const cached of byPrincipal.values()) {
-      this.#offers.delete(cached.offer.ref.offerId);
+  #invalidateOffers(binding: ActionBindingRef, shelves = [this.#offerByBinding, this.#looks]): void {
+    for (const shelf of shelves) {
+      for (const cached of shelf.get(binding.bindingId)?.values() ?? []) {
+        this.#offers.delete(cached.offer.ref.offerId);
+      }
+      shelf.delete(binding.bindingId);
     }
-    this.#offerByBinding.delete(binding.bindingId);
   }
 
   #newInputRef<Source extends ActionInputSource>(
@@ -1007,6 +1013,7 @@ class DefaultActionRuntime implements ActionRuntime {
     hasInput: boolean,
     input: unknown,
     offer: ActionOfferRef<Id> | undefined,
+    invokedBy: Principal | undefined,
     behavior: Behavior,
     invocationInput: Behavior extends 'host-continuation'
       ? Extract<ActionInvocationInput, { readonly source: 'host' }>
@@ -1019,13 +1026,11 @@ class DefaultActionRuntime implements ActionRuntime {
       | undefined,
     // Always the connection's sink (connection-builder.ts · openInvocation).
     reportInstrumentationError: (error: unknown) => void,
-    invokedBy?: Principal,
     effect?: TransitionEffectContract,
   ): ActionInvocation<Output, Id, Behavior> {
-    // WHO: the offer's principal on a port invoke, the connection's declared
-    // `invokedBy` on a direct door, else 'unknown'. Both named arms are the
-    // caller's word through the library's own door — 'caller-asserted'.
-    const principal = offer?.principal ?? invokedBy ?? 'unknown';
+    // Both named arms of whoInvokes are the caller's word through the
+    // library's own door — 'caller-asserted'.
+    const principal = whoInvokes(offer, invokedBy);
     const attribution = Object.freeze(
       offer !== undefined || invokedBy !== undefined
         ? attributionOf('caller-asserted', principal)
@@ -1178,7 +1183,7 @@ class DefaultActionRuntime implements ActionRuntime {
     // verdict. A non-thenable return closes the invocation rail and settles
     // before invoke() returns, so transitionFor(ref) reads the verdict on the
     // next line. Every other definition keeps the microtask close it had.
-    if (onReturn !== undefined && !isThenable(produced)) {
+    if (onReturn !== undefined && !isForAPromise(produced)) {
       const outcome = performed(produced as Output);
       judge(outcome);
       return Object.freeze({
@@ -1253,24 +1258,15 @@ class DefaultActionRuntime implements ActionRuntime {
     outcome: ActionReturnOutcome<Output, Id>,
     report: (error: unknown) => void,
   ): void {
-    let verdict: unknown;
     try {
-      verdict = Reflect.apply(onReturn, undefined, [outcome]);
-    } catch (error) {
-      report(error);
-      return;
-    }
-    if (verdict === undefined) return;
-    if (isThenable(verdict)) {
-      silenceRejectedThenable(verdict);
-      report(
-        new TypeError(
+      const verdict: unknown = Reflect.apply(onReturn, undefined, [outcome]);
+      if (verdict === undefined) return;
+      if (isThenable(verdict)) {
+        silenceRejectedThenable(verdict);
+        throw new TypeError(
           `hcifootprint: settle.onReturn for transition '${transition.transitionId}' must return its verdict synchronously, not a Promise/thenable. Return undefined and settle from onInvocation when the proof arrives later.`,
-        ),
-      );
-      return;
-    }
-    try {
+        );
+      }
       this.#settle(transition, verdict as ActionEffectSettlementInput);
     } catch (error) {
       report(error);

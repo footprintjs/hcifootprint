@@ -96,6 +96,7 @@ describe('enabledWhen — firing it is the refusal the library already had', () 
       kind: 'fire-rejected',
       affordanceId: 'setup.next',
       rejectionReason: 'TOOL_DISABLED',
+      evidence: [{ key: 'recipe', result: false }],
     });
   });
 

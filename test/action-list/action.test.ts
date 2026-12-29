@@ -1,6 +1,6 @@
 /** One action alone: the session and the other parts of the folder are stand-ins here. */
 import type { Question, Step } from 'foottrailjs';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { actionFor } from '../../src/action-list/action.js';
 import type { Affordance, Principal } from '../../src/index.js';
 import { viaList, type Inside } from '../../src/traverse/inside.js';
@@ -13,9 +13,12 @@ function alone(more: Partial<Inside> = {}) {
   const inside = {
     hasRows: () => true,
     wantsYes: () => true,
+    policyOf: () => undefined,
     // The checker of the app fills in a note.
     tidied: (_id: string, payload: unknown) => ({ payload: { ...(payload as Form), note: 'none' } }),
     covered: (payload: unknown) => ({ ...(payload as Form), card: 'hidden' }),
+    popUps: () => [],
+    refusalOf: () => undefined,
     ...more,
   } as Inside;
   const atRest = { effectStatus: 'performed' };
@@ -23,14 +26,15 @@ function alone(more: Partial<Inside> = {}) {
     fired.push({ payload: options.payload, source: options.source, isApproved: viaList(options as never)?.isApproved });
     return { ok: true, whenSettled: Promise.resolve(atRest) };
   };
-  const rows = { own: () => {}, endOf: () => ({ say: 'paid' }) };
-  const action = actionFor(refund, { fire, explain: () => undefined } as never, inside, rows as never);
-  const step = (approved?: Principal) => ({ by: { kind: 'agent' }, approved: approved && { kind: approved } }) as Step;
-  return { action, fired, step, atRest };
+  const rows = { own: () => {}, endOf: () => ({ say: 'paid' }), goesOn: () => ({ noAnswer: 'later' }) };
+  const on = vi.fn(() => () => {});
+  const action = actionFor(refund, { fire, on, explain: () => undefined } as never, inside, rows as never, () => undefined);
+  const step = (approved?: Principal, by: Principal = 'agent') => ({ by: { kind: by }, approved: approved && { kind: approved } }) as Step;
+  return { action, fired, step, atRest, on };
 }
 const input = { payload: { card: '4111' } };
 /** As a list asks. */
-const about = (input?: unknown): Question => ({ input, state: {}, by: { kind: 'agent', saidBy: 'app' } });
+const about = (input?: unknown): Question => ({ input, state: {}, by: { kind: 'agent', saidBy: 'app' }, covered: (value) => value });
 
 it('asks a person about what would run, as the checker leaves it, and shows and writes down nothing that is hidden', () => {
   const { action } = alone();
@@ -54,6 +58,14 @@ it('takes no name of a row where there are no rows, as a person would read it an
   expect(inRows.check(about(named))).toBe(false);
   expect(alone_.check(about(named))).toBe('Send an object with nothing but payload. What the action itself takes goes under payload.');
   expect(alone_.check(about(input))).toBe(false);
+});
+
+it('says what the session would say to this very press, but first what is wrong with its form', () => {
+  const refusalOf = vi.fn(() => ({ ok: false, reason: 'INSTANCE_UNKNOWN', instances: ['A-1'] }) as const);
+  const [inRows, alone_] = [alone({ refusalOf }).action, alone({ hasRows: () => false, refusalOf }).action];
+  expect(inRows.check(about({ instance: 'B-9' }))).toEqual([{ reason: 'INSTANCE_UNKNOWN', instances: ['A-1'] }]);
+  expect(refusalOf).toHaveBeenLastCalledWith('desk.refund', 'agent', { payload: { note: 'none' }, instance: 'B-9' });
+  expect(alone_.check(about({ instance: 'B-9' }))).toContain('nothing but payload');
 });
 
 it('asks nobody where no yes is wanted, or where the session will refuse the input', () => {
@@ -107,4 +119,11 @@ it('says how it has ended in the words of the list', () => {
   const { action } = alone();
   expect(action.tells({ ok: false, reason: 'STALE_CURSOR', version: 4 })).toEqual({ refused: { reason: 'STALE_CURSOR', version: 4 } });
   expect(action.tells({ effectStatus: 'performed' } as never)).toEqual({ say: 'paid' });
+  expect(action.tells({ goesOn: { id: 'desk.refund#1' } } as never)).toEqual({ noAnswer: 'later' });
+});
+
+it('only for an agent does it look out for a pop-up: the app waits for the end of what a person has pressed', async () => {
+  const { action, step, atRest, on } = alone();
+  expect([await action.run(input, step(undefined, 'user')), on.mock.calls.length]).toEqual([atRest, 0]);
+  expect([await action.run(input, step()), on.mock.calls.length]).toEqual([atRest, 1]);
 });

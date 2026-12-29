@@ -1,5 +1,51 @@
 # Changelog
 
+## [5.7.0] - 2026-12-29
+
+### Added
+
+- **Live controls in the list of the page** (experimental). `joinLiveControls(runtime, list)` from `hcifootprint/action-list`
+  brings in what `connectAction` and `useActionBinding` have connected, with no session and no map of the pages. A person's
+  press works as before, and is a step in the list now: who, what, how it ended and what it has changed. (With
+  `useActionBinding` the who is `unknown`, as nobody tells the hook.) An agent gets each control as the runtime offers it.
+  **An agent may press each control that the app does not keep from it,** so read
+  [the page about it](docs-next/content/docs/actions/live-controls-in-the-list.mdx) first.
+- **An agent learns more about the page through the list** (`joinActionList`, experimental): which page is open (`youAreOn`),
+  the button that leads to an action on another page (`goBy`), where a button leads (`goTo`), that a person decides
+  (`decisionOwner`), and the app's own reason why a button is off (`blockedBecause`). It can ask `hci.why` why a value is as
+  it is.
+
+### Changed
+
+- **FootTrail `^0.3.0` is the required partner.** If your `package.json` names an older one, npm stops. So name both at once:
+  `npm install hcifootprint@latest "foottrailjs@^0.3.0"`. An app that hands an agent to a model can take the tools and the
+  words from there now (`foottrailjs/tools`).
+- **With a session, nobody is asked for a yes in vain** in the list. Before, a person could say yes to a press that the
+  session turned away right after: for a row that is not there, a button that is off, or a second press of one with
+  `mode: 'once'`. Now the session is asked first. What the list turns away by itself never comes to the session. So these
+  presses are not in `session.gaps()` any more, and the agent hears `not now` or `does not fit` in the place of `by the app`.
+- **The question for a yes leaves out what the trail hides by name,** as the agent reads that too. Before, only
+  `redactedFields` of the session counted there. Your `confirm` gets the call itself, so you can still show the person all of
+  it.
+
+### Fixed
+
+- **What only the trail hides stays hidden in the reason why a button is off,** in the list. With
+  `createTrail({ redact: ['card'] })` an agent could read the value of `card` there, when a condition of the button
+  (`when`, `enabledWhen`) was about it. `redactedKeys` of the session was never affected. Each condition now stands under its
+  name, `{ total: { eq: …, is: … } }`, a hidden one as `{ card: 'REDACTED' }`, and only those that do not hold are told.
+- **In the list, a number from an agent that is too large to write down is `null` for everybody.** The person read `null` in
+  the question, and the function got `Infinity`. What an agent hands over to a session is one plain copy now, for the question,
+  your checker and the function.
+- **An agent goes on when its press opens a pop-up of the session** (one under `modals` in the map). It waited for the end of
+  that press, and only its next press, on the button in the pop-up, could bring it. Now it hears at once that the pop-up has
+  opened, and the first step says by itself how it ends. For that, let only the button in the pop-up say that it `writes` the
+  change, and the one that opens it `writes: []`. With live controls nobody can see that a dialog opens.
+- **A function whose answer cannot be read fails, also with `settle.onReturn`.** An answer that breaks when it is read, such
+  as a draft that has been let go, made `invoke()` throw, and its row stayed `pending` for ever. A verdict of `onReturn` that
+  cannot be read goes to `onInvocationError` now, as each other broken one.
+- **In TypeScript `mayInvoke` takes a fixed list too,** such as `{ mayInvoke: ['human'] } as const`.
+
 ## [5.6.0] - 2026-12-29
 
 ### Changed

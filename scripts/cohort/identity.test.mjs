@@ -135,6 +135,29 @@ test('rejects a linked second physical copy reached through hidden folders', (t)
   assert.throws(() => verifyIdentity(root), /extra physical foottrace copies/);
 });
 
+/** The library stands in another project, with a record package beside it, and is linked from here. */
+function linkedFromElsewhere(root, path, name, version) {
+  const elsewhere = join(root, 'elsewhere/node_modules');
+  for (const [each, its] of [['footprintjs', FP], ['foottrailjs', TRAIL], ['foottrace', FT]]) packageAt(join(elsewhere, each), each, its);
+  packageAt(join(elsewhere, name), name, version);
+  rmSync(path, { recursive: true });
+  symlinkSync(join(elsewhere, name), path, 'dir');
+}
+
+for (const [name, version] of [['footprintjs', FP], ['foottrailjs', TRAIL]]) {
+  test(`rejects a ${name} linked from a project with record packages of its own`, (t) => {
+    const { root, modules } = fixture(t);
+    linkedFromElsewhere(root, join(modules, name), name, version);
+    assert.throws(() => verifyIdentity(root), new RegExp(`${name} resolves a second physical`));
+  });
+
+  test(`rejects such a ${name} in the workspace too`, (t) => {
+    const { root, modules } = workspaceFixture(t);
+    linkedFromElsewhere(root, join(modules, name), name, version);
+    assert.throws(() => verifyWorkspaceIdentity(root), new RegExp(`${name} resolves a second physical`));
+  });
+}
+
 test('matches Node resolution when a nested module container differs in case', (t) => {
   const { root, modules, ft } = fixture(t);
   const parent = join(modules, '.cache/hidden');

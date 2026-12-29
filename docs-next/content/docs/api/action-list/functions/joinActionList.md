@@ -6,7 +6,7 @@ title: joinActionList
 
 > **joinActionList**(`session`, `list`): [`JoinedActionList`](/api/action-list/interfaces/JoinedActionList)
 
-Defined in: [src/action-list/join.ts:24](https://github.com/footprintjs/hcifootprint/blob/main/src/action-list/join.ts#L24)
+Defined in: [src/action-list/join.ts:26](https://github.com/footprintjs/hcifootprint/blob/main/src/action-list/join.ts#L26)
 
 Puts the session's actions into an action list, and tells the list of whatever happens without it. First it tells what
 the state of the session is by now, as its own log would write it.
