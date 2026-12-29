@@ -59,6 +59,7 @@ import { declaredHere, offeredElsewhere } from "./declared-here.js";
 import { noInputFlag, schemaOf, takesNoInput } from "./expects.js";
 import { givenWith, joining, takesGiven } from "./given-with.js";
 import { INSIDE, type Inside } from "./inside.js";
+import { rowRefusal, type Rows } from "./named-row.js";
 // The two enforcement vocabularies, judged by the modules that own them — so
 // this door and the compiler's door cannot come to accept different words.
 import { validateFreshness } from "./freshness.js";
@@ -97,6 +98,12 @@ export interface InteractionSessionOptions extends Omit<
    */
   now?: () => number;
 }
+
+/** What only the tree can say to a press. */
+type TreeRefusal = Extract<
+  FireResult,
+  { reason: "BLOCKED_BY_OVERLAY" | "NODE_NOT_VISIBLE" | "INSTANCE_REQUIRED" | "INSTANCE_UNKNOWN" | "STILL_MOUNTING" }
+>;
 
 type NodeGate =
   | { served: true; activation: ActivationLevel; presenceUnknown?: boolean }
@@ -629,8 +636,14 @@ export class InteractionSession<Paths extends string = string> extends Session {
   }
 
   /** @internal */ override [INSIDE](): Inside {
+    const base = super[INSIDE]();
     return {
-      ...super[INSIDE](),
+      ...base,
+      popUps: () => this.#shownOverlays(),
+      refusalOf: (id, by, press) => {
+        const path = this.#pathOnCurrentPage(id);
+        return (path && this.#treeSays(id, path, { ...press, source: by })) || base.refusalOf(id, by, press);
+      },
       heldByTree: (id) => {
         const path = this.#pathOnCurrentPage(id);
         const gate = path ? this.#gateNode(path) : undefined;
@@ -959,6 +972,30 @@ export class InteractionSession<Paths extends string = string> extends Session {
     return this.#focusMoves;
   }
 
+  /**
+   * What the tree says to a press: something is in front of it, it is not to be seen, its row is not named or not there, or
+   * its function has not arrived yet. It only looks. So `fire()` goes by it, and a list hears the same before it asks a person.
+   */
+  #treeSays(affordanceId: string, path: string, opts: FireOptions): TreeRefusal | undefined {
+    const gate = this.#gateNode(path);
+    if (!gate.served) {
+      return gate.reason === "BLOCKED_BY_OVERLAY"
+        ? { ok: false, reason: "BLOCKED_BY_OVERLAY", overlay: gate.overlay }
+        : { ok: false, reason: "NODE_NOT_VISIBLE", node: gate.node };
+    }
+    const node = this.#map.nodes[path];
+    const wrongRow = node.repeats ? rowRefusal(this.#instanceExistence(node), opts.instance) : undefined;
+    if (wrongRow !== undefined) return wrongRow;
+    // The session runs on mounts, this node's have not arrived, and the
+    // caller wanted execution: retriable, and never a fake GUARD_FAILED.
+    const isArriving =
+      gate.activation === "assumed" &&
+      opts.invoke !== false &&
+      this.#presence.hasAny() &&
+      this.handlerFor(affordanceId, opts) === undefined;
+    return isArriving ? { ok: false, reason: "STILL_MOUNTING", node: path } : undefined;
+  }
+
   override fire(
     affordanceId: string,
     opts: FireOptions = UNATTRIBUTED_FIRE,
@@ -968,54 +1005,10 @@ export class InteractionSession<Paths extends string = string> extends Session {
     if (affordance) {
       const path = this.#pathOnCurrentPage(affordanceId);
       if (path) {
-        const gate = this.#gateNode(path);
-        if (!gate.served) {
-          this.recordRejection(affordanceId, gate.reason, source);
-          return gate.reason === "BLOCKED_BY_OVERLAY"
-            ? { ok: false, reason: "BLOCKED_BY_OVERLAY", overlay: gate.overlay }
-            : { ok: false, reason: "NODE_NOT_VISIBLE", node: gate.node };
-        }
-        const node = this.#map.nodes[path];
-        if (node.repeats) {
-          const existence = this.#instanceExistence(node);
-          if (opts.instance === undefined) {
-            this.recordRejection(affordanceId, "INSTANCE_REQUIRED", source);
-            return {
-              ok: false,
-              reason: "INSTANCE_REQUIRED",
-              instances: existence.keys.slice(0, 50),
-              instancesTotal: existence.keys.length,
-            };
-          }
-          // Membership against the FULL set — the render cap must never make
-          // instance #51 unfireable.
-          if (!existence.keys.includes(opts.instance)) {
-            this.recordRejection(affordanceId, "INSTANCE_UNKNOWN", source);
-            return {
-              ok: false,
-              reason: "INSTANCE_UNKNOWN",
-              instances: existence.keys.slice(0, 50),
-              instancesTotal: existence.keys.length,
-              // Coverage decides the verdict: only the declared existence
-              // source can prove nonexistence — a mounted window is partial
-              // knowledge, and absence from it is never proof.
-              verdict:
-                existence.enumeration === "selector"
-                  ? "never-existed"
-                  : "unsupported",
-            };
-          }
-        }
-        if (
-          gate.activation === "assumed" &&
-          opts.invoke !== false &&
-          this.#presence.hasAny() &&
-          this.handlerFor(affordanceId, opts) === undefined
-        ) {
-          // The session runs on mounts, this node's have not arrived, and the
-          // caller wanted execution: retriable, and never a fake GUARD_FAILED.
-          this.recordRejection(affordanceId, "STILL_MOUNTING", source);
-          return { ok: false, reason: "STILL_MOUNTING", node: path };
+        const refusal = this.#treeSays(affordanceId, path, opts);
+        if (refusal !== undefined) {
+          this.recordRejection(affordanceId, refusal.reason, source);
+          return refusal;
         }
         const result = super.fire(affordanceId, opts);
         if (result.ok) {
@@ -1336,10 +1329,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
    * run against ALL of it — instance #51 is real. Serving layers cap what they
    * RENDER (50 keys on an edge), never what is fireable.
    */
-  #instanceExistence(node: MapNode): {
-    keys: string[];
-    enumeration: "selector" | "mounted-window";
-  } {
+  #instanceExistence(node: MapNode): Rows & { keys: string[] } {
     if (node.instances) {
       try {
         const keys = node.instances(this.state());

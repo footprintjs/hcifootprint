@@ -64,7 +64,7 @@ export function standInList() {
   async function ask(name: string, input?: unknown, approved?: Principal): Promise<unknown> {
     before();
     const action = actions.get(name)!;
-    const asked = { input, state: {}, by: who('agent') };
+    const asked = { input, state: {}, by: who('agent'), covered: (value: unknown) => value };
     const needs = action.needs(asked);
     if (needs.length > 0) return { needs };
     const flaw = action.check(asked);

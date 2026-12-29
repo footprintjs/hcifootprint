@@ -18,6 +18,9 @@ import { isSurelyOf } from './whose.js';
 
 type Row = Readonly<TransitionRecord>;
 
+/** The name under which the open page stands among what the app shows. An app that has it for something of its own keeps it. */
+const OPEN = 'youAreOn';
+
 export function createRows(
   session: Pick<InteractionSession, 'settlementOf'>,
   inside: Inside,
@@ -31,6 +34,7 @@ export function createRows(
   /** Each of them can be the source of a change. One that is over by now is taken out before anybody goes by it. */
   const atWork = new Set<Telling>();
   let state: Changes = inside.state();
+  let page = inside.node();
 
   const isFired = ({ cause }: Row) => cause.kind === 'fired';
   /** Something can still come of it. Of a superseded one the app only says that it does not follow it any more. */
@@ -60,15 +64,25 @@ export function createRows(
     if (door.atRest(row) === undefined) follow(row);
     return telling;
   }
+  /** Which page is open. The app does not say it in its state, and an agent has to know. */
+  const openPage = (): Changes | undefined => (OPEN in state ? undefined : { [OPEN]: page });
+  /** The row that led to another page is sure. */
+  function turned({ fromNode, toNode }: Row): Changes | undefined {
+    if (toNode === fromNode || toNode === page || toNode !== inside.node()) return undefined;
+    page = toNode;
+    return openPage();
+  }
   function land(commit: CommitBundle) {
     const changes = changesOf(commit, state);
     const names = Object.keys(changes);
     state = { ...state, ...changes };
     const telling = tellings.get(commit.runtimeStageId);
     if (telling) {
+      const led = turned(telling.row);
       for (const each of atWork) if (!isOpen(each.row)) atWork.delete(each);
-      if (isSurelyOf(telling, names, [...atWork].filter((other) => other !== telling))) return telling.tell(changes);
+      if (isSurelyOf(telling, names, [...atWork].filter((other) => other !== telling))) return telling.tell({ ...changes, ...led });
       telling.leavesOut();
+      if (led) telling.tell(led);
     }
     if (names.length > 0) list.begin('unknown', { by: 'unknown' }).done(changes);
   }
@@ -80,7 +94,7 @@ export function createRows(
   return {
     /** What stands there when the session comes to the list. Nobody knows here who did it. */
     begin(): void {
-      if (Object.keys(state).length > 0) list.begin('joined', { by: 'unknown' }).done(state);
+      list.begin('joined', { by: 'unknown' }).done({ ...state, ...openPage() });
     },
     /** Says all that is new, in the order of the log. */
     read(): void {
@@ -103,6 +117,8 @@ export function createRows(
     own: (row: Row, step: Step): void => void open(row, step),
     /** How such a press has ended. The list asks in the very moment when it writes that down. */
     endOf: (atRest: FireSettlement): Told => tellings.get(atRest.transition.id)!.endOf(atRest),
+    /** Nobody waits for the end of such a press any more, and it is told when it comes. */
+    goesOn: ({ id }: Row): Told => tellings.get(id)!.goesOn(),
     leave: (): void => tellings.forEach((telling) => telling.leaves()),
   };
 }

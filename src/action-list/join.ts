@@ -1,18 +1,20 @@
 /** The one door of this folder. It only puts the parts together. */
+import type { Action } from 'foottrailjs';
 import { insideOf } from '../traverse/inside.js';
 import type { InteractionSession } from '../traverse/nav-session.js';
 import { actionFor } from './action.js';
 import { nameFor } from './beginning.js';
 import { createEntries } from './entries.js';
+import { lookUps } from './look-ups.js';
+import { placeIn } from './once.js';
 import { createRows } from './rows.js';
 import type { ActionListPort } from './types.js';
+import { createWays } from './way.js';
 
 export interface JoinedActionList {
   /** Takes the actions out of the list again and stops listening. The session stays as it is. */
   leave(): void;
 }
-
-const joined = new WeakMap<InteractionSession, Set<ActionListPort>>();
 
 /**
  * Puts the session's actions into an action list, and tells the list of whatever happens without it. First it tells what
@@ -22,19 +24,22 @@ const joined = new WeakMap<InteractionSession, Set<ActionListPort>>();
  * the list, and whether an agent knows of the last changes.
  */
 export function joinActionList(session: InteractionSession, list: ActionListPort): JoinedActionList {
-  const lists = joined.get(session) ?? new Set();
-  if (lists.has(list)) throw new Error('hcifootprint: this session is in that action list already. Join it once.');
+  const place = placeIn(list, session, 'session');
   const inside = insideOf(session);
   const rows = createRows(session, inside, list, heard);
-  const entries = createEntries((action) => {
+  const wayTo = createWays(inside);
+  /** @returns The way out of the list. */
+  function put(name: string, action: Action): () => void {
     try {
-      const entry = list.add(nameFor(action.id), actionFor(action, session, inside, rows));
+      const entry = list.add(nameFor(name), action);
       return () => entry.remove();
     } catch (error) {
-      inside.broke(`the action list did not take '${action.id}'`, error);
+      inside.broke(`the action list did not take '${name}'`, error);
       return () => {};
     }
-  });
+  }
+  const entries = createEntries((action) => put(action.id, actionFor(action, session, inside, rows, wayTo)));
+  const asked = Object.entries(lookUps(session)).map(([name, action]) => put(name, action));
   const listening = list.listen(() => {
     entries.match(inside.spec().affordances, inside.renewals);
     rows.read();
@@ -51,7 +56,7 @@ export function joinActionList(session: InteractionSession, list: ActionListPort
   rows.begin();
   listening.heard();
   const stop = session.on('transition', ({ id }) => heard(id));
-  joined.set(session, lists.add(list));
+  place.take();
   let hasLeft = false;
   return Object.freeze({
     leave() {
@@ -60,8 +65,9 @@ export function joinActionList(session: InteractionSession, list: ActionListPort
       stop();
       listening.stop();
       entries.match({}, inside.renewals);
+      asked.forEach((takeOut) => takeOut());
       rows.leave();
-      lists.delete(list);
+      place.leave();
     },
   });
 }

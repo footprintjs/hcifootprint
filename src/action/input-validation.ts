@@ -255,6 +255,15 @@ export function isThenable(value: unknown): value is PromiseLike<unknown> {
   );
 }
 
+/** Whether a promise has to look at it. One whose `then` cannot be read is broken, and a promise says so. */
+export function isForAPromise(value: unknown): boolean {
+  try {
+    return isThenable(value);
+  } catch {
+    return true;
+  }
+}
+
 /** Prevent an invalid async validator's rejection from escaping as a process-level event. */
 export function silenceRejectedThenable(value: PromiseLike<unknown>): void {
   void Promise.resolve(value).catch(() => undefined);

@@ -257,6 +257,15 @@ defineAction('types.empty-principal', {
   mutate: () => undefined,
 });
 
+/** An app can say once who may do something, and fix it. */
+const FOR_PEOPLE = { mayInvoke: ['human'] } as const;
+defineAction('types.fixed-principal', {
+  does: 'Take a fixed principal',
+  invocation: 'inputless',
+  principal: FOR_PEOPLE,
+  mutate: () => undefined,
+});
+
 defineAction('types.optional-scalar', {
   does: 'Reject an optional scalar payload slot',
   // @ts-expect-error scalar payload omission is protocol misuse

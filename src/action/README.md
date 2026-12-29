@@ -17,6 +17,7 @@ The map, one file per concern:
 |---|---|---|
 | `definition.ts` | `defineAction`, the definition record | a capability declared once, callable, with its contract frozen at declaration |
 | `connection.ts` | the runtime: connections, offers, invocations, settlement | *what was offered is what was invoked* — offers are revision-exact, and a stale one refuses by naming the CURRENT offer, never a dead end |
+| `inside.ts` | the one way in for the other folders of this library | whoever follows a runtime (`live-controls/`) hears of each press in the moment it begins, and asks the runtime itself what it offers and why not, instead of working that out again; no app gets this door |
 | `contracts.ts` | contract activation | strict mode rejects clauses this runtime cannot enforce, instead of carrying them as decoration |
 | `coverage.ts` | the four-level trust ladder | `identity → semantic → executable → verifiable` — how much a binding is trusted to *prove* it did something; verified evidence is only accepted from `verifiable` |
 | `host-adapter.ts` | the framework-neutral component adapter | resolve which live element is the target; say `absent`/`ambiguous`/`unsupported` when it cannot — it resolves, it never listens |

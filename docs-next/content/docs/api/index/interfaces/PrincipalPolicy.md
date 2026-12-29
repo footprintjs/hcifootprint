@@ -51,7 +51,7 @@ and means it.
 
 ### mayInvoke?
 
-> `optional` **mayInvoke?**: [`ActorKind`](/api/index/type-aliases/ActorKind)[]
+> `optional` **mayInvoke?**: readonly [`ActorKind`](/api/index/type-aliases/ActorKind)[]
 
 Defined in: [src/atom/types.ts:725](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L725)
 

@@ -165,3 +165,24 @@ it('a press that the list waits for goes on when the session leaves, and does no
   expect(said).toEqual([]);
   expect(telling.endOf(rests('committed'))).toEqual({});
 });
+
+it('behind a pop-up the list waits no more: however the press ends, that is still said', () => {
+  const behind = () => {
+    const made = press();
+    const telling = new Telling(made.row, ['paid'], made.door, made.step);
+    expect(telling.goesOn()).toEqual({ noAnswer: expect.stringContaining('pop-up') });
+    telling.tell();
+    expect(made.said).toEqual([]);
+    return { ...made, telling };
+  };
+  const [ended, lost, left] = [behind(), behind(), behind()];
+  ended.rests('committed');
+  ended.telling.tell({ paid: 5 });
+  expect(ended.said).toEqual([['done', { paid: 5 }]]);
+  lost.row.outcomeUnknown = true;
+  lost.rests('rejected');
+  lost.telling.tell();
+  expect(lost.said).toEqual([['noAnswer', expect.stringContaining('lost contact')]]);
+  left.telling.leaves();
+  expect(left.said).toEqual([['noAnswer', expect.stringContaining('has left')]]);
+});

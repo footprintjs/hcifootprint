@@ -1,7 +1,7 @@
 {
   "files": {
-    "src/action/connection-builder.ts": 886,
-    "src/action/connection.ts": 1279,
+    "src/action/connection-builder.ts": 885,
+    "src/action/connection.ts": 1275,
     "src/action/contracts.ts": 990,
     "src/action/definition.ts": 1159,
     "src/action/types.ts": 992,
@@ -9,8 +9,8 @@
     "src/serve/modes.ts": 2745,
     "src/testing/conform.ts": 829,
     "src/testing/harness.ts": 627,
-    "src/traverse/nav-session.ts": 1421,
-    "src/traverse/session.ts": 8436
+    "src/traverse/nav-session.ts": 1411,
+    "src/traverse/session.ts": 8330
   },
   "exclude": []
 }

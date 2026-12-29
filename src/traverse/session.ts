@@ -145,19 +145,10 @@ import {
   resolveFreshness,
   whatMoved,
 } from "./freshness.js";
-import {
-  HOW_TO_SETTLE,
-  priorFlight,
-  repeatOf,
-  scopeOf,
-} from "./single-flight.js";
+import { priorFlight, repeatOf, scopeOf } from "./single-flight.js";
 import type { Flight, FlightQuestion } from "./single-flight.js";
-import {
-  HOW_TO_REPEAT,
-  HOW_TO_REPEAT_UNKNOWN,
-  OnceLedger,
-  personActedSince,
-} from "./once.js";
+import { OnceLedger, personActedSince } from "./once.js";
+import { repeatFor, type Repeat } from "./repeats.js";
 import { attemptVerdict } from "./attempt-verdict.js";
 import {
   failureReason,
@@ -1072,6 +1063,7 @@ export class Session {
     return {
       spec: () => this.spec,
       renewals: this.#registry.renewals,
+      node: () => this.#node,
       rows: () => this.#transitions,
       atRest: (rowId) => this.#settlements.get(rowId),
       isRunning: (rowId) => this.#running.has(rowId),
@@ -1092,22 +1084,38 @@ export class Session {
       tidied: (id, payload) =>
         tidied(this.spec.affordances[id]?.schema, payload, this.#checkPayloadShape),
       hasRows: (id) => this.hasRows(id),
+      popUps: () => [],
       heldByTree: () => undefined,
       isOff: (id, by) => {
         if (!this.isActionDisabled(id, { source: by })) return undefined;
         const evidence = this.#disabledEvidence(id);
-        return { reason: "TOOL_DISABLED", ...(evidence ? { evidence } : {}) };
+        return {
+          reason: "TOOL_DISABLED",
+          ...(evidence ? { evidence } : {}),
+          ...this.#blockedBecauseFor(this.spec.affordances[id]!),
+        };
       },
-      isClosedTo: (id, principal) =>
-        !checkPrincipalPolicy({
-          policy: rulesOf(id)?.principalPolicy,
-          principal,
-          enforcing: this.#enforcePrincipals,
-        }).ok,
+      policyOf: (id) => rulesOf(id)?.principalPolicy,
+      closedTo: (id, principal) => {
+        const held = rulesOf(id);
+        return held && this.#closedTo(this.spec.affordances[id]!, held, principal);
+      },
       couldRun: (id) => this.#allowUnmaterialized || this.couldMaterialise(id),
       wantsYes: (id) => {
         const held = rulesOf(id);
         return held !== undefined && wantsYes(held);
+      },
+      heldByFirst: (id) => {
+        const aff = this.spec.affordances[id];
+        return aff && scopeOf(aff.concurrency) === "action" ? this.#repeatFor(aff, { source: "agent" }).refusal : undefined;
+      },
+      refusalOf: (id, by, press) => {
+        const aff = this.spec.affordances[id];
+        if (aff === undefined) return undefined;
+        const input = aff.noInput ? checkNoInput(press.payload) : undefined;
+        if (input?.ok === false) return { ...input, reason: "PAYLOAD_INVALID" };
+        const opts = { ...press, source: by };
+        return this.#buttonSays(aff, opts, this.resolveInvocation(id, opts)).refusal;
       },
     };
   }
@@ -2862,34 +2870,6 @@ export class Session {
         };
       }
     }
-    // A greyed-out button: registered but not clickable. Only blocks EXECUTION
-    // fires (agent/user) — the record-only DOM sensor (invoke:false) still logs
-    // whatever actually happened. Retriable: the app may enable it next tick.
-    // Instance-aware via the protected seam (a disabled repeats-row button).
-    //
-    // WITH ITS PROOF where the app declared one: the `enabledWhen` conjuncts
-    // that did not hold ride the refusal and the ledger row exactly as
-    // GUARD_FAILED's do above, so a reader can NAME the field instead of being
-    // told a conclusion. Absent for the imperative wires — see #disabledEvidence.
-    if (opts.invoke !== false && this.isActionDisabled(affordanceId, opts)) {
-      const evidence = this.#disabledEvidence(affordanceId);
-      this.recordRejection(affordanceId, "TOOL_DISABLED", source, evidence);
-      return {
-        ok: false,
-        reason: "TOOL_DISABLED",
-        affordanceId,
-        ...(evidence ? { evidence } : {}),
-      };
-    }
-    // The session is an AGENT's only actuator: with nothing bound and invoke
-    // wanted, firing would execute nothing — a success-shaped no-op. Fail closed
-    // (the guardUnevaluated stance: never launder a claim as a fact). The app
-    // self-reporting its OWN motion (source 'user'/'system', or invoke:false)
-    // is real motion and passes untouched. Last of the CAPABILITY refusals, so a
-    // greyed tool still says TOOL_DISABLED and a mounting one STILL_MOUNTING —
-    // and still ahead of the approval gate below, which is the AUTHORITY
-    // question: never send a human to approve an action that is guard-closed,
-    // mis-shaped, greyed out or wired to nothing.
     // SELECT ONCE. The transition event below is synchronous, and a listener
     // may unregister/remount from inside it. Re-reading the registry after that
     // emit would let the capability gates approve binding A while this exact
@@ -2915,95 +2895,16 @@ export class Session {
     // settles 'unobservable' before the app's own function has even started.
     const handlerWillRun =
       (opts.invoke !== false && !unmaterialized) || assist?.direct === true;
-    if (honestNoOp && !this.#allowUnmaterialized) {
-      this.recordRejection(
-        affordanceId,
-        "NOT_MATERIALIZED",
-        source,
-        undefined,
-        undefined,
-        {
-          gestureKind: aff.binding?.kind,
-        },
-      );
-      // The declared gesture rides the refusal: "this is a click on the
-      // checkout button", not "nothing is bound". The binding is deep-frozen
-      // spec data (the same object available() already serves) — safe to share.
-      return {
-        ok: false,
-        reason: "NOT_MATERIALIZED",
-        affordanceId,
-        ...(aff.binding ? { gesture: aff.binding } : {}),
-      };
-    }
-    // SINGLE FLIGHT (ActionDef.concurrency — opt-in, absent by default).
-    //
-    // HERE, and the position is the argument. After every CAPABILITY refusal, so
-    // a control that is guard-closed, mis-shaped, greyed out or wired to nothing
-    // still says the word that was already true. Before the approval gate below,
-    // under that gate's own stated law: never send a human to approve an action
-    // this session is about to turn away — a person asked to authorize a payment
-    // that is then refused as a repeat has been asked for nothing.
-    //
-    // EXECUTION FIRES ONLY (`invoke !== false`). The app self-reporting its own
-    // motion is reality arriving, and refusing reality is not something a library
-    // gets to do. The line is the ACTUATOR, not the principal: if this session
-    // will run the handler, a repeat is a repeat whoever asked for it.
-    const inFlight = this.#priorFire(aff, opts);
-    if (inFlight !== undefined) {
-      this.recordRejection(affordanceId, "PRIOR_FIRE_PENDING", source);
-      return {
-        ok: false,
-        reason: "PRIOR_FIRE_PENDING",
-        affordanceId,
-        pendingTransitionId: inFlight.transitionId,
-        scope: inFlight.scope,
-        howToSettle: HOW_TO_SETTLE,
-      };
-    }
-    // ONCE (ActionDef.concurrency mode 'once' — opt-in, absent by default).
-    //
-    // HERE for the single-flight gate's own reasons — after every capability
-    // refusal, before anything a person could be asked to approve — and right
-    // BEHIND it, because the two are one law at two ranges: single-flight
-    // suppresses the repeat while the first occurrence is unresolved, this
-    // suppresses it AFTER the first occurrence settled. Same actuator line too:
-    // execution fires only, because the app reporting its own motion is reality
-    // arriving.
-    //
-    // REPORT, DON'T REFUSE, when a person acted since — the field lesson the
-    // consumer's hand-rolled version of this check paid for. A user-attributed
-    // transition after the receipt makes the repeat legitimately theirs: it
-    // FIRES, and `repeated` on the result says out loud that it was a knowing
-    // second occurrence, with the evidence row and its attribution basis.
-    let repeatMark: {
-      repeated?: NonNullable<Extract<FireResult, { ok: true }>["repeated"]>;
-    } = {};
-    if (aff.concurrency?.mode === "once" && opts.invoke !== false) {
-      const question = this.#repeatOf(aff, opts);
-      const receipt = this.#onceReceipts.prior(question);
-      if (receipt !== undefined) {
-        const reopened = personActedSince(this.#transitions, receipt.asOfIndex);
-        if (reopened === undefined) {
-          this.recordRejection(affordanceId, "DUPLICATE_EXECUTION", source);
-          return {
-            ok: false,
-            reason: "DUPLICATE_EXECUTION",
-            affordanceId,
-            priorTransitionId: receipt.transitionId,
-            scope: question.scope,
-            howToRepeat: this.#unknown.get(receipt.transitionId)
-              ? HOW_TO_REPEAT_UNKNOWN
-              : HOW_TO_REPEAT,
-          };
-        }
-        repeatMark = {
-          repeated: {
-            priorTransitionId: receipt.transitionId,
-            personActedSince: reopened,
-          },
-        };
-      }
+    // Last of the CAPABILITY refusals, and still ahead of the approval gate
+    // below, which is the AUTHORITY question: never send a human to approve an
+    // action that is guard-closed, mis-shaped, greyed out, wired to nothing or
+    // about to be turned away as a repeat.
+    const { refusal, ...repeatMark } = this.#buttonSays(aff, opts, invocation);
+    if (refusal !== undefined) {
+      const evidence = refusal.reason === "TOOL_DISABLED" ? refusal.evidence : undefined;
+      const gestureKind = refusal.reason === "NOT_MATERIALIZED" ? refusal.gesture?.kind : undefined;
+      this.recordRejection(affordanceId, refusal.reason, source, evidence, undefined, { gestureKind });
+      return refusal;
     }
     // FRESHNESS (SessionOptions.freshness / ActionDef.freshness — opt-in, and
     // every axis unanswered means 'disclose', which is what this door always did).
@@ -3039,49 +2940,21 @@ export class Session {
     // Note what the line is NOT: it is not keyed on 'agent'. A `mayInvoke:
     // ['agent']` declaration that refused nobody but agents would be a policy
     // that cannot say what it plainly says.
-    const principalVerdict = checkPrincipalPolicy({
-      policy: held.principalPolicy,
-      principal: source,
-      enforcing: this.#enforcePrincipals && opts.invoke !== false,
-    });
-    if (!principalVerdict.ok) {
+    //
+    // THE EFFECT GATE (effectPolicy — opt-in, absent by default) stands in the
+    // same function: the same line about requests and reports, for the same
+    // reason. It refuses on a fact about the APP's declaration rather than about
+    // the caller, so it comes after the principal question: "you may not do this"
+    // is a better first answer to a caller than "the app has a declaration to
+    // write", and both are better than sending a human a card.
+    const closed =
+      opts.invoke === false ? undefined : this.#closedTo(aff, held, source);
+    if (closed !== undefined) {
       // The ledger row, and no dev warning: enforcement here is something the
       // integrator switched on deliberately, so the refusal is the disclosure —
       // and a gap row of a SECURITY kind is already the auditable record of it.
-      this.recordRejection(affordanceId, "PRINCIPAL_NOT_ALLOWED", source);
-      return {
-        ok: false,
-        reason: "PRINCIPAL_NOT_ALLOWED",
-        affordanceId,
-        // The kinds the app NAMED — an agent told only "no" tries again, an
-        // agent told "a human must do this" asks the person.
-        required: principalVerdict.required,
-        attempted: principalVerdict.attempted,
-      };
-    }
-    // THE EFFECT GATE (effectPolicy — opt-in, absent by default).
-    //
-    // The same line about requests and reports, for the same reason. This one
-    // refuses on a fact about the APP's declaration rather than about the
-    // caller, so it is placed after the principal question: "you may not do this"
-    // is a better first answer to a caller than "the app has a declaration to
-    // write", and both are better than sending a human a card.
-    const effectVerdict = checkEffectPolicy({
-      highEffect: held.highEffect,
-      observability: aff.observability,
-      requiresVerify: this.#requireVerifiableEffects && opts.invoke !== false,
-    });
-    if (!effectVerdict.ok) {
-      this.recordRejection(affordanceId, "EFFECT_NOT_VERIFIABLE", source);
-      return {
-        ok: false,
-        reason: "EFFECT_NOT_VERIFIABLE",
-        affordanceId,
-        needs: effectVerdict.needs,
-        ...(effectVerdict.observability !== undefined
-          ? { observability: effectVerdict.observability }
-          : {}),
-      };
+      this.recordRejection(affordanceId, closed.reason, source);
+      return closed;
     }
     // THE APPROVAL GATE (requireHumanApproval — opt-in, absent by default).
     //
@@ -3486,30 +3359,51 @@ export class Session {
   // -------------------------------------------------------------------------
 
   /**
-   * An unresolved occurrence this fire would duplicate, or nothing — and
-   * `undefined` on every session that declared no `concurrency`, which is what
-   * keeps the default path exactly what it was.
+   * What the button itself says to a press, in this order: it is off, nothing is bound to it, or it was pressed before.
+   * This only looks. So `fire()` goes by it, and a list hears the same before it asks a person for a yes.
    *
-   * Reads {@link Session.awaitingSettlement}'s own map, so the fact it answers
-   * from is the fact every other door answers from. There is no timer here and
-   * no second bookkeeping to drift.
+   * OFF: registered but not clickable. It blocks only what would run (`invoke: false` is the sensor, which writes down what
+   * has happened), it can be on again a moment later, and with rows it is the button of that row. The conditions of
+   * `enabledWhen` that do not hold ride along, so a reader can NAME the field; see #disabledEvidence.
+   *
+   * NOTHING BOUND: the session is an AGENT's only actuator, so a press would run nothing and look like a success. Fail
+   * closed. What the app says of its own motion is real and passes. The declared gesture rides the refusal: "this is a click
+   * on the checkout button", not "nothing is bound". The binding is deep-frozen spec data, so it is safe to share.
+   *
+   * PRESSED BEFORE: see repeats.ts.
    */
-  #priorFire(
-    aff: Affordance,
-    opts: FireOptions,
-  ):
-    | { transitionId: string; scope: NonNullable<ConcurrencyPolicy["scope"]> }
-    | undefined {
-    // 'once' implies single-flight while the first occurrence is unresolved:
-    // a pending occurrence is the stronger fact, and it keeps its own word.
-    const mode = aff.concurrency?.mode;
-    if (mode !== "single-flight" && mode !== "once") return undefined;
-    // The app reporting motion it already performed is not this session firing
-    // twice — see the gate's own comment in fire().
-    if (opts.invoke === false) return undefined;
-    const question = this.#repeatOf(aff, opts);
-    const transitionId = priorFlight(this.#flights, question);
-    return transitionId === undefined ? undefined : { transitionId, scope: question.scope };
+  #buttonSays(aff: Affordance, opts: FireOptions, invocation: ResolvedInvocation | undefined) {
+    if (opts.invoke === false) return {};
+    const affordanceId = aff.id;
+    if (this.isActionDisabled(affordanceId, opts)) {
+      const evidence = this.#disabledEvidence(affordanceId);
+      const isOff = { ok: false, reason: "TOOL_DISABLED", affordanceId, ...(evidence ? { evidence } : {}) } as const;
+      return { refusal: isOff };
+    }
+    if (invocation === undefined && principalOf(opts) === "agent" && !this.#allowUnmaterialized) {
+      const gesture = aff.binding ? { gesture: aff.binding } : {};
+      return { refusal: { ok: false, reason: "NOT_MATERIALIZED", affordanceId, ...gesture } as const };
+    }
+    return this.#repeatFor(aff, opts);
+  }
+
+  /** Why nobody of this kind does it here at all: the app keeps it for others, or nobody could check what came of it. */
+  #closedTo({ id: affordanceId, observability }: Affordance, held: HeldTo, principal: Principal) {
+    const may = checkPrincipalPolicy({ policy: held.principalPolicy, principal, enforcing: this.#enforcePrincipals });
+    // The kinds the app NAMED — an agent told only "no" tries again, an agent told "a human must do this" asks the person.
+    if (!may.ok) return { ...may, affordanceId };
+    const seen = checkEffectPolicy({ highEffect: held.highEffect, observability, requiresVerify: this.#requireVerifiableEffects });
+    return seen.ok ? undefined : { ...seen, affordanceId };
+  }
+
+  /** What a repeat is told. The app reporting motion it already performed is none, and is not asked about here. */
+  #repeatFor(aff: Affordance, opts: FireOptions): Repeat {
+    return repeatFor(aff, () => this.#repeatOf(aff, opts), {
+      flights: this.#flights,
+      receipts: this.#onceReceipts,
+      rows: this.#transitions,
+      isUnknown: (rowId) => this.#unknown.get(rowId) !== undefined,
+    });
   }
 
   /** What this fire would be a repeat of. A person's word for a row is taken as it is. */

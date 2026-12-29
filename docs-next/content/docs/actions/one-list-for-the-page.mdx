@@ -17,7 +17,7 @@ npm install hcifootprint foottrailjs
 ```
 
 If your `package.json` names an older FootTrail already, npm stops there. Then say which one you want:
-`npm install hcifootprint@latest "foottrailjs@^0.2.0"`.
+`npm install hcifootprint@latest "foottrailjs@^0.3.0"`.
 
 ```ts
 import { createActions, createTrail } from 'foottrailjs';
@@ -51,10 +51,12 @@ The session checks, refuses, runs and records as before, in its own order and wo
 
 - **The yes of a person,** for an action with `confirm` or with a [policy](doc:attribution-and-authority) that wants one.
   The list asks for it. One yes is enough, also in a session with `requireHumanApproval`. The question is what the action
-  `does`, the row, and the input as your checker leaves it: `Pays the order back "A-17": {"euros":5}`. The function gets
-  just that. `does` is a fixed text, as everywhere here. So let the input say what it is about, such as the number of the
-  order. A row is named by its `instance`, so let that be a name of its own, and never its place in the table. Whether that
-  row is there, the session checks after the yes.
+  `does`, the row, and the input: `Pays the order back "A-17": {"euros":5}`. The function gets just that. A checker that
+  changes the input in place changes both. What a checker gives back, as Zod does, changes neither. `does` is a fixed text, as
+  everywhere here. So let the input say what it is about, such as the number of the order. A row is named by its `instance`,
+  so let that be a name of its own, and never its place in the table. Nobody is asked about a press that the session would
+  turn away, such as one for a row that is not there, or a second one with `mode: 'once'`. **A button "Yes" of your own is for
+  people only:** keep it from agents, as below, or an agent can say yes to itself.
 - **To have seen the last changes.** The list compares what has changed with what the action `reads`, `writes` and has in
   its conditions. An action that does not say what it reads and what it writes is stopped by every change. So declare both,
   with `writes: []` for one that changes nothing. It can name what another library keeps in the list, such as what a chart
@@ -73,12 +75,13 @@ for the second one. So let the state say which one it shows, and name that in `r
 order. In React that is an effect that names the order, and nothing that is new at each redraw: `[session, order.id]`.
 
 An agent that calls `session.fire()` past the list is judged as ever. Say `requireHumanApproval: true` when that can
-happen. Who may do something (`mayInvoke`) counts with `enforcePrincipalPolicy: true`, here as everywhere.
+happen. Who may do something counts with `enforcePrincipalPolicy: true`, here as everywhere. In the map it stands under
+`principalPolicy: { mayInvoke: ['human'] }`, and not under `principal`, as for a live control.
 
 ## What goes in
 
 The actions of the session go in. What you bind with [`useActionBinding`](doc:react-binding) or `connectAction` belongs to
-a runtime of its own and to no session, so it is not in the list.
+a runtime of its own and to no session. [`joinLiveControls`](doc:live-controls-in-the-list) brings that into the same list.
 
 An action goes by its whole name, such as `orders.refund`: the place, and what it is called there. Many models take no dot
 in the name of a tool. So give the model two tools: one looks, and one takes the name and the input.
@@ -86,8 +89,19 @@ in the name of a tool. So give the model two tools: one looks, and one takes the
 the model, and the loop.
 
 An action takes `payload`, for what it takes itself, and `instance` when it belongs to a row. The refusal of a press
-that names no row, or a wrong one, says which there are. What stands in the way comes as the session says it. So
-`{ reason: 'NOT_ON_NODE', node: 'home' }` for `orders.refund` says that another page is open, `home`.
+that names no row, or a wrong one, says which there are. What stands in the way comes as the session says it, also the reason
+that your app gives for a button that is off (`blockedBecause`).
+
+**Pages.** The state of the list says which page is open, as `youAreOn`. An action of another page says how to get there:
+`{ reason: 'NOT_ON_NODE', node: 'home', goBy: 'home.to-orders' }` for `orders.refund` says that `home` is open, and that this
+button leads on. For that, say where a button leads (`goTo`). An agent reads that too, behind what the button does. It names
+none that writes something, and none that needs a yes. **But the list knows only what you have said.** So a button that leads on
+and does more, such as one that places the order and shows the receipt, has to say what it `writes`. Else an agent can be sent
+to it. Whether the button can be pressed just now is not looked at. When it cannot, the agent hears why once it asks for it.
+
+**Why.** An agent can ask `hci.why` for the name of a value of the session, and hears which steps have led to it, as from
+[`session.why()`](doc:reading-data). That does nothing, and leaves no step. Of what others keep in the list, and of the page
+that is open, the session does not know it.
 
 ## What the list hears
 
@@ -132,12 +146,34 @@ the action says `concurrency: { mode: 'single-flight' }`.
 that finds everything as it should be, such as a filter that is set already, has nothing new to say. Without a report the
 agent waits until the next one comes, and that can be never. So let your function report the values all the same.
 
+**A press that opens a pop-up.** An agent waits for the end of its press, and maybe only its next press can bring that: the
+one on "Yes" in the pop-up. So when a pop-up opens before the press is over, the agent hears so at once, with the buttons of
+the pop-up. The first step says by itself how it ends. This goes for a function that waits for the answer in the pop-up, and
+also when the change comes later from the button in it. It needs that the pop-up stands under `modals` in the map, and that
+**only the button in the pop-up says that it `writes` the change.** The one that opens it says `writes: []`, as it changes
+nothing yet. When both say the change, nobody can tell whose it is, and one of the two steps can stay open, also after later
+reports. And when only the first one says it, "Yes" looks like a button that only leads on, and an agent can be sent to it. Do
+not let a function wait for a button when no new pop-up comes, such as for "Next" in one that is open already: nobody can see
+that, and the agent waits for ever. Let the function end, and let the other button do the rest.
+
 What your function [gives back](doc:reading-data) reaches the agent as `say`, unless the change is reported before the
 function is through: then the press is over already. So let the state say what the agent has to know.
 
+## What is hidden
+
 What you hide in a session stays hidden here: `redactedKeys` in the state, and `redactedFields` in an input (`payload`)
 and in what a function gives back (`produced`). They cover no error of your functions, nothing that your checker says, and
-not the name of a row (`instance`).
+not the name of a row (`instance`). `redactedKeys` takes whole names, such as `customer`: with `customer.card` it hides
+nothing. What the trail hides by its name (`createTrail({ redact: ['card'] })`) is covered too, at any depth, also in the
+reason why a button is off.
+
+**In the question for a yes it reads `REDACTED`,** as the agent reads that too. A person should say yes only to what they can
+see. So let your app show it to them, and to nobody else. The `confirm` that you hand to the agent gets the call itself:
+
+```ts
+const confirm: Confirm = async (question, until, { input }) => (await showQuestion(question, input)) && 'user';
+```
+
 A rule of another library's action that needs such a value cannot tell, so it lets no agent through.
 
 When a session joins, the list hears first what it holds by then, as one step `joined`. Do not begin the record of the list

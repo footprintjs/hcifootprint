@@ -150,22 +150,26 @@ describe('settle.onReturn', () => {
   });
 
   it('leaves the effect open when the verdict is undefined', () => {
-    const runtime = createActionRuntime();
+    const errors: unknown[] = [];
     const quiet = defineAction('panel.refetch-quiet', {
       does: 'Refetch',
       invocation: 'inputless',
       settle: { writes: ['panel.rows'], onReturn: () => undefined },
       mutate: () => 1,
     });
+    const runtime = createActionRuntime();
     const connection = connectAction(runtime, quiet, {
       node: 'panel',
       coverage: 'verifiable',
+      onInvocationError: (error) => void errors.push(error),
     });
     const invocation = connection.invoke();
     expect(runtime.transitionFor(invocation.transition)).toMatchObject({
       invocationStatus: 'performed',
       effectStatus: 'unverified',
     });
+    // It has nothing to say yet, and that is no fault.
+    expect(errors).toEqual([]);
     // An observer or external report can still settle it.
     expect(
       connection.settle(invocation.transition, { status: 'verified', evidence: 1 })
@@ -251,6 +255,60 @@ describe('settle.onReturn', () => {
       'verdict broke',
       expect.stringMatching(/must return its verdict synchronously/),
     ]);
+  });
+
+  it('ends an answer that cannot be read as it ends without a verdict: it failed, and the verdict hears of it', async () => {
+    const { proxy: draft, revoke } = Proxy.revocable({ status: 'refetched' }, {});
+    revoke(); // as a draft does once its producer is through
+    const heard: string[] = [];
+    const runtime = createActionRuntime();
+    const connection = connectAction(
+      runtime,
+      defineAction('panel.gives-back-a-draft', {
+        does: 'Refetch',
+        invocation: 'inputless',
+        settle: {
+          writes: ['panel.rows'],
+          onReturn: ({ status }) => {
+            heard.push(status);
+            return { status: 'refused', reason: 'no answer' };
+          },
+        },
+        mutate: () => draft,
+      }),
+      { node: 'panel', coverage: 'verifiable' },
+    );
+    const invocation = connection.invoke();
+    expect(await invocation.whenInvoked).toMatchObject({ status: 'failed', error: expect.any(TypeError) });
+    expect(heard).toEqual(['failed']);
+    expect(runtime.transitionFor(invocation.transition)).toMatchObject({ invocationStatus: 'failed', effectStatus: 'refused' });
+  });
+
+  it('routes a verdict that cannot be read to onInvocationError, and the press keeps its answer', async () => {
+    const broken = new Error('unreadable');
+    const errors: unknown[] = [];
+    const runtime = createActionRuntime();
+    const connection = connectAction(
+      runtime,
+      defineAction('panel.unreadable-verdict', {
+        does: 'Refetch',
+        invocation: 'inputless',
+        settle: {
+          writes: ['panel.rows'],
+          onReturn: (() => ({
+            get then() {
+              throw broken;
+            },
+          })) as never,
+        },
+        mutate: () => 'rows',
+      }),
+      { node: 'panel', coverage: 'verifiable', onInvocationError: (error) => void errors.push(error) },
+    );
+    const invocation = connection.invoke();
+    expect(await invocation.whenInvoked).toMatchObject({ status: 'performed', produced: 'rows' });
+    expect(errors).toEqual([broken]);
+    expect(runtime.transitionFor(invocation.transition)?.effectStatus).toBe('unverified');
   });
 
   it("makes an observer's own settle a late settlement — first terminal wins, the loser is quoted", async () => {

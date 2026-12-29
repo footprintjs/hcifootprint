@@ -39,13 +39,13 @@ const since = (book: () => object[]) => book().slice(1);
 
 it('tells first what is there already, with what is hidden covered', async () => {
   const { book, actions } = await joined({ state: { order: '', card: '4111' }, redactedKeys: ['card'] });
-  expect(book()).toEqual([{ action: 'joined', by: 'unknown', said: [['done', { order: '', card: 'REDACTED' }]] }]);
-  expect([...actions.keys()]).toEqual(['desk.open', 'desk.send', 'desk.note', 'desk.pay', 'desk.ping', 'desk.help', 'desk.check', 'other.back']);
+  expect(book()).toEqual([{ action: 'joined', by: 'unknown', said: [['done', { order: '', card: 'REDACTED', youAreOn: 'desk' }]] }]);
+  expect([...actions.keys()]).toEqual(['hci.why', 'desk.open', 'desk.send', 'desk.note', 'desk.pay', 'desk.ping', 'desk.help', 'desk.check', 'other.back']);
 });
 
-it('says nothing of a state that is empty, and its actions stand there at once all the same', async () => {
+it('says which page is open, also when the state is empty, and its actions stand there at once', async () => {
   const { book, actions } = await joined({ state: {} });
-  expect([book(), actions.size]).toEqual([[], 8]);
+  expect([book(), actions.size]).toEqual([[{ action: 'joined', by: 'unknown', said: [['done', { youAreOn: 'desk' }]] }], 9]);
   expect((await joined({ state: { order: 'A' } })).book()).toMatchObject([{ action: 'joined', said: [['done', { order: 'A' }]] }]);
 });
 

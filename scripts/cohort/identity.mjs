@@ -78,6 +78,9 @@ function packageRoot(from, name) {
   throw new Error(`No package root for ${name} from ${from}`);
 }
 
+/** The libraries of the cohort that load others of it themselves. Linked from elsewhere, one can reach other copies there. */
+const loaders = (from) => ({ footprintjs: packageRoot(from, 'footprintjs'), foottrailjs: packageRoot(from, 'foottrailjs') });
+
 function verifyResolutions(consumer, contexts, expected) {
   const copies = installedCopies(consumer);
   const resolutions = {};
@@ -138,9 +141,8 @@ export function verifyIdentity(consumer) {
   const hci = packageRoot(consumer, 'hcifootprint');
   assert.ok(relative(join(consumer, 'node_modules'), hci).split(/[\\/]/)[0] !== '..',
     'Expected an installed packed HCI, not a linked source checkout');
-  const fp = packageRoot(consumer, 'footprintjs');
   return { kind: 'actual-installed-cohort-identity', hci: { version: readPackage(hci).version, path: hci },
-    ...verifyResolutions(consumer, { consumer, hcifootprint: hci, footprintjs: fp }, expected) };
+    ...verifyResolutions(consumer, { consumer, hcifootprint: hci, ...loaders(consumer) }, expected) };
 }
 
 /** The maintained demos share the root install; source links are intentional here. */
@@ -149,7 +151,7 @@ export function verifyWorkspaceIdentity(root) {
   const { agentfootprint: agentVersion, ...expected } = lockedVersions(root, [...COHORT_PACKAGES, 'agentfootprint']);
   const hci = packageRoot(root, 'hcifootprint');
   assert.equal(hci, root, 'Workspace HCI must resolve to the current root source');
-  const contexts = { consumer: root, hcifootprint: hci, footprintjs: packageRoot(root, 'footprintjs') };
+  const contexts = { consumer: root, hcifootprint: hci, ...loaders(root) };
   const workspaces = {};
   for (const relativePath of ['demos/live-desk', 'demos/onboarding-wizard']) {
     const demo = realpathSync(join(root, relativePath));
@@ -172,8 +174,7 @@ export function verifyDocsIdentity(root) {
   const hci = packageRoot(docs, 'hcifootprint');
   assert.equal(hci, root, 'Docs HCI must resolve to the current root source');
   const expected = lockedVersions(root);
-  const result = verifyResolutions(docs,
-    { consumer: docs, root, hcifootprint: hci, footprintjs: packageRoot(docs, 'footprintjs') }, expected);
+  const result = verifyResolutions(docs, { consumer: docs, root, hcifootprint: hci, ...loaders(docs) }, expected);
   return { kind: 'actual-docs-cohort-identity', root, docs, hci, ...result, workspace: verifyWorkspaceIdentity(root) };
 }
 

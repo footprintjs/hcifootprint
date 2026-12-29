@@ -4,6 +4,7 @@ import { formatSlice, keysReadFromMap, sliceForKey } from 'foottrace';
 import { createActions, createTrail } from 'foottrailjs';
 import { expect, it } from 'vitest';
 import { joinActionList } from '../../src/action-list/index.js';
+import { defineJourneyMap } from '../../src/index.js';
 import { createSession } from './shop.js';
 
 const later = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -91,10 +92,102 @@ it('an agent hears what cannot be done now, what the session refuses, and what h
   expect(await agent.ask('desk.pay')).toMatchObject({ ended: 'failed', why: 'no money' });
 });
 
+it('an agent knows which page is open, and which button leads to the others', async () => {
+  const { session, agent } = await opened();
+  const elsewhere = (look: ReturnType<typeof agent.look>, name: string) => look.notNow.find(({ actions }) => actions.includes(name))?.why;
+  expect(agent.look().state).toMatchObject({ youAreOn: 'desk' });
+  session.sync('other', { stimulus: 'navigation' });
+  session.registerActions('other', { handlers: { back: () => undefined } });
+  await later();
+  const look = agent.look();
+  expect(look.state).toMatchObject({ youAreOn: 'other' });
+  expect(look.happened).toMatchObject([{ action: 'navigation', changed: ['youAreOn'] }]);
+  expect(elsewhere(look, 'desk.note')).toEqual([{ reason: 'NOT_ON_NODE', node: 'other', goBy: 'other.back' }]);
+  const [answer] = await agent.turn([{ ask: 'other.back' }]);
+  // The app has not said what this button writes, so nobody knows all that it has changed. The new look says where it led.
+  expect(answer).toMatchObject({ ended: 'done', changes: 'not known', now: { state: { youAreOn: 'desk' } } });
+});
+
+it('an agent reads where a button leads, that a person decides, and the reason of the app why one is off', async () => {
+  const { session, agent } = await opened();
+  const handler = () => undefined;
+  const blockedBecause = { says: 'The printer has no paper', clearedBy: 'user' };
+  const actions = { ship: { does: 'Choose the post', humanDecides: { about: 'which post' }, handler }, print: { does: 'Print', blockedBecause, handler } };
+  session.registerActions('desk', { actions } as never).setEnabled('print' as never, false);
+  const { offers, notNow } = agent.look();
+  expect(offers.find(({ action }) => action === 'desk.ship')).toMatchObject({ does: 'Choose the post (a person decides)' });
+  expect(notNow.find(({ actions }) => actions.includes('desk.print'))?.why).toEqual([{ reason: 'TOOL_DISABLED', blockedBecause }]);
+  session.sync('other', { stimulus: 'navigation' });
+  session.registerActions('other', { handlers: { back: handler } });
+  await later();
+  expect(agent.look().offers).toMatchObject([{ action: 'other.back', does: 'Go back (leads to the page "desk")' }, { action: 'hci.why' }]);
+});
+
+it('an agent can ask why something is as it is, and that leaves no step', async () => {
+  const { agent, trail } = await opened();
+  agent.look();
+  const steps = trail.steps().length;
+  const [answer] = await agent.turn([{ look: 'hci.why', input: { key: 'order' } }]);
+  expect(answer).toMatchObject({ ended: 'done', say: expect.stringContaining('desk.open'), changes: {} });
+  const [hidden] = await agent.turn([{ look: 'hci.why', input: { key: 'card' } }]);
+  expect(JSON.stringify(hidden)).not.toContain('4111');
+  const why = ['It takes { "key": … }, with a name in "state".'];
+  for (const input of [{ name: 'order' }, 'order', null]) expect((await agent.turn([{ look: 'hci.why', input }]))[0]).toMatchObject({ refused: 'does not fit', why });
+  const others = ['It is no value of the session, so nobody here knows why it is as it is.'];
+  for (const key of ['youAreOn', 'orders.sort', 'toString']) expect((await agent.turn([{ look: 'hci.why', input: { key } }]))[0]).toMatchObject({ refused: 'does not fit', why: others });
+  expect(trail.steps().length).toBe(steps);
+});
+
 it('what is hidden reaches neither the agent nor the record', async () => {
   const { agent, trail } = await opened();
   expect(agent.look().state).toMatchObject({ order: 'A', card: 'REDACTED' });
   expect(JSON.stringify([agent.look(), trail.record().commitLog])).not.toContain('4111');
+});
+
+it('what the trail alone hides does not stand in the question for a yes, and the app gets it all the same', async () => {
+  const input = { type: 'object', properties: { card: { type: 'string' }, euros: { type: 'number' } }, required: ['card', 'euros'] };
+  const till = defineJourneyMap('till', { pages: { till: { actions: { pay: { does: 'Pay', input, writes: [], confirm: true } } } } });
+  const session = till.createSession({ node: 'till' });
+  const paid: unknown[] = [];
+  session.registerActions('till', { handlers: { pay: (order) => void paid.push(order) } });
+  const list = createActions(createTrail({ redact: ['card'] }));
+  joinActionList(session, list);
+  const agent = list.agent();
+  agent.look();
+  const payload = { card: '4111', euros: 5 };
+  const answer = await agent.ask('till.pay', { payload });
+  expect(answer).toMatchObject({ refused: 'needs a yes', why: ['Pay: {"card":"REDACTED","euros":5}'] });
+  expect(await answer.yes?.()).toMatchObject({ ended: 'done' });
+  expect(paid).toEqual([payload]);
+});
+
+it.each(['when', 'enabledWhen'])('what the trail alone hides does not stand in the reason why a button is off (%s)', async (condition) => {
+  const pay = { does: 'Pay', writes: [], [condition]: { card: { eq: 'on file: 4111' } } };
+  const session = defineJourneyMap('till', { pages: { till: { actions: { pay } } } }).createSession({ node: 'till', state: { card: '4222' } });
+  session.registerActions('till', { handlers: { pay: () => undefined } });
+  const list = createActions(createTrail({ redact: ['card'] }));
+  joinActionList(session, list);
+  const agent = list.agent();
+  const [offer] = agent.look('till.pay').offers;
+  const answer = await agent.ask('till.pay');
+  expect(answer).toMatchObject({ refused: 'not now', why: [{ evidence: [{ card: 'REDACTED' }] }] });
+  expect(offer?.why).toEqual(answer.why);
+  expect(JSON.stringify([offer, answer])).not.toMatch(/4111|4222/);
+});
+
+it('a number that is too large to write down is the same for the person who says yes and for the function', async () => {
+  const pay = { does: 'Pay it back', writes: [], confirm: true };
+  const session = defineJourneyMap('till', { pages: { till: { actions: { pay } } } }).createSession({ node: 'till' });
+  const got: unknown[] = [];
+  session.registerActions('till', { handlers: { pay: (order) => void got.push(order) } });
+  const list = createActions(createTrail());
+  joinActionList(session, list);
+  const agent = list.agent();
+  agent.look();
+  const answer = await agent.ask('till.pay', JSON.parse('{ "payload": { "euros": 1e999 } }'));
+  expect(answer.why).toEqual(['Pay it back: {"euros":null}']);
+  await answer.yes?.();
+  expect(got).toEqual([{ euros: null }]);
 });
 
 it('when the session has left, the list offers nothing, and a person goes on', async () => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildNavigationGraph, connectAction, createActionRuntime, defineAction, serveToAgent } from 'hcifootprint';
-import { joinActionList } from 'hcifootprint/action-list';
+import { joinActionList, joinLiveControls } from 'hcifootprint/action-list';
 import { mcpServer } from 'hcifootprint/mcp';
 import { registerWebMcpTools } from 'hcifootprint/webmcp';
 import { ControlSurfaceProvider, useControlSurface } from 'hcifootprint/react';
@@ -76,7 +76,7 @@ assert.equal(tools.size, 0);
 const list = createActions(createTrail());
 const joined = joinActionList(session, list);
 const agent = list.agent();
-assert.deepEqual(agent.look().offers.map(({ action }) => action), ['save']);
+assert.deepEqual(agent.look().offers.map(({ action }) => action), ['hci.why', 'save']);
 await session.fire('save', { source: 'user', payload: { value: 4 } }).whenSettled;
 await new Promise((resolve) => setImmediate(resolve)); // the list hears of it a moment later
 const [stopped, seen] = await agent.turn([{ ask: 'save', input: { payload: { value: 5 } } }, { look: 'save' }]);
@@ -104,6 +104,13 @@ const invocation = connection.invoke('receipt-1');
 assert.equal((await invocation.whenInvoked).status, 'performed');
 assert.equal((await invocation.whenEffectSettled).status, 'verified');
 assert.deepEqual(runtime.transitionFor(invocation.transition).evidence, { value: 'receipt-1' });
+
+// The same runtime in the list: a press of the page is a step there.
+const live = joinLiveControls(runtime, list);
+await connection.invoke('receipt-2').whenEffectSettled;
+await new Promise((resolve) => setImmediate(resolve));
+assert.deepEqual(agent.look().happened.map(({ action, ended }) => [action, ended]).at(-1), ['cohort.capture[home]', 'done']);
+live.leave();
 connection.disconnect();
 
 // These optional doors are also imported/typechecked in the installed consumer.

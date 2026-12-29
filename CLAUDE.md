@@ -118,6 +118,7 @@ this table, search `src/index.ts` for the nearest noun before writing code.
 | settling when the handler returns, written once on the definition instead of an `onInvocation` observer per connection | `settle.onReturn` + `ActionReturnOutcome` | `src/action/types.ts` | 2.6.0 |
 | what the person set with a control, still standing, for the next turn — the newest value per view, minus what they released | `ActionRuntime.declareContext` + `DeclaredContextHandle` | `src/action/declared-context.ts` | 2.6.0 |
 | offering the session's actions beside those of another library, in one list with one record — without a second set of tools for the agent | `joinActionList` (from `hcifootprint/action-list`, experimental) | `src/action-list/join.ts` | 5.5.0 |
+| bringing the connected controls of an action runtime into that same list — without a session, a map, or a wrapper around each click | `joinLiveControls` (from `hcifootprint/action-list`, experimental) | `src/live-controls/join.ts` | 5.7.0 |
 
 **The honest limit, said plainly.** This table can go stale by OMISSION — nothing cheap
 forces a new capability to add a row, so absence from it is weak evidence, and
@@ -148,7 +149,9 @@ imported) · `/webmcp` (browser registration, no SDK) · `/sensor` · `/react` �
 | sensor/ | the record-only human sensor (`hcifootprint/sensor`). Zero-value-import leaf |
 | react/ | a skin over the sensor — a context and two hooks, nothing else. The only folder naming `react` |
 | contextful/ | one wrapper at registration, so both doors into an action land in the same capture envelope |
+| action/ | action definitions and their live connections, without a session: `defineAction`, `connectAction`, `createActionRuntime`. The runtime offers, checks, runs and records |
 | action-list/ | the session's actions in a list that other libraries share (`hcifootprint/action-list`, experimental). It reads the session's log and compares; the session judges as before |
+| live-controls/ | the connected controls of an action runtime in that same list (`joinLiveControls`, by the same door). It stands around each press; the runtime judges as before |
 | testing/ | static `lintGraph`/`checkGraph`, dynamic `testApp`, and `conformSource` for adapter drift |
 
 ## Gates

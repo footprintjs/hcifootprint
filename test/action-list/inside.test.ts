@@ -78,9 +78,13 @@ it('which actions belong to rows, also those of a part that was mounted', async 
   expect(['desk.row.refund', 'desk.row.print', 'desk.open', 'desk.more', 'logout'].map((id) => inside.hasRows(id))).toEqual([true, true, false, false, false]);
 });
 
-it('a session without a tree has neither rows nor anything in front of an action', () => {
+it('a session without a tree has neither rows nor pop-ups nor anything in front of an action', () => {
   const inside = insideOf(new Session(map.spec, { node: 'desk', state: {} }));
-  expect([inside.hasRows('desk.row.refund'), inside.heldByTree('desk.pop.yes')]).toEqual([false, undefined]);
+  expect([inside.hasRows('desk.row.refund'), inside.popUps(), inside.heldByTree('desk.pop.yes')]).toEqual([false, [], undefined]);
+});
+
+it('says nothing to a press of what is not there, as the list takes it out', () => {
+  expect(open().inside.refusalOf('no.such', 'agent', {})).toBeUndefined();
 });
 
 it('what the tree says against it', () => {
@@ -100,10 +104,22 @@ it('that a button is off, with the condition that does not hold where the app ha
   expect(inside.isOff('desk.open', 'agent')).toEqual({ reason: 'TOOL_DISABLED' });
 });
 
+it('a button that is off comes with the reason that the app has for it', () => {
+  const { session, inside } = open();
+  const wait = { says: 'The order is being saved', clearedBy: 'app' };
+  let blockedBecause: unknown = wait;
+  const print = { does: 'Print', blockedBecause: () => blockedBecause, handler: () => undefined };
+  session.registerActions('desk', { actions: { print } } as never).setEnabled('print' as never, false);
+  const off = () => inside.isOff('desk.print', 'agent');
+  expect(off()).toEqual({ reason: 'TOOL_DISABLED', blockedBecause: wait });
+  blockedBecause = 'no reason at all';
+  expect(off()).toEqual({ reason: 'TOOL_DISABLED' });
+});
+
 it('whom the session lets in, and what waits for a yes', () => {
   const [open_, enforced] = [open().inside, open({ enforcePrincipalPolicy: true }).inside];
-  expect([open_.isClosedTo('desk.sign', 'agent'), enforced.isClosedTo('desk.sign', 'agent'), enforced.isClosedTo('desk.sign', 'user')]).toEqual([false, true, false]);
-  expect(enforced.isClosedTo('no.such', 'agent')).toBe(false);
+  expect([open_.closedTo('desk.sign', 'agent'), enforced.closedTo('desk.sign', 'user'), enforced.closedTo('no.such', 'agent')]).toEqual([undefined, undefined, undefined]);
+  expect(enforced.closedTo('desk.sign', 'agent')).toEqual({ ok: false, reason: 'PRINCIPAL_NOT_ALLOWED', affordanceId: 'desk.sign', required: ['human'], attempted: 'agent' });
   expect(['desk.open', 'desk.pay', 'desk.sign', 'no.such'].map((id) => open_.wantsYes(id))).toEqual([true, true, false, false]);
 });
 
@@ -120,9 +136,12 @@ it('goes by the strictest of all parts that have brought the action, for as long
   const part = (more: object) => session.registerActions('desk.pop', { actions: { yes: { does: 'Yes', handler: () => undefined, ...more } } } as never);
   const strict = part({ confirm: true, principalPolicy: { mayInvoke: ['human'] } });
   part({ confirm: false, principalPolicy: { mayInvoke: ['human', 'agent'] } });
-  expect([inside.wantsYes('desk.pop.yes'), inside.isClosedTo('desk.pop.yes', 'agent')]).toEqual([true, true]);
+  expect([inside.wantsYes('desk.pop.yes'), inside.closedTo('desk.pop.yes', 'agent')?.reason]).toEqual([true, 'PRINCIPAL_NOT_ALLOWED']);
+  expect(inside.policyOf('desk.pop.yes')?.mayInvoke).not.toContain('agent');
   strict.unregister();
-  expect([inside.wantsYes('desk.pop.yes'), inside.isClosedTo('desk.pop.yes', 'agent')]).toEqual([false, false]);
+  expect([inside.wantsYes('desk.pop.yes'), inside.closedTo('desk.pop.yes', 'agent')?.reason]).toEqual([false, undefined]);
+  expect(inside.policyOf('desk.pop.yes')?.mayInvoke).toContain('agent');
+  expect(inside.policyOf('no.such')).toBeUndefined();
 });
 
 it('an input as its function would get it, and nothing where it does not fit or cannot be copied', () => {

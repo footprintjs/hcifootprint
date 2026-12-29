@@ -46,10 +46,63 @@ it('an ordinary app, which reports its state later and does not say whose change
   expect(lines.some(({ action }) => action === 'unknown')).toBe(false);
 });
 
-it('a step to another page is over at once, though it changed no state', async () => {
+it('a step to another page is over at once, and says which one is open', async () => {
   const { session, lines } = await joined({});
   session.sync('other', { stimulus: 'navigation' });
-  expect(lines.at(-1)).toMatchObject({ action: 'navigation', by: 'unknown', said: [['done', {}]], about: { page: 'other' } });
+  expect(lines.at(-1)).toMatchObject({ action: 'navigation', by: 'unknown', said: [['done', { youAreOn: 'other' }]], about: { page: 'other' } });
+});
+
+it('an app that has the name `youAreOn` for something of its own keeps it', async () => {
+  const { session, lines } = await joined({}, { state: { order: 'A', youAreOn: 'step 2' } });
+  session.sync('other', { stimulus: 'navigation' });
+  expect(lines.map(({ said }) => said)).toEqual([[['done', { order: 'A', youAreOn: 'step 2' }]], [['done', {}]]]);
+  expect(lines.at(-1)).toMatchObject({ action: 'navigation', about: { page: 'other' } });
+});
+
+it('a press that changes something and leads to another page says both at once, and one to the same page says nothing of it', async () => {
+  const { session, lines } = await joined({ note: () => void session.updateState({ notes: ['first', 'second'] }) });
+  session.fire('desk.note', { source: 'user' });
+  await later();
+  expect(JSON.stringify(lines.at(-1))).not.toContain('youAreOn');
+  session.sync('other', { stimulus: 'navigation' });
+  session.fire('other.back', { source: 'user' });
+  await later();
+  expect(lines.at(-1)).toMatchObject({ action: 'other.back', by: 'user' });
+  expect(lines.at(-1)!.said.flat()).toContainEqual({ youAreOn: 'desk' });
+});
+
+it('it is sure who has opened a page, also when nobody is sure who has changed the state', async () => {
+  const session = createSession({ state: { order: 'A', notes: ['first'] } });
+  let ends = () => {};
+  session.registerActions('desk', { handlers: { ping: () => new Promise<void>((resolve) => (ends = resolve)) } }); // it has not said what it writes
+  await later();
+  const { list, lines } = standInList();
+  joinActionList(session, list);
+  session.fire('desk.ping', { source: 'agent' });
+  session.sync('other', { stimulus: 'navigation' });
+  session.registerActions('other', { handlers: { back: () => undefined } });
+  session.fire('other.back', { source: 'user' });
+  await later();
+  const opened = lines.filter(({ said }) => JSON.stringify(said).includes('youAreOn')).map(({ action, by }) => [action, by]);
+  expect(opened).toEqual([['joined', 'unknown'], ['navigation', 'unknown'], ['other.back', 'user']]);
+  ends();
+});
+
+it('a press leads to another page, and a change comes with it that can be of somebody else: only the page is surely its own', async () => {
+  const { session, lines } = await joined({ ping: () => new Promise<void>(() => {}) }); // at work, and it has not said what it writes
+  session.sync('other', { stimulus: 'navigation' });
+  const save = { does: 'Save and go back', goTo: 'desk', writes: ['order'], handler: () => undefined };
+  session.registerActions('other', { actions: { save } });
+  session.sync('desk', { stimulus: 'navigation' });
+  session.fire('desk.ping', { source: 'agent' });
+  session.sync('other', { stimulus: 'navigation' });
+  session.fire('other.save' as never, { source: 'user' });
+  await later();
+  session.updateState({ order: 'B' });
+  await later();
+  const said = (name: string) => lines.filter((line) => JSON.stringify(line.said).includes(name)).at(-1);
+  expect(said('youAreOn')).toMatchObject({ action: 'other.save', by: 'user' });
+  expect(said('"B"')).toMatchObject({ action: 'unknown', said: [['done', { order: 'B' }]] });
 });
 
 it('a change that can be of two presses is told as nobody’s, and neither of them says what it changed', async () => {

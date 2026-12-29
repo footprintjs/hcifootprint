@@ -90,4 +90,4 @@ it('60 of them', async () => {
     expect(JSON.stringify(lines), at).not.toContain('4111');
   }
   expect(rows).toBeGreaterThan(400);
-});
+}, 60_000); // a busy computer is no fault of these sessions

@@ -66,7 +66,7 @@ test('joins docs, linked parent, HCI and engine to the root-lock cohort and rech
   assert.deepEqual(proof.versions, { footprintjs: FP, foottrace: FT, foottrailjs: TRAIL });
   assert.deepEqual(proof.copies, { footprintjs: [fp], foottrace: [ft], foottrailjs: [trail] });
   for (const [name, one] of Object.entries({ footprintjs: fp, foottrace: ft, foottrailjs: trail })) {
-    assert.deepEqual(Object.keys(proof.resolutions[name]).sort(), ['consumer', 'footprintjs', 'hcifootprint', 'root']);
+    assert.deepEqual(Object.keys(proof.resolutions[name]).sort(), ['consumer', 'footprintjs', 'foottrailjs', 'hcifootprint', 'root']);
     assert.ok(Object.values(proof.resolutions[name]).every(path => path === one));
   }
   assert.equal(proof.workspace.kind, 'actual-workspace-cohort-identity');

@@ -722,7 +722,7 @@ export interface PrincipalPolicy {
    * refusal only exists where a list does. `[]` is refused at authoring: an
    * action nobody may ever perform is an action not to declare.
    */
-  mayInvoke?: ActorKind[];
+  mayInvoke?: readonly ActorKind[];
   /**
    * DECISION OWNERSHIP — whose call the choice is. DISCLOSURE, and enforcement
    * never reads it: an owner is not a permission, and making "this is the
