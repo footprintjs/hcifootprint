@@ -14,15 +14,15 @@
  *      captured from a real browser against the built app (fixtures/, with the
  *      capture recorded in fixtures/PROVENANCE.md). Not synthesised, not
  *      hand-trimmed: the bytes a page actually had.
- *   B. WHAT THIS LIBRARY SERVES — the `whats_here` result for the same app at
- *      the same page, produced by running the demo's own graph.
+ *   B. WHAT AN AGENT READS — a whole `look` at the same app and the same page,
+ *      as text for the model, produced by running the demo's own graph.
  *
  * ── WHAT THIS IS NOT ───────────────────────────────────────────────────────
  * It is NOT a claim that the two carry the same information. They do not, and
  * that is the point of the library rather than a flaw in the measurement: the
  * DOM carries every wrapper, class and inline style a browser needs to PAINT;
- * the served row carries what an agent needs to ACT, and says out loud what it
- * does not know. A ratio here is "what it costs to hand an agent a page", not
+ * a look carries what an agent needs to ACT, and what stands in the way of the
+ * rest. A ratio here is "what it costs to hand an agent a page", not
  * "compression".
  *
  * It is also ONE page of ONE small app. A larger app's DOM grows faster than
@@ -39,6 +39,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createActions, createTrail } from 'foottrailjs';
+import { agentTools } from 'foottrailjs/tools';
 import { encode } from 'gpt-tokenizer';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -55,11 +57,10 @@ const dom = readFileSync(domPath, 'utf8');
 const domTokens = tokens(dom);
 
 // ---------------------------------------------------------------------------
-// B. What the library serves for the same app, at the same page
+// B. What an agent reads of the same app, at the same page
 // ---------------------------------------------------------------------------
-const { buildNavigationGraph, fromRoutes, fromJourneys, serveToAgent } = await import(
-  path.join(ROOT, 'dist', 'index.js')
-);
+const { buildNavigationGraph, fromRoutes } = await import(path.join(ROOT, 'dist', 'index.js'));
+const { joinActionList } = await import(path.join(ROOT, 'dist', 'action-list', 'index.js'));
 const demo = path.join(ROOT, 'demos', 'onboarding-wizard', 'src', 'app');
 const { ROUTES } = await import(path.join(demo, 'routes.js')).catch(() => ({ ROUTES: null }));
 
@@ -125,13 +126,17 @@ session.registerActions('account', {
   },
 });
 
-const port = serveToAgent(session);
-const served = JSON.stringify(port.call('onboarding.whats_here', {}));
+const list = createActions(createTrail());
+joinActionList(session, list);
+const { system, tools, turn } = agentTools(list.agent());
+const [look] = await turn([{ name: 'look' }]);
+const served = JSON.stringify(look);
 const servedTokens = tokens(served);
 
-// The fixed tool array is sent ONCE per conversation, not per turn — but a
-// reader deserves to see it rather than have it quietly left out of the sum.
-const toolsOnce = tokens(JSON.stringify(port.tools()));
+// The two tools, and what is said to the model about them, are sent ONCE per
+// conversation, not per turn — but a reader deserves to see it rather than have it
+// quietly left out of the sum.
+const toolsOnce = tokens(`${system}${JSON.stringify(tools)}`);
 
 // ---------------------------------------------------------------------------
 // Report
@@ -141,8 +146,8 @@ const toolsOnce = tokens(JSON.stringify(port.tools()));
 // (wrappers, classes, repeated markup), served tokens track the NUMBER OF
 // ACTIONS — roughly what a person could click. So the durable unit on our side
 // is tokens-per-action, and the ratio is only meaningful next to it.
-const actions = (JSON.parse(served).actions ?? []).length;
-const perAction = actions > 0 ? servedTokens / actions : 0;
+const actions = look.offers.length;
+const perAction = servedTokens / actions;
 const ratio = domTokens / servedTokens;
 const result = {
   tokenizer: 'o200k_base (gpt-tokenizer)',
@@ -165,16 +170,16 @@ TOKEN COST — one page of one real app, per agent turn
   page:      ${result.page}
 
   DOM dump (document.body.innerHTML)   ${String(domTokens).padStart(6)} tokens   (${dom.length} bytes)
-  whats_here (what this library sends) ${String(servedTokens).padStart(6)} tokens   (${served.length} bytes)
+  look (what an agent reads)           ${String(servedTokens).padStart(6)} tokens   (${served.length} bytes)
   ------------------------------------------------------------
   per turn                             ${ratio.toFixed(1)}× less  (${result.servedShareOfDom} of the DOM)
 
-  ${actions} actions served — ${perAction.toFixed(1)} tokens per action.
-  The fixed tool list costs ${toolsOnce} tokens ONCE per conversation, not per turn.
+  ${actions} actions on offer — ${perAction.toFixed(1)} tokens per action.
+  The two tools cost ${toolsOnce} tokens ONCE per conversation, not per turn.
 
   What this is: the cost of handing an agent a page, measured — not a
-  compression ratio. The DOM carries what a browser needs to PAINT; the served
-  row carries what an agent needs to ACT, and says what it does not know.
+  compression ratio. The DOM carries what a browser needs to PAINT; a look
+  carries what an agent needs to ACT, and what stands in the way of the rest.
   MEASURED HERE, AND ONLY HERE. This is one page of one small app, and its
   DOM is dominated by the app shell — every page of this wizard is within a
   few hundred bytes of every other, so this repo cannot show the ratio

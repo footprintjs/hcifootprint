@@ -6,7 +6,7 @@ title: AttributionCertainty
 
 > **AttributionCertainty** = `"observed"` \| `"inferred"` \| `"unknown"`
 
-Defined in: [src/atom/types.ts:145](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L145)
+Defined in: [src/atom/types.ts:140](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L140)
 
 How strong the basis is. It grades THE ASSOCIATION between this record and the
 motion — never an identity, and never a value. See traverse/attribution.ts for

@@ -17,9 +17,11 @@
  * Mutation proof: against pre-change src this file fails at the import
  * (fromLiveStore did not exist) and on every navigate-performed assertion.
  */
+import { createActions, createTrail } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
+import { joinActionList } from '../../src/action-list/index.js';
 import { buildNavigationGraph, fromJourneys, fromLiveStore, fromRoutes } from '../../src/index.js';
-import type { LiveAction, LiveActionStore, ActionDef } from '../../src/index.js';
+import type { ActionDef, InteractionSession, LiveAction, LiveActionStore } from '../../src/index.js';
 
 // ─── the app's OWN three descriptions (each with exactly one owner) ─────────
 
@@ -110,6 +112,17 @@ function afterBuild(log: string[], router: string[]) {
   return { graph, session };
 }
 
+/** An agent of the list, which looks before it asks. */
+function agentOn(session: InteractionSession) {
+  const list = createActions(createTrail());
+  joinActionList(session, list);
+  const agent = list.agent();
+  return (action: string) => {
+    agent.look();
+    return agent.ask(action);
+  };
+}
+
 // ─── the equivalence + the deleted glue ─────────────────────────────────────
 
 describe('dress-shop grown from sources — the before/after', () => {
@@ -133,24 +146,23 @@ describe('dress-shop grown from sources — the before/after', () => {
     const router: string[] = [];
     const { session } = afterBuild(log, router);
 
-    const fired = session.fire('catalog.go-to-cart', { source: 'agent' });
-    expect(fired.ok).toBe(true);
-    if (!fired.ok) return;
-    const settled = await fired.whenSettled;
+    expect(await agentOn(session)('catalog.go-to-cart')).toMatchObject({ ended: 'done' });
+    const pressed = session.transitions().find(({ cause }) => cause.affordanceId === 'catalog.go-to-cart')!;
+    const settled = await session.settlementOf(pressed.id);
     expect(settled.effectStatus).toBe('performed'); // something REAL ran — no laundered no-op
     expect(router).toEqual(['/cart']); // the router's own table supplied the address
     expect(session.node).toBe('cart');
   });
 
-  it('…while WITHOUT navigate the same fire refuses honestly, naming the gesture-shaped gap', () => {
+  it('…while WITHOUT navigate the same press is refused honestly', async () => {
     const graph = buildNavigationGraph('dress-shop', {
       pages: { catalog: { actions: PAGE_TOOLS.catalog }, cart: {} },
       sources: [fromRoutes(ROUTES)],
     });
     const session = graph.createSession({ node: 'catalog' });
-    expect(session.fire('catalog.go-to-cart', { source: 'agent' })).toMatchObject({
-      ok: false,
-      reason: 'NOT_MATERIALIZED', // exactly what forced the friend's fake handlers
+    expect(await agentOn(session)('catalog.go-to-cart')).toMatchObject({
+      refused: 'not now',
+      why: [{ reason: 'NOT_MATERIALIZED' }], // exactly what forced the friend's fake handlers
     });
   });
 
@@ -162,15 +174,11 @@ describe('dress-shop grown from sources — the before/after', () => {
     // Entry is live-store-bound → the never-trap commit gate passes.
     expect(session.commitJourney('purchase', { source: 'agent' })).toMatchObject({ ok: true });
 
-    const fireAndSettle = async (id: string) => {
-      const fired = session.fire(id, { source: 'agent' });
-      expect(fired.ok, id).toBe(true);
-      if (fired.ok) await fired.whenSettled;
-    };
-    await fireAndSettle('catalog.add-to-cart'); // real store handler
-    await fireAndSettle('catalog.go-to-cart'); // url gesture via navigate
-    await fireAndSettle('cart.proceed-to-checkout'); // url gesture via navigate
-    await fireAndSettle('checkout.place-order'); // real store handler
+    const ask = agentOn(session);
+    expect(await ask('catalog.add-to-cart')).toMatchObject({ ended: 'done' }); // real store handler
+    expect(await ask('catalog.go-to-cart')).toMatchObject({ ended: 'done' }); // url gesture via navigate
+    expect(await ask('cart.proceed-to-checkout')).toMatchObject({ ended: 'done' }); // url gesture via navigate
+    expect(await ask('checkout.place-order')).toMatchObject({ ended: 'done' }); // real store handler
 
     expect(log).toEqual(['add-to-cart', 'place-order']); // the app's handlers, by reference
     expect(router).toEqual(['/cart', '/checkout']); // the router did the navigating

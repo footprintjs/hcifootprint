@@ -1,5 +1,7 @@
 # The answer grammar — how `did_it_work` says what it knows
 
+> **Version 6 has taken out the tool `did_it_work` and the cards, and the words that only they had.** What an agent hears of its press stands in [What the list hears](../../docs-next/content/docs/actions/one-list-for-the-page.mdx#what-the-list-hears). The one law holds for the record of a session as before: what comes later stands beside a receipt and never over it, and no clock decides anything.
+
 Status: LAW. Not a dated decision record (the `dNN-*.md` files record what one numbered decision
 decided, at the time); this note states a rule every later build has to keep. Lineage: d21
 (confirm receipts) → d22 (materialized fires) → d24 (enforced approval) → **this**.

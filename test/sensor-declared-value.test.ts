@@ -107,14 +107,13 @@ describe('NO declared value means NO payload key — asserted on the key', () =>
     const { session, surface } = mountDesk();
     const [label, input] = messageField();
     surface.mount(el('form', { children: [label!, input!] }));
-    const watch = watchPage(session, { root: surface });
+    const { port, fires } = recordFires(session);
+    const watch = watchPage(port, { root: surface });
     watch.attach({ edge: desk.compose, element: input!, value: () => undefined });
 
     humanCommit(input!);
-    const row = session.transitions().at(-1);
-    // The fire is refused by the app's OWN schema, which is the correct outcome —
-    // the point here is that no `payload` key was manufactured on the way.
-    expect(row?.cause.affordanceId).not.toBe(desk.compose);
+    expect(fires.map(({ edge }) => edge)).toEqual([desk.compose]);
+    expect(fires[0]!.opts).not.toHaveProperty('payload');
     watch.stop();
   });
 });
@@ -204,29 +203,36 @@ describe('a DECLARED control for a value-taking edge with no getter — value-no
   });
 });
 
-describe('the schema gate is SOURCE-BLIND, so the door cannot launder a wrong value', () => {
-  it("a declared value that violates the app's own schema earns PAYLOAD_INVALID", () => {
+describe('the app’s own checker is SOURCE-BLIND, so the door cannot launder a value it turns away', () => {
+  /** The field hands over a value to an action with this input, and somebody leaves the field. */
+  function handOver(input: unknown, value: unknown) {
     const { session, surface } = mountDesk();
-    const [label, input] = messageField();
-    surface.mount(el('form', { children: [label!, input!] }));
+    session.registerActions('inbox', { actions: { stamp: { does: 'Stamp it', input, writes: ['stamp'], handler: () => undefined } } } as never);
+    const [label, field] = messageField();
+    surface.mount(el('form', { children: [label!, field!] }));
     const reports: SensorReport[] = [];
     const watch = watchPage(session, { root: surface, onReport: (r) => reports.push(r) });
-    // The app hands over the wrong shape. The session refuses it — for the
-    // record-only sensor exactly as for an agent, because "EVERY source answers
-    // for the payload, deliberately".
-    watch.attach({ edge: desk.compose, element: input!, value: () => ({ nope: 1 }) });
-
-    humanCommit(input!);
-    const reported = reports.find((r) => r.kind === 'reported' && r.edge === desk.compose);
-    expect(reported).toBeDefined();
-    expect(reported && 'result' in reported ? reported.result : undefined).toMatchObject({
-      ok: false,
-      reason: 'PAYLOAD_INVALID',
-    });
-    expect(session.transitions().some((t) => t.outcome === 'committed' && t.cause.affordanceId === desk.compose)).toBe(
-      false,
-    );
+    watch.attach({ edge: 'inbox.stamp', element: field!, value: () => value });
+    humanCommit(field!);
     watch.stop();
+    const reported = reports.find((r) => r.kind === 'reported' && r.edge === 'inbox.stamp');
+    const rows = session.transitions().filter((row) => row.cause.affordanceId === 'inbox.stamp');
+    return { result: reported && 'result' in reported ? reported.result : undefined, rows };
+  }
+
+  it('a declared value that it turns away earns PAYLOAD_INVALID, and no row', () => {
+    const parse = () => {
+      throw new Error('no stamp has this form');
+    };
+    const { result, rows } = handOver({ parse }, { nope: 1 });
+    expect(result).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID', issues: 'Error: no stamp has this form' });
+    expect(rows).toEqual([]);
+  });
+
+  it('a plain description turns nothing away: what the page has done is written down as it was', () => {
+    const { result, rows } = handOver({ type: 'object', properties: { form: { type: 'string' } }, required: ['form'] }, { nope: 1 });
+    expect(result).toMatchObject({ ok: true });
+    expect(rows).toMatchObject([{ payload: { nope: 1 } }]);
   });
 });
 

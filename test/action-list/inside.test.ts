@@ -2,6 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { InteractionSession, Session, contextful, defineJourneyMap } from '../../src/index.js';
 import { insideOf, viaList } from '../../src/traverse/inside.js';
+import { agentPress } from '../agent-press.js';
 
 const map = defineJourneyMap('desk', {
   actions: { logout: { does: 'Leave', on: ['desk'] } },
@@ -89,7 +90,7 @@ it('says nothing to a press of what is not there, as the list takes it out', () 
 
 it('what the tree says against it', () => {
   const { session, inside } = open();
-  expect(inside.heldByTree('desk.pop.yes')).toMatchObject({ reason: reasonOf(session.fire('desk.pop.yes', { source: 'agent' })) });
+  expect(inside.heldByTree('desk.pop.yes')).toMatchObject({ reason: reasonOf(agentPress(session, 'desk.pop.yes')) });
   expect([inside.heldByTree('desk.open'), inside.heldByTree('no.such')]).toEqual([undefined, undefined]);
   session.registerActions('desk.pop', { visible: true } as never);
   expect(inside.heldByTree('desk.open')).toMatchObject({ reason: 'BLOCKED_BY_OVERLAY' });

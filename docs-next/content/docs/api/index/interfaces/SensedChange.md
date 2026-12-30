@@ -4,7 +4,7 @@ title: SensedChange
 
 # Interface: SensedChange
 
-Defined in: [src/contextful/types.ts:125](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L125)
+Defined in: [src/contextful/types.ts:130](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L130)
 
 One change the anchor's observer saw, reduced to its name-class.
 
@@ -14,7 +14,7 @@ One change the anchor's observer saw, reduced to its name-class.
 
 > **at**: `number`
 
-Defined in: [src/contextful/types.ts:131](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L131)
+Defined in: [src/contextful/types.ts:136](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L136)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [src/contextful/types.ts:131](https://github.com/footprintjs/hcifoot
 
 > `optional` **attribute?**: `string`
 
-Defined in: [src/contextful/types.ts:128](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L128)
+Defined in: [src/contextful/types.ts:133](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L133)
 
 The attribute that changed, for `kind: 'attribute'`. A NAME; never its value.
 
@@ -32,7 +32,7 @@ The attribute that changed, for `kind: 'attribute'`. A NAME; never its value.
 
 > **kind**: `"added"` \| `"removed"` \| `"attribute"` \| `"text"`
 
-Defined in: [src/contextful/types.ts:126](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L126)
+Defined in: [src/contextful/types.ts:131](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L131)
 
 ***
 
@@ -40,7 +40,7 @@ Defined in: [src/contextful/types.ts:126](https://github.com/footprintjs/hcifoot
 
 > `optional` **targetRole?**: `string`
 
-Defined in: [src/contextful/types.ts:129](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L129)
+Defined in: [src/contextful/types.ts:134](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L134)
 
 ***
 
@@ -48,4 +48,4 @@ Defined in: [src/contextful/types.ts:129](https://github.com/footprintjs/hcifoot
 
 > `optional` **targetTag?**: `string`
 
-Defined in: [src/contextful/types.ts:130](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L130)
+Defined in: [src/contextful/types.ts:135](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L135)

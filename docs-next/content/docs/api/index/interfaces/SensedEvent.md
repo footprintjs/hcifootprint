@@ -4,7 +4,7 @@ title: SensedEvent
 
 # Interface: SensedEvent
 
-Defined in: [src/contextful/types.ts:113](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L113)
+Defined in: [src/contextful/types.ts:118](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L118)
 
 One DOM event the anchor saw. Type and name-class only — never content.
 
@@ -14,7 +14,7 @@ One DOM event the anchor saw. Type and name-class only — never content.
 
 > **at**: `number`
 
-Defined in: [src/contextful/types.ts:121](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L121)
+Defined in: [src/contextful/types.ts:126](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L126)
 
 Epoch ms.
 
@@ -24,7 +24,7 @@ Epoch ms.
 
 > `optional` **targetRole?**: `string`
 
-Defined in: [src/contextful/types.ts:117](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L117)
+Defined in: [src/contextful/types.ts:122](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L122)
 
 The target's own `role` attribute, when it has one.
 
@@ -34,7 +34,7 @@ The target's own `role` attribute, when it has one.
 
 > `optional` **targetTag?**: `string`
 
-Defined in: [src/contextful/types.ts:119](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L119)
+Defined in: [src/contextful/types.ts:124](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L124)
 
 The target's tag name, lowercased — the raw fact behind an absent role.
 
@@ -44,6 +44,6 @@ The target's tag name, lowercased — the raw fact behind an absent role.
 
 > **type**: `string`
 
-Defined in: [src/contextful/types.ts:115](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L115)
+Defined in: [src/contextful/types.ts:120](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L120)
 
 'click' | 'input' | 'change' — the event class, never its data.

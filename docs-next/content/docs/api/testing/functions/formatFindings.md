@@ -6,7 +6,7 @@ title: formatFindings
 
 > **formatFindings**(`findings`): `string`
 
-Defined in: [src/testing/model/lint.ts:441](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/model/lint.ts#L441)
+Defined in: [src/testing/model/lint.ts:443](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/model/lint.ts#L443)
 
 A plain-text report of the findings, most severe first. Empty string when clean.
 

@@ -6,10 +6,10 @@
  * asked to open a domain view while it was already inside that domain. The app's
  * store publishes on CHANGE — which is what a store does — so writing the value
  * it already held notified nobody, `updateState()` never ran, and the fire sat
- * in the state-report queue for the life of the session. `did_it_work` could
- * only ever answer 'still-pending'. The model read that as "the app is still
- * working", waited, re-checked, waited, and spent fifteen of its thirty steps
- * on an outcome that could never arrive.
+ * in the state-report queue for the life of the session. Asked how the fire
+ * ended, the session could only ever answer "still pending". The model read that
+ * as "the app is still working", waited, re-checked, waited, and spent fifteen of
+ * its thirty steps on an outcome that could never arrive.
  *
  * The store tap below is the field's, in eight lines, and nothing about it is
  * contrived: publish-on-change is the ordinary shape.
@@ -23,9 +23,10 @@
  * a fate it does not have.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { FireResult, InteractionSession, NavigationGraph } from '../src/index.js';
 import { testApp } from '../src/testing/index.js';
+import { agentPress } from './agent-press.js';
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -83,7 +84,7 @@ function storeBacked(initialDomain: string, graph = desk()): InteractionSession 
 describe('the effect is already true: the fire answers instead of waiting', () => {
   it('fire() carries alreadyTrue, with the conditions that already hold', () => {
     const session = storeBacked('billing');
-    const f = fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    const f = fired(agentPress(session, 'workspace.open-billing'));
     expect(f.alreadyTrue).toEqual([
       {
         key: 'view.domain',
@@ -101,7 +102,7 @@ describe('the effect is already true: the fire answers instead of waiting', () =
 
   it('and it comes to rest on its own handler, which always answers', async () => {
     const session = storeBacked('billing');
-    const f = fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    const f = fired(agentPress(session, 'workspace.open-billing'));
     await flush();
     const settled = session.settlementIfKnown(f.transition.id);
     expect(settled).toMatchObject({ effectStatus: 'performed', outcome: 'committed', verifyHeld: true });
@@ -115,7 +116,7 @@ describe('the effect is already true: the fire answers instead of waiting', () =
 
   it('the same action against a value that really is new is untouched — the boundary', async () => {
     const session = storeBacked('claims');
-    const f = fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    const f = fired(agentPress(session, 'workspace.open-billing'));
     expect(f.alreadyTrue).toBeUndefined();
     await flush();
     expect(session.settlementIfKnown(f.transition.id)).toMatchObject({
@@ -141,7 +142,7 @@ describe('the effect is already true: the fire answers instead of waiting', () =
         },
       },
     });
-    const f = fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    const f = fired(agentPress(session, 'workspace.open-billing'));
     expect(f.alreadyTrue).toHaveLength(1);
     await flush();
     expect(session.settlementIfKnown(f.transition.id)).toMatchObject({ effectStatus: 'refused' });
@@ -170,7 +171,7 @@ describe('the exact boundary of the rule', () => {
       onWarn: () => undefined,
     });
     session.registerHandlers({ group: 'workspace', handlers: { 'workspace.open-billing': () => undefined } });
-    const f = fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    const f = fired(agentPress(session, 'workspace.open-billing'));
     expect(f.alreadyTrue).toBeUndefined();
     expect(f.settlement).toBe('awaiting-state');
   });
@@ -195,7 +196,7 @@ describe('the exact boundary of the rule', () => {
       onWarn: () => undefined,
     });
     session.registerHandlers({ group: 'workspace', handlers: { 'workspace.open-billing': () => undefined } });
-    expect(fired(session.fire('workspace.open-billing', { source: 'agent' })).alreadyTrue).toBeUndefined();
+    expect(fired(agentPress(session, 'workspace.open-billing')).alreadyTrue).toBeUndefined();
   });
 
   it('AN ACTION THAT DECLARES NO WRITES is never swept in — it cannot hang', async () => {
@@ -214,7 +215,7 @@ describe('the exact boundary of the rule', () => {
       onWarn: () => undefined,
     });
     session.registerHandlers({ group: 'workspace', handlers: { 'workspace.refresh': () => undefined } });
-    const f = fired(session.fire('workspace.refresh', { source: 'agent' }));
+    const f = fired(agentPress(session, 'workspace.refresh'));
     // No marker, because there is no fate to mark: a fire declaring no writes
     // never joined the state rail, so it was never at risk of waiting on it.
     expect(f.alreadyTrue).toBeUndefined();
@@ -238,7 +239,7 @@ describe('the exact boundary of the rule', () => {
       },
     });
     const session = storeBacked('billing', graph);
-    const f = fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    const f = fired(agentPress(session, 'workspace.open-billing'));
     expect(f.alreadyTrue).toBeUndefined();
     expect(f.settlement).toBe('awaiting-state');
   });
@@ -263,7 +264,7 @@ describe('the exact boundary of the rule', () => {
       onWarn: () => undefined,
     });
     session.registerHandlers({ group: 'workspace', handlers: { 'workspace.open-billing': () => undefined } });
-    expect(fired(session.fire('workspace.open-billing', { source: 'agent' })).alreadyTrue).toBeUndefined();
+    expect(fired(agentPress(session, 'workspace.open-billing')).alreadyTrue).toBeUndefined();
   });
 
   it('AN UNEVALUABLE contract claims nothing — an unread key is never evidence', () => {
@@ -271,9 +272,9 @@ describe('the exact boundary of the rule', () => {
     // The key the contract is about has never been in the state view.
     const bare = desk().createSession({ node: 'workspace', onWarn: () => undefined });
     bare.registerHandlers({ group: 'workspace', handlers: { 'workspace.open-billing': () => undefined } });
-    expect(fired(bare.fire('workspace.open-billing', { source: 'agent' })).alreadyTrue).toBeUndefined();
+    expect(fired(agentPress(bare, 'workspace.open-billing')).alreadyTrue).toBeUndefined();
     // …while the session that CAN read it still answers.
-    expect(fired(session.fire('workspace.open-billing', { source: 'agent' })).alreadyTrue).toHaveLength(1);
+    expect(fired(agentPress(session, 'workspace.open-billing')).alreadyTrue).toHaveLength(1);
   });
 
   it('A DECLARED NAVIGATION we have not made yet is not already true', () => {
@@ -300,7 +301,7 @@ describe('the exact boundary of the rule', () => {
     session.registerHandlers({ group: 'workspace', handlers: { 'workspace.open-billing': () => undefined } });
     // The writes are already so; the page motion is not. An effect that is only
     // partly already true is not already true.
-    expect(fired(session.fire('workspace.open-billing', { source: 'agent' })).alreadyTrue).toBeUndefined();
+    expect(fired(agentPress(session, 'workspace.open-billing')).alreadyTrue).toBeUndefined();
   });
 
   it('…and the same action fired from the page it says it goes to IS already true', () => {
@@ -325,7 +326,7 @@ describe('the exact boundary of the rule', () => {
       onWarn: () => undefined,
     });
     session.registerHandlers({ group: 'ledger', handlers: { 'ledger.open-billing': () => undefined } });
-    expect(fired(session.fire('ledger.open-billing', { source: 'agent' })).alreadyTrue).toHaveLength(1);
+    expect(fired(agentPress(session, 'ledger.open-billing')).alreadyTrue).toHaveLength(1);
   });
 
   it('AN UNMATERIALIZED fire keeps its own word and gains no second one', () => {
@@ -335,7 +336,7 @@ describe('the exact boundary of the rule', () => {
       allowUnmaterializedFires: true,
       onWarn: () => undefined,
     });
-    const f = fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    const f = fired(agentPress(session, 'workspace.open-billing'));
     expect(f.materialized).toBe(false);
     expect(f.alreadyTrue).toBeUndefined();
     expect(f.transition.alreadyTrue).toBeUndefined();
@@ -346,7 +347,7 @@ describe('what the record shows, and what it must not look like', () => {
   it('one ordinary committed row carrying the marker — and an empty commit bundle', async () => {
     const session = storeBacked('billing');
     session.commitJourney('read-billing');
-    const f = fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    const f = fired(agentPress(session, 'workspace.open-billing'));
     await flush();
     const fires = session.transitions().filter((t) => t.cause.kind === 'fired');
     expect(fires).toHaveLength(1);
@@ -364,14 +365,14 @@ describe('what the record shows, and what it must not look like', () => {
   it('the journey step advances, so the agent is not offered it forever', async () => {
     const session = storeBacked('billing');
     session.commitJourney('read-billing');
-    fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    fired(agentPress(session, 'workspace.open-billing'));
     await flush();
     expect(session.journeyFrame()?.firedSteps).toEqual(['workspace.open-billing']);
   });
 
   it('the drift sensor does not read it as drift — nothing failed here', async () => {
     const session = storeBacked('billing');
-    fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    fired(agentPress(session, 'workspace.open-billing'));
     await flush();
     // effectVerified is 'unobservable', never false: the drift sensor's own
     // filter is `=== false`, so an honest no-change never becomes a drift row.
@@ -396,39 +397,10 @@ describe('what the record shows, and what it must not look like', () => {
       },
     });
     const session = storeBacked('billing', graph);
-    fired(session.fire('workspace.open-billing', { source: 'agent' }));
+    fired(agentPress(session, 'workspace.open-billing'));
     await flush();
     // Before this release the flight was held forever and every later press was
     // refused PRIOR_FIRE_PENDING, pointing at a settlement that never came.
-    expect(fired(session.fire('workspace.open-billing', { source: 'agent' })).alreadyTrue).toHaveLength(1);
-  });
-});
-
-describe('what the agent is told, on the wire', () => {
-  it('the FIRE result already says it — the first answer, not the fifteenth', async () => {
-    const session = storeBacked('billing');
-    const port = serveToAgent(session, { source: 'agent' });
-    const done = port.call('desk.do_action', { action: 'open-billing' });
-    expect(done['ok']).toBe(true);
-    expect(done['alreadyTrue']).toHaveLength(1);
-    expect(done['why']).toContain('held before this action fired');
-    expect(done['why']).toContain('not whether the action succeeded or changed anything');
-    await flush();
-    // …and one poll ENDS, where before it repeated 'still-pending' forever.
-    const answer = port.call('desk.did_it_work', { transitionId: done['transitionId'] as string });
-    expect(answer).toMatchObject({ ok: true, settled: true, effectStatus: 'performed' });
-    expect(answer['alreadyTrue']).toHaveLength(1);
-    expect(answer['why']).toBe(done['why']);
-  });
-
-  it('an ordinary fire on the same tool carries neither the marker nor the sentence', async () => {
-    const session = storeBacked('claims');
-    const port = serveToAgent(session, { source: 'agent' });
-    const done = port.call('desk.do_action', { action: 'open-billing' });
-    expect(done['alreadyTrue']).toBeUndefined();
-    expect(done['why']).toBeUndefined();
-    await flush();
-    const answer = port.call('desk.did_it_work', { transitionId: done['transitionId'] as string });
-    expect(answer['alreadyTrue']).toBeUndefined();
+    expect(fired(agentPress(session, 'workspace.open-billing')).alreadyTrue).toHaveLength(1);
   });
 });

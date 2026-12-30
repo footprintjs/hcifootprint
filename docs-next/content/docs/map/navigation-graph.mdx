@@ -39,9 +39,9 @@ const session = graph.createSession(); // an InteractionSession
   - `areas` — coexist (AND);
   - `tabs` — at most one shown (a prior, NOT a statechart);
   - `modals` — overlay; a shown blocking modal masks sibling tools (`blocks: false` = popover).
-- `tools` — leaf actions. A tool's fields:
-  - `does` (required) — one authored sentence. It is BOTH your label and the tool description
-    the LLM reads, and it is a source-code literal, never runtime text (the injection
+- `actions` — the leaf controls. An action's fields:
+  - `does` (required) — one authored sentence. It is BOTH your label and what an agent reads
+    of the action, and it is a source-code literal, never runtime text (the injection
     firewall).
   - `when` — availability guard (a flat `WhereFilter`, see [Guards](doc:guards)),
     AND-composed with every ancestor `when`. It answers *is this action here at all?* — a
@@ -59,8 +59,7 @@ const session = graph.createSession(); // an InteractionSession
     `'refused'` rather than the `'performed'` a handler earns merely by returning
     ([the settlement axes](doc:sessions)).
   - `goTo` — page id this tool claims to navigate to.
-  - `confirm` — high-effect gate: requires explicit confirmation before firing
-    ([receipts ride the ask](doc:receipts)).
+  - `confirm` — no agent does this before a person has said [yes](doc:receipts).
   - `input` — payload contract: Zod, plain JSON Schema, any `.safeParse`/`.parse` validator —
     or the literal `'none'`. See [below](#input-the-payload-contract).
   - `binding` — the gesture that reaches it on screen ([Actuation](doc:actuation)); optional —
@@ -75,11 +74,11 @@ const session = graph.createSession(); // an InteractionSession
 Three things a tool can say about what a caller must send, and they are three **different**
 statements:
 
-| you write | the contract | what a caller is told |
-|---|---|---|
-| `input: <schema>` | Zod, a plain JSON Schema, any `.safeParse`/`.parse` validator | the wire-shaped contract, as `expects` |
-| `input: 'none'` | this control takes **no** input | `expects: 'none'` |
-| *(omitted)* | the library does not know the shape | nothing — never "send nothing" |
+| you write | the contract | [on the row](doc:reading-an-action-row) | what an agent [on the list](doc:one-list-for-the-page) reads in `takes` |
+|---|---|---|---|
+| `input: <schema>` | Zod, a plain JSON Schema, any `.safeParse`/`.parse` validator | the wire-shaped contract, as `expects` | a `payload` of that shape |
+| `input: 'none'` | this control takes **no** input | `expects: 'none'` | no `payload` at all |
+| *(omitted)* | the library does not know the shape | nothing — never "send nothing" | a `payload` that can be anything, or be missing |
 
 The third row is the one to read twice. **Absence is not a contract**: a tool with no `input`
 advertises nothing, because inventing an empty one would be the library guessing on your
@@ -108,24 +107,22 @@ untouched (there `''` is a real value — clearing a field), and an action that 
 `input` at all is untouched too. One special case, stated, rather than a general rule about
 empty strings that would quietly rewrite payloads everywhere.
 
-#### A declared JSON Schema is now enforced
+#### Who is held to a schema
 
-A plain JSON Schema used to describe the door while nothing guarded it: only
-`.safeParse`/`.parse` validators ever ran, so a planner guessing `{name}` where the handler
-read `{value}` sailed through and the handler destructured `undefined`. Since 0.4.0 the
-fire-time check is on by default (`checkPayloadShape`), it is **structural and teachable, not
-complete**, and what it cannot judge it passes — the same stance the library takes on an
-unevaluable guard key. The full rules, and the `false` escape hatch that restores the 0.3.0
-pass-through byte for byte, are on [Sessions &amp; fire()](doc:sessions#the-input-contract--advertised-then-enforced).
+An agent on the [list](doc:one-list-for-the-page) is held to what it reads. So one that guesses `{name}`
+where the handler takes `{value}` hears what is missing, and your handler does not run. A person
+is not held to a plain JSON Schema: a page often takes more than its description says, and a click
+that works has to go on working. A validator (Zod, any `.safeParse`/`.parse`) is asked for everybody.
+The full rules are on [Sessions &amp; fire()](doc:sessions#who-is-held-to-a-declared-input).
 
 ## Loud at build time
 
 All referential and shape mistakes throw at `buildNavigationGraph()` time, in one voice and as one
 type — `GraphValidationError`, which every authoring door raises, so a caller catches one thing:
 an unknown `goTo` target, a guard-operator typo, an ambiguous or unknown journey step, a
-contradictory ancestor/descendant guard, an empty guard `{}` — and, since the actuation work,
-a **paramful url binding** (`/orders/:id`) that could never materialise. A definition written in the
-pre-1.0 words is refused there too: `tools:` and `skills:` are named, with the key to write instead.
+contradictory ancestor/descendant guard, an empty guard `{}`, and a **paramful url binding**
+(`/orders/:id`) that could never materialise. `tools:` and `skills:` are no keys of a definition: they are
+refused by name, with the key to write instead.
 Container `when` AND-composes root→leaf; children can only narrow.
 
 Qualified dot paths are identity: `checkout.confirm-order.place-order`. Journeys may reference
@@ -143,7 +140,5 @@ Rather than authoring every page and journey by hand, the definition can also **
 descriptions your app already owns** — a route table, a journey list, a live action store.
 That's [Graph sources](doc:graph-sources).
 
-`buildNavigationGraph` is the only authoring surface. The v1 fluent `skillGraph()` builder was
-**deleted at 1.0** rather than deprecated — see [the migration note](doc:design-lineage) for the
-field-by-field rewrite. What replaced it is a definition object with the container tree, typed
-node paths and mount-time action declaration.
+`buildNavigationGraph` is the only authoring surface: one definition object, with the container tree,
+typed node paths and mount-time action declaration.

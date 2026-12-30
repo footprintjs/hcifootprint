@@ -22,9 +22,9 @@ export function useApp(): { app: WizardApp; tick: number } {
       app.session.on('state', bump),
       app.session.on('structure', bump),
       app.session.on('gap', bump),
-      app.session.on('confirm', bump),
       app.store.subscribe(bump),
       app.router.subscribe(bump),
+      app.trail.subscribe(bump), // what an agent asks for in vain
     ];
     return () => {
       for (const off of offs) off();

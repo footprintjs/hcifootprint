@@ -4,7 +4,7 @@ title: OpenActionOffer<Id, F, P>
 
 # Interface: OpenActionOffer\<Id, F, P\>
 
-Defined in: [src/action/types.ts:604](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L604)
+Defined in: [src/action/types.ts:602](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L602)
 
 An offer waiting for its caller (for example, a rendered HITL form) to supply input.
 
@@ -28,7 +28,7 @@ An offer waiting for its caller (for example, a rendered HITL form) to supply in
 
 > `readonly` **contractActivation**: [`ActionContractActivation`](/api/index/type-aliases/ActionContractActivation)
 
-Defined in: [src/action/types.ts:615](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L615)
+Defined in: [src/action/types.ts:613](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L613)
 
 Whether enforceable clauses were active or carried only for disclosure.
 
@@ -38,7 +38,7 @@ Whether enforceable clauses were active or carried only for disclosure.
 
 > `readonly` **coverage**: [`BindingCoverage`](/api/index/type-aliases/BindingCoverage)
 
-Defined in: [src/action/types.ts:613](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L613)
+Defined in: [src/action/types.ts:611](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L611)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: [src/action/types.ts:613](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **definition**: [`ActionDefinitionRecord`](/api/index/interfaces/ActionDefinitionRecord)\<`Id`, `"scalar"`\>
 
-Defined in: [src/action/types.ts:611](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L611)
+Defined in: [src/action/types.ts:609](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L609)
 
 Immutable authored meaning and payload schema for an in-process consumer.
 
@@ -56,7 +56,7 @@ Immutable authored meaning and payload schema for an in-process consumer.
 
 > `readonly` **inputMode**: `"open"`
 
-Defined in: [src/action/types.ts:617](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L617)
+Defined in: [src/action/types.ts:615](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L615)
 
 ***
 
@@ -64,7 +64,7 @@ Defined in: [src/action/types.ts:617](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **inputRequired**: `true`
 
-Defined in: [src/action/types.ts:619](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L619)
+Defined in: [src/action/types.ts:617](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L617)
 
 Open offers always require exactly one deliberate caller payload slot.
 
@@ -74,7 +74,7 @@ Open offers always require exactly one deliberate caller payload slot.
 
 > `readonly` **inputValidation**: `"disclosure"` \| `"not-declared"` \| `"active"`
 
-Defined in: [src/action/types.ts:616](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L616)
+Defined in: [src/action/types.ts:614](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L614)
 
 ***
 
@@ -82,7 +82,7 @@ Defined in: [src/action/types.ts:616](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **locators**: readonly [`Binding`](/api/index/type-aliases/Binding)[]
 
-Defined in: [src/action/types.ts:612](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L612)
+Defined in: [src/action/types.ts:610](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L610)
 
 ***
 
@@ -90,7 +90,7 @@ Defined in: [src/action/types.ts:612](https://github.com/footprintjs/hcifootprin
 
 > `readonly` **ref**: [`ActionOfferRef`](/api/index/interfaces/ActionOfferRef)\<`Id`, `P`\> & `object`
 
-Defined in: [src/action/types.ts:609](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L609)
+Defined in: [src/action/types.ts:607](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L607)
 
 #### Type Declaration
 

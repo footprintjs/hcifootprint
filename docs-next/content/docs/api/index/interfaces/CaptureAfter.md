@@ -4,7 +4,7 @@ title: CaptureAfter
 
 # Interface: CaptureAfter
 
-Defined in: [src/contextful/types.ts:189](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L189)
+Defined in: [src/contextful/types.ts:194](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L194)
 
 How the action came to rest.
 
@@ -14,7 +14,7 @@ How the action came to rest.
 
 > **at**: `number`
 
-Defined in: [src/contextful/types.ts:190](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L190)
+Defined in: [src/contextful/types.ts:195](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L195)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [src/contextful/types.ts:190](https://github.com/footprintjs/hcifoot
 
 > **effectStatus**: [`EffectStatus`](/api/index/type-aliases/EffectStatus)
 
-Defined in: [src/contextful/types.ts:193](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L193)
+Defined in: [src/contextful/types.ts:198](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L198)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/contextful/types.ts:193](https://github.com/footprintjs/hcifoot
 
 > **ms**: `number`
 
-Defined in: [src/contextful/types.ts:192](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L192)
+Defined in: [src/contextful/types.ts:197](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L197)
 
 Milliseconds from [CaptureBefore.at](/api/index/interfaces/CaptureBefore#at).
 
@@ -40,4 +40,4 @@ Milliseconds from [CaptureBefore.at](/api/index/interfaces/CaptureBefore#at).
 
 > **outcome**: [`Settlement`](/api/index/type-aliases/Settlement)
 
-Defined in: [src/contextful/types.ts:194](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L194)
+Defined in: [src/contextful/types.ts:199](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L199)

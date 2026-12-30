@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { causalChain, commitValueAt, formatCausalChain, stateAt } from 'foottrace';
 import { describe, expect, it } from 'vitest';
 import { initialState, okUpdate, shop, wire } from './fixture.js';
+import { agentPress } from './agent-press.js';
 
 interface MutableValueCase {
   name: string;
@@ -52,7 +53,7 @@ describe.each(values)('commitLog() reader isolation: $name', (sample) => {
   it.each(encodings)('preserves state, replay and attribution after a reader mutates the %s record', (commitValues) => {
     const session = shop().createSession({ node: 'catalog', state: initialState, commitValues });
     wire(session, 'login');
-    const fired = session.fire('login', { source: 'agent' });
+    const fired = agentPress(session, 'login');
     if (!fired.ok) throw new Error('the wired login fire was refused');
     const settled = okUpdate(session.updateState(
       { authenticated: true, user: sample.value() },

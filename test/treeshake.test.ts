@@ -105,7 +105,8 @@ describe('importing one source factory ships only its leaf closure', () => {
     });
     const loaded = Object.keys(result.metafile!.inputs);
     expect(loaded).toContain('src/action-list/join.ts');
-    for (const forbidden of ['src/traverse/session.ts', 'src/traverse/nav-session.ts', 'src/tree/', 'src/serve/', 'src/index.ts', 'foottrail'])
+    const aList = ['foottrailjs/dist/index.js', 'foottrailjs/dist/facade/'];
+    for (const forbidden of ['src/traverse/session.ts', 'src/traverse/nav-session.ts', 'src/tree/', 'src/index.ts', ...aList])
       expect(loaded.filter((file) => file.includes(forbidden))).toEqual([]);
   });
 
@@ -236,7 +237,7 @@ describe('the built package (dist) stays shakeable for a real consumer', () => {
     expect(leaked, 'modules outside dist/index.js + dist/graph/** leaked into the sources bundle').toEqual([]);
     // Belt to the allowlist's braces: name the classic offenders so a failure
     // in a future refactor reads as the sentence it is.
-    for (const forbidden of ['dist/traverse/', 'dist/tree/', 'dist/serve/', 'dist/presence/', 'dist/registry/', 'node_modules/footprintjs']) {
+    for (const forbidden of ['dist/traverse/', 'dist/tree/', 'dist/presence/', 'dist/registry/', 'node_modules/footprintjs']) {
       expect(files.filter((f) => f.includes(forbidden)), `bundle must not contain ${forbidden}`).toEqual([]);
     }
     expect(files.some((f) => f === 'dist/graph/sources/from-routes.js'), 'probe must actually pull them').toBe(true);
@@ -247,17 +248,22 @@ describe('the built package (dist) stays shakeable for a real consumer', () => {
     expect(bytes).toBeLessThanOrEqual(15 * 1024);
   });
 
-  it('no door loads FootTrail: only its types are used, so a page without a list loads nothing of it', async () => {
+  it('a page without a list loads nothing of FootTrail: only the door of the list does, to judge an input, and the test harness', async () => {
     const { exports } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
-    const doors = Object.values<{ default: string }>(exports).map((door) => path.join(repoRoot, door.default));
-    const { metafile } = await build({
-      entryPoints: doors, bundle: true, packages: 'external', format: 'esm', platform: 'node',
-      ignoreAnnotations: true, // as Node does: it also loads what is imported and not used
-      write: false, metafile: true, outdir: 'out', logLevel: 'silent',
-    });
-    const loaded = Object.values(metafile.outputs).flatMap(({ imports }) => imports.map((each) => each.path));
-    expect(loaded, 'probe must actually see what is loaded').toContain('foottrace');
-    expect(loaded.filter((name) => name.startsWith('foottrail'))).toEqual([]);
+    const loadedBy = async (door: { default: string }): Promise<string[]> => {
+      const { metafile } = await build({
+        entryPoints: [path.join(repoRoot, door.default)], bundle: true, packages: 'external', format: 'esm', platform: 'node',
+        ignoreAnnotations: true, // as Node does: it also loads what is imported and not used
+        write: false, metafile: true, outdir: 'out', logLevel: 'silent',
+      });
+      return Object.values(metafile.outputs).flatMap(({ imports }) => imports.map((each) => each.path));
+    };
+    const loaded: Record<string, string[]> = {};
+    for (const name of Object.keys(exports)) loaded[name] = await loadedBy(exports[name]);
+    expect(loaded['.'], 'probe must actually see what is loaded').toContain('foottrace');
+    const ofFootTrail = (name: string) => [...new Set(loaded[name])].filter((each) => each.startsWith('foottrail')).sort();
+    expect(Object.keys(loaded).filter((name) => ofFootTrail(name).length > 0)).toEqual(['./testing', './action-list']);
+    expect(ofFootTrail('./action-list')).toEqual(['foottrailjs/takes']);
   });
 
   it('matchRoute alone stays a sub-kilobyte leaf (regression pin on 510 B)', async () => {
@@ -272,13 +278,13 @@ describe('the built package (dist) stays shakeable for a real consumer', () => {
    * consumer-facing form of the promise "a DOM listener costs a DOM listener": the
    * subpath drives the session through a type-only port, so no session machinery and
    * no footprintjs can reach a page listener. Pinned at 16 KB against a measured
-   * 11,907 B, so honest growth passes and an engine leak fails.
+   * 12,709 B, so honest growth passes and an engine leak fails.
    */
   it('the shipped sensor subpath carries no engine bytes at all — and stays under 16 KB', async () => {
     const { files, bytes } = await bundleFromDist('watchPage', distSensor);
     const leaked = files.filter((f) => !f.startsWith('dist/sensor/'));
     expect(leaked, 'modules outside dist/sensor/** leaked into the sensor bundle').toEqual([]);
-    for (const forbidden of ['dist/traverse/', 'dist/tree/', 'dist/serve/', 'dist/registry/', 'dist/presence/', 'dist/graph/', 'node_modules/footprintjs']) {
+    for (const forbidden of ['dist/traverse/', 'dist/tree/', 'dist/registry/', 'dist/presence/', 'dist/graph/', 'node_modules/footprintjs']) {
       expect(files.filter((f) => f.includes(forbidden)), `bundle must not contain ${forbidden}`).toEqual([]);
     }
     expect(files, 'probe must actually pull the watcher').toContain('dist/sensor/watch-page.js');

@@ -72,55 +72,37 @@ answer toward *enabled*: the library refuses an action because the app said so, 
 it could not look.
 
 **The fact travels twice, and both halves matter.** `available().edges` carries `enabled: false`,
-and so does the action row a model reads over the [Mode B wire](doc:modes) — that is the greyed
-button, disclosed *before* anything is reached for. It is presence-only: a clickable control
-carries no key at all, because `enabled: true` on some rows would make silence on the rest read as
-*nobody knows*.
+and an agent on the [list](doc:one-list-for-the-page) finds the action under `notNow` — that is the
+greyed button, disclosed *before* anything is reached for. On the row it is presence-only: a clickable
+control carries no key at all, because `enabled: true` on some rows would make silence on the rest read
+as *nobody knows*.
 
-Reach for it anyway and the refusal teaches at the moment of use: `TOOL_DISABLED`, with
-`retriable: true` and one authored sentence.
-
-> The app has this control switched off right now — on screen and not clickable, the way a greyed
-> button is for a person. That is a STATE, not a verdict on what you asked for: it can change, and
-> nothing here knows what would change it. Do not invent a reason it is off. Call whats_here to see
-> where things stand — a switched-off control is served there with enabled: false — and if it is
-> still off, tell the human it is not available yet.
-> This control also declares a condition for being clickable, and the app’s own state does not meet
-> it — the parts that did not hold ride this result as evidence, named by the app’s own declaration
-> and not guessed here. whats_here may also carry unblockedBy for this control: the actions the app
-> claims write those same parts. That is what the app declared, not a promise: firing one is not
-> promised to free this, and meeting the condition may still leave the control off for a reason
-> nothing here can see. Say what the evidence says, and no more.
-
-The first sentence says what is true, says out loud what is **not** known, and refuses to supply a
-cause. An integration whose relay met the bare refusal filled that hole in itself — it told its
-human *"a required field is probably empty"*, which nothing in the app had ever said, and then
-tried again. A hole in an answer is where a guess goes.
-
-**The second sentence rides only when `enabledWhen` is what proved it**, and it comes with the
-proof: the conjuncts that did **not** hold, on `evidence`, in the shape `GUARD_FAILED` already
-serves (the table above).
+Reach for it anyway and the refusal teaches at the moment of use. An integration whose relay met a bare
+*no* filled that hole in itself — it told its human *"a required field is probably empty"*, which nothing
+in the app had ever said, and then tried again. A hole in an answer is where a guess goes. So when
+`enabledWhen` is what proved it, `TOOL_DISABLED` comes with the proof: the conjuncts that did **not**
+hold, on `evidence`, in the shape `GUARD_FAILED` already serves (the table above).
 
 ```jsonc
-{ "ok": false, "reason": "TOOL_DISABLED", "retriable": true,
+// session.fire(…)
+{ "ok": false, "reason": "TOOL_DISABLED", "affordanceId": "recipe.next-to-review",
   "evidence": [{ "key": "project.recipe", "op": "ne", "threshold": "",
                  "actualSummary": "\"\"", "result": false, "redacted": false }] }
+
+// what an agent on the list reads, before it asks and when it does
+{ "reason": "TOOL_DISABLED", "evidence": [{ "project.recipe": { "ne": "", "is": "\"\"" } }] }
 ```
 
-The library evaluated that condition to decide the refusal and used to throw the failing half away
-— so the reader who cannot see the screen was handed a *conclusion* and could not name the field.
-Now it can. Three rules keep it honest, and each one is a test:
+Three rules keep it honest, and each one is a test:
 
 - **Only the conjuncts that failed.** The ones that held are not why the control is off.
 - **Absent for the imperative wires.** `enabled:`, `setEnabled(false)` and a live store row declare
-  no conditions, so there is nothing to name and nothing is invented — the bare refusal and its
-  first sentence stand exactly as they did.
+  no conditions, so there is nothing to name and nothing is invented.
 - **Not a promise.** Meeting the condition may still leave the control off through one of those
-  other three wires, none of which declares a reason. The sentence says so rather than sending an
-  agent into a retry loop against a door that never opens.
+  other three wires, none of which declares a reason.
 
-The refusal's [gap-ledger row](doc:grounding) carries the same evidence, so triage sees what the
-agent saw.
+The refusal's [gap-ledger row](doc:sessions#the-gap-ledger) carries the same evidence, so triage sees
+what the agent saw.
 
 ### There is no `busyWhen`
 
@@ -161,16 +143,13 @@ A fourth word is refused at both authoring doors, because there is no fourth mov
 
 **Presence-only, and only while the control is off.** A live control carries no blocked sentence,
 however you declared one — the question does not arise, and answering it would hand a reader a reason
-to wait for a door that is already open (the same law [`unblockedBy`](doc:what-would-free-it) keeps on
-the same row). An app that declares nothing serves **byte-identical** rows.
+to wait for a door that is already open. An app that declares nothing has no such word on its rows.
 
-**It rides beside the refusal, never inside it.** Reach for the control and `TOOL_DISABLED` carries
-`blockedBecause` as a **data** field next to the authored sentence above, which is unchanged to the
-byte — including *"nothing here knows what would change it"*, which is about what this library knows
-and stays true beside anything you say. Your words never enter a sentence we wrote.
+**It stands beside the state, as data.** On the row it rides next to `enabled: false`, and an agent on the
+list reads it with the refusal, and before it. Your words never enter a sentence we wrote.
 
 ```jsonc
-{ "ok": false, "reason": "TOOL_DISABLED", "retriable": true,
+{ "reason": "TOOL_DISABLED",
   "blockedBecause": { "says": "Waiting for the receipt to finish uploading", "clearedBy": "app" } }
 ```
 
@@ -189,7 +168,7 @@ blockedBecause: () => (upload.pending
 Returning `undefined` says **nothing** — absence, spelled the way it is everywhere else here. Keep it
 a read: it runs on a hot path (every refused fire assembles rows for its own context), and a reader
 that **throws**, or answers something this library cannot read as a reason, costs the row its sentence
-and nothing else — no key, one dev warning per action, and `whats_here` still answers. A plausible
+and nothing else — no key, one dev warning per action, and `available()` still answers. A plausible
 wrong reason is the worst thing this surface could ship, so absence wins.
 
 ### Switching a control off with no cause declared warns once
@@ -213,10 +192,11 @@ shuts the door — an integration hand-rolled its own version of this field for 
 graph.requiredStateKeys(); // → sorted, deduped string[] of every guard key the graph reads
 ```
 
-It covers all tool `when`s, container-node `when`s (they AND-compose into descendant tools),
-and journey preconditions — whether or not the node is currently mounted. Seed each of these
-keys in your state projector so guards decide instead of deferring. This is the one call that
-closes the guard-honesty loop.
+It covers every `when` and `enabledWhen` of an action, container-node `when`s (they AND-compose into
+descendant actions), journey preconditions and every `humanDecides.doneWhen` — whether or not the node is
+currently mounted. Seed each of these keys in your state projector so guards decide instead of deferring:
+a key that nobody has reported switches nothing off, and then an agent is offered a button that is grey on
+the screen. This is the one call that closes the guard-honesty loop.
 
 Container `when` AND-composes root→leaf into descendant tools; children can only narrow, and
 a contradictory ancestor/descendant pair dies at build time — see

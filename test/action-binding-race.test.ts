@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph, contextful } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 describe('a transition captures the binding it selected before deferred invocation', () => {
   it('cannot execute a replacement handler connected after fire returned', async () => {
@@ -27,7 +28,7 @@ describe('a transition captures the binding it selected before deferred invocati
       });
     });
 
-    const fired = session.fire('orders.archive', { source: 'agent' });
+    const fired = agentPress(session, 'orders.archive');
     expect(fired.ok).toBe(true);
     if (!fired.ok) throw new Error('fire was unexpectedly refused');
     await fired.whenSettled;
@@ -68,8 +69,7 @@ describe('a transition captures the binding it selected before deferred invocati
       });
     });
 
-    const fired = session.fire('orders.archive', {
-      source: 'agent',
+    const fired = agentPress(session, 'orders.archive', {
       payload: { selected: 'from-a', replacement: 'from-b' },
     });
     expect(fired.ok).toBe(true);
@@ -151,7 +151,7 @@ describe('a transition captures the binding it selected before deferred invocati
       });
     });
 
-    const fired = firstSession.fire('orders.archive', { source: 'agent' });
+    const fired = agentPress(firstSession, 'orders.archive');
     expect(fired.ok).toBe(true);
     if (!fired.ok) throw new Error('fire was unexpectedly refused');
     await fired.whenSettled;

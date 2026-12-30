@@ -32,7 +32,7 @@ async function opened() {
   const { leave } = joinActionList(session, list);
   session.fire('desk.open', { source: 'user', payload: { id: 'A' } });
   await later();
-  return { session, sent, trail, leave, agent: list.agent() };
+  return { session, sent, trail, list, leave, agent: list.agent() };
 }
 
 it('an agent has to look first, and then waits for the yes of a person', async () => {
@@ -43,6 +43,44 @@ it('an agent has to look first, and then waits for the yes of a person', async (
   expect([answer, sent]).toMatchObject([{ refused: 'needs a yes', why: ['Send a voucher'] }, []]);
   expect(await answer.yes?.()).toMatchObject({ ended: 'done', changes: { voucher: 'V-1' } });
   expect(sent).toEqual(['A']);
+});
+
+it.each<[string, (report: () => void) => unknown, unknown]>([
+  ['at once', (report) => (report(), 'V-1'), 'V-1'],
+  ['once the server has answered', async (report) => (await later(), report(), 'V-1'), 'V-1'],
+  ['from a function that it calls', (report) => (async () => (await later(), report(), 'V-1'))().then((number) => ({ number })), { number: 'V-1' }],
+  ['and it waits for something else after its report', async (report) => (report(), await later(), 'V-1'), undefined],
+])('a function reports its change and gives something back, %s', async (_, order, say) => {
+  const { agent, session } = await opened();
+  session.registerActions('desk', { handlers: { open: () => order(() => void session.updateState({ order: 'V-1' })) } });
+  await later();
+  agent.look();
+  const answer = await agent.ask('desk.open', { payload: { id: 'B' } });
+  expect(answer).toMatchObject({ ended: 'done', changes: { order: 'V-1' } });
+  expect(answer.say).toEqual(say);
+});
+
+it('a tap hands on everything while a press waits: an agent hears just what has changed, also when that is nothing', async () => {
+  const book = { does: 'Book a seat', reads: [], writes: ['seat', 'guest'], input: { type: 'object', properties: { guest: { type: 'string' } } } };
+  const session = defineJourneyMap('bus', { pages: { bus: { actions: { book } } } }).createSession({ node: 'bus', state: { seat: 0, guest: '' } });
+  let last = session.state();
+  const tap = (now: Record<string, unknown>) => {
+    const news = session.pending().length > 0 ? now : Object.fromEntries(Object.entries(now).filter(([name]) => now[name] !== last[name]));
+    last = now;
+    if (Object.keys(news).length > 0) session.updateState(news);
+  };
+  session.registerActions('bus', { handlers: { book: (input) => tap({ seat: 7, guest: (input as { guest: string }).guest }) } });
+  const trail = createTrail();
+  const list = createActions(trail);
+  joinActionList(session, list);
+  await later();
+  const agent = list.agent();
+  agent.look();
+  const answers = [];
+  for (const guest of ['Ann', 'Ann', 'Bo']) answers.push(await agent.ask('bus.book', { payload: { guest } }));
+  expect(answers.map((answer) => answer.ended && answer.changes)).toEqual([{ seat: 7, guest: 'Ann' }, {}, { guest: 'Bo' }]);
+  tap(last); // nobody waits, and nothing is different: no step that nobody has done
+  expect(trail.steps().map(({ action }) => action)).toEqual(['joined', 'bus.book', 'bus.book', 'bus.book']);
 });
 
 it('a look says what an action takes, so a model knows what to hand over', async () => {
@@ -84,12 +122,33 @@ it('both records go back from the voucher to the click of the person', async () 
   for (const way of [shared, session.why('voucher')]) expect(way).toMatch(/^desk\.send [^]*^ {2}desk\.open .*via order/m);
 });
 
-it('an agent hears what cannot be done now, what the session refuses, and what has failed', async () => {
+it('an agent hears what cannot be done now, what does not fit, and what has failed', async () => {
   const { agent } = await opened();
   agent.look();
   expect(await agent.ask('other.back')).toMatchObject({ refused: 'not now' });
-  expect(await agent.ask('desk.open', { payload: { id: 7 } })).toMatchObject({ refused: 'by the app', why: [{ reason: 'PAYLOAD_INVALID' }] });
+  expect(await agent.ask('desk.open', { payload: { id: 7 } })).toEqual({ refused: 'does not fit', why: ['`input.payload.id` has to be string.'] });
   expect(await agent.ask('desk.pay')).toMatchObject({ ended: 'failed', why: 'no money' });
+});
+
+it('who listens to the trail hears what an agent has asked for in vain, and the session has only what came to it', async () => {
+  const { agent, trail, session } = await opened();
+  const parse = () => {
+    throw new Error('nothing weighs that much');
+  };
+  session.registerActions('desk', { actions: { weigh: { does: 'Weigh it', input: { parse }, writes: [], handler: () => undefined } } } as never);
+  await later();
+  const missed: string[] = [];
+  trail.subscribe((event) => void (event.type === 'refused' && event.by.kind === 'agent' && missed.push(`${event.action}: ${event.refused}`)));
+  agent.look();
+  await agent.ask('other.back');
+  await agent.ask('desk.fly');
+  await agent.ask('desk.send', { instance: 'A' });
+  await agent.ask('desk.open', { payload: { id: 7 } });
+  expect(session.gaps()).toEqual([]);
+  await agent.ask('desk.weigh', { payload: 9999 }); // only the session asks the checker of the app
+  await later();
+  expect(missed).toEqual(['other.back: not now', 'desk.fly: no such action', 'desk.send: does not fit', 'desk.open: does not fit', 'desk.weigh: by the app']);
+  expect(session.gaps().map(({ affordanceId }) => affordanceId)).toEqual(['desk.weigh']);
 });
 
 it('an agent knows which page is open, and which button leads to the others', async () => {
@@ -175,6 +234,51 @@ it.each(['when', 'enabledWhen'])('what the trail alone hides does not stand in t
   expect(JSON.stringify([offer, answer])).not.toMatch(/4111|4222/);
 });
 
+it.each<[what: string, thrown: unknown, why: string]>([
+  ['an Error only its kind', new Error('4111 is no card'), 'Error'],
+  ['a plain text all of it', '4111 is no card', '4111 is no card'],
+])('where the trail hides a name, an agent reads of %s, when a function throws it (the guide says so)', async (_what, thrown, why) => {
+  const session = defineJourneyMap('till', { pages: { till: { actions: { pay: { does: 'Pay', writes: [] } } } } }).createSession({ node: 'till' });
+  session.registerActions('till', { handlers: { pay: () => { throw thrown; } } });
+  const list = createActions(createTrail({ redact: ['card'] }));
+  joinActionList(session, list);
+  const agent = list.agent();
+  agent.look();
+  expect(await agent.ask('till.pay')).toMatchObject({ ended: 'failed', why });
+});
+
+it('a press whose function is through before it has reported takes the report of another one, and the agent waits (the guide says so)', async () => {
+  const actions = { refresh: { does: 'Refresh', reads: [], writes: ['rows'] }, filter: { does: 'Filter', reads: [], writes: ['filter'] } };
+  const session = defineJourneyMap('shop', { pages: { shop: { actions } } }).createSession({ node: 'shop', state: {}, onWarn: () => undefined });
+  session.registerActions('shop', { handlers: { refresh: () => undefined, filter: async () => (await later(), void session.updateState({ filter: 'x' })) } });
+  const list = createActions(createTrail());
+  joinActionList(session, list);
+  const refresh = session.fire('shop.refresh', { source: 'user' });
+  await later();
+  const agent = list.agent();
+  agent.look();
+  const heard = agent.ask('shop.filter').then(({ ended }) => ended);
+  for (let i = 0; i < 5; i++) await later();
+  expect(await Promise.race([heard, Promise.resolve('waits')])).toBe('waits');
+  expect(refresh.ok && session.settlementIfKnown(refresh.transition.id)?.effectStatus).toBe('performed');
+});
+
+it.each<[news: object, becomes: string]>([
+  [{ 'cart.items': 3 }, 'done'],
+  [{ cart: { items: 3 } }, 'waits'],
+])('an action that writes "cart.items", and its function reports %j: what an agent hears is "%s" (the guide says so)', async (news, becomes) => {
+  const add = { does: 'Add it', reads: [], writes: ['cart.items'] };
+  const session = defineJourneyMap('shop', { pages: { shop: { actions: { add } } } }).createSession({ node: 'shop', state: {}, onWarn: () => undefined });
+  session.registerActions('shop', { handlers: { add: async () => (await later(), void session.updateState({ ...news })) } });
+  const list = createActions(createTrail());
+  joinActionList(session, list);
+  const agent = list.agent();
+  agent.look();
+  const heard = agent.ask('shop.add').then(({ ended }) => ended);
+  for (let i = 0; i < 5; i++) await later();
+  expect(await Promise.race([heard, Promise.resolve('waits')])).toBe(becomes);
+});
+
 it('a number that is too large to write down is the same for the person who says yes and for the function', async () => {
   const pay = { does: 'Pay it back', writes: [], confirm: true };
   const session = defineJourneyMap('till', { pages: { till: { actions: { pay } } } }).createSession({ node: 'till' });
@@ -197,6 +301,17 @@ it('when the session has left, the list offers nothing, and a person goes on', a
   expect(session.fire('desk.open', { source: 'user', payload: { id: 'B' } }).ok).toBe(true);
   await later();
   expect(session.state()['order']).toBe('B');
+});
+
+it('when the session has left, nothing of it stands there any more, and the next one brings only its own', async () => {
+  const { agent, trail, list, leave } = await opened();
+  list.begin('app-start', { by: 'system' }).done({ user: 'Ann' });
+  expect(agent.look().state).toEqual({ order: 'A', card: 'REDACTED', youAreOn: 'desk', user: 'Ann' });
+  leave();
+  expect([agent.look().state, trail.state()]).toEqual([{ user: 'Ann' }, { user: 'Ann' }]);
+  const home = defineJourneyMap('home', { pages: { home: {} } }).createSession({ node: 'home', state: { news: 2 } });
+  joinActionList(home, list);
+  expect(agent.look().state).toEqual({ user: 'Ann', news: 2, youAreOn: 'home' });
 });
 
 it('the package needs FootTrail, in a version that was tried here, and shares it with the page', () => {

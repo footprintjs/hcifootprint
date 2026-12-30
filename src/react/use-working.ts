@@ -5,9 +5,9 @@
  * wrapped round them. The component hands over the boolean it ALREADY maintains
  * for its own spinner, the words it already puts under that spinner, and the
  * error it already renders; this file turns the two edges of that boolean into
- * the two calls the core has always had — `session.beginWork(label)` when it
- * rises, `work.done(error)` when it falls — and stands the label on whichever
- * control handles the component points it at.
+ * two calls of the core — `session.beginWork(label)` when it rises,
+ * `work.done(error)` when it falls — and stands the label on whichever control
+ * handles the component points it at.
  *
  * NOTHING HERE DECIDES ANYTHING. It does not judge the label (the core refuses a
  * non-string with its own warning), does not correlate the work to a fire (the
@@ -22,7 +22,7 @@
  * transition, resolves a latch, writes state or flips an outcome — `done()`
  * records the app's error on the WORK ROW and nowhere else, by the core's own
  * load-bearing refusal (`LIBRARY_ASK.md`, "`done(error)` settles the
- * transition"). The failure spine stays the three doors it has always been: a
+ * transition"). The failure spine is three doors: a
  * handler throw, a returned `{ ok: false }`, and `session.reject`. So the worst
  * a wrong flag here can do is say the app is working when it is not — never that
  * something worked.
@@ -45,8 +45,7 @@
  *   the fetch is still in flight, the job still runs — so calling `done()` here
  *   would be a verdict minted from silence, which is exactly the move this
  *   library exists to refuse. The row keeps saying the last thing anybody
- *   actually said (`openWork()` serves it, `did_it_work` keeps carrying
- *   `stillWorking`), and no timer will ever end it.
+ *   actually said (`openWork()` serves it), and no timer will ever end it.
  * - THE BUSY LABEL IS CLEARED. A label is a CLAIM ABOUT A CONTROL that stands
  *   until somebody takes it back, and the thing that was keeping it true — a
  *   mounted component watching its own flag — is gone. Nobody is left to lower
@@ -216,7 +215,7 @@ function controlsOf(actions: WorkingSpec['actions']): readonly BusyControl[] {
 const TORN_DOWN_MID_WORK =
   'hcifootprint: a useWorking() component was torn down while its work row was still open. ' +
   'THE ROW STAYS OPEN — a component going away is not the work ending, so nothing here closes it: ' +
-  'openWork() keeps serving it and did_it_work keeps saying stillWorking, for the session lifetime. ' +
+  'openWork() keeps serving it, for the session lifetime. ' +
   'THE BUSY LABEL WAS CLEARED — a label is a claim about a control, and the component that was ' +
   'keeping it true is gone. Close the row from the code that owns the work (beginWork in the try, ' +
   'done() in the finally), or keep the busy flag in a component that outlives the work. ' +

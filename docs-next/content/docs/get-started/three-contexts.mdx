@@ -16,9 +16,9 @@ not read yet.
 
 | Context | The question | You declare | You wire | The agent gets |
 |---|---|---|---|---|
-| **Map** | What can this app do? | pages and journeys — or adopt the route table you already have | **nothing** | one tool per journey; the tool list **is** the map |
-| **Traversal** | Where am I, and how do I get there? | `route` on a page, `goTo` on an action | `createSession()` and one router line, `session.sync()` | where it is, arrival claimed-or-observed, the declared hops to a destination |
-| **Actions** | What is possible here? | `does`, `writes`, `enabledWhen`, `goTo`, `confirm`, `verify`, `input` | `registerActions()` handlers, `setEnabled` / `setBusy`, `updateState()` | rows carrying `enabled`, `busy`, `holds`, `goesTo`, `expects`, `highEffect`, `unblockedBy` |
+| **Map** | What can this app do? | pages and journeys — or adopt the route table you already have | **nothing** | what can be done here, and by name what cannot, with the reason: up to 40 of each, and how many more there are |
+| **Traversal** | Where am I, and how do I get there? | `route` on a page, `goTo` on an action | `createSession()` and one router line, `session.sync()` | where it is, and which button leads on, when one only leads there and changes nothing |
+| **Actions** | What is possible here? | `does`, `reads`, `writes`, `enabledWhen`, `goTo`, `confirm`, `verify`, `input` | `registerActions()` handlers, `setEnabled` / `setBusy`, `updateState()` | one offer per action: what it does, where it leads, what it takes; and what stands in the way of the others |
 
 The rest of the documentation is these three, in this order. If you have not run anything
 yet, [the quick start](doc:quick-start) walks all three in three steps.
@@ -28,8 +28,8 @@ yet, [the quick start](doc:quick-start) walks all three in three steps.
 ### Declare it
 
 The map is the app as you already picture it: places, the things inside them, and the named
-flows worth finishing. One sentence per action — that sentence is your label *and* the tool
-description the model reads.
+flows worth finishing. One sentence per action — that sentence is your label *and* what the
+model reads of the action.
 
 ```ts twoslash
 import { buildNavigationGraph } from 'hcifootprint';
@@ -39,19 +39,37 @@ const graph = buildNavigationGraph('shop', {
     catalog: {
       route: '/catalog',
       actions: {
-        'add-to-cart': { does: 'Add the open dress to the cart', writes: ['cart.items'] },
+        'add-to-cart': {
+          does: 'Add the open dress to the cart',
+          input: 'none',
+          reads: ['cart.items'],
+          writes: ['cart.items'],
+        },
+        'open-cart': { does: 'Open the cart', input: 'none', goTo: 'cart' },
+      },
+    },
+    cart: {
+      route: '/cart',
+      actions: {
+        pay: { does: 'Go to the checkout', input: 'none', goTo: 'checkout' },
       },
     },
     checkout: {
       route: '/checkout',
       actions: {
+        'edit-cart': { does: 'Change what is in the cart', input: 'none', goTo: 'cart' },
         'place-order': {
           does: 'Place the order',
+          input: 'none',
+          reads: ['cart.items'],
+          writes: ['cart.items', 'orders.latest'],
           enabledWhen: { 'cart.items': { gt: 0 } },
+          goTo: 'receipt',
           confirm: true,
         },
       },
     },
+    receipt: { route: '/receipt' },
   },
   journeys: {
     purchase: { does: 'Buy a dress end to end', steps: ['add-to-cart', 'place-order'] },
@@ -69,9 +87,9 @@ into the same graph under one documented merge order, so nobody re-types anythin
 ### Wire it — nothing
 
 **A map is static data.** `buildNavigationGraph` validates and freezes the whole definition
-in one call: unknown `goTo` targets, guard-operator typos, ambiguous journey steps and
-contradictory conditions all throw at build time. Nothing has run, nothing is mounted, no
-session exists.
+in one call: unknown `goTo` targets, guard-operator typos, ambiguous journey steps, and an action
+that asks for another value than its own page does, all throw as soon as the map is built, so in a
+test, or at the latest when your app starts. By then nothing has run, nothing is mounted, and no session exists.
 
 That is what makes the map reviewable. It can be linted in CI, printed into a pull request
 and argued about by people who are not in front of the app — before a single handler is
@@ -79,30 +97,33 @@ bound. The [drift harness](doc:testing) does exactly that, statically.
 
 ### What the agent gets
 
-One tool per journey, plus four fixed generics — `whats_here`, `do_action`, `did_it_work`,
-`why`. **The tool list is the map.** Those bytes never change for the life of a conversation,
-so the prompt cache stays warm and any plain MCP host can drive it with no dynamic-tool
-support.
+Two tools, and they are the same for every app. They never change for the life of a
+conversation, so the prompt cache stays warm and any plain MCP host can drive it with no
+dynamic-tool support.
 
 ```ts twoslash
-import { buildNavigationGraph, serveToAgent } from 'hcifootprint';
+import { buildNavigationGraph } from 'hcifootprint';
 const graph = buildNavigationGraph('shop', {
-  pages: { catalog: { actions: { 'add-to-cart': { does: 'Add the open dress to the cart' } } } },
-  journeys: { purchase: { does: 'Buy a dress end to end', steps: ['add-to-cart'] } },
+  pages: { catalog: { actions: { 'add-to-cart': { does: 'Add the open dress to the cart', input: 'none', writes: ['cart.items'] } } } },
 });
 const session = graph.createSession();
 // ---cut---
-const port = serveToAgent(session);
+import { createActions, createTrail } from 'foottrailjs';
+import { agentTools } from 'foottrailjs/tools';
+import { joinActionList } from 'hcifootprint/action-list';
 
-port.tools();   // shop.journey.purchase · shop.whats_here · shop.why · shop.do_action · shop.did_it_work
+const list = createActions(createTrail());
+joinActionList(session, list);
+
+agentTools(list.agent()).tools;   // look · ask
 ```
 
 **A whole-page dump is never served, and that is the thesis rather than an optimisation.**
-The map says what the app *can* do; what arrives on any given turn is only what is doable
-*here*. Everything this library does downstream — the cursor, the guards, the row stamps —
-exists to keep those two things apart.
+The map says what the app *can* do; what a look offers on any given turn is only what is doable
+*here*. The rest stands there by name, with the reason. Everything this library does
+downstream — the cursor, the guards, the stamps on a row — exists to keep those two apart.
 
-→ [Journeys as fixed tools](doc:modes) · [The MCP server](doc:mcp)
+→ [Two tools for any model](doc:two-tools) · [One list for the whole page](doc:one-list-for-the-page)
 
 ## 2 · Traversal — where am I, and how do I get there?
 
@@ -113,8 +134,8 @@ an action**.
 
 ```ts
 pages: {
-  cart:     { route: '/cart', actions: { pay: { does: 'Check out', goTo: 'checkout' } } },
-  checkout: { route: '/checkout' },
+  cart:     { route: '/cart', actions: { pay: { does: 'Go to the checkout', goTo: 'checkout' } } },
+  checkout: { route: '/checkout', /* … */ },
 }
 ```
 
@@ -143,12 +164,14 @@ follows the app, and the session honestly serves zero actions there rather than 
 ### What the agent gets
 
 - **Where it is** — told, never inferred from a screenshot.
-- **Whether it actually arrived.** A navigating action declares no `writes`, so from the side
-  of the control it just fired, success looks exactly like nothing happening. `goesTo`
-  discloses the claim *before* the fire; `arrival` says afterwards whether an observation has
-  corroborated it — `claimed` or `observed`, and there is deliberately no third value meaning
-  *did not arrive*, because not having seen something is not evidence that it failed.
-- **The declared hops to a destination**, walked from those same `goTo` claims.
+- **Where an action leads.** A navigating action declares no `writes`, so from the side of the
+  control it just fired, success looks exactly like nothing happening. So the offer says it
+  *before* the fire: *leads to the page "checkout"*. The record says afterwards whether an
+  observation has corroborated that claim: `claimed` or `observed`, and there is deliberately no
+  third value meaning *did not arrive*, because not having seen something is not evidence that it
+  failed.
+- **Which button leads on** to the page of an action that is not here, found in those same `goTo`
+  claims. It names only one that does nothing else: one that `writes` nothing and wants no yes.
 
 → [Navigation claims](doc:navigation-claims) · [How to reach a page](doc:how-to-reach)
 
@@ -161,12 +184,13 @@ Everything an action is, said once, where the action lives:
 ```ts
 'place-order': {
   does: 'Place the order',                    // the sentence the model reads
-  writes: ['orders.latest'],                  // what it changes
+  input: 'none',                              // what a caller must send
+  reads: ['cart.items'],                      // what it goes by: a yes counts while none of this has changed
+  writes: ['cart.items', 'orders.latest'],    // what it changes
   enabledWhen: { 'cart.items': { gt: 0 } },   // when the button is live
   goTo: 'receipt',                            // where it takes you
-  confirm: true,                              // a person decides first
-  verify: { 'orders.latest': { ne: '' } },    // the app's own "did that happen?"
-  input: 'none',                              // what a caller must send
+  confirm: true,                              // an agent needs the yes of a person
+  verify: { 'cart.items': { eq: 0 } },        // the app's own "did that happen?"
 }
 ```
 
@@ -178,7 +202,7 @@ Your own functions, by reference, when the component that renders them mounts:
 
 ```ts
 const group = session.registerActions('checkout', {
-  handlers: { 'place-order': (input) => shop.placeOrder(input) },
+  handlers: { 'place-order': () => shop.placeOrder() },
 });
 
 group.setEnabled('place-order', false);                 // the greyed button
@@ -192,29 +216,31 @@ group.unregister();                                     // on unmount — idempo
 
 ### What the agent gets
 
-One row per action that is offered here, carrying only what your app actually said:
+One offer per action that can be done here, carrying only what your app actually said. An action
+that cannot be done stands under `notNow`, with what is in the way:
 
 ```json
 {
-  "action": "checkout.place-order",
-  "does": "Place the order",
-  "goesTo": "receipt",
-  "highEffect": true,
-  "enabled": false,
-  "unblockedBy": [
-    { "action": "catalog.add-to-cart", "writes": ["cart.items"], "inFlight": true }
-  ]
+  "offers": [{
+    "action": "checkout.edit-cart",
+    "does": "Change what is in the cart (leads to the page \"cart\")",
+    "takes": { "type": "object", "additionalProperties": false, "properties": {} }
+  }],
+  "notNow": [{
+    "why": [{ "reason": "TOOL_DISABLED", "evidence": [{ "cart.items": { "gt": 0, "is": "0" } }] }],
+    "actions": ["checkout.place-order"]
+  }]
 }
 ```
 
-Read that row as a person reading the screen would: the button is there, it is greyed, the
-thing that would turn it on is *already running*, and it is high-effect — so a person decides
-before an agent may fire it. Every stamp is **presence-only** — a key means the app said so, and no key
-means the library does not know. There is no cheerful `enabled: true` on rows nobody asked
-about, and no `busy: false` invented for an app that never wired busy.
+Read that as a person reading the screen would: the button is there, it is greyed, and there is
+nothing in the cart. Once it can be pressed, a person is asked before it runs for an agent. And what
+your app says of a busy button stands there as on the screen: `Place the order (now: Placing your order…)`.
 
-`holds` says what the control is holding right now, `expects` says what a caller must send,
-`busy` is the app's own label for *working*.
+Your own code reads more, from `session.available()`: one row per action on this page, with
+`busy`, `holds` and every other stamp. Each stamp is **presence-only** — a key means the app said
+so, and no key means the library does not know. There is no cheerful `enabled: true` on rows
+nobody asked about, and no `busy: false` invented for an app that never wired busy.
 
 → [Reading an action row](doc:reading-an-action-row) · [What would free it](doc:what-would-free-it) ·
 [What a control holds](doc:what-a-control-holds) · [When a control is busy](doc:when-a-control-is-busy)
@@ -252,8 +278,8 @@ session.howToReach('checkout');
 // [{ action: 'catalog.open-cart', to: 'cart' }, { action: 'cart.pay', to: 'checkout' }]
 ```
 
-Nobody wrote either edge. `add-to-cart` declares `writes: ['cart.items']` so that success can
-be verified; `place-order` declares `enabledWhen` on the same key so the button greys itself.
+Nobody wrote either edge. `add-to-cart` declares `writes: ['cart.items']` so that an agent hears
+what its press has changed; `place-order` declares `enabledWhen` on the same key so the button greys itself.
 Join the two and the dependency is unambiguously there. `pay` declares `goTo: 'checkout'` so
 the agent knows where it lands; join those claims and the route falls out.
 

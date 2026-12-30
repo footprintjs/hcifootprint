@@ -3,10 +3,9 @@
  *
  * fire() is synchronous by contract, but the handler it invokes is ALWAYS
  * deferred (see Session's #invokeHandler). So at the instant fire() returns,
- * "did the app's side actually run?" is genuinely not yet known — and 0.3.0's
- * result had nowhere to say so, which let `settlement: 'settled'` (meaning
- * only "a commit bundle exists") be read as "the app performed it". This latch
- * is that missing place: one promise per fired record, resolved later with
+ * "did the app's side actually run?" is genuinely not yet known, and
+ * `settlement: 'settled'` says only that a commit bundle exists. This latch
+ * is the place for the answer: one promise per fired record, resolved later with
  * what actually happened.
  *
  * Two invariants live here, and both are load-bearing:
@@ -19,8 +18,7 @@
  *    reports the outcome unknown replaces the receipt the session serves from
  *    then on. A promise that has resolved keeps its word.)
  *
- * 2. IT NEVER REJECTS. Fire-and-forget is the dominant call pattern (Mode B's
- *    fireData reads named fields off the FireResult and drops it), so a
+ * 2. IT NEVER REJECTS. Fire-and-forget is the dominant call pattern, so a
  *    rejecting promise nobody awaits would spray unhandledrejection noise into
  *    consumers that never opted in. A refusal is DATA here (effectStatus
  *    'refused' + error), not an exception — which is why the executor's

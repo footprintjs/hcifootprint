@@ -29,6 +29,7 @@ import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import type { WhereFilter } from 'footprintjs';
 import type { InteractionSession, NavigationGraph } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 function wizard(): NavigationGraph {
   return buildNavigationGraph('wizard', {
@@ -85,8 +86,8 @@ describe('enabledWhen — firing it is the refusal the library already had', () 
     // The WHOLE refusal, pinned: the word, the id, and — because the app
     // declared the condition — the conjunct the library proved false to reach
     // it. Nothing else. (The proof is asserted in full, and its absence for the
-    // imperative wires attacked, in test/enabled-on-the-wire.test.ts.)
-    expect(session.fire('setup.next', { source: 'agent' })).toEqual({
+    // imperative wires attacked, in test/enabled-evidence.test.ts.)
+    expect(agentPress(session, 'setup.next')).toEqual({
       ok: false,
       reason: 'TOOL_DISABLED',
       affordanceId: 'setup.next',
@@ -102,9 +103,9 @@ describe('enabledWhen — firing it is the refusal the library already had', () 
 
   it('is retriable, exactly like a registration-side disable', () => {
     const session = wired({ recipe: '' });
-    expect(session.fire('setup.next', { source: 'agent' }).ok).toBe(false);
+    expect(agentPress(session, 'setup.next').ok).toBe(false);
     session.updateState({ recipe: 'sourdough' }, { stimulus: 'push' });
-    expect(session.fire('setup.next', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'setup.next').ok).toBe(true);
   });
 
   it('never gates the record-only sensor — a real click is motion that happened', () => {
@@ -119,7 +120,7 @@ describe('enabledWhen — never a GUESSED disabled', () => {
     const session = wired({}); // `recipe` is not in the projection at all
     const next = session.available().edges.find((edge) => edge.affordanceId === 'setup.next');
     expect(next).not.toHaveProperty('enabled');
-    expect(session.fire('setup.next', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'setup.next').ok).toBe(true);
   });
 
   it('but a KNOWN half that fails still disables — one false conjunct is a proof', () => {
@@ -134,7 +135,7 @@ describe('enabledWhen — never a GUESSED disabled', () => {
     session.registerActions('setup', { handlers: { next: () => undefined } });
 
     expect(session.available().edges[0]?.enabled).toBe(false);
-    expect(session.fire('setup.next', { source: 'agent' })).toMatchObject({ reason: 'TOOL_DISABLED' });
+    expect(agentPress(session, 'setup.next')).toMatchObject({ reason: 'TOOL_DISABLED' });
   });
 });
 
@@ -162,7 +163,7 @@ describe('enabledWhen — one of FOUR wires, all landing the same refusal', () =
       enabled: { cancel: true },
     });
 
-    expect(session.fire('list.cards.cancel', { source: 'agent', instance: 'o-1' })).toMatchObject({
+    expect(agentPress(session, 'list.cards.cancel', { instance: 'o-1' })).toMatchObject({
       reason: 'TOOL_DISABLED',
     });
   });
@@ -174,7 +175,7 @@ describe('enabledWhen — one of FOUR wires, all landing the same refusal', () =
     handle.setEnabled('go', false);
 
     expect(session.available().edges[0]?.enabled).toBe(false);
-    expect(session.fire('setup.go', { source: 'agent' })).toMatchObject({ reason: 'TOOL_DISABLED' });
+    expect(agentPress(session, 'setup.go')).toMatchObject({ reason: 'TOOL_DISABLED' });
   });
 
   it('is declarable at the mount door too, and refuses empty/malformed shapes there', () => {

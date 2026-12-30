@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { settle } from '../src/app/settle.js';
+import { settle } from './settle.js';
 import { createWizardApp } from '../src/app/wizard.js';
 
 /**

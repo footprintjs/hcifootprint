@@ -1,6 +1,6 @@
 ---
 title: What would free it
-description: A greyed control that says which action would turn it on — derived from what the app already declares, never authored.
+description: Which action would turn on a greyed control — derived from what the app already declares, never authored.
 ---
 
 ## The failure this exists for
@@ -16,22 +16,17 @@ is where a guess goes.
 
 ## What you get
 
-A switched-off control now carries the actions whose own declarations would satisfy what it is waiting
-for:
+`session.whatUnblocks()` names the actions whose own declarations would satisfy what a control is waiting
+for. It answers with a `DependencyEdge[]`, the same shape a journey plan's step dependencies use, because
+it is the same rule:
 
-```json
-{
-  "action": "categorise.next",
-  "does": "Continue to review",
-  "enabled": false,
-  "unblockedBy": [
-    { "action": "categorise.attach-receipt", "writes": ["receipt.uploaded"], "inFlight": true }
-  ]
-}
+```ts
+session.whatUnblocks('categorise.next');
+// [{ affordanceId: 'categorise.attach-receipt', viaKeys: ['receipt.uploaded'] }]
 ```
 
-Read plainly: *Continue is off. It is waiting on `receipt.uploaded`. **Attach the receipt** claims to
-write that, and it is running right now.* The correct move — wait — is stated rather than inferred.
+Read plainly: *Continue is waiting on `receipt.uploaded`, and **Attach the receipt** claims to write
+that.*
 
 ## You declare nothing for this
 
@@ -56,38 +51,42 @@ there — so it is **derived, never authored**, and cannot drift from the graph.
 key in both places, the dependency follows; if you rename it in one, the dependency disappears, which
 is the truth.
 
-From your own code, as a `DependencyEdge[]` — `{ affordanceId, viaKeys }`, the same shape a journey
-plan's step dependencies use, because it is the same rule:
+## Is it already running?
+
+Two places say so: `session.pending()` names each action whose report is still awaited, and
+[`busy`](doc:when-a-control-is-busy) on its row is the app's own word for it. When neither says anything,
+that does not prove that nothing is running. The library then knows of nothing.
+
+## For an agent
+
+On the [list](doc:one-list-for-the-page), an agent reads that the button is off, and which condition does
+not hold: `{ "reason": "TOOL_DISABLED", "evidence": [{ "receipt.uploaded": { "eq": true, "is": "false" } }] }`.
+It does not read what would change that. Tell it in one of two ways:
+
+- **In the reason of the button itself:** `blockedBecause: { says: 'Attach the receipt first', clearedBy: 'user' }`.
+  An agent reads it beside the condition ([Guards](doc:guards#blockedbecause--your-own-reason-and-who-clears-it)).
+- **As something to look up,** when there are many such buttons:
 
 ```ts
-session.whatUnblocks('categorise.next');
-// [{ affordanceId: 'categorise.attach-receipt', viaKeys: ['receipt.uploaded'] }]
+list.add('what-frees', {
+  does: 'Says which actions would turn on a button that is off, and by which value',
+  takes: { type: 'object', properties: { action: { type: 'string' } }, required: ['action'] },
+  looks: ({ action }: { action: string }) => session.whatUnblocks(action),
+});
 ```
-
-## `inFlight` — is it already running?
-
-Present only when the library can **observe** it, from one of two signals:
-
-- a fire of that action is awaiting its report (the library's own record), or
-- the app said it is working, through [`setBusy`](doc:when-a-control-is-busy).
-
-If neither holds, **the key is absent** — never `inFlight: false`. An idle-looking control is not the
-same as a control known to be idle, and this library does not claim the second when it only has the
-first.
 
 ## Honest limits
 
 - **A claim, not a promise.** `writes` is your app's claim that an action changes a key. This reports
   the claim. Firing that action is never promised to free the control — if your handler fails, or
   writes something else, the control stays honestly off.
-- **Silence over guessing.** If nothing declares a write for the keys a control waits on, the key is
-  **absent from the row**. That is "nothing here knows what would change it" — not an invented
-  suggestion for the model to chase.
+- **Silence over guessing.** If nothing declares a write for the keys a control waits on, the answer
+  is **empty**. That is "nothing here knows what would change it" — not an invented suggestion to chase.
 - **Never a plan.** The list is unordered and unranked, and each entry carries only the action and the
   keys. Ordering intent is a journey, which you declare — a dependency list is
   not a recommendation, and is deliberately shaped so it cannot be read as one.
-- **Only on controls that are off.** A live control does not answer "what would free it", because the
-  question does not arise and answering anyway invites a reader to treat the answer as a next step.
+- **Only what is missing.** A control whose conditions all hold has nothing to wait for, and the answer is
+  empty. Naming who writes the keys of a condition that holds would name what can break it.
 - **It reaches other pages.** The control that frees a greyed button often lives elsewhere, so the
   answer is not limited to the current page. An id carries its node, so you can see where it is —
   and getting there is [`howToReach`](doc:how-to-reach).

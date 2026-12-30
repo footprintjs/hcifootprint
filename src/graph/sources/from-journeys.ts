@@ -22,8 +22,8 @@ export function fromJourneys(journeys: Record<string, JourneyDef>): JourneysSour
   // not a prototype swap — same discipline as the compiler's containers.
   const snapshot: Record<string, JourneyDef> = Object.create(null) as Record<string, JourneyDef>;
   for (const [journeyId, journey] of Object.entries(journeys)) {
-    // Journey ids feed MCP tool names — same segment law as the compiler,
-    // refused at the factory where the author is looking.
+    // Same segment law as the compiler, refused at the factory where the author
+    // is looking.
     checkSegment(`fromJourneys journey '${journeyId}'`, journeyId);
     if (!Array.isArray(journey?.steps)) {
       // The one shape the SNAPSHOT itself must touch — copying a non-array

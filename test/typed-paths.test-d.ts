@@ -34,6 +34,14 @@ session.registerActions('catalog.filter-rai');
 // @ts-expect-error 'ghost' is not a page
 session.setVisible('ghost', true);
 
+// A press says whose it is. Without that, one that wants a person's yes would be refused, and nobody would see why.
+session.fire('catalog.add-to-cart', { source: 'user' });
+session.asHuman().fire('catalog.add-to-cart');
+// @ts-expect-error nobody has said who presses
+session.fire('catalog.add-to-cart');
+// @ts-expect-error and here neither
+session.fire('catalog.add-to-cart', { payload: 1 });
+
 // -- routes-source pages are REAL typed node paths --------------------------
 // fromRoutes carries its table's literal keys through `const` inference so a
 // source-contributed page passes the same guardrail hand-authored pages do.
@@ -91,8 +99,7 @@ void noDoes;
 
 /**
  * Record types have one public owner: `CommitBundle` comes from `foottrace`,
- * and the session's return type must be assignable to it. `MCPToolDescription`
- * remains re-exported for tool descriptors; `WhereFilter` is the
+ * and the session's return type must be assignable to it. `WhereFilter` is the
  * shape of every `when:` and `enabledWhen:`, half of `VerifyContract`, and the
  * type of `Journey.precondition`. A consumer factoring a guard into a helper
  * has to be able to name it from here.
@@ -100,11 +107,7 @@ void noDoes;
 import type { CommitBundle } from 'foottrace';
 // @ts-expect-error the record type's public door is foottrace, not hcifootprint
 import type { CommitBundle as RemovedCommitBundle } from '../src/index.js';
-import type {
-  MCPToolDescription,
-  VerifyContract,
-  WhereFilter,
-} from '../src/index.js';
+import type { VerifyContract, WhereFilter } from '../src/index.js';
 
 const reusableGuard: WhereFilter = { 'cart.items': { gt: 0 } };
 // It really is the guard type the authoring keys take…
@@ -112,11 +115,9 @@ const guarded: JourneyDef = { does: 'Check out', steps: [], when: reusableGuard 
 // …and really is one half of the exported contract union.
 const contract: VerifyContract = reusableGuard;
 const bundles: CommitBundle[] = session.commitLog();
-declare const tools: MCPToolDescription[];
 void guarded;
 void contract;
 void bundles;
-void tools;
 
 /**
  * THE TESTING ENTRY'S GENERICS CARRY DEFAULTS, like every generic on the main

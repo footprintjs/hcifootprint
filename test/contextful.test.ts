@@ -18,6 +18,7 @@ import { contextful } from '../src/index.js';
 import type { TransitionRecord } from '../src/index.js';
 import { readContextful } from '../src/contextful/contextful.js';
 import { FakeAnchor, humanClick, settle, shop, shopGraph } from './contextful-fixture.js';
+import { agentPress } from './agent-press.js';
 
 /** The row one action wrote, newest first. */
 function rowFor(rows: readonly TransitionRecord[], actionId: string): TransitionRecord | undefined {
@@ -33,7 +34,7 @@ describe('the envelope — an agent fires a contextful action', () => {
       handlers: { 'add-to-cart': contextful(() => undefined, { include: ['qty'] }) },
     });
 
-    session.fire('add-to-cart', { source: 'agent', payload: { qty: 2 } });
+    agentPress(session, 'add-to-cart', { payload: { qty: 2 } });
 
     // The FIRST emission already carries it: an observer must never see a
     // contextful row before its own before-block.
@@ -50,7 +51,7 @@ describe('the envelope — an agent fires a contextful action', () => {
     const { session } = shop();
     session.registerActions('catalog', { handlers: { 'add-to-cart': contextful(() => undefined) } });
 
-    const result = session.fire('add-to-cart', { source: 'agent' });
+    const result = agentPress(session, 'add-to-cart');
     if (!result.ok) throw new Error('the fire was refused');
     session.updateState({ cart: 1 });
     const settlement = await result.whenSettled;
@@ -75,7 +76,7 @@ describe('the envelope — an agent fires a contextful action', () => {
       },
     });
 
-    const result = session.fire('add-to-cart', { source: 'agent' });
+    const result = agentPress(session, 'add-to-cart');
     if (!result.ok) throw new Error('the fire was refused');
     const settlement = await result.whenSettled;
 
@@ -89,7 +90,7 @@ describe('the envelope — an agent fires a contextful action', () => {
     const handler = vi.fn(() => undefined);
     session.registerActions('catalog', { handlers: { note: contextful(handler) } });
 
-    session.fire('note', { source: 'agent' });
+    agentPress(session, 'note');
     await settle();
 
     expect(handler).toHaveBeenCalledTimes(1);
@@ -100,7 +101,7 @@ describe('the envelope — an agent fires a contextful action', () => {
     const { session } = shop();
     session.registerActions('catalog', { handlers: { note: () => undefined } });
 
-    session.fire('note', { source: 'agent' });
+    agentPress(session, 'note');
 
     expect(rowFor(session.transitions(), 'note')?.captured).toBeUndefined();
   });
@@ -254,13 +255,49 @@ describe('the second door — the app calls its own action', () => {
     const add = contextful(() => note());
     session.registerActions('catalog', { handlers: { note, 'add-to-cart': add } });
 
-    session.fire('add-to-cart', { source: 'agent' });
+    agentPress(session, 'add-to-cart');
     await settle();
 
     // Two actions happened, so two rows — the inner call must not attach itself
     // to the outer fire just because the session is invoking something.
     expect(session.transitions().filter((t) => t.cause.affordanceId === 'note')).toHaveLength(1);
-    expect(rowFor(session.transitions(), 'note')?.cause.principal).toBe('user');
+  });
+
+  it.each([
+    ['whoever has made that press: an agent', {}, 'agent', 'agent'],
+    ['whoever has made that press: a person', {}, 'user', 'user'],
+    ['the one that the app has named', { principal: 'system' }, 'agent', 'system'],
+  ] as const)('called from INSIDE another action it counts for %s', async (_, options, by, counts) => {
+    const { session } = shop();
+    const note = contextful(() => undefined, options);
+    session.registerActions('catalog', { handlers: { note, 'add-to-cart': () => note() } });
+
+    if (by === 'agent') agentPress(session, 'add-to-cart');
+    else session.fire('add-to-cart', { source: by });
+    await settle();
+
+    const row = rowFor(session.transitions(), 'note');
+    expect([row?.cause.principal, row?.attribution.principal]).toEqual([counts, counts]);
+  });
+
+  it('what the outer action reports after such a call is its own, and nobody else’s who waits', async () => {
+    const { session } = shop();
+    const note = contextful(() => undefined);
+    const add = () => {
+      note();
+      session.updateState({ cart: 1 });
+    };
+    session.registerActions('catalog', { handlers: { note, 'add-to-cart': () => undefined } });
+    const waits = session.fire('add-to-cart', { source: 'user' });
+    await settle();
+    session.registerActions('catalog', { handlers: { 'add-to-cart': add } });
+    const pressed = agentPress(session, 'add-to-cart');
+    await settle();
+
+    if (!waits.ok || !pressed.ok) throw new Error('the fire was refused');
+    expect(session.pending().map(({ id }) => id)).toEqual([waits.transition.id]);
+    expect(session.settlementOf(pressed.transition.id)).toBeInstanceOf(Promise);
+    expect(session.transitions().find(({ id }) => id === pressed.transition.id)).toMatchObject({ outcome: 'committed', effectVerified: true });
   });
 });
 
@@ -385,7 +422,7 @@ describe('registration — the brand, and what a mount owes it', () => {
     const { session } = shop();
     session.registerHandlers({ group: 'app', handlers: { note: contextful(() => undefined) } });
 
-    session.fire('note', { source: 'agent' });
+    agentPress(session, 'note');
 
     expect(rowFor(session.transitions(), 'note')?.captured?.before.node).toBe('catalog');
   });
@@ -396,7 +433,7 @@ describe('registration — the brand, and what a mount owes it', () => {
       actions: { print: { does: 'Print the receipt', handler: contextful(() => undefined) } },
     });
 
-    session.fire('catalog.print', { source: 'agent' });
+    agentPress(session, 'catalog.print');
     await settle();
 
     expect(rowFor(session.transitions(), 'catalog.print')?.captured?.after?.effectStatus).toBe(

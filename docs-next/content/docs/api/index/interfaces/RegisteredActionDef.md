@@ -22,7 +22,7 @@ An action declared at mount time. `does` is a registration-site source-code lite
 
 > `optional` **binding?**: [`Binding`](/api/index/type-aliases/Binding)
 
-Defined in: [src/tree/types.ts:47](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L47)
+Defined in: [src/tree/types.ts:46](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L46)
 
 How to reach it on screen (optional — L0b actuation; handlers don't need it).
 
@@ -36,7 +36,7 @@ How to reach it on screen (optional — L0b actuation; handlers don't need it).
 
 > `optional` **blockedBecause?**: [`BlockedBecause`](/api/index/interfaces/BlockedBecause) \| (() => [`BlockedBecause`](/api/index/interfaces/BlockedBecause) \| `undefined`)
 
-Defined in: [src/tree/types.ts:97](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L97)
+Defined in: [src/tree/types.ts:96](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L96)
 
 YOUR OWN REASON THIS CONTROL IS OFF, and who clears it — served only while
 the control is off, and only ever as data.
@@ -80,10 +80,9 @@ off changes not one byte of what is served. Say WHY here; say WHETHER with
 
 > `optional` **concurrency?**: [`ConcurrencyPolicy`](/api/index/interfaces/ConcurrencyPolicy)
 
-Defined in: [src/tree/types.ts:237](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L237)
+Defined in: [src/tree/types.ts:218](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L218)
 
-MAY A SECOND FIRE OVERLAP AN UNRESOLVED FIRST? Default `'parallel'` — what
-every release before this one did.
+MAY A SECOND FIRE OVERLAP AN UNRESOLVED FIRST? Default `'parallel'`: yes.
 
 ```ts
 'pay-invoice': {
@@ -108,7 +107,7 @@ timeout, no second look, and not the caller reporting it done. See
 
 > `optional` **confirm?**: `boolean`
 
-Defined in: [src/tree/types.ts:117](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L117)
+Defined in: [src/tree/types.ts:115](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L115)
 
 Requires explicit confirmation (the high-effect gate).
 
@@ -122,9 +121,9 @@ Requires explicit confirmation (the high-effect gate).
 
 > **does**: `string`
 
-Defined in: [src/tree/types.ts:45](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L45)
+Defined in: [src/tree/types.ts:44](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L44)
 
-AUTHORED intent, one string two readers (consumer label = agent tool description).
+AUTHORED intent, one string two readers (the label of the app = what an agent reads of the action).
 
 #### Inherited from
 
@@ -136,7 +135,7 @@ AUTHORED intent, one string two readers (consumer label = agent tool description
 
 > `optional` **enabledWhen?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/tree/types.ts:63](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L63)
+Defined in: [src/tree/types.ts:62](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L62)
 
 Is this control currently CLICKABLE? Declarative disabledness — a different
 question from `when`, which decides whether the control is here at all. A
@@ -156,41 +155,11 @@ its position in the tree.
 
 ***
 
-### freshness?
-
-> `optional` **freshness?**: [`FreshnessPolicy`](/api/index/interfaces/FreshnessPolicy)
-
-Defined in: [src/tree/types.ts:219](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L219)
-
-WHAT THIS CONTROL DOES WHEN SOMETHING IT WAS OFFERED UNDER HAS SINCE MOVED
-— declared per axis, and `'disclose'` (today's behaviour) wherever you say
-nothing.
-
-```ts
-'settle-claim': {
-  does: 'Settle the claim',
-  reads: ['claim.total'], writes: ['purse.left'],
-  freshness: { readChanges: 'require-ack', writeChanges: 'refuse' },
-}
-```
-
-It is the enforceable sibling of the `staleReads` / `staleWrites` stamps,
-which say the same thing and refuse nothing. Declaring it overrides the
-session default AXIS BY AXIS, and an enforcing axis makes one new demand of
-the caller: cite the offer you planned against
-([FireOptions.offerId](/api/index/interfaces/FireOptions#offerid)). See [FreshnessPolicy](/api/index/interfaces/FreshnessPolicy).
-
-#### Inherited from
-
-[`ActionDef`](/api/index/interfaces/ActionDef).[`freshness`](/api/index/interfaces/ActionDef#freshness)
-
-***
-
 ### goTo?
 
 > `optional` **goTo?**: `string`
 
-Defined in: [src/tree/types.ts:115](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L115)
+Defined in: [src/tree/types.ts:113](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L113)
 
 Page this action claims to navigate to (a top-level page id).
 
@@ -212,7 +181,7 @@ Defined in: [src/traverse/action-group.ts:8](https://github.com/footprintjs/hcif
 
 > `optional` **humanDecides?**: [`HumanDecides`](/api/index/interfaces/HumanDecides)
 
-Defined in: [src/tree/types.ts:161](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L161)
+Defined in: [src/tree/types.ts:163](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L163)
 
 THIS CHOICE IS THE PERSON'S TO MAKE — not a gate on the agent acting, but a
 statement that the decision itself belongs to a human.
@@ -247,13 +216,17 @@ exists for it. See [HumanDecides](/api/index/interfaces/HumanDecides).
 
 > `optional` **input?**: `unknown`
 
-Defined in: [src/tree/types.ts:128](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L128)
+Defined in: [src/tree/types.ts:130](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L130)
 
 Payload contract: Zod, JSON Schema, any `.safeParse`/`.parse` validator —
 or the literal `'none'`, meaning "this control takes NO input". A caller
 that sends one anyway is refused with the shape it sent, and a blank
 payload is erased before it can reach the handler and override the app's
 own defaults.
+
+A validator judges every press, whoever presses. A plain JSON Schema tells
+an agent what to send, and the action list holds the agent to it. It never
+stops a person: a page often takes more than its description says.
 
 OMITTING `input` says something different: the library does not know the
 shape, so it advertises nothing rather than inventing an empty contract.
@@ -268,7 +241,7 @@ shape, so it advertises nothing rather than inventing an empty contract.
 
 > `optional` **observability?**: [`Observability`](/api/index/type-aliases/Observability)
 
-Defined in: [src/tree/types.ts:199](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L199)
+Defined in: [src/tree/types.ts:201](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L201)
 
 HOW WOULD ANYONE SEE THAT THIS HAPPENED — `'state-delta'`,
 `'postcondition'`, `'navigation'`, `'external'` or `'unobservable'`.
@@ -293,15 +266,15 @@ session enforces anything: `'postcondition'` needs a `verify`, and
 
 > `optional` **principalPolicy?**: [`PrincipalPolicy`](/api/index/interfaces/PrincipalPolicy)
 
-Defined in: [src/tree/types.ts:184](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L184)
+Defined in: [src/tree/types.ts:186](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L186)
 
-WHO MAY PERFORM THIS, WHOSE CHOICE IT IS, AND WHETHER A RECORDED YES IS
+WHO MAY PERFORM THIS, WHOSE CHOICE IT IS, AND WHETHER A PERSON'S YES IS
 NEEDED — three separate facts, three fields, never one word.
 
 `humanDecides` above is disclosure and stays disclosure. This is its
-enforceable neighbour, and it enforces NOTHING until the session is created
-with `enforcePrincipalPolicy: true` — declaring it changes not one byte
-otherwise.
+enforceable neighbour. `requiresHumanApproval` counts in every session,
+exactly as `confirm: true` does. `mayInvoke` enforces NOTHING until the
+session is created with `enforcePrincipalPolicy: true`.
 
 ```ts
 'transfer-funds': {
@@ -326,7 +299,7 @@ person out of their own control. See [PrincipalPolicy](/api/index/interfaces/Pri
 
 > `optional` **reads?**: `string`[]
 
-Defined in: [src/tree/types.ts:113](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L113)
+Defined in: [src/tree/types.ts:111](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L111)
 
 State keys this action's OUTCOME DEPENDS ON — the read side of `writes`,
 and the one an app is asked for so a reader can be told that something it
@@ -337,8 +310,7 @@ settle: { does: 'Settle the claim', writes: ['purse.left'], reads: ['claim.total
 ```
 
 Not `when`: that decides whether the control is HERE. This says what the
-outcome is computed FROM. Declared, never inferred — see [Effect.reads](/api/index/interfaces/Effect#reads)
-for the law and for what the serving layer does with it.
+outcome is computed FROM. Declared, never inferred — see [Effect.reads](/api/index/interfaces/Effect#reads).
 
 #### Inherited from
 
@@ -350,7 +322,7 @@ for the law and for what the serving layer does with it.
 
 > `optional` **role?**: [`CanonicalRole`](/api/index/type-aliases/CanonicalRole)
 
-Defined in: [src/tree/types.ts:238](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L238)
+Defined in: [src/tree/types.ts:219](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L219)
 
 #### Inherited from
 
@@ -362,7 +334,7 @@ Defined in: [src/tree/types.ts:238](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **verify?**: [`VerifyContract`](/api/index/type-aliases/VerifyContract)
 
-Defined in: [src/tree/types.ts:136](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L136)
+Defined in: [src/tree/types.ts:138](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L138)
 
 The app's OWN check that firing this really did something — evaluated once,
 at settlement, and the only thing that can turn a handler that merely RAN
@@ -380,7 +352,7 @@ may read whatever the app can see, the DOM included.
 
 > `optional` **when?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/tree/types.ts:49](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L49)
+Defined in: [src/tree/types.ts:48](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L48)
 
 Availability guard over projected state (AND-composed with every ancestor `when`).
 
@@ -394,7 +366,7 @@ Availability guard over projected state (AND-composed with every ancestor `when`
 
 > `optional` **writes?**: `string`[]
 
-Defined in: [src/tree/types.ts:99](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L99)
+Defined in: [src/tree/types.ts:98](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L98)
 
 State keys this action claims to change.
 

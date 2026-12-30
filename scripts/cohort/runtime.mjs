@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildNavigationGraph, connectAction, createActionRuntime, defineAction, serveToAgent } from 'hcifootprint';
+import { buildNavigationGraph, connectAction, createActionRuntime, defineAction } from 'hcifootprint';
 import { joinActionList, joinLiveControls } from 'hcifootprint/action-list';
-import { mcpServer } from 'hcifootprint/mcp';
-import { registerWebMcpTools } from 'hcifootprint/webmcp';
 import { ControlSurfaceProvider, useControlSurface } from 'hcifootprint/react';
 import { watchPage } from 'hcifootprint/sensor';
 import { testApp } from 'hcifootprint/testing';
@@ -14,8 +12,8 @@ import { commitValueAt } from 'foottrace';
 import { createActions, createTrail } from 'foottrailjs';
 import { verifyIdentity } from './identity.mjs';
 
-const imports = ['hcifootprint', 'hcifootprint/action-list', 'hcifootprint/mcp', 'hcifootprint/webmcp',
-  'hcifootprint/react', 'hcifootprint/sensor', 'hcifootprint/testing', 'hcifootprint/testing/lint'].sort();
+const imports = ['hcifootprint', 'hcifootprint/action-list', 'hcifootprint/react', 'hcifootprint/sensor',
+  'hcifootprint/testing', 'hcifootprint/testing/lint'].sort();
 assert.deepEqual(imports, JSON.parse(readFileSync(new URL('./public-imports.json', import.meta.url), 'utf8')));
 const identity = verifyIdentity(fileURLToPath(new URL('.', import.meta.url)));
 
@@ -39,38 +37,27 @@ session.registerHandlers({ group: 'cohort-app', handlers: { save: async (payload
 assert.equal(session.available().edges.length, 0);
 session.updateState({ enabled: true }, { stimulus: 'push' });
 assert.equal(session.available().edges.length, 1);
-assert.deepEqual(session.toMCPTools()[0].inputSchema.properties.value, { type: 'number' });
+assert.deepEqual(session.available().edges[0].schema.properties.value, { type: 'number' });
 
-const port = serveToAgent(session);
-const tools = new Map();
-const registration = await registerWebMcpTools(port, {
-  registerTool(tool, { signal }) {
-    tools.set(tool.name, tool);
-    signal.addEventListener('abort', () => tools.delete(tool.name), { once: true });
-  },
-});
-assert.deepEqual([...tools.keys()], port.tools().map((tool) => tool.name));
-const fired = await tools.get('cohort.do_action').execute({ action: 'save', input: { value: 3 } });
+const fired = session.fire('save', { source: 'user', payload: { value: 3 } });
 assert.equal(fired.ok, true);
-assert.equal(fired.effectStatus, 'pending');
+assert.equal(fired.settlement, 'awaiting-state');
+await Promise.resolve(); // the handler is called a moment after the fire
 assert.equal(invocations, 1);
 release();
-await port.whenSettled(fired.transitionId);
-const settled = await tools.get('cohort.did_it_work').execute({ transitionId: fired.transitionId });
-assert.deepEqual({ ok: settled.ok, settled: settled.settled, effectStatus: settled.effectStatus,
-  outcome: settled.outcome, writesObserved: settled.writesObserved },
-{ ok: true, settled: true, effectStatus: 'performed', outcome: 'committed', writesObserved: true });
+await fired.whenSettled;
+const { effectStatus, outcome } = session.settlementIfKnown(fired.transition.id);
+assert.deepEqual({ effectStatus, outcome }, { effectStatus: 'performed', outcome: 'committed' });
+assert.equal(session.transitions().find(({ id }) => id === fired.transition.id).effectVerified, true);
 assert.equal(session.state().count, 3);
 assert.match(session.why('count'), /save/);
 const log = session.commitLog();
 assert.equal(commitValueAt(log, log.at(-1).idx, 'count'), 3);
-assert.equal(log.filter((row) => row.runtimeStageId === fired.transitionId).length, 1);
+assert.equal(log.filter((row) => row.runtimeStageId === fired.transition.id).length, 1);
 const harness = testApp({ session });
 harness.expectState({ count: 3 });
 harness.expectClean();
 assert.ok(Array.isArray(lintGraph(graph)));
-registration.dispose();
-assert.equal(tools.size, 0);
 
 // The list that the page shares with other libraries, from the one FootTrail that is installed.
 const list = createActions(createTrail());
@@ -118,10 +105,7 @@ connection.disconnect();
 assert.equal(typeof watchPage, 'function');
 assert.equal(typeof useControlSurface, 'function');
 assert.ok(isValidElement(createElement(ControlSurfaceProvider, { watch: null })));
-const server = mcpServer(session, { settleWithinMs: 0 });
-await server.close();
 
 console.log(JSON.stringify({ kind: 'actual-packed-runtime-contract', imports, identity,
-  checks: ['guard-and-schema', 'webmcp-registration-and-disposal', 'event-owned-asynchronous-settlement',
-    'one-native-record-and-replay', 'testing-harness', 'one-action-list-with-foottrail', 'callable-action-receipt',
-    'optional-public-imports'], browserProof: false, modelCalls: 0 }, null, 2));
+  checks: ['guard-and-schema', 'event-owned-asynchronous-settlement', 'one-native-record-and-replay', 'testing-harness',
+    'one-action-list-with-foottrail', 'callable-action-receipt', 'optional-public-imports'], browserProof: false, modelCalls: 0 }, null, 2));

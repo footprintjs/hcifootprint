@@ -113,8 +113,8 @@ const NAME_JOIN = '-';
 
 /**
  * The keys `handle.hcifootprint` declares — an allowlist, so an action-shaped
- * key ('actions', and the renamed 'tools'/'skills' one door down) is refused BY
- * NAME instead of silently dropped.
+ * key ('actions', and 'tools'/'skills' one door down) is refused BY NAME
+ * instead of silently dropped.
  */
 const DECLARED_KEYS = new Set(['name', 'does']);
 
@@ -259,7 +259,7 @@ export function fromReactRouter(
     pages: Object.freeze(pages),
     // The REQUEST, snapshotted, exactly as fromRoutes records it: a caller's
     // array must not keep steering the graph after it was read. Absent when
-    // unasked, so a plain fromReactRouter() source stays byte-identical.
+    // unasked.
     ...(crossLinks !== undefined
       ? { crossLinks: crossLinks === true ? true : Object.freeze([...crossLinks]) }
       : {}),

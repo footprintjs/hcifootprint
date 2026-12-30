@@ -4,7 +4,7 @@ title: PendingInfo
 
 # Interface: PendingInfo
 
-Defined in: [src/atom/types.ts:2479](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2479)
+Defined in: [src/atom/types.ts:1890](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1890)
 
 A fired transition still awaiting its state report.
 
@@ -14,7 +14,7 @@ A fired transition still awaiting its state report.
 
 > **affordanceId**: `string`
 
-Defined in: [src/atom/types.ts:2481](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2481)
+Defined in: [src/atom/types.ts:1892](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1892)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [src/atom/types.ts:2481](https://github.com/footprintjs/hcifootprint
 
 > `optional` **does?**: `string`
 
-Defined in: [src/atom/types.ts:2488](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2488)
+Defined in: [src/atom/types.ts:1899](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1899)
 
 What the app said this action does, frozen when the fire was recorded —
 see [Cause.does](/api/index/interfaces/Cause#does). Carried here so a fire still awaiting its report can
@@ -35,7 +35,7 @@ sees is the one the session minted, not a fresh look at a spec that moved.
 
 > **firedAt**: `number`
 
-Defined in: [src/atom/types.ts:2489](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2489)
+Defined in: [src/atom/types.ts:1900](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1900)
 
 ***
 
@@ -43,4 +43,4 @@ Defined in: [src/atom/types.ts:2489](https://github.com/footprintjs/hcifootprint
 
 > **id**: `string`
 
-Defined in: [src/atom/types.ts:2480](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2480)
+Defined in: [src/atom/types.ts:1891](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1891)

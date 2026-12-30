@@ -11,8 +11,8 @@
  *
  * This file pins both halves of that:
  *
- * THE LAW IS THE SAME AT BOTH DOORS. A reserved name, a reserved character, a
- * missing `does`, an empty `when {}`, a `goTo` naming a page nobody declared —
+ * THE LAW IS THE SAME AT BOTH DOORS. A reserved character, a missing `does`,
+ * an empty `when {}`, a `goTo` naming a page nobody declared —
  * each is refused AT MOUNT, in this library's own sentence, rather than
  * compiling into a served row that lies later.
  *
@@ -32,6 +32,7 @@ import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import type { LiveSource, NavigationGraph } from '../src/index.js';
 import { okUpdate } from './fixture.js';
+import { agentPress } from './agent-press.js';
 
 /** A mail app whose compose area only exists while a draft is open. */
 function mailMap(): NavigationGraph {
@@ -65,13 +66,6 @@ describe('the mount door enforces the same authoring law as the build door', () 
     expect(() =>
       session.registerActions('inbox.compose', { actions: { 'send.now': { does: 'Send the message' } } }),
     ).toThrow(/action 'send\.now' contains a reserved character \(\. \[ \] # \/ \|\)/);
-  });
-
-  it("refuses 'leave-journey' here too — the escape tool's name is reserved at every door", () => {
-    const session = open();
-    expect(() =>
-      session.registerActions('inbox.compose', { actions: { 'leave-journey': { does: 'Abandon this' } } }),
-    ).toThrow(/'leave-journey' is reserved/);
   });
 
   it('refuses an action with no `does` — the one authored string is what both readers read', () => {
@@ -233,7 +227,7 @@ describe('releasing what a mount declared', () => {
 
     session.sync('settings');
     expect(served(session)).not.toContain('inbox.compose.send');
-    expect(session.fire('inbox.compose.send', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'inbox.compose.send')).toMatchObject({
       ok: false,
       reason: 'NOT_ON_NODE',
       node: 'settings',

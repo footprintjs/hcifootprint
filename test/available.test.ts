@@ -97,6 +97,11 @@ describe('EVERY REFUSAL TEACHES: why an action is not on the list', () => {
     expect(s.explain('place-order').offeredOnThisNode).toBe(false);
   });
 
+  it('answers a name that no action has with the names there are', () => {
+    const s = shop().createSession({ node: 'catalog', state: initialState });
+    expect(() => s.explain('nowhere')).toThrow(/unknown affordance 'nowhere'\. Known: .*place-order/);
+  });
+
 });
 
 describe('UNKNOWABLE BECOMES ABSENCE: a guard on a key the app never reported', () => {
@@ -124,7 +129,9 @@ describe('UNKNOWABLE BECOMES ABSENCE: a guard on a key the app never reported', 
       available: true,
       guardUnevaluated: ['missingKey'],
     });
-    // Once the key IS reported, real evaluation takes over and can hide it.
+    // Once the key IS reported, real evaluation takes over: the marker goes, and the condition can hide the action.
+    s.updateState({ missingKey: true }, { stimulus: 'push' });
+    expect(s.available().edges[0]).not.toHaveProperty('guardUnevaluated');
     s.updateState({ missingKey: false }, { stimulus: 'push' });
     expect(s.available().edges).toEqual([]);
     expect(s.explain('x').guardUnevaluated).toBeUndefined();

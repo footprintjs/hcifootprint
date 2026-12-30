@@ -6,17 +6,16 @@
  * prompt:
  *
  * - the WIZARD's steps sit behind `when` guards, so a step whose precondition
- *   has not happened yet is not offered at all;
- * - `next-to-review` is served all along, `enabledWhen`-greyed until the
+ *   has not happened yet is not on offer, and a look says which one that is;
+ * - `next-to-review` is there all along, `enabledWhen`-greyed until the
  *   recipe is really set — the greyed button an agent can SEE, instead of one
  *   it discovers by clicking;
  * - every step declares a `verify` contract, because a handler that RAN is not
  *   an action that HAPPENED;
  * - `crossLinks` turns the route table into the always-reachable spine, so no
  *   wizard page is a room with no doors;
- * - the journey's steps are ordinary PAGE actions — a journey narrows what is
- *   disclosed, it never owns an action, so the way out stays reachable while a
- *   frame is open.
+ * - the journey's steps are ordinary PAGE actions — a journey never owns an
+ *   action, so the way out stays reachable while a frame is open.
  *
  * Nothing here is re-typed from somewhere else: ROUTES is the router's table
  * and JOURNEYS is the funnel list, both read as sources.
@@ -58,7 +57,7 @@ const RECIPE_INPUT = {
 /**
  * Compile the graph. `crossLinks: false` builds the SAME wizard without the
  * spine — the control case the tests and the transcript use to show what the
- * spine is holding up (a Projects page nobody can reach is a dead end).
+ * spine is holding up (nothing leads to the Projects page, nor away from it).
  */
 export function buildWizardGraph(app: WizardApp, opts?: { crossLinks?: boolean }) {
   return buildNavigationGraph('wizard', {

@@ -50,10 +50,12 @@ it('all that is known is said, in the words of the session', () => {
   ]);
 });
 
-it('that nothing is connected stops an agent only: a person can do it past the session', () => {
+it('that nothing is connected stops an agent, and one that nobody knows: a person can do it past the session', () => {
   const doors: Doors = { ...open, couldRun: () => false };
-  expect(needsOf(here, doors, 'pay', 'agent', nowhere)).toEqual([{ reason: 'NOT_MATERIALIZED' }]);
-  expect(needsOf(here, doors, 'pay', 'user', nowhere)).toEqual([]);
+  for (const by of ['agent', 'unknown'] as const) {
+    expect(needsOf(here, doors, 'pay', by, nowhere)).toEqual([{ reason: 'NOT_MATERIALIZED' }]);
+  }
+  for (const by of ['user', 'system'] as const) expect(needsOf(here, doors, 'pay', by, nowhere)).toEqual([]);
 });
 
 it('one of several rows has a button of its own, so nothing is said of it before it has a name', () => {

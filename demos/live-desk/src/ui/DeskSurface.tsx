@@ -235,9 +235,7 @@ function ComposeModal({ desk }: { desk: Desk }): React.JSX.Element {
              recorded alongside it. See ui/act.ts. */
           onClick={() =>
             setRefusal(
-              humanFire(desk, 'desk.compose.send-message', () => desk.store.commands.sendMessage(), {
-                payload: { message: state.composeDraft },
-              }).refusal,
+              humanFire(desk, 'desk.compose.send-message', () => desk.store.commands.sendMessage()).refusal,
             )
           }
         >
@@ -249,7 +247,7 @@ function ComposeModal({ desk }: { desk: Desk }): React.JSX.Element {
       </div>
       {refusal ? <p className="refusal">the session refused this: {refusal}</p> : null}
       <p className="note">
-        Sending is guarded on <code>composeDraftLength &gt; 0</code>. With the box empty the send action is not
+        Sending is guarded on <code>composeHasDraft</code>. With the box empty the send action is not
         offered at all, and firing it anyway comes back with the evidence.
       </p>
     </div>
@@ -276,8 +274,8 @@ function SettingsPage({ desk }: { desk: Desk }): React.JSX.Element {
         <span>
           <strong>Tab switch wired</strong>
           <em>
-            Off: the desk still has tabs and still declares the gesture — nothing is wired behind it, so an agent's
-            fire comes back NOT_MATERIALIZED naming a tab switch.
+            Off: the desk still has tabs and still declares the gesture, but nothing is wired behind it. An assistant
+            that asks for it hears <code>not now</code>, and the wall tells you which gesture is missing.
           </em>
         </span>
       </label>

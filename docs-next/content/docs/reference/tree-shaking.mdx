@@ -4,25 +4,23 @@ description: True-ESM, sideEffects false, leaf modules — importing one helper 
 ---
 
 hcifootprint ships **true ESM only** (`"type": "module"`, no CJS build), built by plain `tsc`
-with no bundler — `dist/` mirrors `src/` one to one. Entry points have separate
-dependency boundary:
+with no bundler — `dist/` mirrors `src/` one to one. Each door brings only what it needs:
 
-| import | contents | extra deps |
+| import | contents | what it loads beside itself |
 |---|---|---|
-| `hcifootprint` | the whole authoring + session + serving surface | none (zero-dependency core over footprintjs) |
-| `hcifootprint/mcp` | `mcpServer` | `@modelcontextprotocol/sdk` (optional peer) |
-| `hcifootprint/webmcp` | browser WebMCP registration over a supplied serving port | none |
-| `hcifootprint/action-list` | `joinActionList`, `joinLiveControls` (experimental) | the types of `foottrailjs` (a peer). Your page makes the list, so nothing of it is loaded here |
-| `hcifootprint/testing` | the drift harness (`testApp`, `lintGraph`, …) | none |
-| `hcifootprint/testing/lint` | static graph lint only — loads no engine code | none |
+| `hcifootprint` | the whole authoring + session surface | `footprintjs` for the guards, `foottrace` for the record |
+| `hcifootprint/action-list` | `joinActionList`, `joinLiveControls` (experimental) | the same two, and one leaf of `foottrailjs`, which judges an input against its schema. The list itself your page makes |
+| `hcifootprint/testing` | the drift harness (`testApp`, `lintGraph`, …) | `foottrailjs` (a peer): it makes the list, and the agent that a test drives |
+| `hcifootprint/testing/lint` | static graph lint only — loads no engine code | nothing |
+| `hcifootprint/sensor` | `watchPage`, which notes clicks of the page itself | nothing |
+| `hcifootprint/react` | the hooks | `react`, which your app has |
 
 ## The load-bearing flag
 
 `"sideEffects": false` is in package.json, and it is **load-bearing, not decorative**: every
 module is import-time pure, which licenses a bundler to drop everything a barrel re-exports
 but your code never touches. Measured on the shipped package: importing `matchRoute` alone
-bundles to **510 B** with the flag honored versus **11,337 B** with annotations ignored —
-esbuild's own purity analysis cannot drop the re-export graph without it.
+bundles to **510 B** with the flag honored versus **558 KB** with annotations ignored.
 
 The corollary is a rule for every future module: stay import-time pure (no module-scope
 registration, no top-level calls beyond literal containers), or the flag becomes a lie and
@@ -39,16 +37,16 @@ factories — so a bundler includes only the sources you actually called.
 This is not an aspiration; it is a **pinned test** (`test/treeshake.test.ts`) that bundles
 the shipped `dist/` exactly the way a consumer's bundler would, and fails on any leak:
 
-- the source trio (`fromRoutes` + `fromJourneys` + `fromLiveStore`) bundled to **2,342 B**
-  on the day the ceilings were pinned (gate: ≤ 15 KB, and nothing outside `dist/index.js` +
-  `dist/graph/**` may contribute a byte);
-- `matchRoute` alone: **510 B** (gate: ≤ 1 KB);
-- forbidden in either bundle, by name: `dist/traverse/`, `dist/tree/`, `dist/serve/`,
-  `dist/presence/`, `dist/registry/`, and `node_modules/footprintjs`.
+- the source trio (`fromRoutes` + `fromJourneys` + `fromLiveStore`): **4.6 KB** (gate: ≤ 15 KB, and
+  nothing outside `dist/index.js` + `dist/graph/**` may contribute a byte);
+- `matchRoute` alone: **510 B** (gate: ≤ 2 KB);
+- forbidden in either bundle, by name: `dist/traverse/`, `dist/tree/`, `dist/presence/`,
+  `dist/registry/`, and `node_modules/footprintjs`.
 
-For scale: a consumer of `buildNavigationGraph` — the full session machinery — pays roughly
-85 KB minified (≈ 26 KB gzip) under esbuild. The point of the leaf geometry is that a
-static-graph consumer, or an app that only wants `matchRoute`, never pays it.
+For scale: a consumer of `buildNavigationGraph` — the full session machinery, with footprintjs and
+foottrace — pays roughly 220 KB minified (≈ 72 KB gzip) under esbuild, and 234 KB (≈ 78 KB) with
+`joinActionList`. The point of the leaf geometry is that a static-graph consumer, or an app that only
+wants `matchRoute`, never pays it.
 
 ## What CI enforces
 

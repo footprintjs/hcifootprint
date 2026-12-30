@@ -4,7 +4,7 @@ title: Explanation
 
 # Interface: Explanation
 
-Defined in: [src/atom/types.ts:1925](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1925)
+Defined in: [src/atom/types.ts:1492](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1492)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:1925](https://github.com/footprintjs/hcifootprint
 
 > **affordanceId**: `string`
 
-Defined in: [src/atom/types.ts:1926](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1926)
+Defined in: [src/atom/types.ts:1493](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1493)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/atom/types.ts:1926](https://github.com/footprintjs/hcifootprint
 
 > **available**: `boolean`
 
-Defined in: [src/atom/types.ts:1930](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1930)
+Defined in: [src/atom/types.ts:1497](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1497)
 
 ***
 
@@ -28,7 +28,7 @@ Defined in: [src/atom/types.ts:1930](https://github.com/footprintjs/hcifootprint
 
 > **evidence**: `FilterCondition`[]
 
-Defined in: [src/atom/types.ts:1931](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1931)
+Defined in: [src/atom/types.ts:1498](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1498)
 
 ***
 
@@ -36,7 +36,7 @@ Defined in: [src/atom/types.ts:1931](https://github.com/footprintjs/hcifootprint
 
 > **guardPassed**: `boolean`
 
-Defined in: [src/atom/types.ts:1929](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1929)
+Defined in: [src/atom/types.ts:1496](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1496)
 
 ***
 
@@ -44,7 +44,7 @@ Defined in: [src/atom/types.ts:1929](https://github.com/footprintjs/hcifootprint
 
 > `optional` **guardUnevaluated?**: `string`[]
 
-Defined in: [src/atom/types.ts:1933](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1933)
+Defined in: [src/atom/types.ts:1500](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1500)
 
 Guard keys that could not be evaluated (absent from the state view, or holding undefined).
 
@@ -54,7 +54,7 @@ Guard keys that could not be evaluated (absent from the state view, or holding u
 
 > **node**: `string`
 
-Defined in: [src/atom/types.ts:1927](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1927)
+Defined in: [src/atom/types.ts:1494](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1494)
 
 ***
 
@@ -62,4 +62,4 @@ Defined in: [src/atom/types.ts:1927](https://github.com/footprintjs/hcifootprint
 
 > **offeredOnThisNode**: `boolean`
 
-Defined in: [src/atom/types.ts:1928](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1928)
+Defined in: [src/atom/types.ts:1495](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1495)

@@ -23,7 +23,7 @@ export const metadata = {
     title: TITLE,
     description: DESC,
     url: CANONICAL,
-    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: 'HACI Footprint — Human & Agent, Computer Interaction' }],
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: 'hcifootprint, a context engine for your frontend: your app, its map, one list, any model' }],
   },
   twitter: {
     card: 'summary_large_image',

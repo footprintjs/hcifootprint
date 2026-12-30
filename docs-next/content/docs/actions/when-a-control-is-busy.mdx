@@ -1,6 +1,6 @@
 ---
 title: When a control is busy
-description: The third state — the app's own words for "this one is working right now", on the action row a model reads. A label, never a flag; it gates nothing, and no clock in this library will ever expire it.
+description: The third state — the app's own words for "this one is working right now", on the row of the action. A label, never a flag; it gates nothing, and no clock in this library will ever expire it.
 ---
 
 ## The failure this prevents
@@ -68,10 +68,10 @@ A flip is **world motion**: it bumps the version and joins the served-structure 
 as `setEnabled` does, so a plan made against the old row is caught as stale. Saying the same thing
 twice is not motion; rewording the label is.
 
-## What the model gets
+## What stands on the row
 
 ```jsonc
-{ "action": "compose.save", "does": "Save the draft",
+{ "affordanceId": "compose.save", "description": "Save the draft",
   "busy": "Saving your draft…" }        // ← the app's own words
 ```
 
@@ -96,7 +96,7 @@ declarative form; this one would have to invent them.
 
 And **nothing is read off the screen** — no `aria-busy`, no spinner-hunting. That is the
 [sensor's](doc:human-sensor) own law, and it holds here for the reason it holds for
-[`holds`](doc:what-a-control-holds): a plausible-looking wrong reading, on a row a model reads, is
+[`holds`](doc:what-a-control-holds): a plausible-looking wrong reading, on a row, is
 indistinguishable from a right one.
 
 ## It does not gate the fire
@@ -114,18 +114,35 @@ group.setEnabled('save', false);        // the door
 group.setBusy('save', 'Saving…');       // and why it looks the way it does
 ```
 
-Then the fire is refused as `TOOL_DISABLED` exactly as it always was — **no new refusal word was
-minted**. The refusal carries the label as data, and one authored sentence *beside* the one it
-already had:
+Then the fire is refused as `TOOL_DISABLED`, as for every button that is off. The label stays on the
+row, **beside** `enabled: false` and never as its cause: a disabled-and-busy control has had two true
+things said about it by your app, and *off because busy* is an inference neither of them made.
 
-> The app also says it is working on this control right now — its own label for that is on this
-> result as busy. Working is not broken and not done, and it is not given here as the cause of
-> anything else. Nothing here will time it out. Wait and call whats_here again, or ask did_it_work
-> about a fire you already made — do not fire again to find out.
+## For an agent
 
-It rides **alongside**, never over: a disabled-and-busy control has had two true things said about
-it by your app, and *off because busy* is an inference neither of them made. The sentence says so
-out loud rather than leaving the hole a reader would fill in itself.
+An agent on the [list](doc:one-list-for-the-page) reads your words behind what the button does:
+`Save the draft (now: Saving your draft…)`. **That stops nobody.** The button stays among the offers, and the
+agent can press it all the same. Two declarations keep it from doing so, and say why:
+
+- **`concurrency: { mode: 'single-flight' }`** turns the next press away as long as one is at work. The
+  agent then finds the action under `notNow`, with
+  [`PRIOR_FIRE_PENDING`](doc:freshness-and-single-flight).
+- **Switch it off while it works, and say why.** The agent reads your sentence, and that it only has to
+  wait:
+
+```ts
+save: {
+  does: 'Save the draft',
+  enabledWhen: { saving: { eq: false } },
+  blockedBecause: { says: 'The draft is being saved', clearedBy: 'app' },
+},
+```
+
+[Guards](doc:guards#blockedbecause--your-own-reason-and-who-clears-it) has both of them in full.
+
+**Say the same words for as long as it lasts.** To an agent a new label is news: one that has looked before then hears
+`gone on` with the new words, and has to ask again. With a percentage that changes each second it hardly gets to press
+anything on that button.
 
 ## The ceiling belongs to the caller
 
@@ -134,7 +151,7 @@ decay into if there were — *it has been a while* is not evidence of **done** a
 **failed**. A clock is never a verdict.
 
 So a busy that outlives anyone's patience is answered by the row still saying `busy` and
-[`did_it_work`](doc:modes#did-it-work) still saying `still-pending`. That pair **is** the truth.
+`session.settlementIfKnown(id)` still saying nothing. That pair **is** the truth.
 
 If you are waiting on this, you own the ceiling — stop whenever you like, and report **unfinished**.
 Never *done*, never *failed*.
@@ -143,18 +160,12 @@ Never *done*, never *failed*.
 
 - **`busy` is a reading of your app, and only as true as what you reported.** The library does not
   check it against anything — it cannot, and it says *the app says* wherever it speaks.
-- **The label is data, not instruction.** It never enters an authored sentence, `groundTruth()`, or
-  the facts block — the same firewall every runtime string in this library sits behind.
+- **An agent reads the label, so write it yourself.** It stands in brackets behind what the action does, as your
+  text. Never put somebody else's words into it, such as the title of a mail.
 - **Capped, not redacted.** It crosses under the same 200-character law an app's error text crosses
   under. It is a bare string, and a redaction path names a field *inside* a value, so there is
   nothing here for `redactedFields` to name. Write labels a stranger may read: never interpolate a
   secret, a customer's name, or the payload into one.
-- **One label per served action.** A row that stands for many cards of a `repeats` container carries
-  none, the same answer [`holds`](doc:what-a-control-holds#why-a-repeats-row-holds-nothing) gives
-  and for the same reason.
-- **A per-card label does not reach that card's refusal either.** Firing one card of a `repeats`
-  container names the instance, and a per-instance `setEnabled(false)` really does refuse it —
-  `busy` has no matching per-instance door, so a label set on the card is absent from the refusal
-  even though the caller named it. That is a gap, stated rather than papered over: the refusal is
-  still `TOOL_DISABLED`, which is true, and the label is still on `openWork()`-style app state you
-  hold. Say it on the base action if the agent should see it.
+- **One label per row.** A row that stands for many cards of a `repeats` container does not carry what one
+  card says, the same answer [`holds`](doc:what-a-control-holds#why-a-repeats-row-holds-nothing) gives
+  and for the same reason. Nor does an agent hear it. Say it on the base action if it should stand on the row.

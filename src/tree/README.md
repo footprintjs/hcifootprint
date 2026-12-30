@@ -21,7 +21,7 @@ const session = graph.createSession(); // an InteractionSession
 Design rules:
 
 - **`does:` is one authored string with two readers** — the consumer's intent
-  label IS the agent's tool description (firewall by construction).
+  label IS what an agent reads of the action (firewall by construction).
 - **Exactly three authored semantics**: `modals` (overlay masking, `blocks:
   false` for popovers), `tabs` (at-most-one-shown prior — NOT a statechart),
   `repeats` (template + instance keys). Everything else is descriptive.
@@ -33,7 +33,7 @@ Design rules:
   journeys may reference steps by unambiguous suffix, resolved (or failed
   loudly) at `buildNavigationGraph()` time.
 - **Two authoring keys, one word each**: `actions:` for controls, `journeys:`
-  for named flows. The renamed spellings (`tools:`, `skills:`) are refused by
+  for named flows. Two wrong ones (`tools:`, `skills:`) are refused by
   name at `tree/authoring-keys.ts`, never silently ignored.
 
 Tests: `test/appmap.test.ts`. Spec: `docs/design/d18-navigation-graph.md`.

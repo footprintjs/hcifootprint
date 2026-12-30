@@ -14,13 +14,12 @@
  * WHAT THE DECLARATION IS FOR. `observability` is the app saying which channel
  * an effect can be seen through, once, next to the action. It is meaning, so it
  * is the app's to declare and never the library's to infer: nothing here reads a
- * handler, watches the DOM or promotes a `writes` list into an answer. An app
- * that declares nothing serves and behaves byte-identically.
+ * handler, watches the DOM or promotes a `writes` list into an answer.
  *
  * WHAT THE POLICY IS FOR. `effectPolicy: { highEffectRequiresVerify: true }`
  * refuses a high-effect fire whose effect nobody could check — before it runs,
- * with a word that says which half is missing. Opt-in, like every enforcement in
- * this release: absent, this module answers `ok` to everything.
+ * with a word that says which half is missing. Opt-in: absent, this module
+ * answers `ok` to everything.
  */
 import type { Observability } from '../atom/types.js';
 
@@ -50,9 +49,9 @@ export const VERIFIABLE_OBSERVABILITY: ReadonlySet<Observability> = new Set<Obse
 
 /**
  * The authored sentence an EXTERNALLY REFUSED fire comes to rest with — the
- * `VERIFY_FAILED_EXPLANATION` shape (traverse/verify.ts), for its reason: it
- * crosses to a model through `errorText`, so it says who answered and what that
- * is worth, in words this library wrote.
+ * `VERIFY_FAILED_EXPLANATION` shape (traverse/verify.ts), for its reason: a
+ * model reads it, so it says who answered and what that is worth, in words this
+ * library wrote.
  *
  * It names the CLASS and never the source's own text. The app's label rides the
  * observation row as data; splicing it into a sentence would put app text into
@@ -130,8 +129,7 @@ export interface EffectQuestion {
  * May this fire run under the session's effect policy?
  *
  * Only high-effect actions are asked, and only while the policy is on. Every
- * other fire passes untouched — the same shape as the approval gate, which is
- * also keyed on `highEffect` and also silent by default.
+ * other fire passes untouched.
  */
 export function checkEffectPolicy(question: EffectQuestion): EffectVerdict {
   const { highEffect, observability, requiresVerify } = question;

@@ -39,18 +39,13 @@ Defined in: [src/graph/sources/types.ts:116](https://github.com/footprintjs/hcif
 
 > `optional` **reportGap**(`opts`): `unknown`
 
-Defined in: [src/graph/sources/types.ts:151](https://github.com/footprintjs/hcifootprint/blob/main/src/graph/sources/types.ts#L151)
+Defined in: [src/graph/sources/types.ts:146](https://github.com/footprintjs/hcifootprint/blob/main/src/graph/sources/types.ts#L146)
 
-File a row in the session's gap ledger — the AGENT-VISIBLE half of a dev
-warning. A live source uses it for one thing: saying out loud that a read
-failed and the bindings being served are from before the failure. A warning
-alone reaches the developer's console and nothing else, so the surface
-would still be served as current fact.
-
-AGENT-VISIBLE is earned by the mark, not by the row: a read-failure report
-passes [ReportGapOptions.actionsMayBeStale](/api/index/interfaces/ReportGapOptions#actionsmaybestale), which is what puts an
-authored line in the facts block. Without it the row reaches the app's
-triage ledger only.
+File a row in the session's gap ledger — the half of a dev warning that
+stays on the record. A live source uses it for one thing: saying out loud that
+a read failed and the bindings being served are from before the failure. A
+warning alone reaches the developer's console and nothing else. The row says
+so with [ReportGapOptions.actionsMayBeStale](/api/index/interfaces/ReportGapOptions#actionsmaybestale).
 
 Optional and severable, like the hook above; InteractionSession satisfies it
 as-is. Not a general side channel — a source that files anything else is

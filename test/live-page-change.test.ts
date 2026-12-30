@@ -5,34 +5,38 @@
  * A store emits when its actions change. Nothing about NAVIGATION is a change
  * the store owns: an app whose action set is derived from the router has nothing
  * to announce when the page changes, so the surface after a hop was whatever the
- * last emission left behind — served, confidently, as the actions available
+ * last emission left behind — offered, confidently, as the actions available
  * here. The other half of the contract is now the library's: a re-read on every
  * page change the app reports.
  *
  * The two hard edges, both tested below:
- * - NEVER at report time. whats_here and the facts block read the served
- *   structure; a read that re-registered actions would mutate the answer it is in
- *   the middle of giving (the check-and-warn precedent, nav-session.ts).
+ * - NEVER at report time. available(), and an agent that looks through the list,
+ *   read the structure as it stands; a read that re-registered actions would
+ *   mutate the answer it is in the middle of giving (the check-and-warn
+ *   precedent, nav-session.ts).
  * - NEVER silent when it fails. A failed read leaves bindings from BEFORE the
- *   failure on offer, and serving those with nothing said is the same confident
+ *   failure on offer, and offering those with nothing said is the same confident
  *   staleness this whole seam exists to end — so it warns AND files a gap row.
  *
  * MUTATION PROOFS:
  * - drop the whenPageChanges subscription and 'a navigation re-reads' goes red
  *   with the previous page's actions still bound;
  * - drop the gap row and 'a failed read is disclosed' goes red with the stale
- *   list served and nothing in either ledger saying so;
+ *   list on offer and nothing in the ledger saying so;
  * - re-read inside available() and 'a read never mutates what it serves' goes
  *   red on the read counter.
  */
+import { createActions, createTrail } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, fromLiveStore, serveToAgent } from '../src/index.js';
+import { joinActionList } from '../src/action-list/index.js';
+import { buildNavigationGraph, fromLiveStore } from '../src/index.js';
 import type {
   InteractionSession,
   LiveAction,
   LiveActionStore,
   LiveBindingPort,
 } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 /**
  * A ROUTER-DERIVED store: its actions depend on the page, and it does NOT emit
@@ -131,7 +135,7 @@ describe('navigation is covered by the page-change re-read', () => {
 
     const readsBefore = live.reads();
     live.goTo('desk'); // the app's handler will navigate; the store stays quiet
-    const fired = session.fire('home.open', { source: 'agent' });
+    const fired = agentPress(session, 'home.open');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     await fired.whenSettled; // the handler really ran — nothing released it mid-fire
@@ -186,19 +190,18 @@ describe('navigation is covered by the page-change re-read', () => {
 });
 
 describe('a read never mutates what it serves', () => {
-  it('whats_here, the facts block and available() re-read NOTHING', () => {
+  it('available(), and an agent that looks, re-read NOTHING', () => {
     const live = app();
     const session = twoPageApp(live.store);
-    const port = serveToAgent(session);
+    const list = createActions(createTrail());
+    joinActionList(session, list);
     const afterAttach = live.reads();
 
     live.goTo('archive'); // the store's answer WOULD change if anyone asked
-    port.call('desk.whats_here', {});
+    list.agent().look();
     session.available();
-    session.groundTruth();
-    session.contextBrief();
 
-    // Nobody asked. The served structure is the one the last REST established,
+    // Nobody asked. The structure on offer is the one the last REST established,
     // and a report that re-read would be answering about a surface it changed
     // while answering.
     expect(live.reads()).toBe(afterAttach);
@@ -218,8 +221,8 @@ describe('a failed read is disclosed, not swallowed', () => {
 
     // The bindings from before the failure are still on offer…
     expect(actionIds(session)).toEqual(['orders.refresh']);
-    // …and BOTH readers are told: the developer's console, and the ledger a
-    // serving layer reads.
+    // …and BOTH readers are told: the developer's console, and the ledger the
+    // app reads.
     expect(warnings.some((message) => message.includes('could not be reconciled'))).toBe(true);
     const rows = reportedGaps(session);
     expect(rows).toHaveLength(1);
@@ -236,36 +239,19 @@ describe('a failed read is disclosed, not swallowed', () => {
     expect(reportedGaps(session)).toHaveLength(1);
   });
 
-  it('the model is told too — the facts block says the list could not be re-read', () => {
-    // The half that was missing. The row reached `gaps()` and `onGap` — the app's
-    // triage — and the MODEL, which is looking at the stale list right now, was
-    // served it as current fact with nothing said. A warning reaches a console;
-    // this reaches the reader who is about to act on the list.
+  it('the row is marked: the actions on offer may be from before the failure', () => {
     const live = app();
     const session = twoPageApp(live.store, []);
-    const port = serveToAgent(session);
-
-    expect(session.groundTruth().text).not.toContain('could not re-read');
     live.break();
     live.emit();
-
-    const facts = session.groundTruth().text;
-    expect(facts).toContain('could not re-read its own list of actions');
-    expect(facts).toContain('may be from before that');
-    expect(String(port.call('desk.whats_here', {})['facts'])).toContain('could not re-read');
-    // AUTHORED: the row's own `request` is not what crosses — a hand-rolled
-    // source could put anything in it, and this block admits no runtime text.
-    expect(facts).not.toContain('serving bindings from before the failure');
+    expect(reportedGaps(session)[0]).toMatchObject({ actionsMayBeStale: true });
   });
 
-  it('an ORDINARY reported gap stays out of the facts block — one channel, one meaning', () => {
-    // The mark is not a general "tell the model" flag: an unmet-demand row is
-    // triage for the app team, and free text besides.
+  it('an ORDINARY reported gap carries no such mark — one channel, one meaning', () => {
     const live = app();
     const session = twoPageApp(live.store, []);
     session.reportGap({ request: 'I want a bulk export button', principal: 'agent' });
-    expect(session.groundTruth().text).not.toContain('bulk export');
-    expect(session.groundTruth().text).not.toContain('could not re-read');
+    expect(reportedGaps(session)[0]).not.toHaveProperty('actionsMayBeStale');
   });
 
   it('a read that works ends the streak, so the NEXT failure is a new fact', () => {

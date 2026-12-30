@@ -297,6 +297,12 @@ export class ActionRegistry {
     return this.#activeRegistration(affordanceId)?.busy;
   }
 
+  /** @internal All that the app says to be at work now, with its label. */
+  labels(): Map<string, string> {
+    const said = [...this.#activeByAffordance.keys()].map((key) => [key, this.busyOf(key)] as const);
+    return new Map(said.filter((each): each is [string, string] => each[1] !== undefined));
+  }
+
   /**
    * Does a whole part that is there bring this very function for the action? One that waits counts.
    * @internal

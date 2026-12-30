@@ -1,5 +1,7 @@
 # D24 — Enforced approval: a claim the library cannot prove is not an approval
 
+> **Version 6 has taken out the asks and the cards, with `askId`, `approveAsk()`, `declineAsk()`, `confirms()` and `requireHumanApproval`, which this names.** What this has found still holds. The yes of a person can come from an action list alone now: [The yes of a person](../../docs-next/content/docs/actions/receipts.mdx).
+
 Status: SHIPPED (0.6.x line, after the 0.6.0 release). Lineage: d18 (navigation graph) →
 **d21 (confirm receipts)** → d22 (materialized fires) → d23 (graph sources) → **d24**.
 

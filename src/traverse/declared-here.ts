@@ -11,6 +11,7 @@
  */
 import type { Affordance } from '../atom/types.js';
 import type { MapNode } from '../tree/types.js';
+import { errorText } from './error-text.js';
 
 type Actions = Readonly<Record<string, Affordance>>;
 type Place = Pick<MapNode, 'path' | 'page'>;
@@ -22,6 +23,26 @@ export function declaredHere(actions: Actions, { path, page }: Place, name: stri
   if (!Object.hasOwn(actions, name)) return undefined;
   return name.includes('.') || actions[name].on.includes(page) ? name : null;
 }
+
+/** What the app is told when an action is declared once more: by the next row, or by a part that was there already. */
+export const declaredBefore = (id: string, bySameRow: boolean): string =>
+  bySameRow
+    ? `hcifootprint: '${id}' is declared more than once, and the newest declaration serves (common cause: a component ` +
+      `mounted twice without releasing its handle).`
+    : `hcifootprint: '${id}' is declared by more than one row. A person who is asked reads the words of the very row. For the ` +
+      `rest the newest one speaks for all rows: what an agent reads of it, what it \`reads\` and \`writes\`, and its ` +
+      `conditions. Declare it in the map, and let each row bring only its function.`;
+
+/** What the app is told when a row brings a function for an action, and only another row has said what that does. */
+export const saidByAnotherRow = (id: string, row: string | undefined): string =>
+  `hcifootprint: Row '${row}' brings a function for '${id}', and only another row has said what that does. So a person who is ` +
+  `asked reads just the name of the action, and its button goes when that row leaves. Declare it in the map, and let each ` +
+  `row bring only its function.`;
+
+/** What the app is told when the part that declared an action has left, and what another part says of it is no declaration. */
+export const noDeclaration = (id: string, error: unknown): string =>
+  `hcifootprint: The part that declared '${id}' has left. Another one that brings a function for it cannot take its place, as ` +
+  `what it says is no declaration: ${errorText(error)}`;
 
 /** What the app is told when it uses a word that only other pages offer. */
 export function offeredElsewhere(actions: Actions, { path, page }: Place, name: string): string {

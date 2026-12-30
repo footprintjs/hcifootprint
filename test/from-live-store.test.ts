@@ -11,6 +11,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildNavigationGraph, fromLiveStore } from '../src/index.js';
 import type { LiveAction, LiveActionStore } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 /** A minimal subscribe+read-current store (the shape React itself blesses). */
 function fakeStore(
@@ -61,7 +62,7 @@ describe('attach / detach / re-attach', () => {
     const edge = session.available().edges.find((e) => e.affordanceId === 'orders.refresh');
     expect(edge).toBeDefined();
     expect(edge!.materialized).toBe(true);
-    const fired = session.fire('orders.refresh', { source: 'agent', payload: { hard: true } });
+    const fired = agentPress(session, 'orders.refresh', { payload: { hard: true } });
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     await fired.whenSettled;
@@ -167,10 +168,10 @@ describe('reconcile by identity — the chatty-store discipline', () => {
       { node: 'orders', name: 'refresh', does: 'Refresh', handler: () => undefined },
     ]);
     const session = ordersGraph(store);
-    expect(session.fire('orders.refresh', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'orders.refresh').ok).toBe(true);
 
     store.set([{ node: 'orders', name: 'refresh', does: 'Refresh', handler: () => undefined, enabled: false }]);
-    expect(session.fire('orders.refresh', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'orders.refresh')).toMatchObject({
       ok: false,
       reason: 'TOOL_DISABLED',
     });
@@ -179,7 +180,7 @@ describe('reconcile by identity — the chatty-store discipline', () => {
     expect(edge?.enabled).toBe(false);
 
     store.set([{ node: 'orders', name: 'refresh', does: 'Refresh', handler: () => undefined, enabled: true }]);
-    expect(session.fire('orders.refresh', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'orders.refresh').ok).toBe(true);
   });
 
   it("an initially-disabled action starts grey — first sight and later flips take one door", () => {
@@ -187,7 +188,7 @@ describe('reconcile by identity — the chatty-store discipline', () => {
       { node: 'orders', name: 'refresh', does: 'Refresh', handler: () => undefined, enabled: false },
     ]);
     const session = ordersGraph(store);
-    expect(session.fire('orders.refresh', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'orders.refresh')).toMatchObject({
       ok: false,
       reason: 'TOOL_DISABLED',
     });
@@ -208,7 +209,7 @@ describe('reconcile by identity — the chatty-store discipline', () => {
     // The central declaration stays the audited description; the store's handler runs.
     const edge = session.available().edges.find((e) => e.affordanceId === 'orders.refresh')!;
     expect(edge.description).toBe('Refresh the order list');
-    const fired = session.fire('orders.refresh', { source: 'agent' });
+    const fired = agentPress(session, 'orders.refresh');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     await fired.whenSettled;
@@ -227,7 +228,7 @@ describe('reconcile by identity — the chatty-store discipline', () => {
       },
     ]);
     const session = ordersGraph(store);
-    const fired = session.fire('orders.list.cancel', { source: 'agent', instance: 'o-123' });
+    const fired = agentPress(session, 'orders.list.cancel', { instance: 'o-123' });
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     await fired.whenSettled;
@@ -263,7 +264,7 @@ describe('error stance — loud at attach, isolated inside the notify loop', () 
     expect(warnings[0]).toMatch(/could not be reconciled/);
     expect(warnings[0]).toMatch(/unknown node 'ghost'/);
     // The session itself is unharmed: the still-published action still fires.
-    expect(session.fire('orders.refresh', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'orders.refresh').ok).toBe(true);
   });
 
   it('the next emission simply retries — a corrected store converges, warning only for the bad one', () => {
@@ -333,7 +334,7 @@ describe('a control the store can SEE but has nothing wired to yet', () => {
     const session = ordersGraph(store);
 
     expect(session.available().edges.map((e) => e.affordanceId)).toContain('orders.export');
-    expect(session.fire('orders.export', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'orders.export')).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
     });
@@ -345,7 +346,7 @@ describe('a control the store can SEE but has nothing wired to yet', () => {
       { node: 'orders', name: 'export', does: 'Export the order list', handler: () => undefined },
     ]);
     await microtasks();
-    expect(session.fire('orders.export', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'orders.export')).toMatchObject({
       reason: 'NOT_MATERIALIZED',
     });
 
@@ -355,6 +356,6 @@ describe('a control the store can SEE but has nothing wired to yet', () => {
       { node: 'orders', name: 'export', does: 'Export the order list', handler: () => undefined },
     ]);
     await microtasks();
-    expect(session.fire('orders.export', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'orders.export').ok).toBe(true);
   });
 });

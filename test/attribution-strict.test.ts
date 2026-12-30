@@ -32,6 +32,7 @@ import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import type { InteractionSession } from '../src/index.js';
 import { soleSignatureMatch } from '../src/traverse/attribution.js';
+import { agentPress } from './agent-press.js';
 
 /**
  * Two controls whose declared writes OVERLAP on one key — the shape that makes
@@ -62,7 +63,7 @@ function desk(policy?: 'default' | 'strict'): InteractionSession {
 
 /** Fire, then let the handler finish — so the pending is not in flight. */
 async function firedAndSettledHandler(session: InteractionSession, actionId: string): Promise<string> {
-  const fired = session.fire(actionId, { source: 'agent' });
+  const fired = agentPress(session, actionId);
   if (!fired.ok) throw new Error(`the fire of '${actionId}' was refused: ${fired.reason}`);
   await Promise.resolve();
   await Promise.resolve();
@@ -205,7 +206,7 @@ describe('strict associates by signature only when nothing else could explain it
       handlers: { 'desk.save': () => session.updateState({ 'draft.saved': true }) },
     });
 
-    const fired = session.fire('desk.save', { source: 'agent' });
+    const fired = agentPress(session, 'desk.save');
     if (!fired.ok) throw new Error('the fire was refused');
     await fired.whenSettled;
 

@@ -1,5 +1,7 @@
 # The Context Engine — a 1.0 API proposal
 
+> **Version 6 has taken out `whats_here`, `did_it_work` and `asks()`, which this names.** An agent uses the app through [one list for the page](../../docs-next/content/docs/actions/one-list-for-the-page.mdx) now.
+
 Status: **PROPOSAL, for discussion.** Nothing here is built. Written against the shipped surface at
 0.11.0. Every **Today** block is real code you can run now; every **Change** block is proposed.
 Decisions the owner must make are marked **YOUR CALL**.

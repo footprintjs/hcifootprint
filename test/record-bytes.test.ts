@@ -30,6 +30,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Session } from '../src/index.js';
 import { initialState, okUpdate, shop, wire } from './fixture.js';
+import { agentPress } from './agent-press.js';
 
 interface Recorded {
   commitLog: unknown;
@@ -74,13 +75,13 @@ function playSession(commitValues?: 'full' | 'delta'): Session {
   wire(s, 'add-to-cart', 'go-to-cart', 'proceed-to-checkout', 'place-order');
   s.fire('login', { source: 'user' });
   s.updateState({ authenticated: true, user: { name: 'ada' } });
-  s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
+  agentPress(s, 'add-to-cart', { payload: { productId: 'p1' } });
   s.updateState({ cart: [{ id: 'p1' }], cartCount: 1 });
-  s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p2' } });
+  agentPress(s, 'add-to-cart', { payload: { productId: 'p2' } });
   s.updateState({ cart: [{ id: 'p1' }, { id: 'p2' }], cartCount: 2 });
-  s.fire('go-to-cart', { source: 'agent' });
-  s.fire('proceed-to-checkout', { source: 'agent' });
-  s.fire('place-order', { source: 'agent' });
+  agentPress(s, 'go-to-cart');
+  agentPress(s, 'proceed-to-checkout');
+  s.fire('place-order', { source: 'user' });
   s.updateState({ orderId: 'ord-1' });
   return s;
 }
@@ -120,7 +121,7 @@ const SESSIONS: Record<string, () => Session> = {
     const s = shop().createSession({ node: 'catalog', state: { ...initialState, authenticated: true } });
     wire(s, 'add-to-cart');
     for (let i = 0; i < 25; i++) {
-      s.fire('add-to-cart', { source: 'agent', payload: { productId: `p${i}` } });
+      agentPress(s, 'add-to-cart', { payload: { productId: `p${i}` } });
       s.updateState({ cart: [], cartCount: 0 });
     }
     return s;

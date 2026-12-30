@@ -25,8 +25,6 @@ import type {
   Affordance,
   AvailableEdge,
   AvailableSlice,
-  ContextBrief,
-  ContextBriefOptions,
   FireOptions,
   FireResult,
   Principal,
@@ -38,36 +36,23 @@ import type {
   Cause,
   FocusMove,
 } from "../atom/types.js";
-import { detectSchema } from "footprintjs";
-import type { WhereFilter } from "footprintjs";
-import {
-  GraphValidationError,
-  checkLiteralHref,
-  composeGuards,
-  validateBlockedBecause,
-  validateGuardShape,
-  validateHumanDecides,
-  validateObservability,
-  validatePrincipalPolicy,
-} from "../graph/guards.js";
+import { GraphValidationError } from "../graph/guards.js";
 import type {
   ActionGroupHandle,
   RegisterActionGroupOptions,
   RegisteredActionDef,
 } from "./action-group.js";
-import { declaredHere, offeredElsewhere } from "./declared-here.js";
-import { noInputFlag, schemaOf, takesNoInput } from "./expects.js";
-import { givenWith, joining, takesGiven } from "./given-with.js";
-import { INSIDE, type Inside } from "./inside.js";
+import { declaredBefore, declaredHere, noDeclaration, offeredElsewhere, saidByAnotherRow } from "./declared-here.js";
+import { givenWith, joining, ownWords, takesGiven } from "./given-with.js";
+import { lostRules } from "./lost-rules.js";
+import { INSIDE, type Inside, type Press } from "./inside.js";
+import { mountedAction } from "./mounted-action.js";
 import { rowRefusal, type Rows } from "./named-row.js";
-// The two enforcement vocabularies, judged by the modules that own them — so
-// this door and the compiler's door cannot come to accept different words.
-import { validateFreshness } from "./freshness.js";
-import { validateConcurrency } from "./single-flight.js";
+import { SaidByParts, type Part } from "./said-by-parts.js";
 import type { LiveSource } from "../graph/sources/types.js";
 import { PresenceIndex } from "../presence/presence.js";
 import { actionsOf } from "../tree/authoring-keys.js";
-import type { NavigationGraph, MapNode, ActionDef } from "../tree/types.js";
+import type { NavigationGraph, MapNode } from "../tree/types.js";
 import {
   Session,
   UNATTRIBUTED_FIRE,
@@ -115,17 +100,16 @@ export class InteractionSession<Paths extends string = string> extends Session {
   readonly #presence = new PresenceIndex((node) =>
     this.registry.renewals.renew(node),
   );
-  readonly #toldElsewhere = new Set<string>();
+  readonly #warned = new Set<string>();
   /** Deepest node evidenced by sync()/fire(). Registration NEVER writes this. */
   #focusPath: string;
   /**
    * Every move of {@link node}'s focus, and WHO moved it.
    *
-   * The cursor has always moved; nothing recorded why. In a library whose
+   * That the cursor has moved does not say why. In a library whose
    * subject is mixed initiative that is the one question worth answering — a
    * journey where a person found a dress and an agent bought it is two
-   * different stories depending on which of them moved the cursor at each step,
-   * and until now the recording could not tell them apart.
+   * different stories depending on which of them moved the cursor at each step.
    *
    * It reuses {@link Cause} rather than inventing a vocabulary beside it: the
    * atom layer already says why a TRANSITION exists and who caused it, and a
@@ -134,15 +118,15 @@ export class InteractionSession<Paths extends string = string> extends Session {
    */
   readonly #focusMoves: FocusMove[] = [];
   /**
-   * Mount-declared action overlay: qualified id → a STACK of declarations
-   * (newest last = the served one). A stack, not a slot: two components may
-   * declare the same action (StrictMode, list twins); releasing one must never
-   * delete the action out from under the other — the newest survivor serves.
+   * The actions that mounted parts declare. Two of them can say the same one (StrictMode, the rows of a list): the going
+   * of one must never take the action away from under the other (said-by-parts.ts).
    */
-  readonly #dynamic = new Map<
-    string,
-    Array<{ owner: symbol; affordance: Affordance }>
-  >();
+  readonly #parts = new SaidByParts((id, error) => {
+    const warnKey = `declaration:${id}`; // a list can bring it with every row, and once is enough
+    if (this.#warnedOnce.has(warnKey)) return;
+    this.#warnedOnce.add(warnKey);
+    this.warn(noDeclaration(id, error));
+  });
   #mergedSpec: NavigationGraphSpec | null = null;
   /** Foreign (off-router-page) registrations: node path → first seen (ms). */
   readonly #foreignSeen = new Map<string, number>();
@@ -202,10 +186,10 @@ export class InteractionSession<Paths extends string = string> extends Session {
 
   protected override get spec(): NavigationGraphSpec {
     try {
-      if (this.#dynamic.size === 0) return super.spec;
+      if (this.#parts.served.size === 0) return super.spec;
     } catch {
       // super() is still constructing this instance — no overlay can exist yet.
-      /* v8 ignore next -- unreachable while Session's constructor touches nothing virtual: #dynamic is initialised the instant super() returns, so no public door can reach the field access above before it exists. The catch is what makes a future base-class constructor that reads this.spec degrade to the declared spec instead of dying on a private-field TypeError. */
+      /* v8 ignore next -- unreachable while Session's constructor touches nothing virtual: #parts is initialised the instant super() returns, so no public door can reach the field access above before it exists. The catch is what makes a future base-class constructor that reads this.spec degrade to the declared spec instead of dying on a private-field TypeError. */
       return super.spec;
     }
     return (this.#mergedSpec ??= this.#buildMergedSpec());
@@ -214,12 +198,10 @@ export class InteractionSession<Paths extends string = string> extends Session {
   #buildMergedSpec(): NavigationGraphSpec {
     const base = super.spec;
     const affordances = { ...base.affordances };
-    for (const [qualifiedId, stack] of this.#dynamic) {
-      /* v8 ignore next -- unreachable: #declareMountAction never files an id into #dynamic while super.spec.affordances already holds it (declared-wins, warned at the mount door and returning early), so the two maps cannot both claim one id. The check states that precedence where the merge happens rather than only where it is enforced. */
+    for (const [qualifiedId, declared] of this.#parts.served) {
+      /* v8 ignore next -- unreachable: #declareMountAction never files an id while super.spec.affordances already holds it (declared-wins, warned at the mount door and returning early), so the two maps cannot both claim one id. The check states that precedence where the merge happens rather than only where it is enforced. */
       if (Object.hasOwn(base.affordances, qualifiedId)) continue; // declared-wins (warned at mount)
-      /* v8 ignore else -- the empty-stack arm is unreachable: a declaration stack is created with its first entry and DELETED the moment its last one is released, so #dynamic never holds an empty one. The check is what makes "newest declaration serves" safe to read off the tail. */
-      if (stack.length > 0)
-        affordances[qualifiedId] = stack[stack.length - 1].affordance;
+      affordances[qualifiedId] = declared;
     }
     return { ...base, affordances };
   }
@@ -250,26 +232,16 @@ export class InteractionSession<Paths extends string = string> extends Session {
       );
     }
 
-    const owner = Symbol(path);
+    const part: Part = { owner: Symbol(path), row: opts?.instance };
     const group = this.nextGroupId(`mount:${path}`);
-    const added: string[] = [];
     const idOf = new Map<string, string>();
 
     // 1. Mount-declared leaf actions go into the overlay FIRST so handler
     //    resolution below (and every later lookup) sees them — read through the
     //    ONE door that knows the authoring key.
     for (const [name, actionDef] of Object.entries(actionsOf(opts) ?? {})) {
-      const qualifiedId = this.#declareMountAction(
-        path,
-        node,
-        name,
-        actionDef,
-        owner,
-        group,
-        opts?.instance,
-      );
+      this.#declareMountAction(path, name, actionDef, part, group);
       idOf.set(name, `${path}.${name}`);
-      if (qualifiedId) added.push(qualifiedId);
     }
 
     // 2. Bind existing app handlers (by reference) to declared actions.
@@ -286,17 +258,18 @@ export class InteractionSession<Paths extends string = string> extends Session {
         opts?.busy?.[name] ?? opts?.busy?.[qualifiedId],
       );
       const given = givenWith(opts, name);
-      if (given !== undefined) this.holdAgents(qualifiedId, group, given);
+      if (given !== undefined) {
+        this.holdAgents(qualifiedId, group, given);
+        this.#warnOnce(lostRules(given, this.spec.affordances[qualifiedId]));
+        const does = ownWords(given);
+        if (does !== undefined && this.#parts.served.has(qualifiedId))
+          this.#parts.wait(qualifiedId, part, does, () => this.#mounted(qualifiedId, given, does));
+      }
+      if (this.wordsOf(qualifiedId, part.row) === undefined) this.warn(saidByAnotherRow(qualifiedId, part.row));
       // Through the SESSION's binding door, not the registry's: that is where a
       // contextful wrapper is recognised (D21), so every mount door gets the
       // capture envelope without four call sites each remembering to ask.
-      this.bindHandler(
-        group,
-        registryKey(qualifiedId, opts?.instance),
-        handler,
-        enabled,
-        busy,
-      );
+      this.bindHandler(group, registryKey(qualifiedId, opts?.instance), handler, enabled, busy);
     }
 
     // 3. Value readers, AFTER the overlay above so an action declared here-and-now
@@ -325,20 +298,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
       released = true;
       presenceHandle.release();
       this.unregisterGroup(group);
-      let removedAny = false;
-      for (const qualifiedId of added) {
-        const stack = this.#dynamic.get(qualifiedId);
-        /* v8 ignore next -- unreachable: every id in `added` was filed into #dynamic by THIS owner, the `released` latch above makes this loop run once per handle, and another owner's release only deletes a stack it was alone in. So the stack is always still there to filter. */
-        if (!stack) continue;
-        const remaining = stack.filter((entry) => entry.owner !== owner);
-        /* v8 ignore else -- the "nothing was mine" arm is unreachable: this owner filed every id in `added` itself and the `released` latch lets it release them once, so the filter always drops exactly its own entry. The comparison is what keeps a release that changed nothing from invalidating the merged spec. */
-        if (remaining.length !== stack.length) {
-          if (remaining.length === 0) this.#dynamic.delete(qualifiedId);
-          else this.#dynamic.set(qualifiedId, remaining);
-          removedAny = true;
-        }
-      }
-      if (removedAny) this.#mergedSpec = null;
+      if (this.#parts.leave(part.owner, new Set(idOf.values()))) this.#mergedSpec = null;
       this.noteStructureChange();
     };
     return {
@@ -392,247 +352,46 @@ export class InteractionSession<Paths extends string = string> extends Session {
     };
   }
 
-  #declareMountAction(
-    path: string,
-    node: MapNode,
-    name: string,
-    actionDef: RegisteredActionDef,
-    owner: symbol,
-    group: string,
-    instance: string | undefined,
-  ): string | null {
+  #declareMountAction(path: string, name: string, actionDef: RegisteredActionDef, part: Part, group: string): void {
     if (/[.[\]#/|]/.test(name)) {
       throw new GraphValidationError(
         `mount('${path}') action '${name}' contains a reserved character (. [ ] # / |).`,
       );
     }
     const qualifiedId = `${path}.${name}`;
-    if (name === "leave-journey") {
-      throw new GraphValidationError(
-        `action name 'leave-journey' is reserved.`,
-      );
-    }
     if (super.spec.affordances[qualifiedId]) {
       // Declared-wins precedence: the central declaration is the audited one.
       this.warn(
         `hcifootprint: mount('${path}') re-declares '${qualifiedId}' — the declared action wins; ` +
           `only the handler was bound, and for an agent its confirm and principalPolicy count as well.`,
       );
-      this.holdAgents(qualifiedId, group, actionDef);
-      if (actionDef.handler)
-        this.bindHandler(group, registryKey(qualifiedId, instance), actionDef.handler);
-      return null;
+    } else {
+      const declared = this.#mounted(qualifiedId, actionDef, actionDef.does);
+      if (this.#parts.served.has(qualifiedId)) this.warn(declaredBefore(qualifiedId, this.#parts.knows(qualifiedId, part.row)));
+      this.#parts.declare(declared, part);
+      this.#mergedSpec = null;
     }
-    if (!actionDef.does || !actionDef.does.trim()) {
-      throw new GraphValidationError(
-        `mount-declared action '${qualifiedId}' needs a 'does'.`,
-      );
-    }
-    if (actionDef.when) {
-      if (Object.keys(actionDef.when).length === 0) {
-        throw new GraphValidationError(
-          `mount-declared action '${qualifiedId}' has an empty when {} — omit it.`,
-        );
-      }
-      validateGuardShape(
-        `mount-declared action '${qualifiedId}' when`,
-        actionDef.when as Record<string, unknown>,
-      );
-    }
-    if (actionDef.goTo && !super.spec.pages[actionDef.goTo]) {
-      throw new GraphValidationError(
-        `mount-declared action '${qualifiedId}' goTo unknown page '${actionDef.goTo}'.`,
-      );
-    }
-    // The sentinel is read BEFORE detectSchema, which would otherwise judge the
-    // author's explicit "no input" an unrecognized schema and refuse it.
-    if (
-      actionDef.input !== undefined &&
-      !takesNoInput(actionDef.input) &&
-      detectSchema(actionDef.input) === "none"
-    ) {
-      throw new GraphValidationError(
-        `mount-declared action '${qualifiedId}' has an unrecognized input schema — pass a Zod schema, a ` +
-          `JSON Schema object, a validator with .safeParse/.parse, or the string 'none' for an action that ` +
-          `takes no input.`,
-      );
-    }
-    if (actionDef.enabledWhen) {
-      if (Object.keys(actionDef.enabledWhen).length === 0) {
-        throw new GraphValidationError(
-          `mount-declared action '${qualifiedId}' has an empty enabledWhen {} — omit it.`,
-        );
-      }
-      validateGuardShape(
-        `mount-declared action '${qualifiedId}' enabledWhen`,
-        actionDef.enabledWhen as Record<string, unknown>,
-      );
-    }
-    if (actionDef.verify && typeof actionDef.verify !== "function") {
-      if (Object.keys(actionDef.verify).length === 0) {
-        throw new GraphValidationError(
-          `mount-declared action '${qualifiedId}' has an empty verify {} — it could only ever refuse. Omit it.`,
-        );
-      }
-      validateGuardShape(
-        `mount-declared action '${qualifiedId}' verify`,
-        actionDef.verify as Record<string, unknown>,
-      );
-    }
-    // Authoring is authoring, at either door: the object form is judged here in
-    // the compiler's own words (one shared sentence, one owner apiece), and the
-    // function form is a reader, refused at READ time instead.
-    if (
-      actionDef.blockedBecause !== undefined &&
-      typeof actionDef.blockedBecause !== "function"
-    ) {
-      validateBlockedBecause(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.blockedBecause,
-      );
-    }
-    // The same law in the same words at this door too — a decision that belongs
-    // to a person is a declaration, and authoring is authoring wherever it
-    // happens.
-    if (actionDef.humanDecides !== undefined) {
-      validateHumanDecides(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.humanDecides,
-      );
-    }
-    // And the two enforceable declarations, in the compiler's own words: a
-    // policy about who may act, and the app's answer to how the effect is seen.
-    if (actionDef.principalPolicy !== undefined) {
-      validatePrincipalPolicy(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.principalPolicy,
-      );
-    }
-    if (actionDef.observability !== undefined) {
-      validateObservability(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.observability,
-        {
-          verify: actionDef.verify !== undefined,
-          destination: actionDef.goTo !== undefined,
-        },
-      );
-    }
-    // And the freshness/concurrency vocabulary, judged by the modules that own
-    // it — so a misspelled axis or mode cannot be refused at one authoring door
-    // and quietly accepted at the other.
-    if (actionDef.freshness !== undefined) {
-      validateFreshness(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.freshness,
-      );
-    }
-    if (actionDef.concurrency !== undefined) {
-      validateConcurrency(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.concurrency,
-      );
-    }
-    // Never-trap BUILD gate at the mount door too: authoring is authoring
-    // whether it happens in the def or at registration — same law, same words.
-    if (actionDef.binding?.kind === "url") {
-      checkLiteralHref(
-        `mount-declared action '${qualifiedId}'`,
-        actionDef.binding.href,
-      );
-    }
-    const existing = this.#dynamic.get(qualifiedId);
-    if (existing && existing.length > 0) {
-      this.warn(
-        `hcifootprint: '${qualifiedId}' mount-declared twice — the newest declaration serves (common ` +
-          `cause: a component mounted twice without releasing its handle).`,
-      );
-    }
-    const guard = composeGuards(qualifiedId, [
-      ...this.#guardChain(path),
-      ...(actionDef.when ? [actionDef.when as Record<string, unknown>] : []),
-    ]) as WhereFilter | undefined;
-    const affordance = Object.freeze({
-      id: qualifiedId,
-      on: [node.page],
-      description: actionDef.does,
-      binding: actionDef.binding
-        ? structuredClone(actionDef.binding)
-        : undefined,
-      guard,
-      effect:
-        actionDef.writes || actionDef.reads || actionDef.goTo
-          ? {
-              ...(actionDef.writes ? { writes: [...actionDef.writes] } : {}),
-              ...(actionDef.reads ? { reads: [...actionDef.reads] } : {}),
-              ...(actionDef.goTo ? { navigatesTo: actionDef.goTo } : {}),
-            }
-          : undefined,
-      schema: schemaOf(actionDef.input),
-      ...noInputFlag(actionDef.input),
-      ...(actionDef.enabledWhen
-        ? { enabledWhen: structuredClone(actionDef.enabledWhen) }
-        : {}),
-      // Same split the compile door takes: a reader by reference, a written
-      // sentence cloned so the overlay owns its bytes.
-      ...(actionDef.blockedBecause !== undefined
-        ? {
-            blockedBecause:
-              typeof actionDef.blockedBecause === "function"
-                ? actionDef.blockedBecause
-                : structuredClone(actionDef.blockedBecause),
-          }
-        : {}),
-      // A predicate stays by reference (it is code, like a validator); a
-      // declarative contract is cloned, so the overlay owns its bytes.
-      ...(actionDef.verify
-        ? {
-            verify:
-              typeof actionDef.verify === "function"
-                ? actionDef.verify
-                : structuredClone(actionDef.verify),
-          }
-        : {}),
-      // Carried verbatim onto the overlay affordance, cloned so it owns its
-      // bytes — the compile door's own line, one door over.
-      ...(actionDef.humanDecides !== undefined
-        ? { humanDecides: structuredClone(actionDef.humanDecides) }
-        : {}),
-      // The compile door's own two lines, one door over: a policy is bytes the
-      // overlay owns, a word is a word.
-      ...(actionDef.principalPolicy !== undefined
-        ? { principalPolicy: structuredClone(actionDef.principalPolicy) }
-        : {}),
-      ...(actionDef.observability !== undefined
-        ? { observability: actionDef.observability }
-        : {}),
-      // Cloned onto the overlay, the compile door's own line one door over: an
-      // enforcement rule the overlay owns cannot be widened by an app editing
-      // the declaration object it registered with.
-      ...(actionDef.freshness !== undefined
-        ? { freshness: structuredClone(actionDef.freshness) }
-        : {}),
-      ...(actionDef.concurrency !== undefined
-        ? { concurrency: structuredClone(actionDef.concurrency) }
-        : {}),
-      highEffect: actionDef.confirm ?? false,
-      role: actionDef.role ?? (actionDef.goTo ? "next" : "action"),
-      descriptionSource: "registration",
-    }) as Affordance;
-    this.#dynamic.set(qualifiedId, [
-      ...(existing ?? []),
-      { owner, affordance },
-    ]);
-    this.#mergedSpec = null;
     this.holdAgents(qualifiedId, group, actionDef);
     if (actionDef.handler)
-      this.bindHandler(group, registryKey(qualifiedId, instance), actionDef.handler);
-    return qualifiedId;
+      this.bindHandler(group, registryKey(qualifiedId, part.row), actionDef.handler);
+  }
+
+  /** The action that a part declares, judged. It is named after its node: 'desk.row.refund'. */
+  #mounted(qualifiedId: string, said: Partial<RegisteredActionDef>, does: string | undefined): Affordance {
+    const path = qualifiedId.slice(0, qualifiedId.lastIndexOf("."));
+    const { page } = this.#map.nodes[path];
+    return mountedAction(qualifiedId, does, said, { page, pages: super.spec.pages, guards: this.#guardChain(path) });
   }
 
   /** An action is named after its node: 'desk.row.refund'. One of the root stands on pages, and those have no rows. */
   protected override hasRows(affordanceId: string): boolean {
     return this.#map.nodes[affordanceId.split('.').slice(0, -1).join('.')]?.repeats === true;
+  }
+
+  /** Of an action that parts have declared, what this very row says, else what is said for all rows. A press that names no row falls back on what is served. */
+  protected override wordsOf(id: string, instance: string | undefined): string | undefined {
+    if (!this.#parts.served.has(id)) return super.wordsOf(id, instance);
+    return this.#parts.wordsOf(id, instance) ?? (instance === undefined ? super.wordsOf(id, instance) : undefined);
   }
 
   /** @internal */ override [INSIDE](): Inside {
@@ -659,10 +418,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
     const { affordances } = this.spec;
     const node = this.#map.nodes[path];
     const declared = declaredHere(affordances, node, name);
-    if (declared === null && !this.#toldElsewhere.has(`${path}.${name}`)) {
-      this.#toldElsewhere.add(`${path}.${name}`);
-      this.warn(offeredElsewhere(affordances, node, name));
-    }
+    if (declared === null) this.#warnOnce(offeredElsewhere(affordances, node, name));
     if (declared !== undefined) return declared;
     throw new Error(
       `hcifootprint: mount('${path}') binds unknown action '${name}' — declare it in the navigation ` +
@@ -670,6 +426,12 @@ export class InteractionSession<Paths extends string = string> extends Session {
           .filter((id) => id.startsWith(`${path}.`) || (!id.includes(".") && affordances[id].on.includes(node.page)))
           .join(", ")}.`,
     );
+  }
+
+  #warnOnce(message: string | undefined): void {
+    if (message === undefined || this.#warned.has(message)) return;
+    this.#warned.add(message);
+    this.warn(message);
   }
 
   #guardChain(path: string): Record<string, unknown>[] {
@@ -936,7 +698,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
       if (node.repeats) {
         const existence = this.#instanceExistence(node);
         stamped.instances = existence.keys.slice(0, 50); // render cap only — fireability is uncapped
-        // The cap SAYS its size (1.13.0): total states the full enumerated
+        // The cap SAYS its size: total states the full enumerated
         // set, so 50-of-200 can never read as 50-of-50.
         stamped.instancesTotal = existence.keys.length;
         stamped.enumeration = existence.enumeration;
@@ -976,7 +738,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
    * What the tree says to a press: something is in front of it, it is not to be seen, its row is not named or not there, or
    * its function has not arrived yet. It only looks. So `fire()` goes by it, and a list hears the same before it asks a person.
    */
-  #treeSays(affordanceId: string, path: string, opts: FireOptions): TreeRefusal | undefined {
+  #treeSays(affordanceId: string, path: string, opts: Press): TreeRefusal | undefined {
     const gate = this.#gateNode(path);
     if (!gate.served) {
       return gate.reason === "BLOCKED_BY_OVERLAY"
@@ -996,10 +758,8 @@ export class InteractionSession<Paths extends string = string> extends Session {
     return isArriving ? { ok: false, reason: "STILL_MOUNTING", node: path } : undefined;
   }
 
-  override fire(
-    affordanceId: string,
-    opts: FireOptions = UNATTRIBUTED_FIRE,
-  ): FireResult {
+  override fire(affordanceId: string, opts: FireOptions): FireResult {
+    opts ??= UNATTRIBUTED_FIRE;
     const source = principalOf(opts);
     const affordance = this.spec.affordances[affordanceId];
     if (affordance) {
@@ -1038,7 +798,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
 
   protected override handlerFor(
     affordanceId: string,
-    opts: FireOptions,
+    opts: Press,
   ): ActionHandler | undefined {
     if (opts.instance !== undefined) {
       // Instance-keyed registration first, then the base resolution — which is
@@ -1113,7 +873,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
    */
   protected override isActionDisabled(
     affordanceId: string,
-    opts: FireOptions,
+    opts: Press,
   ): boolean {
     if (this.declaredDisabled(affordanceId)) return true;
     if (opts.instance !== undefined) {
@@ -1137,8 +897,8 @@ export class InteractionSession<Paths extends string = string> extends Session {
    * Hand it one anyway and this does the safe thing rather than the literal
    * one: the page that owns the container is synced (never an off-graph cursor
    * over a name the map knows) and a one-time warning names the door that
-   * actually reports the tab. The old behaviour — a silent off-graph cursor and
-   * a session serving nothing — is the failure this arm exists to end.
+   * actually reports the tab. A silent off-graph cursor and a session serving
+   * nothing is the failure this arm exists to prevent.
    *
    * ```ts
    * function onTabChange(tab: 'why' | 'timeline') {
@@ -1207,17 +967,16 @@ export class InteractionSession<Paths extends string = string> extends Session {
    * what is served; `observeFocus()` says which tab or area the reader is in.
    * Declare containers, and report the deepest one on screen.
    *
-   * Position has three tiers and only two doors owned it before this one: the
+   * Position has three tiers, and other doors own two of them: the
    * PAGE (`sync`), and STATE (`updateState`, which is not position at all).
-   * Everything between them — which tab is open, which panel is on screen —
-   * had no reporter, because {@link focus} moved only on `sync()` and `fire()`.
-   * A person clicking a tab fires nothing, so the one case that matters most
-   * (a human and an agent looking at the same screen) could never be reported.
+   * This one owns everything between them — which tab is open, which panel is on
+   * screen. A person clicking a tab fires nothing, so without it the one case
+   * that matters most (a human and an agent looking at the same screen) could
+   * never be reported.
    *
    * What it does, and what it deliberately does not:
    *
-   * - it sets {@link focus} and {@link lookingAt}, so the facts block gains
-   *   `Focus: run-detail.why.` and every served answer carries `lookingAt`;
+   * - it sets {@link focus};
    * - it records a {@link FocusMove} with the principal you name, so who moved
    *   the reader is on the record exactly as it is for a fire or a sync;
    * - it does NOT move the cursor, mint a transition, bump the version, or
@@ -1258,50 +1017,6 @@ export class InteractionSession<Paths extends string = string> extends Session {
     });
   }
 
-  /**
-   * The tree knows one more true thing about position: WHERE inside the page
-   * the cursor rests. It rides the facts block's cursor section rather than its
-   * tail, because it is part of the same answer to "where am I".
-   */
-  protected override positionLines(): string[] {
-    const focus = this.#focusLine();
-    return focus === null
-      ? super.positionLines()
-      : [...super.positionLines(), focus];
-  }
-
-  /**
-   * The deeper place, for whoever is SERVING rather than printing: the observed
-   * focus when it is below the page, and null when the page is the whole
-   * answer. `whats_here` carries it as `lookingAt`, beside `youAreOn`.
-   */
-  override get lookingAt(): string | null {
-    return this.focus === this.node ? null : this.focus;
-  }
-
-  /** 'Focus: <path>.' — or null when focus is just the page (nothing to add). */
-  #focusLine(): string | null {
-    const looking = this.lookingAt;
-    return looking === null ? null : `Focus: ${looking}.`;
-  }
-
-  override contextBrief(opts?: ContextBriefOptions): ContextBrief {
-    this.#driftCheck();
-    const brief = super.contextBrief(opts);
-    const lines: string[] = [];
-    const focus = this.#focusLine();
-    if (focus !== null) lines.push(focus);
-    const frontier = this.#presence
-      .presentNodes()
-      .filter((path) => this.#map.nodes[path]?.page === this.node)
-      .sort();
-    if (frontier.length > 0)
-      lines.push(`Mounted here: ${frontier.join(", ")}.`);
-    return lines.length > 0
-      ? { ...brief, text: `${brief.text}\n${lines.join("\n")}` }
-      : brief;
-  }
-
   // -------------------------------------------------------------------------
   // internals
   // -------------------------------------------------------------------------
@@ -1315,12 +1030,12 @@ export class InteractionSession<Paths extends string = string> extends Session {
         null
       );
     }
-    /* v8 ignore else -- the fall-through arm is unreachable for the same reason as the `return null` it leads to: every id that gets this far came out of this.spec.affordances, which is exactly actionNodes ∪ #dynamic. */
-    if (this.#dynamic.has(affordanceId)) {
+    /* v8 ignore else -- the fall-through arm is unreachable for the same reason as the `return null` it leads to: every id that gets this far came out of this.spec.affordances, which is exactly actionNodes ∪ #parts. */
+    if (this.#parts.served.has(affordanceId)) {
       const path = affordanceId.split(".").slice(0, -1).join(".");
       return this.#map.nodes[path]?.page === this.node ? path : null;
     }
-    /* v8 ignore next -- unreachable for the same reason as the `!path` arm in available(): every id that gets this far came out of this.spec.affordances, and that set is exactly actionNodes ∪ #dynamic. It is the honest answer for an id from neither — no node, rather than a guessed one. */
+    /* v8 ignore next -- unreachable for the same reason as the `!path` arm in available(): every id that gets this far came out of this.spec.affordances, and that set is exactly actionNodes ∪ #parts. It is the honest answer for an id from neither — no node, rather than a guessed one. */
     return null;
   }
 
@@ -1399,7 +1114,7 @@ export class InteractionSession<Paths extends string = string> extends Session {
       .map(registrationMark)
       .sort()
       .join("|");
-    return `${handlers}::${this.#presence.fingerprint()}::dyn=${[...this.#dynamic.keys()].sort().join("|")}`;
+    return `${handlers}::${this.#presence.fingerprint()}::dyn=${[...this.#parts.served.keys()].sort().join("|")}`;
   }
 }
 

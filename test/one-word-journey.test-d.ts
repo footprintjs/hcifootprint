@@ -22,15 +22,11 @@ import type {
   AvailableJourney,
   CommitJourneyResult,
   Journey,
-  JourneyCallArgs,
   JourneyDef,
   JourneyFrame,
   JourneyPlan,
   JourneyPlanStep,
   JourneySpec,
-  JourneyToolsOptions,
-  JourneyToolsPort,
-  JourneyToolsPortWithSettlement,
   NavigationGraphDef,
   NavigationGraphSpec,
   RegisterActionGroupOptions,
@@ -51,16 +47,12 @@ type SurfaceCheck = [
   AvailableJourney,
   CommitJourneyResult,
   Journey,
-  JourneyCallArgs,
   JourneyDef,
   JourneyFrame,
   JourneyHealth,
   JourneyPlan,
   JourneyPlanStep,
   JourneySpec,
-  JourneyToolsOptions,
-  JourneyToolsPort,
-  JourneyToolsPortWithSettlement,
   NavigationGraphDef,
   NavigationGraphSpec,
   RegisterActionGroupOptions,
@@ -104,18 +96,6 @@ import type { SkillFrame as _SkillFrame } from '../src/index.js';
 import type { CommitSkillResult as _CommitSkillResult } from '../src/index.js';
 // @ts-expect-error `TrySkillPlanResult` is now `TryJourneyPlanResult`
 import type { TrySkillPlanResult as _TrySkillPlanResult } from '../src/index.js';
-// @ts-expect-error `SkillCallArgs` is now `JourneyCallArgs`
-import type { SkillCallArgs as _SkillCallArgs } from '../src/index.js';
-// @ts-expect-error `SkillToolsOptions` is now `JourneyToolsOptions`
-import type { SkillToolsOptions as _SkillToolsOptions } from '../src/index.js';
-// @ts-expect-error `SkillToolsPort` is now `JourneyToolsPort`
-import type { SkillToolsPort as _SkillToolsPort } from '../src/index.js';
-// @ts-expect-error `SkillToolsPortWithSettlement` is now `JourneyToolsPortWithSettlement`
-import type { SkillToolsPortWithSettlement as _SkillToolsPortSettled } from '../src/index.js';
-// @ts-expect-error `skillsAsTools` is now `serveToAgent`
-import type { skillsAsTools as _skillsAsTools } from '../src/index.js';
-// @ts-expect-error `leaveSkillTool` is now `leaveJourneyTool`
-import type { leaveSkillTool as _leaveSkillTool } from '../src/index.js';
 // @ts-expect-error `ToolDef` is now `ActionDef` — you author ACTIONS
 import type { ToolDef as _ToolDef } from '../src/index.js';
 // @ts-expect-error `ToolHandler` is now `ActionHandler`

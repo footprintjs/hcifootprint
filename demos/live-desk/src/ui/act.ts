@@ -35,7 +35,7 @@ import type { Desk } from '../desk/wiring.js';
  *   sensor refuses tab bindings for exactly that reason. Their refusal is also
  *   this demo's centrepiece — with nothing wired behind the gesture, the fire
  *   comes back NOT_MATERIALIZED naming a tab switch.
- * - SEND, because it is the one guarded action here (`composeDraftLength > 0`),
+ * - SEND, because it is the one guarded action here (`composeHasDraft`),
  *   and the empty-draft refusal has to arrive before the message is sent rather
  *   than alongside it.
  */

@@ -6,12 +6,13 @@
 import { describe, expect, it } from 'vitest';
 import { shop, initialState } from './fixture.js';
 import type { GapRecord } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 describe('what an agent reached for and could not have', () => {
   it('a rejected fire records a row automatically, with reason and context names', () => {
     const s = shop().createSession({ node: 'catalog', state: initialState });
-    s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } }); // guard fails (not authenticated)
-    s.fire('ghost-action', { source: 'agent' }); // unknown id — the ATTEMPT is the signal
+    agentPress(s, 'add-to-cart', { payload: { productId: 'p1' } }); // guard fails (not authenticated)
+    agentPress(s, 'ghost-action'); // unknown id — the ATTEMPT is the signal
 
     const gaps = s.gaps();
     expect(gaps).toHaveLength(2);
@@ -68,7 +69,7 @@ describe('what an agent reached for and could not have', () => {
   it('gap rows are DEEP copies — nested arrays and evidence objects cannot corrupt the ledger', () => {
     const s = shop().createSession({ node: 'catalog', state: initialState });
     // guard rejection: FireResult.evidence and the ledger must NOT share objects
-    const rejected = s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
+    const rejected = agentPress(s, 'add-to-cart', { payload: { productId: 'p1' } });
     (rejected as { evidence: { result: boolean }[] }).evidence[0].result = true; // caller annotates its copy
     expect(s.gaps()[0].evidence?.[0].result).toBe(false); // ledger unchanged
 

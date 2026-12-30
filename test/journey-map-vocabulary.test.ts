@@ -64,8 +64,8 @@ describe('defineJourneyMap / JourneyMap — the official names, as permanent ali
     const map = defineJourneyMap('shop', DEF);
     const walker = map.createSession({ node: 'catalog', state: { 'cart.items': 0 } });
     expect(walker).toBeInstanceOf(InteractionSession);
-    // Looking (whats_here's answer), navigating (a goesTo edge), and the task
-    // list (journeys with standing) all answer off the map it was mounted on.
+    // Looking (what is available), navigating (an edge that leads somewhere), and the
+    // task list (journeys with standing) all answer off the map it was mounted on.
     expect(walker.available().edges.map((edge) => edge.affordanceId)).toContain('catalog.add-to-cart');
     expect(walker.howToReach('checkout')).toEqual([{ action: 'catalog.go-checkout', to: 'checkout' }]);
     expect(walker.journeyStanding('purchase').journeyId).toBe('purchase');

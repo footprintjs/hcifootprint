@@ -1,6 +1,7 @@
 /** Two parts of a page bring a function for the same action, such as a Save button on top and one below. One leaves. */
 import { describe, expect, it } from 'vitest';
 import { contextful, defineJourneyMap } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const later = () => new Promise((resolve) => setImmediate(resolve));
 const page = () => {
@@ -10,8 +11,8 @@ const page = () => {
   }).createSession({ node: 'desk', state: {}, onWarn: () => {} });
   const ran: string[] = [];
   const says = (word: string) => () => void ran.push(word);
-  const press = async (action: string, opts: object) => {
-    const { ok } = session.fire(action, opts as never);
+  const press = async (action: string, { source, ...row }: { source: string; instance?: string }) => {
+    const { ok } = source === 'agent' ? agentPress(session, action, row) : session.fire(action, { source, ...row } as never);
     await later();
     return ok;
   };
@@ -67,7 +68,7 @@ describe('the part that stays', () => {
         return { off: () => handle.setEnabled(id, false), on: () => handle.setEnabled(id, true), busy: (word?: string) => handle.setBusy(id, word), leave };
       };
       const save = () => session.available().edges.find(({ affordanceId }) => affordanceId === 'desk.save');
-      const byAgent = () => session.fire('desk.save', { source: 'agent' });
+      const byAgent = () => agentPress(session, 'desk.save');
       return { ran, save, byAgent, top: bring('top'), foot: bring('foot') };
     }
 
@@ -107,14 +108,14 @@ describe('the part that stays', () => {
     const { session, says } = page();
     session.registerActions('desk', { handlers: { save: says('dialog') } });
     session.registerHandlers({ group: 'bar', handlers: { 'desk.save': says('bar') } }).setEnabled('desk.save', false);
-    expect(session.fire('desk.save', { source: 'agent' })).toMatchObject({ ok: false, reason: 'TOOL_DISABLED' });
+    expect(agentPress(session, 'desk.save')).toMatchObject({ ok: false, reason: 'TOOL_DISABLED' });
   });
 
   it('leaves nothing behind when all have left', async () => {
     const { session, ran, says } = page();
     const parts = ['top', 'foot'].map((word) => session.registerActions('desk', { handlers: { save: says(word) } }));
     for (const part of parts) part.unregister();
-    expect(session.fire('desk.save', { source: 'agent' }).ok).toBe(false);
+    expect(agentPress(session, 'desk.save').ok).toBe(false);
     expect(ran).toEqual([]);
   });
 });

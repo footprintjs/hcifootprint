@@ -44,7 +44,7 @@ import type { Made, Press } from './inside.js';
 import { COVERAGE_RANK, NO_BINDINGS } from './stored.js';
 import type { AttachedFacts, CachedOffer, EvidenceContract, MutableBindingFacts, RuntimeBindingInvoker, TransitionEffectContract } from './stored.js';
 import { assertContractActivation, assertHumanReporting, assertOptionalReader, hasEvidenceBearingSettlement } from './authoring.js';
-import { assertPrincipal, verdictForPrincipal } from './principals.js';
+import { assertInvokedBy } from './principals.js';
 import { assertBindingCoverage } from './coverage.js';
 import { readEnabled } from './binding-facts.js';
 import { captureInputValidationSchema, evidenceCheckFor, resolveEvidenceValidation, resolveInputValidation, validateActionInput } from './input-validation.js';
@@ -838,32 +838,6 @@ export function buildConnection<
     });
 
     return Object.freeze(connection);  }
-
-/**
- * A connection's declared caller, checked ONCE where the developer is looking.
- * The contract is frozen and the principal fixed, so one verdict at connect is
- * sound; without it `invokedBy` would be a door past `principal.mayInvoke`.
- * `'unknown'` is refused: absence already says it, and one fact gets one way
- * to be said.
- */
-function assertInvokedBy(
-  record: ActionDefinitionRecord,
-  invokedBy: Principal | undefined,
-): void {
-  if (invokedBy === undefined) return;
-  assertPrincipal(invokedBy, 'connectAction() invokedBy');
-  if (invokedBy === 'unknown') {
-    throw new TypeError(
-      "hcifootprint: connectAction() invokedBy 'unknown' says nothing — omit invokedBy, and direct invocations are filed under 'unknown' already.",
-    );
-  }
-  const verdict = verdictForPrincipal(record.contract, invokedBy);
-  if (!verdict.ok) {
-    throw new Error(
-      `hcifootprint: connectAction() declares invokedBy '${invokedBy}', but action definition '${record.ref.definitionId}' may be invoked only by ${verdict.required.join(', ')}. A connection cannot file its invocations under a principal the definition refuses — connect it for an allowed principal, or offer it through runtime.forPrincipal() to the caller who may.`,
-    );
-  }
-}
 
 /** A binding's evidence contract: the kind, plus the settle-time schema gate
  *  when this runtime can enforce the kind's catalog schema. */

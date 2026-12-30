@@ -34,8 +34,8 @@
  * sync() (LiveBindingPort.whenPageChanges). A store whose actions are derived
  * from the router has no change of its own to announce when the page changes,
  * and without that re-read the surface after a navigation would be whatever the
- * last emission left behind. Nothing re-reads at whats_here/report time: a read
- * must never mutate the structure it is about to serve.
+ * last emission left behind. Nothing re-reads when somebody looks: a read must
+ * never mutate the structure it is about to serve.
  *
  * Error stance, split by WHO is on the stack (the recorder rule, both ways):
  * the FIRST read at attach is LOUD — an invalid action is an authoring error
@@ -111,6 +111,12 @@ const READ_FAILED_REQUEST = 'live action store read failed; serving bindings fro
  * genuinely NEW here, and it takes the mount-declaration door — the same two
  * doors a hand-written mount chooses between, chosen the only way a
  * zero-value-import leaf can: by asking the session and listening to the answer.
+ *
+ * So of the rows that bring one new action the first declares it, and the others
+ * bind. What those say goes along too: a person who is asked reads the words of
+ * the very row, and when the first one leaves, another one declares it
+ * (traverse/said-by-parts.ts). All of them go in the same way, so no row is
+ * another one because of who came first.
  */
 function register(
   session: LiveBindingPort,
@@ -118,11 +124,10 @@ function register(
   name: string,
   def: ActionDef,
   instance: string | undefined,
-  row: LiveAction,
 ): ActionGroupHandle {
   const instanceOpt = instance !== undefined ? { instance } : {};
   if (def.handler) {
-    const joining = { handlers: { [name]: def.handler }, [GIVEN]: { [name]: row }, ...instanceOpt };
+    const joining = { handlers: { [name]: def.handler }, [GIVEN]: { [name]: def }, ...instanceOpt };
     try {
       return session.registerActions(node, joining);
     } catch {
@@ -131,9 +136,7 @@ function register(
       // is half-mounted.) A bad name/shape still dies loudly below.
     }
   }
-  const handle = session.registerActions(node, { actions: { [name]: def }, ...instanceOpt });
-  tellRules(handle, name, row);
-  return handle;
+  return session.registerActions(node, { actions: { [name]: def }, ...instanceOpt });
 }
 
 /**
@@ -238,7 +241,8 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
             continue;
           }
           const { node, name, instance, enabled: _enabled, busy: _busy, ...def } = action;
-          const handle = register(session, node, name, def, instance, action);
+          const handle = register(session, node, name, def, instance);
+          tellRules(handle, name, action);
           // Initial disabled state goes through the handle AFTER registration:
           // the mount-declared path registers handlers enabled, and the handle
           // is the one instance-aware door for flipping that — same door the
@@ -272,9 +276,8 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
        * The failure is DISCLOSED, not just logged: the bindings on offer are now
        * from before the failure, and serving them with nothing said would be the
        * session presenting a stale list as current fact. The row is marked
-       * `actionsMayBeStale`, which is what carries it past the app's triage
-       * ledger and into the facts block a model reads — the whole point of
-       * saying it out loud.
+       * `actionsMayBeStale`, which is what sets it apart from the unmet demand
+       * in the app's triage ledger.
        */
       const reconcileIsolated = (): void => {
         try {
@@ -307,8 +310,8 @@ export function fromLiveStore(store: LiveActionStore): LiveSource {
       // when the page changes, so without this the surface after a navigation is
       // whatever the last emission left behind. Free when nothing moved: the
       // identity ledger re-registers nothing, so a no-change re-read is a diff
-      // and no world motion. A port that does not offer the hook keeps exactly
-      // the old behaviour (store emissions only).
+      // and no world motion. A port that does not offer the hook is read when
+      // its store emits, and only then.
       const unwatch = session.whenPageChanges?.(reconcileIsolated);
       try {
         // The first read stays LOUD — an invalid action is an authoring error

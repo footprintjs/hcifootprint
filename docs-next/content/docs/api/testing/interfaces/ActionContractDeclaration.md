@@ -4,7 +4,7 @@ title: ActionContractDeclaration<Id>
 
 # Interface: ActionContractDeclaration\<Id\>
 
-Defined in: [src/action/contracts.ts:61](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L61)
+Defined in: [src/action/contracts.ts:60](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L60)
 
 The immutable definition projection accepted by the checker.
 
@@ -20,7 +20,7 @@ The immutable definition projection accepted by the checker.
 
 > `readonly` **contract**: [`ReadonlyActionDefinitionContract`](/api/index/type-aliases/ReadonlyActionDefinitionContract)
 
-Defined in: [src/action/contracts.ts:63](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L63)
+Defined in: [src/action/contracts.ts:62](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L62)
 
 ***
 
@@ -28,4 +28,4 @@ Defined in: [src/action/contracts.ts:63](https://github.com/footprintjs/hcifootp
 
 > `readonly` **ref**: [`ActionDefinitionRef`](/api/index/interfaces/ActionDefinitionRef)\<`Id`\>
 
-Defined in: [src/action/contracts.ts:62](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L62)
+Defined in: [src/action/contracts.ts:61](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L61)

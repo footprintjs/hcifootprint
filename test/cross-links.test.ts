@@ -20,6 +20,7 @@
 import { describe, expect, it } from 'vitest';
 import { GraphValidationError, buildNavigationGraph, fromRoutes } from '../src/index.js';
 import type { GraphSource, NavigationGraphDef } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -204,7 +205,7 @@ describe('the links ride the EXISTING machinery — nothing downstream needed ch
       'go-to-projects',
     ]);
 
-    const fired = session.fire('go-to-projects', { source: 'agent' });
+    const fired = agentPress(session, 'go-to-projects');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     const settled = await fired.whenSettled;
@@ -217,7 +218,7 @@ describe('the links ride the EXISTING machinery — nothing downstream needed ch
 
   it('without `navigate` the link refuses NOT_MATERIALIZED and the ledger names the missing wire', () => {
     const session = buildNavigationGraph('app', appDef(true)).createSession({ node: 'wizard' });
-    expect(session.fire('go-to-projects', { source: 'agent' })).toEqual({
+    expect(agentPress(session, 'go-to-projects')).toEqual({
       ok: false,
       reason: 'NOT_MATERIALIZED',
       affordanceId: 'go-to-projects',
@@ -240,7 +241,7 @@ describe('the links ride the EXISTING machinery — nothing downstream needed ch
       group: 'app-shell',
       handlers: { 'go-to-projects': () => void calls.push('handler') },
     });
-    session.fire('go-to-projects', { source: 'agent' });
+    agentPress(session, 'go-to-projects');
     await tick();
     expect(calls).toEqual(['handler']);
   });

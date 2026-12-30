@@ -6,7 +6,7 @@ title: SensedTrail
 
 > **SensedTrail** = \{ `events`: [`SensedEvent`](/api/index/interfaces/SensedEvent)[]; `shape`: `"inline"`; \} \| \{ `count`: `number`; `shape`: `"by-reference"`; \}
 
-Defined in: [src/contextful/types.ts:135](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L135)
+Defined in: [src/contextful/types.ts:140](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L140)
 
 How the event trail rides the record — inline while it is small, by reference after.
 

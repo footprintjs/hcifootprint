@@ -5,12 +5,9 @@
  *
  * The measured failure: a high-effect fire went out, its settlement had not come
  * back, and the next turn served the control looking exactly like a fresh one.
- * `priorFireUnsettled` (serve/modes.ts) already puts the fact on the row and
- * deliberately refuses nothing — "there are legitimate retries, and the caller is
- * the only one who can tell". That is true, and it is also the disclosure
- * ceiling: the stamp was on the row and the second fire landed anyway. So the
- * app gets to say, per action, that a repeat is not something it wants decided
- * turn by turn.
+ * Saying so on the row was not enough: the second fire landed anyway. There are
+ * legitimate retries, and so the app gets to say, per action, that a repeat is not
+ * something it wants decided turn by turn.
  *
  * WHAT "UNRESOLVED" MEANS, and it means exactly one thing: this session is still
  * holding that fire's settlement question open. Not a timer — a clock is not
@@ -37,7 +34,7 @@ import type { Affordance, ConcurrencyPolicy, FireOptions } from '../atom/types.j
  * The doors that can settle a fire — named on the refusal, so "how" is
  * answerable.
  *
- * ALL FOUR OF THEM, and the fourth is the one this release exists for: an action
+ * ALL FOUR OF THEM, and the fourth is the one that is easily forgotten: an action
  * declared `observability: 'external'` settles when the app hands in a report
  * from somewhere this client cannot see ({@link Session.observeEffect}), which
  * reaches the same `#resolveEffect` every other door does. A sentence that named
@@ -118,9 +115,9 @@ export function scopeOf(
  * fire is let through only when the two payloads are PROVABLY different. If
  * either side is a value this library cannot render faithfully — a Map, a Date,
  * a cycle, anything past the caps — it cannot prove a difference, so it does not
- * claim one. Same stance as `same-input.ts` and for the same reason: which
- * mistake is unrecoverable. A false block costs a caller one settlement wait; a
- * false pass is the second payment.
+ * claim one, for the reason that `same-input.ts` gives: which mistake is
+ * unrecoverable. A false block costs a caller one settlement wait; a false pass
+ * is the second payment.
  */
 export function priorFlight(
   open: Iterable<readonly [string, Flight]>,
@@ -159,9 +156,8 @@ const CONCURRENCY_MODES = ['parallel', 'single-flight', 'once'] as const;
 const CONCURRENCY_SCOPES = ['action', 'instance', 'payload'] as const;
 
 /**
- * A concurrency declaration, judged at the same door and for the same reason:
- * a misspelled `mode` that was ignored would leave repeat-suppression switched
- * off in an app that believes it is on.
+ * A concurrency declaration. A misspelled `mode` that was ignored would leave
+ * repeat-suppression switched off in an app that believes it is on.
  *
  * A `scope` under `'parallel'` is refused rather than ignored, because it is the
  * shape of the mistake this pair invites: an author writes `{ scope: 'payload' }`

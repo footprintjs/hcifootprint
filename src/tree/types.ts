@@ -4,8 +4,8 @@
  *
  * The dual identity: the consumer authors a NAVIGATION graph in their own
  * vocabulary; the agent consumes the derived JOURNEY graph. `does:` is one
- * authored string with two readers — the consumer's intent label IS the
- * agent's tool description (firewall by construction: it is a source-code
+ * authored string with two readers — the consumer's intent label IS what an
+ * agent reads of the action (firewall by construction: it is a source-code
  * literal, never runtime text).
  *
  * Exactly THREE authored semantics exist — everything else is descriptive:
@@ -23,7 +23,6 @@ import type {
   BlockedBecause,
   CanonicalRole,
   ConcurrencyPolicy,
-  FreshnessPolicy,
   HumanDecides,
   NavigationGraphSpec,
   Observability,
@@ -41,7 +40,7 @@ import type { InteractionSession, InteractionSessionOptions } from '../traverse/
 
 /** An action on a node. Only `does` is required — details may materialize at mount. */
 export interface ActionDef {
-  /** AUTHORED intent, one string two readers (consumer label = agent tool description). */
+  /** AUTHORED intent, one string two readers (the label of the app = what an agent reads of the action). */
   does: string;
   /** How to reach it on screen (optional — L0b actuation; handlers don't need it). */
   binding?: Binding;
@@ -107,8 +106,7 @@ export interface ActionDef {
    * ```
    *
    * Not `when`: that decides whether the control is HERE. This says what the
-   * outcome is computed FROM. Declared, never inferred — see {@link Effect.reads}
-   * for the law and for what the serving layer does with it.
+   * outcome is computed FROM. Declared, never inferred — see {@link Effect.reads}.
    */
   reads?: string[];
   /** Page this action claims to navigate to (a top-level page id). */
@@ -121,6 +119,10 @@ export interface ActionDef {
    * that sends one anyway is refused with the shape it sent, and a blank
    * payload is erased before it can reach the handler and override the app's
    * own defaults.
+   *
+   * A validator judges every press, whoever presses. A plain JSON Schema tells
+   * an agent what to send, and the action list holds the agent to it. It never
+   * stops a person: a page often takes more than its description says.
    *
    * OMITTING `input` says something different: the library does not know the
    * shape, so it advertises nothing rather than inventing an empty contract.
@@ -160,13 +162,13 @@ export interface ActionDef {
    */
   humanDecides?: HumanDecides;
   /**
-   * WHO MAY PERFORM THIS, WHOSE CHOICE IT IS, AND WHETHER A RECORDED YES IS
+   * WHO MAY PERFORM THIS, WHOSE CHOICE IT IS, AND WHETHER A PERSON'S YES IS
    * NEEDED — three separate facts, three fields, never one word.
    *
    * `humanDecides` above is disclosure and stays disclosure. This is its
-   * enforceable neighbour, and it enforces NOTHING until the session is created
-   * with `enforcePrincipalPolicy: true` — declaring it changes not one byte
-   * otherwise.
+   * enforceable neighbour. `requiresHumanApproval` counts in every session,
+   * exactly as `confirm: true` does. `mayInvoke` enforces NOTHING until the
+   * session is created with `enforcePrincipalPolicy: true`.
    *
    * ```ts
    * 'transfer-funds': {
@@ -198,28 +200,7 @@ export interface ActionDef {
    */
   observability?: Observability;
   /**
-   * WHAT THIS CONTROL DOES WHEN SOMETHING IT WAS OFFERED UNDER HAS SINCE MOVED
-   * — declared per axis, and `'disclose'` (today's behaviour) wherever you say
-   * nothing.
-   *
-   * ```ts
-   * 'settle-claim': {
-   *   does: 'Settle the claim',
-   *   reads: ['claim.total'], writes: ['purse.left'],
-   *   freshness: { readChanges: 'require-ack', writeChanges: 'refuse' },
-   * }
-   * ```
-   *
-   * It is the enforceable sibling of the `staleReads` / `staleWrites` stamps,
-   * which say the same thing and refuse nothing. Declaring it overrides the
-   * session default AXIS BY AXIS, and an enforcing axis makes one new demand of
-   * the caller: cite the offer you planned against
-   * ({@link FireOptions.offerId}). See {@link FreshnessPolicy}.
-   */
-  freshness?: FreshnessPolicy;
-  /**
-   * MAY A SECOND FIRE OVERLAP AN UNRESOLVED FIRST? Default `'parallel'` — what
-   * every release before this one did.
+   * MAY A SECOND FIRE OVERLAP AN UNRESOLVED FIRST? Default `'parallel'`: yes.
    *
    * ```ts
    * 'pay-invoice': {
@@ -329,7 +310,7 @@ export interface JourneyDef {
    * unambiguous suffix ('place-order').
    *
    * THE OBJECT ELEMENT FORM — `{ step: 'place-order' }` — compiles identically
-   * to the bare string and carries NOTHING beyond `step` in this release. It
+   * to the bare string and carries NOTHING beyond `step`. It
    * exists because per-step conditional metadata has to have exactly ONE
    * authoring carrier: two features orbit it (a per-edge guard is designed and
    * parked), and deciding the carrier once means the next one lands as a new
@@ -372,7 +353,7 @@ export interface NavigationGraphDef {
    *
    * Deterministic on purpose: nothing later in the order can remove anything
    * earlier, so a traveler can trust the floor under their feet. A def without
-   * sources compiles exactly as before this field existed.
+   * sources is its own pages and journeys alone.
    */
   sources?: ReadonlyArray<GraphSource>;
 }
@@ -466,13 +447,15 @@ export interface NavigationGraph<Paths extends string = string> {
   createSession(opts?: InteractionSessionOptions): InteractionSession<Paths>;
   /**
    * The sorted, deduped set of state keys every guard in this graph reads —
-   * across ALL action `when`s, container-node `when`s, and journey preconditions,
-   * whether or not the node is currently mounted. Seed each of these in your
+   * across ALL action `when`s and `enabledWhen`s, container-node `when`s, journey
+   * preconditions and `humanDecides.doneWhen`s, whether or not the node is currently mounted. Seed each of these in your
    * state projector: a guard key ABSENT from projected state is NOT treated as
    * false and hidden — it is served WITH the `guardUnevaluated` honesty marker
    * (the edge is offered, the missing condition flagged as taken-on-faith), so
    * an incompletely-seeded projector silently degrades honest availability into
-   * unevaluated-guess territory. Container `when`s are included because they
+   * unevaluated-guess territory. An `enabledWhen` key that nobody reports switches
+   * nothing off, so a button that is grey on the screen is offered as if it could be
+   * pressed. Container `when`s are included because they
    * AND-compose into every descendant action's guard (at build, and into
    * mount-declared actions at runtime), so a guard-bearing container must be
    * seeded even before an action lands under it. A projection covering this whole

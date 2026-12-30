@@ -32,8 +32,11 @@ The wiring it demonstrates: [Graph sources](doc:graph-sources) and
 A support inbox whose graph declares **places** — two pages, two tabs, a blocking compose
 modal, a repeating ticket row — and not a single tool. Every action arrives at runtime from
 the app's own action store, read in by `fromLiveStore`. Hide a control and its action stops
-existing. Reach for a gesture nobody wired and the refusal names the gesture — the backlog
-panel clusters it as a work item addressed to whoever owns that control.
+existing. Ask for one that nobody has wired, and a panel says which gesture is missing: a
+work item for whoever owns that control.
+
+Its assistant works on [one list for the page](doc:one-list-for-the-page). It has two tools,
+whatever the desk can do, and the list asks the person before anything is deleted for good.
 
 ```bash
 cd demos/live-desk
@@ -43,8 +46,8 @@ npm run dev                    # http://localhost:5173, no key needed
 npm run verify                 # typecheck + tests + production build
 ```
 
-The wiring it demonstrates: [Live bindings](doc:live-bindings) and the gesture words on
-refusals ([Actuation](doc:actuation)).
+The wiring it demonstrates: [Live bindings](doc:live-bindings), the one list, and the
+gesture words of an action that nobody has wired ([Actuation](doc:actuation)).
 
 <Callout title="After rebuilding the library, clear Vite's dep cache">
 Both demos link `hcifootprint` from the repo root, and Vite **pre-bundles** linked
@@ -69,7 +72,7 @@ npx vitest run examples/guarded-wizard  # …and its proofs
 
 `examples/guarded-wizard` is the source the [Guarded journeys](doc:guarded-journeys) page is
 written from: guarded steps, a greyed Next, a `verify` contract catching a handler that ran
-and did nothing, the cross-link spine, and the facts block. `examples/dress-shop` is the
+and did nothing, the cross-link spine, and what an agent reads at each turn. `examples/dress-shop` is the
 end-to-end mixed-initiative journey, plus a live Claude chatbot (`npm run demo:chat`, needs a
 key).
 

@@ -56,8 +56,7 @@ The refinements, each deliberate:
 - **Two sources of the SAME kind colliding on an id refuse loudly** — ambiguous authorship.
 - **A known kind with an unreadable payload fails closed** in the library's own voice.
 
-A definition without `sources` takes the identity path and compiles bit-for-bit as before —
-sources are additive by construction.
+Sources only ever add. A definition without them compiles from what you have written, and from nothing else.
 
 ## `fromRoutes` — pages are the spine
 
@@ -111,6 +110,10 @@ graph.spec.affordances['go-to-projects'].binding;
 
 It is **opt-in** because inventing 28 tools nobody asked for is the other way to be wrong.
 
+Such a link does not say what it `reads` or `writes`, as nobody knows what your app does when the page opens. So an agent
+[has to look again](doc:one-list-for-the-page#what-an-agent-is-asked-for) before it takes one when anything has changed. Where
+you know that it only leads on, write the link yourself, with `reads: []` and `writes: []`.
+
 ### The two option shapes
 
 The [literal-address law](doc:actuation) decides what can be linked — an address either
@@ -150,19 +153,17 @@ nowhere to offer it, and an `on: []` tool would die naming a tool you never wrot
 
 A def that already declares its own `go-to-projects` **keeps its own**, silently — the same
 stance a hand-authored journey takes over a same-id one from a source. Overriding one generated link is
-ordinary use, not drift. That is the clause the merge order sentence gained:
+ordinary use, not drift. The merge order says it in one clause:
 
 > **… Routes may also contribute link actions; hand-authored actions win.**
 
-The links then materialise through machinery that needed no changes: they are ordinary root
-tools, so the session's [`navigate` option](doc:actuation) synthesizes the navigation, a
-registered handler still wins, and without either the agent's fire refuses `NOT_MATERIALIZED`
-carrying `gestureKind: 'url'` — the gap ledger naming exactly which wire is missing.
+The links materialise as every other action does: they are ordinary actions of the root, so the session's [`navigate` option](doc:actuation) synthesizes the navigation, a
+registered handler still wins, and without either an agent hears `NOT_MATERIALIZED`. The row says
+exactly which wire is missing (`binding: { kind: 'url', … }`).
 
-Cross-links are also the cheapest cure for a
-[dead-end page](doc:live-bindings#dead-end-a-page-where-nothing-can-act): a room whose only
-door is one nobody wired. Worked end to end in
-[Guarded journeys](doc:guarded-journeys).
+Cross-links are also the cheapest cure for
+[a page where nothing can act](doc:live-bindings#a-page-where-nothing-can-act): a room whose only
+door is one nobody wired. Worked end to end in [Guarded journeys](doc:guarded-journeys).
 
 ## `fromReactRouter` — the route tree you already declared
 
@@ -173,7 +174,7 @@ tree into a flat table — the exact duplication sources exist to delete, and it
 time somebody adds a route.
 
 `fromReactRouter` reads the tree itself. It returns the same `RoutesSource` `fromRoutes` does,
-so the merge order, `crossLinks`, the url gesture and `matchRoute` all serve it unchanged.
+so the merge order, `crossLinks`, the url gesture and `matchRoute` all serve it too.
 
 ```ts twoslash
 import { buildNavigationGraph, fromReactRouter } from 'hcifootprint';

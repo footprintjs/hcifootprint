@@ -9,10 +9,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * removes layers in the same order it added them; nothing is ever wiped and
  * redrawn.
  *
- * The gate card in scene 6 is really interactive: ALLOW / ALWAYS ALLOW /
- * PREVENT move the gate arm, extend or stop the agent's road, and write a
- * different row into the ledger. It is the one place on the page where the
- * reader gets to be the human in the loop.
+ * The card in scene 6 is really interactive, and it holds what the action list
+ * asks a person: what the action does, and with which input. YES and NO move the
+ * gate arm, extend or stop the agent's road, and write a different row into the
+ * ledger. It is the one place on the page where the reader is the one who is asked.
  */
 
 const STEP = (pts, base) =>
@@ -32,14 +32,13 @@ const AGENT_STEPS = STEP(
   0.12,
 );
 
-const GATE_TEXT = {
-  pending: 'Paused. The journey does not continue without you.',
-  prevented: 'Prevented. Recorded as refused — nothing was written.',
-  always: 'Allowed for every future step of this journey.',
-  allowed: 'Allowed once. Written, then verified on screen.',
+const ANSWER_TEXT = {
+  open: 'Nothing runs until you have answered.',
+  yes: 'Yes. It has run once, as you have read it.',
+  no: 'No. Nothing has run, and the agent is told so.',
 };
 
-function ledgerRows(s, gate) {
+function ledgerRows(s, answer) {
   const rows = [];
   if (s >= 2) {
     rows.push({ t: 'enter  /', c: 'var(--hp-ink2)' });
@@ -53,11 +52,11 @@ function ledgerRows(s, gate) {
     rows.push({ t: 'refuse export — undeclared', c: 'var(--hp-refuse)' });
   }
   if (s >= 6) {
-    if (gate === 'prevented') rows.push({ t: 'gate   prevented by human', c: 'var(--hp-refuse)' });
-    else if (gate === 'pending') rows.push({ t: 'gate   awaiting human', c: 'var(--hp-gate)' });
-    else rows.push({ t: 'gate   allowed by human', c: 'var(--hp-gate)' });
+    if (answer === 'open') rows.push({ t: 'ask    a person', c: 'var(--hp-gate)' });
+    else if (answer === 'yes') rows.push({ t: 'yes    from a person', c: 'var(--hp-gate)' });
+    else rows.push({ t: 'no     from a person', c: 'var(--hp-refuse)' });
   }
-  if (s >= 6 && (gate === 'allowed' || gate === 'always')) {
+  if (s >= 6 && answer === 'yes') {
     rows.push({ t: 'write  /billing plan=scale', c: 'var(--hp-agent)' });
   }
   if (s >= 7) rows.push({ t: 'close  9 steps observed', c: 'var(--hp-ink2)' });
@@ -81,7 +80,7 @@ const HERE_CONTROLS = [
 ];
 
 export default function MapCanvas({ scene = 7 }) {
-  const [gate, setGate] = useState('pending');
+  const [answer, setAnswer] = useState('open');
   const [compact, setCompact] = useState(false);
   const boxRef = useRef(null);
 
@@ -96,31 +95,33 @@ export default function MapCanvas({ scene = 7 }) {
   }, []);
 
   const s = Math.max(0, Math.min(7, Number(scene ?? 7)));
-  const open = gate === 'allowed' || gate === 'always';
-  const rows = ledgerRows(s, gate);
-  const status = GATE_TEXT[gate];
+  const rows = ledgerRows(s, answer);
+  const status = ANSWER_TEXT[answer];
   const ledgerCount = String(rows.length).padStart(2, '0');
   const last = rows.length ? rows[rows.length - 1] : null;
 
-  const allow = useCallback(() => setGate('allowed'), []);
-  const always = useCallback(() => setGate('always'), []);
-  const prevent = useCallback(() => setGate('prevented'), []);
+  const yes = useCallback(() => setAnswer('yes'), []);
+  const no = useCallback(() => setAnswer('no'), []);
 
   const stripLine = !compact
     ? ''
-    : s >= 6 && gate !== 'pending'
+    : s >= 6 && answer !== 'open'
       ? status
       : s >= 4
         ? 'Nothing injected — remove the library and the app is untouched.'
         : s === 3
-          ? 'The model sees only this place — not your whole app.'
+          ? 'What can be done here in full. The rest by name.'
           : '';
 
-  const gateButtons = (
+  const question = (
     <>
-      <button type="button" onClick={allow} className="mc-btn is-primary">ALLOW</button>
-      <button type="button" onClick={always} className="mc-btn">ALWAYS ALLOW</button>
-      <button type="button" onClick={prevent} className="mc-btn is-refuse">PREVENT</button>
+      <div className="mc-gate-hd"><span className="pip" />YOU ARE ASKED</div>
+      <p className="mc-gate-ask">Change the plan: <span className="mono">{'{"plan":"scale"}'}</span></p>
+      <div className="mc-gate-btns">
+        <button type="button" onClick={yes} className="mc-btn is-primary">YES</button>
+        <button type="button" onClick={no} className="mc-btn is-refuse">NO</button>
+      </div>
+      <p className="mc-gate-status" role="status">{status}</p>
     </>
   );
 
@@ -270,12 +271,12 @@ export default function MapCanvas({ scene = 7 }) {
           {/* 06 — the gate. The arm only lifts when the reader lifts it. */}
           {s >= 6 && (
             <g style={{ transformOrigin: '833px 499px', animation: 'dcPop .5s cubic-bezier(.2,1.4,.4,1) both' }}>
-              {open && (
+              {answer === 'yes' && (
                 <path d="M833 504 C 876 478 918 440 955 405" transform="translate(0,11)" fill="none" stroke="var(--hp-agent)" strokeWidth="3.5" strokeLinecap="round" pathLength="1000" strokeDasharray="1000" style={{ animation: 'dcDraw 1.1s cubic-bezier(.4,0,.25,1) both' }} />
               )}
               <path d="M824 476 V524 M846 476 V524" stroke="var(--hp-gate)" strokeWidth="3.5" strokeLinecap="round" />
-              <path d="M824 486 H846" stroke="var(--hp-gate)" strokeWidth="6" strokeLinecap="round" transform={`rotate(${open ? -78 : 0} 824 486)`} style={{ transition: 'transform .7s cubic-bezier(.3,1.3,.4,1)' }} />
-              <circle className="mc-pulse" cx="835" cy="500" r="30" fill="none" stroke="var(--hp-gate)" strokeWidth="1.5" strokeDasharray="4 6" opacity={gate === 'pending' ? 1 : 0} style={{ animation: 'dcPulse 1.8s ease-in-out infinite' }} />
+              <path d="M824 486 H846" stroke="var(--hp-gate)" strokeWidth="6" strokeLinecap="round" transform={`rotate(${answer === 'yes' ? -78 : 0} 824 486)`} style={{ transition: 'transform .7s cubic-bezier(.3,1.3,.4,1)' }} />
+              <circle className="mc-pulse" cx="835" cy="500" r="30" fill="none" stroke="var(--hp-gate)" strokeWidth="1.5" strokeDasharray="4 6" opacity={answer === 'open' ? 1 : 0} style={{ animation: 'dcPulse 1.8s ease-in-out infinite' }} />
             </g>
           )}
 
@@ -324,22 +325,12 @@ export default function MapCanvas({ scene = 7 }) {
         {!compact && s >= 3 && (
           <div className="mc-caption">
             <div className="rule" />
-            <p>The model sees <em>this</em> — not your whole app.</p>
+            <p>What can be done <em>here</em>, in full. The rest by name.</p>
           </div>
         )}
 
         {!compact && s >= 6 && (
-          <div className="mc-gate">
-            <div className="mc-gate-hd"><span className="pip" />AGENT REQUESTS</div>
-            <p className="mc-gate-ask">Configure billing on <span className="mono">/billing</span></p>
-            <div className="mc-gate-receipts">
-              <span className="k">READ</span><span className="v">plan=team · seats=12 · renews 2026-08-01</span>
-              <span className="k">INTENDS</span><span className="v">select #plan → &quot;scale&quot; · 1 write</span>
-              <span className="k">PROOF</span><span className="v">observed on screen, not inferred</span>
-            </div>
-            <div className="mc-gate-btns">{gateButtons}</div>
-            <p className="mc-gate-status" role="status">{status}</p>
-          </div>
+          <div className="mc-gate">{question}</div>
         )}
 
         {!compact && s >= 4 && (
@@ -358,24 +349,14 @@ export default function MapCanvas({ scene = 7 }) {
             </div>
           )}
           {stripLine && (
-            <p className="mc-strip-line" style={{ color: s >= 6 && gate !== 'pending' ? 'var(--hp-gate)' : 'var(--hp-ink2)' }}>{stripLine}</p>
+            <p className="mc-strip-line" style={{ color: s >= 6 && answer !== 'open' ? 'var(--hp-gate)' : 'var(--hp-ink2)' }}>{stripLine}</p>
           )}
         </div>
       )}
 
-      {compact && s === 6 && gate === 'pending' && (
+      {compact && s === 6 && answer === 'open' && (
         <div className="mc-cgate">
-          <div className="mc-cgate-in">
-            <div className="mc-gate-hd"><span className="pip" />AGENT REQUESTS</div>
-            <p className="mc-gate-ask">Configure billing on <span className="mono">/billing</span></p>
-            <div className="mc-cgate-btns">{gateButtons}</div>
-            <div className="mc-cgate-receipts">
-              <div><span className="k">READ </span><span className="v">plan=team · seats=12 · renews 2026-08-01</span></div>
-              <div><span className="k">INTENDS </span><span className="v">select #plan → &quot;scale&quot; · 1 write</span></div>
-              <div><span className="k">PROOF </span><span className="v">observed on screen, not inferred</span></div>
-              <p className="mc-gate-status" role="status">{status}</p>
-            </div>
-          </div>
+          <div className="mc-cgate-in">{question}</div>
         </div>
       )}
     </div>

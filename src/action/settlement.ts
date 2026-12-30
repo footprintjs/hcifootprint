@@ -8,29 +8,8 @@
  * from a detach.
  * @internal
  */
-import type {
-  ActionAbandonmentAuthority,
-  ActionBindingRef,
-  ActionBindingSnapshot,
-  ActionContractActivation,
-  ActionDefinitionRecord,
-  ActionEffectSettlement,
-  ActionInvocation,
-  ActionInvocationInput,
-  ActionLateSettlement,
-  ActionOffer,
-  ActionOfferRef,
-  ActionProgress,
-  ActionProgressSnapshot,
-  ActionTransitionRef,
-  ActionTransitionSnapshot,
-  BindingCoverage,
-  DefinedAction,
-} from './types.js';
-import type { Binding, Principal } from '../atom/types.js';
+import type { ActionAbandonmentAuthority, ActionTransitionSnapshot } from './types.js';
 import { snapshotDeclaration } from './declarations.js';
-import type { HumanReporting, ReadonlyActionDefinitionContract, ActionInputValidationDisposition, ActionDefinitionRef, ActionLifecycle, ActionInputSource } from './types.js';
-import type { BindingRegistration } from '../registry/registry.js';
 import type { StoredTransition } from './stored.js';
 
 export function snapshotTransition(

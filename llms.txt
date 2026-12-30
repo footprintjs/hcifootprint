@@ -5,9 +5,9 @@
 
 <!-- hcifootprint:metadata:start -->
 <!-- Generated from package.json by npm run docs:agents:sync. -->
-> Package: `hcifootprint` 5.7.0.
+> Package: `hcifootprint` 6.0.0.
 > Node.js: `>=22`.
-> Public imports (8): `hcifootprint`, `hcifootprint/mcp`, `hcifootprint/webmcp`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`, `hcifootprint/action-list`.
+> Public imports (6): `hcifootprint`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`, `hcifootprint/action-list`.
 <!-- hcifootprint:metadata:end -->
 
 App-building agents can use the portable [adoption skill](skills/hcifootprint-adoption/SKILL.md).
@@ -20,30 +20,20 @@ and handlers. You author a navigation tree in your own vocabulary (pages, contai
 the library derives the agent-facing journey graph, gates every action on a serializable guard,
 and records each occurrence in a foottrace commit log. Nothing is hidden silently: anything
 the runtime derives rather than observes is stamped with an honesty marker, and every refused
-action returns a typed reason. It is not tied to any agent framework — you get a fixed
-MCP-shaped tool surface any host can drive.
+action returns a typed reason. It is not tied to any agent framework: an agent gets two tools
+that never change, `look` and `ask`, from the list that this page shares with other libraries (§3).
 
-**TWO WORDS, EACH WITH ONE JOB (1.0).** You author **actions** (`actions:`) and you name
-**journeys** (`journeys:`). "Tool" means only what is SERVED to a model, which is why
-`toMCPTools`, `edgesToMCPTools` and `MCPToolDescription` keep the word. The pre-1.0 spellings
-`tools:` / `skills:` are GONE — not deprecated: they no longer type-check, and a definition that
-reaches the runtime with one throws `GraphValidationError` naming the key to write instead.
+**TWO WORDS, EACH WITH ONE JOB.** You author **actions** (`actions:`) and you name
+**journeys** (`journeys:`). `tools:` and `skills:` are no keys of a definition: they do not type-check,
+and one that reaches the runtime throws `GraphValidationError` naming the key to write instead.
 
 ## Import entry points
 
-Everything below §1 is the ROOT entry point. The subpaths are separate imports so nothing you do
-not use is ever pulled in (`sideEffects: false`, ESM-only, `dist/` is what ships).
+Everything from §1 on is the ROOT entry point, but §3. The subpaths are separate imports so nothing you
+do not use is ever pulled in (`sideEffects: false`, ESM-only, `dist/` is what ships).
 
 <!-- hcifootprint:imports:start -->
-- `hcifootprint` — authoring, callable Action Bindings, session, serving, graph sources. §1–§7 below.
-- `hcifootprint/mcp` — `mcpServer(session, opts?)`, `McpServerOptions`. A real MCP server; needs the
-  `@modelcontextprotocol/sdk` peer dep, which is why it is not in the root (§5 covers `settleWithinMs`).
-- `hcifootprint/webmcp` — `registerWebMcpTools(port, context, { signal })`, with types
-  `WebMcpContext`, `WebMcpTool`, `WebMcpOptions`, `WebMcpRegistration`. Registers an existing
-  serving port with an explicitly supplied browser context; no browser globals, MCP SDK or React
-  load on import. Read the [browser and lifecycle guidance](https://footprintjs.github.io/hcifootprint/docs/reference/webmcp).
-  Dispose or abort on unmount. The same session still owns freshness, execution and approval;
-  browser WebMCP support is evolving, not universal.
+- `hcifootprint` — authoring, callable Action Bindings, session, graph sources. §1, §2, §2A and §4–§7 below.
 - `hcifootprint/react` — `ControlSurfaceProvider`, `useControlSurface`, `useControl`,
   `useActionBinding`, `useWorking`; types `ControlSurfaceProviderProps`, `ControlRef`, `ControlSpec`,
   `ActionBindingProjection`, `ActionBindingProjector`, `ActionBindingRefCallback`,
@@ -55,9 +45,10 @@ not use is ever pulled in (`sideEffects: false`, ESM-only, `dist/` is what ships
   `ControlAttachment`, `RecordOnlyFire`, plus the duck-typed DOM interfaces `SensorDocument`,
   `SensorElement`, `SensorEvent`, …). Records real human clicks; `WatchOptions.root` is REQUIRED
   because the library itself never names `document`.
-- `hcifootprint/testing` — `testApp(graph, opts?)` (drive the app like the planning LLM, through the
-  real serve port: `agent.tools()`, `agent.whatsHere()`, `agent.journey(id, args?)`, `agent.do(action,
-  args?)`, plus `expectAvailable`, `expectRejected`, `expectJourneyCompleted`, `expectClean`);
+- `hcifootprint/testing` — `testApp(graph, opts?)` drives the real session without a browser: `user.fire(id, opts?)`
+  as a person, and `agent` as an agent of FootTrail on a list to which the session is joined (`agent.look()`, then
+  `await agent.ask(name, { payload, instance })`, with a `yes()` on the answer that needs a person's yes). `list` is that
+  list, for the other actions of your app. Plus `expectAvailable`, `expectRejected`, `expectJourneyCompleted`, `expectClean`;
   `conformSource(factory, opts?)` → `ConformanceReport` (`{ dropped, checked, excluded }`, each row
   `{ field, seam: 'compile' | 'serve' }`) and `expectConformance(factory, opts?)` — feed a
   fully-populated declaration through a GRAPH SOURCE and name every field it dropped, at the seam
@@ -65,8 +56,9 @@ not use is ever pulled in (`sideEffects: false`, ESM-only, `dist/` is what ships
   `SourceUnderTest`), because a source is a snapshot with no input door. `DECLARABLE_ACTION_FIELDS`
   is the compile-locked manifest (`ActionDef` + root-level `on` + mount-time `handler` =
   `FullActionDef`; one entry is a `DeclarableActionField`); `ConformanceOptions` carries `page`.
-  Excluded-with-a-reason today: `writes`/`verify` at serve, `on` at both, `handler` at serve. Plus
-  the static gates re-exported from lint below.
+  `'serve'` asks what the list offers an agent. What the list does not bring to an agent is excluded there, each with
+  its reason (`binding`, `role`, `writes`, `reads`, `confirm`, `verify`, `concurrency`, `observability`, `handler`),
+  and `on` at both. Plus the static gates re-exported from lint below.
 - `hcifootprint/testing/lint` — engine-free static gate: `lintGraph(graph, opts?)` → `LintFinding[]`
   (`LintCode`, `LintSeverity`, `LintOptions`), `formatFindings(findings)`,
   `expectNoStaleLogic(graph, { failOn? })`,
@@ -74,6 +66,8 @@ not use is ever pulled in (`sideEffects: false`, ESM-only, `dist/` is what ships
   JourneyHealth[], unreachablePages, summary }`, `DriftType`). Codes: `dangling-guard-key`,
   `unsatisfiable-guard`, `uncompletable-journey`, `journey-step-order`, `journey-step-cycle`,
   `unreachable-page`, `dead-end-page`, `unconsumed-write`, `waypoint-page`, `ambiguous-binding`,
+  `yes-without-reads` (warning: an action that needs a person's yes and does not say what it `reads` or `writes`, so any
+  change of the state takes that yes away),
   `unevidenceable-tab` (advisory note: a tab no declared control can put the cursor inside — nothing
   lives in it and nothing binds to it as a tab switch — on a page that authors controls beside it.
   It tracks presence, never position. Every cure is a runtime call no static check can see
@@ -103,14 +97,13 @@ not use is ever pulled in (`sideEffects: false`, ESM-only, `dist/` is what ships
 `.build()`). Node names in the literal become a typed path union, so a typo in a later
 `registerActions('catalog.filtr-rail')` is a COMPILE error, not a silent no-op.
 
-**The official vocabulary (1.10.0):** you declare the JourneyMap; the session is the Walker; the
-recording carries both. `defineJourneyMap` is a PERMANENT reference-equal alias of
-`buildNavigationGraph`, and the type `JourneyMap` of `NavigationGraph` — both names ship forever,
-neither is a rename, so either dialect is correct. There is deliberately NO `Walker` export: the
+**The official vocabulary:** you declare the JourneyMap; the session is the Walker; the
+recording carries both. `defineJourneyMap` is a second name of `buildNavigationGraph` (the same
+function), and the type `JourneyMap` of `NavigationGraph`, so either dialect is correct. There is deliberately NO `Walker` export: the
 walker is the session (`map.createSession()`), moved by three movers — **human** (a real click,
-`principal: 'user'`), **agent** (the four served verbs `whats_here` / `why` / `do_action` /
-`did_it_work`), **guard** (your data: `when` / `enabledWhen`) — plus the world's own
-`Cause.kind: 'stimulus'`, recorded rather than absorbed.
+`principal: 'user'`), **agent** (a press through the list, `principal: 'agent'`), **guard** (your
+data: `when` / `enabledWhen`) — plus the world's own `Cause.kind: 'stimulus'`, recorded rather than
+absorbed.
 
 Source: `src/tree/appmap.ts`, `src/tree/types.ts`.
 
@@ -121,13 +114,21 @@ const graph = buildNavigationGraph('shop', {
   pages: {
     catalog: {
       actions: {
-        'search':      { does: 'Search dresses by name or color' },
-        'add-to-cart': { does: 'Add the open dress to the cart', when: { authenticated: { eq: true } } },
+        'search':      { does: 'Search dresses by name or color', reads: [], writes: [] },
+        'add-to-cart': {
+          does: 'Add the open dress to the cart',
+          input: 'none', reads: ['inCart'], writes: ['inCart'],
+          when: { authenticated: { eq: true } },
+        },
       },
     },
     checkout: {
       modals: {
-        'confirm-order': { actions: { 'place-order': { does: 'Place the order', confirm: true } } },
+        'confirm-order': {
+          actions: {
+            'place-order': { does: 'Place the order', input: 'none', reads: ['inCart'], writes: ['orders'], confirm: true },
+          },
+        },
       },
     },
   },
@@ -143,12 +144,13 @@ Authoring vocabulary (all optional except where noted):
 - Container buckets inside any node: `areas` (coexist, AND), `tabs` (at most one shown),
   `modals` (overlay; a shown blocking modal masks sibling actions — `blocks: false` = popover).
 - `actions` — the leaf controls on a node. Fields (source: `ActionDef`, `src/tree/types.ts`):
-  - `does` (REQUIRED) — one authored sentence; it is BOTH your label and the tool description
-    the LLM reads. It is a source-code literal, never runtime text (injection firewall).
+  - `does` (REQUIRED) — one authored sentence; it is BOTH your label and what an agent
+    reads of the action. It is a source-code literal, never runtime text (injection firewall). The one thing your app
+    can add to it while it runs is the label of a busy button (`setBusy`): write that yourself too.
   - `when` — availability guard (a flat WhereFilter; see §4). AND-composed with every ancestor `when`.
   - `enabledWhen` — is it CLICKABLE right now? A different question from `when`: a failed `when`
     HIDES the action, a false `enabledWhen` SERVES it greyed out (`enabled: false` on the edge) and
-    refuses a fire as `TOOL_DISABLED` (retriable). Declare it from the same expression that renders
+    refuses a fire as `TOOL_DISABLED`. Declare it from the same expression that renders
     `<button disabled={…}>`. NOT composed with ancestor `when`s. Keys it cannot evaluate never
     disable anything — the library does not guess a control greyed out.
   - `blockedBecause` — YOUR OWN reason this control is off, and WHO clears it:
@@ -156,19 +158,22 @@ Authoring vocabulary (all optional except where noted):
     control is greyed and yields derived evidence; this is the sentence your component already knows,
     plus the one fact no evidence carries — `'app'` means the agent WAITS, `'user'` means INTERRUPT the
     person, `'invalid'` means REPORT a validation problem. A fourth word is refused at both authoring
-    doors. Served ONLY while the row is `enabled: false` (presence-only, like every other stamp), as
-    DATA beside the refusal's own authored sentence, which is unchanged. Declare a FUNCTION
+    doors. Told ONLY while the row is `enabled: false` (presence-only, like every other stamp), as
+    DATA: on the row, and to an agent on the list. Declare a FUNCTION
     (`() => BlockedBecause | undefined`) for a reason that changes while the page is open: it is read
     fresh at every row assembly, never cached; `undefined` says nothing, and a reader that throws or
     answers an unusable shape costs the row its sentence plus one dev warning. It never disables
     anything. A live store says the same thing through `LiveAction.blockedBecause`.
-  - `writes` — state keys this action claims to change (verified at settlement).
+  - `writes` — state keys this action claims to change (verified at settlement), `[]` for one that changes nothing.
+  - `reads` — state keys this action goes by, `[]` for none. An agent has to have seen the last change of what an action
+    `reads`, `writes` and has in its conditions, and a person's yes counts only while none of that has changed. An action
+    that does not say both is held up by every change of the state.
   - `humanDecides` — THIS CHOICE IS THE PERSON'S TO MAKE (type `HumanDecides`):
     `{ about?, doneWhen? }`. `confirm` asks whether the agent may ACT after a human's yes; this says
     the decision itself belongs to a person, so the agent PRESENTS options and stops — the human
     answers through this control in the app and the flow moves because the world moved. `about` is
     your own words for what is being decided ('which shipping speed'), DATA only (never an authored
-    sentence, never the facts block), capped at 200 characters and refused loudly at build when over.
+    sentence), capped at 200 characters and refused loudly at build when over.
     `doneWhen` is a plain WhereFilter — your own "it has been decided" — evaluated under the same
     honesty split as every guard; its keys join `requiredStateKeys()`. OMITTING `doneWhen` is legal
     and means `made` is `'unknown'` forever; `doneWhen: {}` is refused (it could never hold). It is a
@@ -183,11 +188,14 @@ Authoring vocabulary (all optional except where noted):
     predicate that threw) is `verifyHeld: 'unevaluable'`, never a refusal.
   - `goTo` — page id this action claims to navigate to. It is also THE EDGE: pages declare no edges
     to one another, so `session.howToReach(pageId)` (§2) is walked from these claims.
-  - `confirm` — high-effect gate: requires explicit confirmation before firing.
+  - `confirm` — high-effect gate: an agent on the list needs a person's yes for each press (§3).
   - `input` — payload contract (Zod, JSON Schema, any `.safeParse`/`.parse` validator) — or the
     literal `'none'`, meaning this control takes NO input. A caller that sends one anyway is refused
     `PAYLOAD_INVALID` with the shape it sent, and a blank payload (`undefined`, `''`, `{}`) is erased
-    before it can reach the handler and override the app's own defaults. OMITTING `input` says
+    before it can reach the handler and override the app's own defaults. A validator (Zod, `.safeParse`,
+    `.parse`) judges every press, whoever presses. A plain JSON Schema holds only an agent on the list: it
+    hears what does not fit before a person is asked and before anything runs, while `fire()` lets everything
+    through there, so no click of a person is refused by it. OMITTING `input` says
     something different: the library does not know the shape, so it advertises nothing.
   - `binding` — how to reach it on screen (ARIA role + name first); optional (handlers don't need it).
 - Root-level `actions` (multi-attach): one action offered on several pages, each entry needs
@@ -203,7 +211,7 @@ Authoring vocabulary (all optional except where noted):
   meaning is yours. Everything else relational (step dependencies, what unblocks a control, routes
   between pages) is DERIVED from declarations you already made.
 - `repeats: true` on a container = a template (one parameterized action for N cards). Optional
-  `instances: (state) => string[]` is the complete instance set; without it, served lists fall
+  `instances: (state) => string[]` is the complete instance set; without it, the row's `instances` fall
   back to the mounted window (marked `enumeration: 'mounted-window'`).
 
 Returns a `NavigationGraph` (source: `src/tree/types.ts`): `{ id, spec, nodes, actionNodes,
@@ -211,13 +219,6 @@ createSession(opts?), requiredStateKeys() }`. All referential/shape mistakes (un
 guard-operator typos, ambiguous journey steps, contradictory ancestor/descendant guards) throw at
 build time as `GraphValidationError` — the one type every authoring refusal arrives as, from every
 door (`src/graph/guards.ts`).
-
-**The v1 fluent `skillGraph()` builder is GONE at 1.0** (`SkillGraphBuilder`, `SkillGraph`,
-`AffordanceDef` and `SkillGraphValidationError` with it). `buildNavigationGraph` is the one authoring
-door. Migration: each `.page(id, …)` → an entry under `pages:`, each `.affordance(id, …)` → an entry
-in that page's `actions:` (`description` → `does`, `guard` → `when`, `effect.writes` → `writes`,
-`effect.navigatesTo` → `goTo`), each `.skill(…)` → an entry under `journeys:`, and `.build()` goes
-away.
 
 ---
 
@@ -232,7 +233,8 @@ Extends the base `SessionOptions` (source: `src/atom/types.ts`) plus two tree-on
 
 - `node?: string` — starting page id. Default: the first declared page.
 - `state?: Record<string, unknown>` — initial projected state (the lean snapshot guards read —
-  not your whole app store).
+  not your whole app store). An agent on the list reads all of it, and all that `updateState()` reports: §3 says how to
+  hide something.
 - `stateTap?: boolean` — whether this session receives `updateState()` reports. Default: true when
   `state` was provided, else false. Without a tap, declared-writes fires settle on handler
   completion (or immediately) with `effectVerified: 'unobservable'` instead of pending forever.
@@ -244,19 +246,14 @@ Extends the base `SessionOptions` (source: `src/atom/types.ts`) plus two tree-on
   (`produced`, sanitized + capped) as the "act → get data back" channel. Default true.
 - `allowUnmaterializedFires?: boolean` — let AGENT fires of declared-but-UNBOUND tools proceed as
   honest no-ops (`executed: false` + `materialized: false` on the result, an `unmaterialized-fire`
-  gap row, `materialized: false` stamped on every served edge) instead of the default
-  `NOT_MATERIALIZED` rejection. For guide/tour/plan flows. Default false (fail-closed).
-- `requireHumanApproval?: boolean | { expiresAfterMs?: number; refuseWhenWorldMoved?: boolean }` —
-  refuse a high-effect AGENT fire unless it carries `FireOptions.askId`, a pointer to a confirm-journal
-  row a person's own control recorded (`approveAsk`), or a standing `alwaysApprove` grant. Without
-  this option, the default confirmation flow can proceed on the agent's `confirm: true`; that is
-  not proof that a person approved. Approval enforcement is opt-in: set `requireHumanApproval`
-  when a recorded human decision must gate execution. Both staleness rules default off — the stamps
-  are always recorded.
+  gap row, `materialized: false` stamped on every edge) instead of the default
+  `NOT_MATERIALIZED` rejection. For guide/tour/plan flows. Default false (fail-closed). An agent on the list hears of
+  each such step that it has `failed`, as no function of the app is connected to it, and that another page is open now
+  (`youAreOn`). So tell your model beforehand that this is a tour.
 - `dormantGraceMs?: number` — how long a registration outside the router-confirmed page may
   persist before drift telemetry fires. Default 3000ms.
-- `now?: () => number` — the clock the grace timers and the confirm chain read (epoch ms). Default
-  `Date.now`. Inject a controllable clock for deterministic staleness tests.
+- `now?: () => number` — the clock the grace timers and the session's own time stamps read (epoch ms).
+  Default `Date.now`. Inject a controllable clock for deterministic tests.
 
 ### `registerActions(path, opts?)` — `RegisterActionGroupOptions`
 
@@ -280,17 +277,21 @@ Options:
   clear with `undefined`. A LABEL, never a flag: there is no boolean form, a non-string is refused
   with one warning, and an action absent from the map says NOTHING about that control (never "idle").
   It gates nothing — a busy control that is not disabled still fires — and no clock in this library
-  ever expires it. A live store says the same thing through `LiveAction.busy`.
+  ever expires it. A live store says the same thing through `LiveAction.busy`. An agent on the list reads it behind
+  what the action does: `Save the draft (now: Saving your draft…)`. A new label is news to it, so it has to look again:
+  say the same words for as long as it lasts.
 - `holds?: Record<string, () => unknown>` — what each control HOLDS right now (leaf name, or qualified
-  id, → a reader the served row calls at serve time), so the agent reads the draft already in the box
-  instead of asking the human to retype it. KEEP IT A READ: it runs once per served row on a hot path
+  id, → a reader that the row calls when it is made), so nobody has to ask the human to retype the draft
+  already in the box. KEEP IT A READ: it runs once per row on a hot path
   — return the variable you already hold, never compute, fetch or write. Released with the group on
   `unregister()`; a reader that throws costs that row its value and nothing else.
 
 Returns `ActionGroupHandle`: `{ id, node, instance?, setEnabled(actionId, enabled),
 setBusy(actionId, busy), unregister() }`. `registerAction(path, actionId, { handler, ... })` is the
 single-action convenience form (its `ActionHandle` carries `actionId`, `setEnabled(enabled)` and
-`setBusy(busy)`).
+`setBusy(busy)`). Where the map has the action already, the function joins it, and `confirm` and `principalPolicy` beside it
+count too, for an agent. So say `input`, `when`, `enabledWhen`, `concurrency` and `verify` in the map: beside the function they
+do nothing. A warning names the last four, but not the `input`.
 
 On the flat `Session` (no container tree) the same door is `registerHandlers({ group, handlers })` →
 `RegisteredHandlers` — `{ triggers, setEnabled, unregister }`, where a trigger wraps one
@@ -317,8 +318,9 @@ the app's own call of it the record names no `instance`, and an action only as a
 attaches), `include?` (the VALUE allowlist; the reserved name `ERROR_MESSAGE` opens a failure
 message), `redact?` (the app's own last word on every allowlisted value), `expect?`
 (`{ name, matches(change) }` — the ONLY door to `effect: 'observed'`), `principal?`
-(`'user' | 'system'` for a direct call, default `'user'`), `onStimulus?` (anchor events no
-invocation claimed).
+(`'user' | 'system'` for a direct call, default `'user'`. Inside the function of another press of the same session the call
+counts for whoever has made that one, as far as the session can see that. So in your own functions call the plain function,
+and not the wrapped one), `onStimulus?` (anchor events no invocation claimed).
 
 `TransitionRecord.captured` — present only on a contextful fire:
 
@@ -338,8 +340,8 @@ RULES, and they are the point:
 - VALUES ONLY VIA `include`. A direct call's argument is recorded as its allowlist PROJECTION, never
   raw; its return value is not captured at all (it went back to the app, not to an agent that asked).
   A redactor that throws fails closed.
-- DATA CHANNEL ONLY. No captured string is ever composed into `contextBrief()`, `groundTruth()` or a
-  tool description.
+- DATA CHANNEL ONLY. No captured string is ever composed into a sentence of the library, and the list
+  does not tell an agent of `captured`.
 - SENSING IS EVIDENCE. `association: 'inferred'` plus the correlation rule on the record: an event or
   change delivered between the fire and the end of the task it came to rest in. Outside it →
   stimulus, never part of the action. `effectStatus` is never upgraded by sensing: value-correctness
@@ -357,18 +359,25 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
 ### Reporting reality — fire / updateState / sync / stimulus
 
 - `fire(affordanceId, opts)` — apply a transition. `opts` (`FireOptions`): `source` (Principal:
-  `'user' | 'agent' | 'system' | 'unknown'`), `payload?`, `instance?`, `expectedVersion?`
-  (optimistic-concurrency token from `available().version`), `invoke?` (default true; false =
-  record-only, for a DOM sensor, or an external actuator that already executed the action),
-  `askId?` (the confirm-journal row authorizing this fire — read only under `requireHumanApproval`;
-  a POINTER, never a secret). **There is no `confirm` field on `FireOptions` and there will not
-  be**: a boolean the caller controls is not evidence. `confirm` is a MODE B TOOL ARGUMENT, so a
-  fire reaching the session directly is not gated by it at any layer — the app's own code owns its
-  session. `requireHumanApproval` keys on the PRINCIPAL rather than the door, so an agent-sourced
-  high-effect fire is held wherever it comes from, including this call.
+  `'user' | 'agent' | 'system' | 'unknown'`), `payload?`, `instance?`, `invoke?` (default true;
+  false = record-only, for a DOM sensor, or an external actuator that already executed the action).
+  **IN A SESSION, AN AGENT PRESSES THROUGH A LIST (§3), AND NO OTHER WAY.** `source: 'agent'` without one is refused
+  `LIST_REQUIRED`, whatever the action, and the types take it only together with `invoke: false`: that REPORTS
+  what an agent has already done. A person's own press says `source: 'user'`. A press that a function of the app makes says
+  `source: 'system'`: with `'user'` there, an agent could do again what may run only `once`. Where the session has
+  `enforcePrincipalPolicy: true`, the `mayInvoke` of that action has to name `'system'` too, else the press is refused. Where only
+  people may have what it does, the action whose function presses it needs `mayInvoke: ['human']` itself. A press
+  with no `source` (plain JavaScript) stands as `'unknown'`: it runs, and is held to all that an agent is held to. Any `mayInvoke`
+  that is enforced refuses it.
+  **An action with `confirm: true` or `principalPolicy: { requiresHumanApproval: true }` wants a person's
+  yes, and `fire()` asks nobody.** The list asks the person and brings the yes. With `'user'` or `'system'` it runs, also inside
+  the function of an agent's press. So an action whose function presses such a one needs `confirm: true` itself. A press that
+  says nobody is refused `APPROVAL_REQUIRED` there, and the app is told what to do instead, once for each action.
+  **There is no option on `FireOptions` that brings a yes, and there will not be**: a word that the caller
+  controls is not evidence.
   Returns `FireResult` — `{ ok: true, transition, version, settlement: 'settled' | 'awaiting-state',
   executed?: false, materialized?: false }` or a typed `{ ok: false, reason, ... }` (see §6).
-  **An agent fire of a tool nothing is bound to is refused `NOT_MATERIALIZED`** — firing it would
+  **A press of an agent that nothing is bound to is refused `NOT_MATERIALIZED`** — it would
   execute nothing. The app self-report tier (`source: 'user' | 'system'`, or `invoke: false`) is
   never gated: that motion really happened. A session created with `allowUnmaterializedFires` lets
   the no-op through and marks it `executed: false` + `materialized: false` instead. The success arm
@@ -408,7 +417,7 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   BEFORE its first `await`, else UNBOUND at principal `'system'` with one dev warning (never a guess
   at "the newest fire"). `done()` closes the row and settles NOTHING — not even `done(error)`, which
   is recorded on the work row only; the failure spine stays a handler throw, a returned `{ok:false}`,
-  or `reject()`. It bumps no version, so bookkeeping can never make a plan stale.
+  or `reject()`. It bumps no version: bookkeeping is no change of the world.
 - `openWork()` → `WorkRow[]` `{ workId, label?, transitionId?, affordanceId?, startedAt, principal }`
   — the app's OPEN work, oldest first (copies). The third "what is still live?" door: a fire comes to
   rest when the app reports its delta while the app may keep working, and `pending()` /
@@ -419,33 +428,33 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
 - `updateState(delta, opts?)` — the app reports a projected-state delta (router/store tap); pending
   fires settle. `opts` (`UpdateOptions`): `transitionId?` (settle THIS pending precisely — preferred
   over FIFO), `stimulus?`, `principal?`. Returns `UpdateResult`.
-  **KNOWN LIMIT (not fixed in 1.11.0):** an unattributed report narrates as
-  `system unknown changed: <keys>`, and the only way to improve that word today is
+  **KNOWN LIMIT:** an unattributed report is a step called `unknown` to an agent on the list, with
+  nothing but the names of its keys, and the only way to improve that word today is
   `stimulus:`/`principal:` — which is DOCUMENTED to mean world-initiated, so such a delta must never
   settle a pending fire. An app wanting its pushes labelled therefore chooses between a readable line
-  and a working `did_it_work`, and should choose the second. A label that does not touch attribution
-  is the fix and is not built. What IS fixed here: position no longer has to ride a state key at all
-  — report it with `observeFocus` (above).
+  and a press that comes to its end, and should choose the second. A label that does not touch
+  attribution is the fix and is not built. Position does not have to ride a state key at all: report
+  it with `observeFocus` (below).
 - `sync(observedNode, opts?)` — THE WALKER'S DOOR: the cursor moved, so what is served moves with
   it (back button, redirect, deep link). `opts`: `stimulus?`, `principal?`. An unauthored page is
   not an error — the cursor follows reality and `available()` honestly serves zero edges there
-  (`offGraph: true`). Hand it a DECLARED container path and it syncs that container's PAGE and warns
-  once naming `observeFocus` (before 1.11.0 the cursor went off-graph and the session served nothing,
-  silently). `sync` takes a PAGE ID, not a URL: if your router speaks paths, translate with
+  (`offGraph: true`), and `gaps()` has one row `'off-graph'` for each such name. Hand it a DECLARED
+  container path and it syncs that container's PAGE and warns once naming `observeFocus`. `sync` takes
+  a PAGE ID, not a URL: if your router speaks paths, translate with
   `matchRoute(graph.spec.pages, location.pathname) ?? location.pathname` — it reads the `route` each
   page already declared (literal segments + `:param`, trailing-slash / query / hash insensitive,
   most-literal-segments wins) and returns `undefined` rather than guessing, which leaves an
   unplaceable path on the existing off-graph behavior. Source: `src/graph/route-match.ts`.
-- `fire()` and FIRE-TIME VERIFY EVIDENCE (1.12.0) — **Matching verify conditions are fire-time
+- `fire()` and FIRE-TIME VERIFY EVIDENCE — **Matching verify conditions are fire-time
   evidence, not an action result. When an action's declarative verify contract covers every key it
   declares it writes and already holds at fire time, the fire settles on its handler path rather
   than waiting for a state report and answers `alreadyTrue`.** The field failure: an agent pressed a
   control while the thing it does was already the case, the app's store published nothing because
-  nothing changed, `updateState()` never ran, and the fire waited on the state rail forever —
-  `did_it_work` could only answer `still-pending`, and the model spent fifteen of thirty steps on it.
+  nothing changed, `updateState()` never ran, and the fire waited on the state rail forever — each
+  question about it was answered "not yet", and the model spent fifteen of thirty steps on it.
   WHICH DECLARATION: `verify` in its declarative filter form, because it is the only one carrying a
   VALUE; `Effect.writes` is key names only by stated law, so an action declaring `writes` and no
-  declarative `verify` behaves exactly as it always did — nothing is guessed for it. FIVE
+  declarative `verify` never has the mark — nothing is guessed for it. FIVE
   CONDITIONS: at least one declared write (an action declaring none never joined the state rail, so
   it cannot hang and is never marked); the contract is declarative, not a predicate; the contract
   NAMES EVERY declared write (the partial boundary — some covered, some not, is NOT already true);
@@ -453,14 +462,13 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   the page you were on then. YOUR HANDLER STILL RUNS and may write or fail. The marker records an
   earlier check, not success, no change or current conditions. A broad valid-range predicate does
   not prove a requested input was applied. The fire never joins the state-report queue, so a later
-  report cannot settle this one by FIFO. Read `effectStatus`, `outcome`, `outcomeNow` when present,
-  and any error for the result; pending or failed steps are not completed by this marker. In the
+  report cannot settle this one by FIFO. Read `effectStatus`, `outcome` and any error for the result;
+  pending or failed steps are not completed by this marker. In the
   successful idempotent example the row commits with an empty bundle and an unobservable effect;
   those are that example's results, not guarantees from `alreadyTrue`.
-  `alreadyTrue: FilterCondition[]` rides `FireResult`, `TransitionRecord`, the `do_action` result and
-  the settled `did_it_work` answer, each with one authored sentence. Source:
-  `src/traverse/already-true.ts`.
-- `observeFocus(path, opts?)` (1.11.0) — THE OBSERVATION DOOR: which tab, area or modal on THIS page
+  `alreadyTrue: FilterCondition[]` rides `FireResult` and `TransitionRecord`. An agent on the list is not
+  told of it: it hears the end of its press. Source: `src/traverse/already-true.ts`.
+- `observeFocus(path, opts?)` — THE OBSERVATION DOOR: which tab, area or modal on THIS page
   the reader is looking at, WITHOUT moving the walker. `opts`: `principal?` (default `'unknown'`).
   **THE RULE: Sync pages; observe the deeper place. `sync()` moves the walker and decides what is
   served; `observeFocus()` says which tab or area the reader is in. Declare containers, and report
@@ -468,17 +476,15 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   STATE (`updateState`, which is not position) — and the middle one needs its own door twice over: a
   tab is not a place the walker can stand (actions are served from the PAGE, so a cursor there would
   be served nothing), and a PERSON clicking a tab fires nothing, so `focus` — which moves on `fire()`
-  and `sync()` — could never carry it. It sets `session.focus` and `session.lookingAt`, adds
-  `Focus: <path>.` to the facts block, and records a `FocusMove` with the principal you name. It does
+  and `sync()` — could never carry it. It sets `session.focus`, and records a `FocusMove` with the
+  principal you name. It does
   NOT mint a transition, bump the version, or change one byte of `available()`. It REFUSES BY NAME
   (throws): a node this map does not declare, and a node on another page (`sync` that page first).
   Observing the page itself says the reader came back up; a container the app also says is hidden is
   walked home by focus's ancestor fallback. Three facts, three doors: `show()`/`setVisible()` =
-  VISIBLE, `observeFocus()` = where the READER is, `sync()` = where the WALKER is. Source:
-  `src/traverse/nav-session.ts`.
-- `lookingAt` (1.11.0) — the read side: the observed container when it is below the page, else
-  `null`. Every served result that states position carries it beside `youAreOn`
-  (`{ youAreOn: 'run-detail', lookingAt: 'run-detail.why' }`), present only when there is one.
+  VISIBLE, `observeFocus()` = where the READER is, `sync()` = where the WALKER is. An agent on the list
+  reads the page (`youAreOn`) and not the deeper place: put `session.focus` on the list as something to
+  look up when it has to know (§3). Source: `src/traverse/nav-session.ts`.
 - **Stimulus** = world-initiated motion (`StimulusKind`: `'navigation' | 'timeout' | 'push' |
   'structure-swap' | 'unknown'`). It is not a standalone method on the session — you record it via
   the `stimulus` option on `updateState`/`sync`. When set, the delta is NEVER attributed to a pending
@@ -493,11 +499,10 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   Schema detached, a non-serializable validator named in one sentence, `'none'` for an input-less
   action), and honesty stamps: `guardUnevaluated?`, `activation?`, `presence?: 'unknown'`,
   `materialized?`, `enabled?`, `blockedBecause?`, `busy?`, `holds?`, `humanDecides?: true`,
-  `instances?`/`enumeration?`. `expects` is
-  byte-for-byte what Mode B serves, from one shared derivation — never re-derive it.
-- `availableJourneys()` → `{ version, node, journeys: AvailableJourney[] }`, `contextBrief(opts?)`
-  (token-lean prompt context, authored strings only), `explain(id)`, `why(key)` (footprint backward
-  causal slice).
+  `instances?`/`enumeration?`. An agent on the list reads the same contract as `expects`, under
+  `takes.properties.payload`, from one shared derivation — never re-derive it.
+- `availableJourneys()` → `{ version, node, journeys: AvailableJourney[] }`, `explain(id)`, `why(key)`
+  (footprint backward causal slice).
 - **`whatUnblocks(actionId)` → `DependencyEdge[]`** `{ affordanceId, viaKeys }` — WHAT WOULD FREE THIS
   CONTROL: every declared action whose `writes` touch a key this one's `guard` or `enabledWhen` is
   waiting on, with the specific keys. DERIVED, never authored: both halves already exist for other
@@ -513,29 +518,25 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   arithmetic) and not a permission (a hop whose guard is closed is still reported as DECLARED —
   whether it is open is answered on the row of the action you actually reach for, and is never guessed
   for a page this session has not visited). Source: `src/graph/reach.ts`.
-- `groundTruth(opts?)` → `{ node, version, text }` — the AUTHORITATIVE facts block: position, then
-  every ATTEMPT and how it came to rest, in plain words ("DID happen", "ran, but the effect was
-  unobservable", "did NOT happen — … was refused: TOOL_DISABLED", "not yet known"), then any
-  decision the human still owes and any fire the app has not answered. It merges BOTH ledgers, which
-  is why it exists: a refused fire is a gap row, NOT a transition, so `contextBrief()` structurally
-  cannot show failed attempts. With nothing attempted it says so outright — the anti-narration line
-  for a model that would otherwise fill the silence with its own prose. Options:
-  `{ sinceVersion?, maxAttempts? }` (default 20). Excludes state values, payloads, produced data,
-  available actions (that is `whats_here`'s job) and all interpretation.
-- **A NAME IS EVIDENCE CAPTURED AT ITS MOMENT (1.1).** When a row is minted for an action the graph
+- `transitions()` → `TransitionRecord[]` — every step that was taken, live: how it came to rest, what it
+  wrote, `effectVerified`, `arrival`. A refused fire is a gap row, NOT a transition: read `gaps()` too.
+- **A NAME IS EVIDENCE CAPTURED AT ITS MOMENT.** When a row is minted for an action the graph
   has AT THAT MOMENT, the affordance's authored `does` is frozen onto it — optional `does`, beside
-  the `affordanceId`, on `TransitionRecord.cause`, `PendingInfo`, `WorkRow`, `AskStatus` and
-  `fire-rejected` `GapRecord` rows. `groundTruth()` and `contextBrief()` read the ROW, so a fired
-  action a component mount-declared and then unmounted is still NAMED (before 1.1 it rendered as
-  `(an action this app does not have)`, and the brief printed its description as ''). Presence-only:
-  absent = not declared at that moment, so an id nobody authored still renders the constant. Captured
+  the `affordanceId`, on `TransitionRecord.cause`, `PendingInfo`, `WorkRow` and
+  `fire-rejected` `GapRecord` rows. So a fired action that a component mount-declared and then
+  unmounted is still NAMED. Presence-only: absent = not declared at that moment. Captured
   from the graph ONLY — never from fire arguments — and never retroactively or re-read, so a row
-  quotes the wording the app was showing when it happened. Records are RESULTS: the served tool
-  array is unchanged by any of it.
+  quotes the wording the app was showing when it happened.
 - `journeyPlan(id)` → the derived dependency DAG with live per-step status; THROWS on an unknown id.
   `tryJourneyPlan(id)` is the same plan for an id you did not author (a model's, a URL's):
   `{ ok: true, plan }` or `{ ok: false, reason: 'UNKNOWN_JOURNEY', known }` — the identical failure
   shape `commitJourney()` returns.
+- `commitJourney(id, { source: 'user' })` says that a journey begins, and `leaveJourney()` that it is over. None begins
+  by itself, and one ends by itself only when its own `when` no longer holds (`'demoted'`, never as completed). Before the
+  first no step counts as `done`, and `journeyStanding(id)` stays `'in-progress'`. Without the second it goes on standing as
+  `'done'`, and the next `commitJourney()`, of whatever journey, answers `FRAME_ALREADY_OPEN`: only one is open at a time.
+  `commitJourney()` without a `source` is held to what an agent is held to. `journeyFrame()` is the open one, and `frames()`
+  are those that are over.
 - **`decisions()` → `DecisionStatus[]`** — WHOSE DECISION IS OUTSTANDING: one row per action that
   declares `humanDecides`, graph-wide (a decision on another page still holds a journey), read at the
   moment you ask. `{ affordanceId, about?, made, madeBy? }`. `made` is evaluated fresh against
@@ -547,62 +548,36 @@ with no handler to wrap: a TRUSTED click inside the anchor opens a record-only f
   `updateState(delta, { principal })`. FIFO settlement, the single-cover arm, effect-signature
   inference and the unknown-stimulus floor all CLEAR the entry — a computed join never attributes a
   human decision, so an unattributed flip serves `made: true` with no maker, and a stale stamp never
-  survives an unattributed rewrite. The sibling of `asks()`, sharing no vocabulary with it: no askId,
-  no card, no receipts, and nothing here ever fires (`made: true` is a state reading, not a command).
+  survives an unattributed rewrite. Nothing here ever fires (`made: true` is a state reading, not a
+  command).
 - **`journeyStanding(id)` → `JourneyStanding`** — WHERE ONE CHAIN STANDS, as a PURE FOLD over the
-  plan, the ask book, the decisions book, retained settlements and frame history. No state, no cache,
+  plan, the decisions book, retained settlements and frame history. No state, no cache,
   no timer, never fires; computed fresh, THROWS on an unknown id exactly as `journeyPlan` does.
   `{ journeyId, standing, evidence }`, where `standing` is `'done' | 'in-progress' |
-  'awaiting-human' | 'with-the-human' | 'blocked' | 'failed' | 'declined'` — strings that live on THIS
+  'with-the-human' | 'blocked' | 'failed'` — strings that live on THIS
   type only; no existing union grew. An open frame governs, else a latest-closed `'completed'` frame
   answers `'done'` (cancelled/demoted contribute history, never a verdict); then the FIRST not-done
-  step governs and its hold names the word. `evidence` carries `step?`, `askId?`, `about?`, `made?`,
+  step governs and its hold names the word. `evidence` carries `step?`, `about?`, `made?`,
   `madeBy?`, `blockedOn?`, `guardUnevaluated?`, `transitionId?` plus `stepsDone`/`stepsTotal` —
-  POINTERS and structural facts, never a receipts pack. **`'failed'` is NEVER minted from a pause**
-  (not needs-confirm, not a relayed decline, not any `APPROVAL_*`/`GUARD_FAILED`/`TOOL_DISABLED`/
-  `NOT_MATERIALIZED` refusal): a refusal is not an execution, so nothing ran and nothing failed.
-- Passive observers: `on('transition' | 'state' | 'structure' | 'gap' | 'confirm', listener)` →
+  POINTERS and structural facts. **`'failed'` is NEVER minted from a refusal** (`APPROVAL_REQUIRED`,
+  `GUARD_FAILED`, `TOOL_DISABLED`, `NOT_MATERIALIZED`): a refusal is not an execution, so nothing ran
+  and nothing failed. While an agent waits for a person's yes, the flow stands as `'in-progress'`.
+- Passive observers: `on('transition' | 'state' | 'structure' | 'gap', listener)` →
   unsubscribe fn. A throwing listener is isolated, never aborts the session.
 - Gap ledger: `gaps()` / `onGap(row => ...)` — every refused fire (`kind: 'fire-rejected'`), every
   explicit `reportGap(...)` (`kind: 'reported'`; pass `actionsMayBeStale: true` when the row also says
-  the ACTIONS ON OFFER may be out of date — that mark, and only that, puts an authored line in the
-  facts block a model reads), every allowed no-op tour fire
-  (`kind: 'unmaterialized-fire'` — the binding still to build), and every page the cursor rests on
-  where nothing could be performed at all (`kind: 'dead-end'`) becomes a token-lean, name-only row
-  for demand-driven triage. `kind` GROWS release to release; no shipped value ever changes meaning,
-  so read a row by the kind you know and let the rest fall through as informational (an exhaustive
-  `never` check over today's four is the one shape a future kind will stop compiling).
-- Confirm journal (D21): `confirmAsk(id)` → `{ askId, receipts }` (receipts = `willDo` / `because` guard
-  evidence / `youAreOn` / `recentSteps`, assembled from live state); `declineConfirm(id, {by?, note?})`;
-  `confirms()` / `onConfirm(row => ...)` — the auditable ask→decision→fire chain (a confirmed `fire()`
-  auto-closes the ask as `approved` and stamps `TransitionRecord.askId`). SEPARATE from the gap ledger:
-  a gated action is consented capability, not unmet demand.
-- Enforced approval (opt-in, `requireHumanApproval`): `confirmAsk(id, {source?, input?, instance?})` puts
-  the input on the card (`receipts.willUse`); the human's own control calls `approveAsk(askId, {by})` /
-  `declineAsk(askId, {by})` / `alwaysApprove(id, {by, instance?, expiresInMs?})` /
-  `revokeAlwaysApprove(id, {by})`, all returning a typed `ApprovalResult` (never throwing — they run in
-  click handlers) and all stamping `principal: 'user'` with no argument to override it. A high-effect
-  agent fire then needs `fire(id, {askId})`; refusals are `APPROVAL_REQUIRED` / `_SPENT` / `_MISMATCH`
-  (with `differs`) / `_STALE` / `_DECLINED`, each landing BOTH a `'fire-rejected'` gap row and a
-  `'refused'` confirm row. `ConfirmRecord.kind` grows by `'always-approved' | 'used' | 'refused' |
-  'revoked'`. One yes = one fire (a replay is `APPROVAL_SPENT`); an ALWAYS ALLOW is scoped to the action,
-  never to the input, and every exercise lands a `'used'` row. The gate keys on the PRINCIPAL: a direct
-  `session.fire(id, {source:'agent'})` is gated; `source: 'user'`/`'system'` and the record-only sensor
-  (`invoke:false`) are the app-self-report tier and are not — so `serveToAgent(session, {source:'user'})`
-  is a port whose fires are NOT gated: it warns when built and serves the unenforced `confirm`/`decline`
-  descriptions (`session.requiresHumanApprovalFrom(principal)` is the honest question for a port,
-  `requiresHumanApproval` the one about the session). The ask binds a detached COPY of the input, so
-  mutating your own object after the yes is `APPROVAL_MISMATCH`, not a match. Under enforcement
-  `declineConfirm` records a REPORT and closes nothing whatever `principal` it is handed (the row is
-  marked `relayed`); the human's no is `declineAsk(askId, {by})`, which outranks a standing grant for
-  the action+instance+input the person was shown, with or without the pointer.
+  the ACTIONS ON OFFER may be out of date), every allowed no-op tour fire
+  (`kind: 'unmaterialized-fire'` — the binding still to build), and every page that the app says it is
+  on and the map does not have (`kind: 'off-graph'`, once for each name) becomes a token-lean,
+  name-only row for demand-driven triage. Read a row by the kind you know and let the rest fall
+  through as informational.
 
 ---
 
 ## 2A. Callable Action Binding — one definition, exact live controls
 
 This is a framework-neutral surface beside the graph/Session API. It does not create a Session
-affordance or MCP tool automatically. Use it when a framework adapter, interaction broker, test, or
+affordance automatically. Use it when a framework adapter, interaction broker, test, or
 developer tool must address and invoke the exact mounted instance.
 
 Root runtime exports: `defineAction`, `actionDefinitionOf`, `isDefinedAction`,
@@ -678,8 +653,7 @@ not compatibility aliases. The separate graph/Session surface remains available.
 definition directly preserves normal JavaScript behavior. A single invocation does not automatically
 collect `needs` or route/render `produces`. Their kind names are governed at connect; explicit
 `declareSurface`/`surfacesFor` queries match kinds and record channel gaps, and `requestInput` records
-which surfaces collect its kind. A walk can explicitly carry a declared `produces` value to a later
-step. The `needs`/`produces` schema slots do not automatically validate or connect that dataflow;
+which surfaces collect its kind. The `needs`/`produces` schema slots do not automatically validate or connect that dataflow;
 payload validation belongs to the action's `inputSchema` and supported adapter, not to those slots.
 
 Every definition authors one invocation mode; the runtime never guesses it from `Function.length`:
@@ -697,9 +671,11 @@ application `inputSchemaAdapter`; strict activation rejects a schema it cannot e
 `contractActivation: 'disclosure'` explicitly carries it as metadata. Validators and adapters gate
 the exact payload and never replace it with parser output.
 
-This framework-neutral runtime has no application-state port or approval journal.
+This framework-neutral runtime has no application-state port, and it asks nobody for a yes.
 `require-active` therefore rejects `guard.when`, `guard.enabledWhen`, `settle.verify`, and
 `principal.requiresHumanApproval`; disclosure mode carries them without claiming enforcement.
+A control that needs the yes of a person is offered to `'user'` and `'system'` only. An agent asks for
+it through an action list (`joinLiveControls`), which asks the person.
 `principal.mayInvoke` is different: it is always enforced before offer enumeration evaluates any
 live enabled, busy, input, or schema reader, and is checked again at invocation.
 
@@ -744,47 +720,20 @@ not turn a performed invocation into a failure or an unverified effect into veri
 `unreported` is declared minus observed stages. `required: true` plus no observation produces silent
 `integrity: 'unmet'`; progress instrumentation never replaces the handler result.
 
-**Continuing across actions:** `beginWalk(runtime, 'agent')` admits a known sequential plan,
-re-reads each live offer at that step, and invokes through the same principal port. An explicit
-`carry: { from: index }` requires an earlier action declaring `produces`; it does not infer a
-dependency graph from `needs`. The manifest records `ran`, `refused`, `never-reached` rows and
-transition refs. `onRow` reports landed rows; `interrupt({ by, reason })` stops future steps at
-a step boundary. Replan under the same walk identity after a refusal or new decision.
-`manifest.completed` means all invocations performed: the walk waits for `whenInvoked`, not
-`whenEffectSettled`, so it is not a blanket verified-success verdict. Use actual effect evidence
-before depending on a delayed commit. See the
-[two-action example](https://footprintjs.github.io/hcifootprint/docs/actions/the-walk).
+**Several actions:** nothing here runs a plan by itself. A plan that an agent has made goes through the list (§3), as only there a
+person is asked for a yes. `turn(calls)` goes on after a step only when the app has said what came of it (`settle.onReturn`, on a
+connection with `coverage: 'verifiable'`), and when nothing is new that it has not read. For a plan of the app itself, take
+`runtime.forPrincipal('system')`, and for each step `offers(action)` and `invoke(offer)`. Of several offers take the one you mean, by
+its `ref.binding.instance`, and never just the first. That door holds `mayInvoke`, and writes down who it was. `connection.invoke()`
+does neither: it counts as whoever `invokedBy` names. `await action()` leaves no record at all.
+`whenInvoked` says when a function is through. It does not throw when one has failed, so look at its `status`, and go on only
+after `performed`. `whenEffectSettled` says when its effect is known, and never comes where nobody says it. Handler completion,
+progress closure and effect evidence are separate facts, all driven by actual events rather than elapsed time.
 
-**Parallel actions (since 3.2.0):** `beginWalk` returns an
-`ActionWalkWithParallel` extending the unchanged `ActionWalk`. Items use `ActionParallelStep`,
-which excludes `carry`. `parallel([{ action }, ...],
-{ concurrency?, onRow? })` runs independently available items, defaulting to all N invocations;
-an explicit positive safe integer limit is capped to N and recorded as optional
-`execution: { mode: 'parallel', concurrency }` on the manifest. Each dispatch reads a fresh offer
-and uses the existing principal/input gates and per-action progress/effect records. `carry` is
-refused inside a parallel group. One item's refusal/failure does not stop other independent queued
-items. `onRow` reports completion order; final manifest rows remain in input order. Interruption
-stops queued work and lets running invocations finish. Overlapping `parallel` with `parallel` or
-`run` on the same walk is refused; legacy `run` behavior is unchanged. `completed` still means all
-invocations performed, not that every effect was verified or even settled.
-The limit counts open `whenInvoked` lifetimes, not backend jobs or effects that outlive a handler.
-Sequential carry and completion use the actual invocation outcomes, so releasing retained history
-does not change execution. The plan keeps raw carried values only for its current run.
+A binding's `node` does not verify visibility. The app owns connection lifetimes, and says which hidden mounted controls are off.
 
-Tool hosts must disclose their scheduling contract. Multiple tool calls in one model reply do not
-establish parallel execution. Use the explicit native parallel plan for caller-chosen independent
-actions; keep dependent work sequential. Handler completion, progress closure and effect evidence
-remain separate facts, all driven by actual events rather than elapsed time.
-
-Page-1 → page-2 navigation in one tab is dependent work: keep it sequential and wait for actual
-readiness evidence. A binding's `node` does not verify visibility; different nodes do not prove
-parallel independence. The app owns connection lifetimes and active-page enabledness for hidden
-mounted controls. Separate browser contexts must come from the host. Browser automation can batch
-too; neither batching nor semantic action names alone proves independent business effects.
-
-Session journeys are the separate named-flow surface for model turns: plans, ready/later steps,
-human pauses and settlement are served through `serveToAgent`, MCP or WebMCP. A callable walk
-does not automatically become a Session journey or a served tool. Browser observation may provide
+Session journeys are the separate named-flow surface: `commitJourney`, `journeyPlan` and
+`journeyStanding` (§2). Browser observation may provide
 authoritative evidence through an app-defined adapter contract; a click or visible change alone
 does not automatically verify the business result.
 
@@ -804,151 +753,107 @@ every committed render. Supplying it to an adapter with no availability reader t
 
 ---
 
-## 3. Mode B serving — `serveToAgent`
+## 3. For an agent — the list and its two tools
 
-`serveToAgent(session, opts?)` projects the session as a FIXED set of MCP-shaped tools whose bytes
-never change for the life of a conversation (keeps the prompt cache warm). Disclosure rides the
-RESULT channel. Source: `src/serve/modes.ts`.
+The agent of a session reads and acts in ONE place: the action list of `foottrailjs`, which this library shares with whatever
+else the page can do. HCI has no tools of its own. `joinActionList(session, list)` (experimental) puts the session's
+actions there, and FootTrail makes the two tools, `look` and `ask`. Their bytes never change for the life of a
+conversation (keeps the prompt cache warm). Source: `src/action-list/`.
 
 ```ts
-import { serveToAgent } from 'hcifootprint';
+import { createActions, createTrail } from 'foottrailjs';
+import { agentTools } from 'foottrailjs/tools';
+import { joinActionList } from 'hcifootprint/action-list';
 
-const port = serveToAgent(session);            // opts: { confirmHighEffect?: boolean=true, source?: Principal='agent' }
-// Leave `source` at 'agent' for any port a MODEL drives. It stamps the principal on every fire the
-// port makes, and the NOT_MATERIALIZED guarantee keys off it: a port stamping 'user'/'system' is
-// declaring app self-report, so its unbound fires are deliberately NOT gated and the success-shaped
-// no-op comes back. Only stamp a non-agent source for a port your own code drives.
-const tools = port.tools();                     // static MCPToolDescription[] — register with your host
-const result = port.call(name, args);           // route a tool_use; return `result` as the tool_result
+const list = createActions(createTrail());
+const screen = joinActionList(session, list); // screen.leave() takes the actions out again
+
+// Asks a PERSON of your app. The model has no way to say yes itself. When `until` ends, nobody waits for the answer any more:
+// take the question away.
+const confirm = async (question, until) => (await showQuestion(question, until)) && 'user';
+const { system, tools, turn } = agentTools(list.agent(), confirm);
+const answers = await turn(calls, until);     // [{ name, input, id }] in, an answer for each of them out
 ```
 
-`tools()` returns, for graph id `shop`:
+- `system` is what to say to the model about the two; `tools` are `{ name, description, inputSchema }`.
+- **One `list.agent()` for each conversation:** it remembers what it has read.
+- **Only the yes of a person counts:** `'user'`, or `{ kind: 'user', id }`. With any other name nothing runs.
+- `until` is a signal of yours, for when the chat is stopped or closed. Once it ends, nothing more is begun, and a yes that
+  comes later does nothing. Without it, a late yes still runs the action. The call stays open until the person has answered.
+- **The model reads all that your app reports (`state`), and the input of each step, also what a person has typed.**
+  `createTrail({ redact: ['card'] })` hides a name everywhere on the list, at any depth. `redactedKeys` hides one in the state
+  only, and `redactedFields` in an input (`payload`) and in what a function gives back (`produced`). None of them looks into a
+  text. Once the trail hides any name, an agent reads of a thrown `Error` only its kind, so give back what it has to know:
+  `{ ok: false, error: 'More than was paid' }`. A thrown plain text goes through whole, so throw an `Error`. `transitions()` and
+  `commitLog()` keep in clear what only the trail hides.
+- **The state goes out whole at each look.** So keep a long table out of it, and let the agent look it up (an action with
+  `writes: []` that gives back data). Give plain data: of a `Set`, a `Map` or a `10n` an agent reads nothing, and no warning comes.
+- Over MCP: `mcpServer(agentTools(list.agent(), confirm), { name, version })` from `foottrailjs/mcp`, with
+  `@modelcontextprotocol/sdk` 1.32 or newer, which you install (older ones have known security holes). Over HTTP that is not
+  enough: set `maxRequestBodySize` on the transport to what your actions need, and check that a token was made for your server.
+  In the page, for an agent that the browser brings (WebMCP):
+  `putInPage(agentTools(list.agent(), confirm), document.modelContext)` from `foottrailjs/page`. Through both the calls can come
+  one by one, so a step can run after one that did not work. What must be true before a step, its function has to check by itself,
+  as it runs: `return { ok: false, error: 'Save it first.' }`, and for a live control `throw`. It has to ask the app's store there,
+  or a ref that is written where the state is changed. A ref that each redraw brings up to date is one press behind, and a React
+  state or a row that it had when it was connected is old. A `when` is no such check: it goes by what the app has reported last.
+  Read [two tools for any model](https://footprintjs.github.io/hcifootprint/docs/map/two-tools).
+- In your own code and in tests: `agent.look()`, then `await agent.ask(name, input)`. An agent has to look first.
 
-- one tool per journey: `shop.journey.<id>` (input: `{ step?, input?, confirm?, decline?, instance? }`)
-- `shop.whats_here` — describe the current position. Optional `{ sinceVersion }`: pass a version
-  from any previous result and the reply narrates only the DELTA since it (who did what since the
-  model's last look) — cheaper re-grounding after write-steps.
-- `shop.do_action` — perform one available action outside any journey flow (`{ action, input?, confirm?, decline?, instance? }`)
-- `shop.why` — the causal backward slice for a state key (`{ key }`)
-- `shop.did_it_work` — how an action came to rest (`{ transitionId }`, taken from that action's
-  result — or the `askId` from a `needs-confirm` result, to learn whether the human has decided).
-  A POLL, never a wait — see §5.
+**`look`** answers `{ offers, notNow, happened, state }`, with up to 40 offers and 40 names in `notNow`. What is left out is
+counted (`more`), and `look({ about: 'refund' })` finds it:
 
-`MCPToolDescription` = `{ name, description, inputSchema }` (source: footprintjs).
+- `offers` — what can be done on this page now: `{ action, does, takes?, looks? }`. `action` is the whole id
+  (`checkout.place-order`). `does` is your sentence, and behind it what you have said of it: the page it leads to, that a
+  person decides (`humanDecides`), that it is not meant for an agent (`principalPolicy`), and what a busy button is doing
+  (`now: …`). `takes` is the JSON Schema of the input: `{ payload, instance }`, with `instance` for a row of a `repeats`
+  container.
+- `notNow` — the names of the rest, once for each reason: `{ why: [{ reason, … }], actions }`. The reasons are those of
+  §6, with their data: `evidence` (`[{ '<key>': { gt: 0, is: '0' } }]`), your own `blockedBecause`, and for an action of
+  another page `{ reason: 'NOT_ON_NODE', node, goBy }`, where `goBy` is the button that leads there. It names only one that
+  `writes` nothing and wants no yes.
+- `happened` — what was done since the last look: `{ step, action, by, input?, ended, changed?, why?, approvedBy? }`.
+  A person's own clicks stand there too, with `by: 'user'`.
+- `state` — all that you have reported, whole and as plain data, and the page that is open (`youAreOn`).
 
-Optional bounded action rows: `serveToAgent(session, { actionProjection: { maxBytes: 4096 } })`.
-This bounds ONLY UTF-8 `JSON.stringify(result.actions)` bytes (including brackets and commas),
-not the rest of the response or tokens. Rows are complete and stay in existing order. Successful
-reads add `actionProjection: { maxBytes, bytes, total, offset, shown, omitted, nextCursor?, means }`;
-`omitted` counts rows remaining AFTER this page. Pass the latest `nextCursor` as `actionCursor` to
-`whats_here`; it inherits `sinceVersion`. One continuation per port; a fresh read supersedes it.
-State, position, structure, semantic live row or availability changes refuse `ACTION_CURSOR_STALE`:
-start again without a cursor. Citation-only offerId rotation does not invalidate pagination; returned
-rows keep the complete citation, whose standing is still checked at execution. Cursors are read
-citations, never authority; all execution gates still run.
-Malformed/overlong/cross-port/consumed cursors refuse `ACTION_CURSOR_INVALID`; invalid bounded
-arguments refuse `ACTION_PROJECTION_ARGUMENTS_INVALID`. An oversized next row refuses
-`ACTION_ROW_TOO_LARGE` with `action`, `requiredBytes`, `maxBytes`: construct a port with that larger
-budget. No row is trimmed and no empty-page continuation loops. Unserializable rows refuse
-`ACTION_ROW_NOT_SERIALIZABLE`. The budget is a safe integer >= 2. Without the option, tool schemas
-and results are byte-unchanged; with it, the fixed `whats_here` schema adds `actionCursor` once.
-`mcpServer` accepts the same option. Source: `src/serve/action-projection.ts`, `src/serve/modes.ts`.
+**`ask`** does one thing of that and answers when it is over:
 
-### The three call shapes
+- done: `{ ended: 'done', step, changes, say? }`. `changes` has the new values, or `'not known'` when nobody can tell whose
+  they are. `say` is what your handler gave back. Give it back right after the report: what a function gives back that still
+  waits for something after its report is not heard. When something has changed that decides what can be done, the answer
+  brings a new look along (`now`).
+- `{ ended: 'failed', step, why, changes }`, or `{ ended: 'no answer', … }` when the app lost contact: it may have happened,
+  so the agent must not do it again to find out. The next look says how it ended, once your app knows.
+- not done at all: `{ refused, why }`. The common ones: `'not now'` (a reason of §6), `'does not fit'` (the input is wrong, and
+  `why` names each part, such as `` `input.payload.value` is missing, and has to be string. ``, or the row is, with a reason of
+  §6), `'by the app'` (your own validator has turned it away, `PAYLOAD_INVALID`), `'gone on'` (something that the action
+  `reads`, `writes` or has in its conditions has changed since the agent looked: look again), and `'needs a yes'` (an action
+  with `confirm`, or with a policy that wants one: no person has said yes to this very press). A person's no is written down
+  nowhere: note it in your `confirm` when you need it.
 
-- **`shop.whats_here` →** `{ ok: true, facts, brief, actions: [{ action, does, goesTo?, holds?,
-  enabled?, unblockedBy?, busy?, highEffect?, guardUnevaluated?, instances?, enumeration?, activation?,
-  expects? }], journeys: [{ journey,
-  does, feasible, feasibilityUnknownFor? }], youAreOn, version }`. `goesTo?` is the page this edge CLAIMS
-  it will move you to (the declared `goTo`; absent when none is declared) — its success evidence is
-  PAGE MOTION, because a navigation declares no writes and nothing on the page has to change.
-  `holds?` is WHAT THAT CONTROL IS HOLDING RIGHT NOW — the draft already in the box, read when the row
-  was served. Use it instead of asking the human to retype what they can see, and never invent one:
-  the key is ABSENT whenever the app declared no way to read the value, so absence means the library
-  does not know, not that the box is empty. It is a reading, not a binding — firing still sends the
-  `input` you pass. `enabled?` appears ONLY as `false` — the app has switched that control off, on
-  screen and not clickable (a clickable control carries no key at all); firing it anyway is refused
-  `TOOL_DISABLED` with `retriable: true` and a sentence that names the STATE and refuses to invent a
-  reason for it, because nothing in this library knows one. `blockedBecause?` rides ONLY that
-  switched-off row and is THE APP'S OWN reason, not ours: `{ says, clearedBy }`, where `says` is the
-  app's sentence carried as DATA and `clearedBy` decides your next turn — `'app'` means WAIT (nothing
-  to relay), `'user'` means INTERRUPT the person, `'invalid'` means REPORT a validation problem rather
-  than waiting for a state that is not coming. It rides BESIDE the refusal's authored sentence, which
-  is unchanged and still forbids inventing a cause; absent means the app said nothing, never that
-  there is no reason. `unblockedBy?` rides ONLY that
-  switched-off row and says WHAT WOULD FREE IT: `[{ action, writes, inFlight? }]` — the declared
-  actions whose `writes` touch a key this control's conditions are waiting on, ids only (an id carries
-  its node, so read that action's own row rather than trusting a description copied here). Absent when
-  the control is live, and absent when nothing declares such a write — silence, never a guess. Do NOT
-  read it as a plan or a promise: it is what the app CLAIMS changes those keys. `inFlight: true` means
-  that action is already running, from two observed signals only (a fire awaiting its report, or the
-  app's own `busy` label) — so the move is to WAIT and re-read, not to re-fire. There is no
-  `inFlight: false`; absence means nothing here knows. `busy?` is the app's OWN LABEL for
-  "working on it right now" (`'Saving your draft…'`) — the third state beside clickable and switched
-  off. Presence-only again: an absent key means the library does not know, NEVER "not busy". It gates
-  nothing (a busy control that is not disabled still fires) and nothing here will ever time it out —
-  wait and re-read, or ask `did_it_work` about a fire you already made; do not fire again to find
-  out. `expects?` is that action's declared
-  input contract (absent when the action declares none; `'none'` when it takes no input) — the same
-  shape a `PAYLOAD_INVALID` rejection teaches, and the same value `available()` serves.
-  **`facts`** is `groundTruth().text` (see §2): the app's own record of what was ATTEMPTED and how
-  each attempt came to rest, under a header declaring it authoritative over anything said in the
-  conversation. Trust it over your own memory of the turn — including refused fires, which the
-  `brief` cannot show. `{ sinceVersion }` narrows both.
-- **`shop.journey.<id>` with no `step` →** opens the journey frame and returns `frameData`:
-  `{ ok: true, journey, frame: 'open', judgment, readySteps: [...], laterSteps: [...], howToAct,
-  awaitingState?, youAreOn, version }`.
-- **`shop.journey.<id>` with `step` →** fires that step: merges `frameData` + `fireData` + position.
-- **`shop.do_action` with `action` →** fires one action: `fireData` + position.
+**What a look does not say:** `holds`, `openWork()`, `journeyStanding()`, `focus`, `alreadyTrue`, `arrival`, and what
+would free a control. Your own code reads all of these from the session. When your agent has to know one, put it on the list
+as something to look up. That needs no yes and leaves no step:
 
-### `ServeResult` shape
+```ts
+list.add('checkout.what-frees-pay', {
+  does: 'Says which actions would free the pay button',
+  looks: () => session.whatUnblocks('checkout.pay'),
+});
+```
 
-`ServeResult = Record<string, unknown>` — a plain data object; serialize it as the tool_result body.
-Text fields are authored strings only; runtime values (state, payloads, instance keys, evidence,
-produced data) are structured DATA fields. Fields you will encounter (source: `src/serve/modes.ts`):
+**What the app owes the list** (all of it, with the why, in
+[one list for the whole page](https://footprintjs.github.io/hcifootprint/docs/actions/one-list-for-the-page)):
 
-- `ok: boolean` and `judgment` — the routing discriminant on `ok: false`:
-  `'blocked'` (journey precondition fails), `'error'` (unknown step/action, bad tool), `'needs-confirm'`
-  (high-effect step awaiting `confirm: true` — carries `askId` + `receipts` + `performed: false` + an
-  authored `why`: NOTHING has been done and this is a question for the human, not a failure — never
-  report it as an error; `decline: true` records the refusal and returns `judgment: 'declined'`),
-  `'rejected'` (fire refused — carries `reason`).
-  On an open frame `judgment` is `'navigate-or-wait' | 'one-ready-step' | 'needs-choice'`; on
-  completion `'done'`.
-- Position (always): `youAreOn` (current node), `version` (the total-order cursor).
-- `whats_here`: each action row carries `humanDecides?: true` (presence-only, like every other
-  stamp), and each journey row carries `standing` — the same word the journey tool serves.
-- Frame: `frame` (`'open' | 'completed' | 'cancelled' | 'demoted'`), `standing` (the
-  `journeyStanding` word, from the SAME call `whats_here`'s journey rows serve — one derivation, so
-  two doors cannot disagree; it sits BESIDE `judgment`, which answers "what is my move this turn"
-  while `standing` answers "where does this chain stand"), `readySteps`
-  (`[{ step, does, highEffect?, guardUnevaluated?, materialized?, expects? }]` — `materialized: false`
-  means nothing is bound to execute that step), `laterSteps` (`[{ step, status, humanDecides?: true }]`),
-  `awaitingState?` (steps whose fire has not yet been reported back), `howToAct`.
-- THE READY BUCKET SPLITS THREE WAYS, because a step in `readySteps` IS an instruction to fire it:
-  `awaitingHuman?` (`[{ askId, step }]` — a card is open) and `withTheHuman?`
-  (`[{ step, made, about? }]` — the decision is a person's), with everything else staying in
-  `readySteps`. An open card WINS while it is open (a card is the sharper referent). A `made: true`
-  row STAYS listed — the step is still theirs and the row is the resumption cue — and leaves only
-  when the step is done. `withTheHumanMeans` (one authored constant) rides exactly when
-  `withTheHuman` is non-empty. A humanDecides step that is blocked or off-page is not the person's
-  turn yet: it stays in `laterSteps` carrying the stamp. DISCLOSURE, NOT ENFORCEMENT — `fire()` still
-  accepts every one of these steps.
-- Fire success: `did` (the step id fired), `settlement` (`'settled' | 'awaiting-state'`),
-  `effectStatus` (the INVOCATION axis at return time — `'pending'` means nobody has done it YET),
-  `howToSettle?` (present only on `'pending'`: the authored pointer at `shop.did_it_work`),
-  `transitionId` (fetch `producedFor(id)` after awaiting an async handler), `guardUnevaluated?`,
-  `executed?: false` + `materialized?: false` (an allowed unmaterialized tour fire — NOTHING ran),
-  `toNodeClaimed?: true` (the cursor moved on the edge's declared `goTo` CLAIM, not on an
-  observation — re-`sync()` before trusting `youAreOn`; see §5).
-- Fire rejection: `reason` (see §6), plus `evidence?` / `issues?` / `instances?` / `node?` /
-  `expects?` / `retriable?` depending on the reason.
-- Name not served (`do_action` only): `reason: 'UNKNOWN_ACTION' | 'AMBIGUOUS_ACTION'` + `actions`
-  (the ids that ARE served). The port refuses these itself — no `fire()` runs, so they are NOT in
-  the gap ledger or `facts`. When the app HAS the asked action (exact id), the refusal adds `why`:
-  it is on another page, or on this page with its conditions unmet — then `evidence` (+
-  `guardUnevaluated?`) carries the same detail a `GUARD_FAILED` fire does. A name the graph does
-  not have gets no `why`: the library does not invent an explanation for something it never saw.
+- Say what each action `reads` and `writes`, with `writes: []` for one that changes nothing. One that says neither is
+  stopped by every change, every change takes a person's yes away, and its answer is `changes: 'not known'`.
+- Report all that an action writes in one go, before its function is through, also when nothing has changed. Else the
+  agent waits. So it does when the names differ: `writes: ['cart.items']` goes with `updateState({ 'cart.items': 3 })`, and
+  not with `updateState({ cart: { items: 3 } })`. A loading flag goes as a push: `updateState({ loading: true }, { stimulus: 'push' })`.
+- What may run only once (`mode: 'once'`), such as a payment, must not end with a no after it is done: a throw or
+  `{ ok: false }` lets it run again. Catch there what breaks, such as the mail with the receipt.
+- Connect a part once, and keep it connected while it is there. What is connected anew is another button, and a yes for
+  the old one does not count for it.
 
 ---
 
@@ -992,118 +897,54 @@ session.updateState({ canCheckout: cart.length > 0 || savedOrder != null });   /
 
 ---
 
-## 5. THE SETTLEMENT RULE (agents: re-read after every write-step)
+## 5. THE SETTLEMENT RULE
 
-Source: `src/traverse/session.ts` (`fire` / `#settle`), `src/serve/modes.ts` (`frameData`).
+Source: `src/traverse/session.ts` (`fire` / `#settle`).
 
 A step that declares `writes` does not settle synchronously when a state tap is wired. `fire()`
 returns **`settlement: 'awaiting-state'`** and the transition sits **pending** until the app reports
-the real delta via `updateState(...)`. Until then:
+the real delta via `updateState(...)`. Until then no guard that depends on that write has moved.
+(When there is no state tap, or the step declares no writes, `fire()` returns
+`settlement: 'settled'` immediately.)
 
-- the fired step is excluded from `readySteps` (advertising it would tell the model to double-fire),
-  and it appears in `awaitingState`;
-- any downstream step whose guard depends on that write is NOT `ready` yet — it only becomes ready
-  after the app reports state back.
+**An agent on the list does not poll.** `ask` answers when the press is over, with what it changed. When a
+turn is stopped before that, the next look says `ended: 'at work'`, and a later one how it ended.
 
-**Therefore an agent MUST re-read `whats_here` (or re-open the journey tool) after any write-step** —
-the readySteps in the write-step's own result were computed before the app moved, so they are stale
-for what comes next. (When there is no state tap, or the step declares no writes, `fire()` returns
-`settlement: 'settled'` immediately and no re-read wait applies — but re-reading is always safe.)
+**In your own code, ASK whether it worked — never assume.** `effectStatus` on a fire result is the
+truth AT RETURN TIME; for anything the app still has to do it is `'pending'` (nobody has done it yet).
+`fired.whenSettled` and `session.settlementOf(transitionId)` are the final truth as a promise, and
+`session.settlementIfKnown(transitionId)` is it without waiting; both of these THROW on an id that can
+never settle. THREE axes, none averaged into another:
 
-**And to learn whether it actually worked, ASK — never assume.** `effectStatus` on a fire result is the
-truth AT RETURN TIME; for anything the app still has to do it is `'pending'` (nobody has done it yet), and
-the result names the door out in `howToSettle`. Call `shop.did_it_work` with that `transitionId`. It is a
-POLL, so it answers immediately, one of these ways:
-
-- settled — `{ ok: true, settled: true, did, effectStatus, outcome, outcomeNow?, effectVerified,
-  writesObserved?, verifyHeld?, arrival?, arrivalMeans?, stillWorking?, stillWorkingMeans?, toNode?,
-  error?, data? }`. THREE axes, none averaged into another:
-  `effectStatus` = did anyone perform it; `effectVerified` = were the declared writes observed;
-  `verifyHeld` = did the app's OWN declared `verify` condition hold (absent when no contract was
-  declared — silence, never a passing grade). `'refused'` covers FOUR routes, one word: the handler
+- `effectStatus` = did anyone perform it. `'refused'` covers FOUR routes, one word: the handler
   threw, it returned a failure, the app called `reject()`, or the `verify` contract found nothing
-  happened — and in that last case `error` carries the contract's own sentence. `writesObserved` is
-  the boolean form of `effectVerified` (named for its axis so it can never be read as the contract's
-  verdict) and is ABSENT when the answer is not knowable (the string `'unobservable'` would read as
-  truthy). A settlement is a RECEIPT and first settlement wins, so the record
-  can move afterwards (a server rejecting an already-reported order flips it to `'rolled-back'`); when the
-  live record no longer agrees, `outcomeNow` rides ALONGSIDE `outcome` — never over it — with `howToAct`
-  saying to check `whats_here` before acting on the receipt. `outcomeUnknown: true` means the app lost
-  contact and the action may or may not have happened: do NOT perform it again and do not report it
-  as failed; look for its effect, or tell the human nobody knows yet. `arrival` rides the same way and appears
-  only on an action that declared a navigation: `'claimed'` (the app said it navigates and nothing has
-  observed it arrive — including a fire nothing executed, beside `materialized: false`) or `'observed'`
-  (a later `sync()` landed on the page it claimed). `arrivalMeans`
-  is the authored sentence for whichever one you got. There is NO third value for "did not arrive" —
-  a sync elsewhere, or no sync at all, leaves `'claimed'` standing, because a later legitimate hop and
-  a failed navigation are indistinguishable from here and a clock is not evidence. `'observed'` is
-  corroboration, never proof of cause: the sync row that produced it is still an unverified hop.
-- still running — `{ ok: true, settled: false, judgment: 'still-pending', did, howToAct }`. Do NOT perform
-  the action again; call again with the same id.
-- still WORKING — `stillWorking: true` (plus the authored `stillWorkingMeans`) rides EITHER of the two
-  arms above when the app has opened a work row for that fire and not closed it (`beginWork`, §2). On
-  the settled arm it sits BESIDE the receipt exactly as `outcomeNow` does: a fire can be at rest while
-  the app is still working, and both are true at once. It is the app's own account, not a verdict on
-  anything else on the result, no judgment word was minted for it, and NOTHING here will time it out —
-  ask again, or re-read `whats_here`; never perform the action again to find out.
-- paused (you passed an `askId`) — `{ ok: true, settled: false, performed: false, judgment, askId, did,
-  howToAct }`, where `judgment` is `'awaiting-human'` (nobody has decided), `'approved-not-yet-done'`
-  (a yes is on record and nothing has fired), `'approval-no-longer-valid'` (a yes is on record and this
-  app will not act on it any more — ask again; performing it would be refused forever) or `'declined'`.
-  NOTHING was fired, so there is no outcome — and that is not a failure. Once the yes has been SPENT the
-  same `askId` answers with the settlement of the fire it authorized. Ids are matched exactly; the
-  receipts stay on the ask.
-- ambiguous id — `{ ok: false, judgment: 'error', reason: 'AMBIGUOUS_ID', why, askId, askedAbout, did? }`.
-  One id named BOTH a fire and a card (an app named an action `ask`, and approval cards are numbered
-  `ask#1`, `ask#2`, …). Either answer would be about the other object, so neither is given.
-- unknown id — `{ ok: false, judgment: 'error', reason: 'UNKNOWN_TRANSITION', pending: [...],
-  awaitingSettlement: [...], awaitingHuman: [{ askId, action }] }`. A wrong id is refused BY NAME, never
-  soothed with a "still running" it cannot know. `pending` = fires awaiting the app's STATE report
-  (`updateState`'s own word, same meaning); `awaitingSettlement` = every fire this tool can still be
-  asked about — the superset, and the one a fire question is about; `awaitingHuman` = the cards a person
-  has not answered (asks are not fires, so they join neither of the other two lists).
+  happened — and in that last case `error` carries the contract's own sentence.
+- `effectVerified` (on the transition) = were the declared writes observed; `'unobservable'` when the
+  answer is not knowable.
+- `verifyHeld` = did the app's OWN declared `verify` condition hold (absent when no contract was
+  declared — silence, never a passing grade).
 
-- already true — `alreadyTrue: [...]` rides the settled arm (and the fire result before it) as a
-  snapshot of declared verify conditions that held before firing. The same historical evidence can
-  accompany pending, successful or failed execution. It does not establish that nothing changed or
-  that a requested input was applied. Read the separate outcome and error fields; see `fire()` and
-  FIRE-TIME VERIFY EVIDENCE in §3.
-- MISSING ARGUMENT (1.12.0) — `TRANSITION_ID_REQUIRED`, `ACTION_REQUIRED`, `KEY_REQUIRED` and
-  `JOURNEY_REQUIRED` were bare codes; they now teach by name with the correction attached, the valid
-  values where a valid set exists, and the position. `reason` strings are UNCHANGED (additive only).
-  `ACTION_REQUIRED` carries `why` + `actions` (the `UNKNOWN_ACTION` list); `JOURNEY_REQUIRED` carries
-  `why` + `journeys` (+ `journeysElsewhere`, the `UNKNOWN_JOURNEY` list); `TRANSITION_ID_REQUIRED`
-  carries `why` + `pending` + `awaitingSettlement` + `awaitingHuman` — the SAME THREE LISTS the
-  wrong-id arm serves, so an agent that LOST its transition id recovers from the answer instead of
-  guessing (no `openTransitions` was minted: `awaitingSettlement` is already this library's word for
-  fires still open, and every id begins with the action that made it); `KEY_REQUIRED` carries `why`
-  ONLY and says out loud that there is no list — `why` answers honestly about a key nothing wrote, so
-  no valid set exists and inventing one would teach a ceiling that is not there.
+A settlement is a RECEIPT and first settlement wins, so the record can move afterwards: a server
+rejecting an already-reported order flips the transition's `outcome` to `'rolled-back'`. Read the live
+row in `session.transitions()` before acting on a receipt. `outcomeUnknown: true` means the app lost
+contact and the action may or may not have happened: do NOT perform it again and do not report it
+as failed; look for its effect, or tell the human nobody knows yet.
 
-Over a real MCP server (`mcpServer`) the answer usually arrives without a second call: the server waits up
-to `settleWithinMs` (default 250) and spreads EXACTLY what `did_it_work` would answer about that id into
-the SAME result — one shared builder, so a folded result and a later poll can never teach two different
-things. Where they overlap the settled facts WIN (`'pending'` was true at return time and is not now), and
-two fire-time words are DROPPED because the payload no longer describes the moment they were true:
-`howToSettle` (it pointed at the poll that just happened) and `settlement` (it answers "does a commit bundle
-exist YET?", so leaving it put `'awaiting-state'` beside `writesObserved: true`). Nothing is minted in their
-place — `did_it_work` never carried either, so the two doors still agree.
-Only a result carrying a `transitionId` is folded at all, and that is an invariant: a `transitionId` is
-minted ONLY by an executed fire, so every `needs-confirm`, decline and refusal returns at once with the
-ceiling untouched — **an awaited call is structurally incapable of blocking on a person**. Miss the
-ceiling and NOTHING is minted: `'pending'` stands, `howToSettle` stays, and no settled field appears.
-Keep the ceiling well under the host's own timeout — this server sends no progress notifications, so a
-long one just makes the CLIENT error about an action that may well have succeeded; `did_it_work` is the
-long-running door. In process, `session.settlementOf(transitionId)` is that truth as a promise,
-`session.settlementIfKnown(transitionId)` is it without waiting, and `port.settledAnswer(transitionId)`
-is the same facts as a RESULT for a caller holding only the port (`undefined` while in flight, and a
-synchronous THROW on an id no settlement can exist for — plus one that names BOTH a fire and a human's open
-card, which `did_it_work` refuses as `AMBIGUOUS_ID`); all of them THROW on an id that can never settle.
+`arrival` stands on the transition of an action that declared a navigation: `'claimed'` (the app said
+it navigates and nothing has observed it arrive — including a fire nothing executed, beside
+`materialized: false`) or `'observed'` (a later `sync()` landed on the page it claimed). There is NO
+third value for "did not arrive" — a sync elsewhere, or no sync at all, leaves `'claimed'` standing,
+because a later legitimate hop and a failed navigation are indistinguishable from here and a clock is
+not evidence. `'observed'` is corroboration, never proof of cause: the sync row that produced it is
+still an unverified hop.
 
-**And re-`sync()` after any CLAIMED navigation.** A result carrying `toNodeClaimed: true` means the
+A fire can be at rest while the app is still working. `openWork()` (§2) says so for as long as your app
+has not closed the row, and nothing here will time it out.
+
+**And re-`sync()` after any CLAIMED navigation.** A transition carrying `toNodeClaimed: true` means the
 cursor moved on the graph's declared `goTo` — a claim about your app, not an observation (a bound
 handler completing does not confirm it either; only `sync()` does). Confirm the real page with
-`session.sync(routerPage)` before trusting `youAreOn`; a mismatch is reconciled and recorded as an
+`session.sync(routerPage)` before trusting `session.node`; a mismatch is reconciled and recorded as an
 unverified hop instead of silently diverging. That confirmation is also the ONLY thing that can move
 `arrival` from `'claimed'` to `'observed'` — and the only thing that re-reads a live action store
 (`LiveBindingPort.whenPageChanges`), so an app whose actions come from the router keeps its agent
@@ -1114,30 +955,26 @@ table by `matchRoute`'s own segment rules. Never a resemblance.
 
 ## 6. Typed rejection reasons
 
-`fire()` / Mode B `judgment: 'rejected'` carry one of (source: `FireResult`, `src/atom/types.ts`):
-`UNKNOWN_AFFORDANCE`, `STALE_CURSOR`, `NOT_ON_NODE`, `GUARD_FAILED` (with `evidence`),
-`PAYLOAD_INVALID` (with `issues` — a wrong shape, or ANY payload sent to an `input: 'none'` action),
+`fire()` refuses with one of (source: `FireResult`, `src/atom/types.ts`), and an agent on the list reads the same
+words as `reason`:
+`LIST_REQUIRED` (`source: 'agent'`, and no list has brought the press: §3), `UNKNOWN_AFFORDANCE`, `NOT_ON_NODE`,
+`GUARD_FAILED` (with `evidence`),
+`PAYLOAD_INVALID` (with `issues` — what your own validator turns away, or ANY payload sent to an `input: 'none'` action),
 `BLOCKED_BY_OVERLAY` (a shown modal masks the node),
-`NODE_NOT_VISIBLE`, `STILL_MOUNTING` (RETRIABLE — mounts not arrived yet), `INSTANCE_REQUIRED`,
-`INSTANCE_UNKNOWN`, `TOOL_DISABLED` (RETRIABLE — greyed out; four wires reach it: `enabled:` at registration,
-`handle.setEnabled`, a live store's `LiveAction.enabled`, and the declarative `ActionDef.enabledWhen`. Carries
-`retriable: true` and an authored `why` that names the STATE and refuses to invent a cause — the app switched
-it off, and nothing here knows what would change it. Do not guess one; the same fact is served ahead of time
-as `enabled: false` on the action row. Where the app declared `blockedBecause`, the refusal ALSO carries it as
-a data field beside that sentence — the app's own reason and who clears it), `NOT_MATERIALIZED` (declared but
-unbound — an agent fire would execute nothing; NOT retriable: nothing is en route. Wire it with
+`NODE_NOT_VISIBLE`, `STILL_MOUNTING` (mounts not arrived yet: try again), `INSTANCE_REQUIRED`,
+`INSTANCE_UNKNOWN`, `TOOL_DISABLED` (greyed out: it can change; four wires reach it: `enabled:` at registration,
+`handle.setEnabled`, a live store's `LiveAction.enabled`, and the declarative `ActionDef.enabledWhen`, which alone
+brings `evidence`. The same fact stands ahead of time as `enabled: false` on the row. Nothing here knows what else would
+change it, so do not guess a cause: where the app declared `blockedBecause`, that is the reason, and who clears it),
+`NOT_MATERIALIZED` (declared but
+unbound — a press would execute nothing, and nothing is en route. Wire it with
 `registerActions`, or create the session with `allowUnmaterializedFires` for read-only touring). Every
-refused fire is also a gap-ledger row. **There is no `TOOL_BUSY`, and there will not be**: `busy` is
-what the app SAID, not a door it SHUT, so a working control that is not disabled still fires — a
-refusal on a control the app also called busy carries the label as data and one authored sentence
-BESIDE the refusal's own, never as its cause. High-effect steps return `judgment: 'needs-confirm'` — a PAUSE, not a
-failure (`performed: false`: nothing has been done, and the missing piece is a person, not a fix) — so ask the
-human, then call again with `confirm: true`. CAPABILITY BEFORE AUTHORITY: a high-effect control the app has
-SWITCHED OFF is refused `TOOL_DISABLED` and no card is minted, because nobody may be asked to approve
-something nobody can do (`fire()`'s own order, now held on the port's confirm arms too). While they decide, `shop.did_it_work` with that `askId` says
-whether they have answered. By default that `confirm: true` is the agent's own request to proceed and is tied to no
-recorded decision (an agent that never asks crosses on its first call); create the session with `requireHumanApproval`
-and a crossing needs a pointer to an approval the app recorded from a person, or it is refused `APPROVAL_REQUIRED`.
+refused fire is also a gap-ledger row; what the list turns away by itself, before it comes to a fire, is none.
+**There is no `TOOL_BUSY`, and there will not be**: `busy` is
+what the app SAID, not a door it SHUT, so a working control that is not disabled still fires. An agent reads the label (§3).
+CAPABILITY BEFORE AUTHORITY: nobody is asked for a yes to something that nobody can do, such as a high-effect
+control that the app has SWITCHED OFF. A press of an agent on the list waits for a person's yes where the action wants
+one (§3). A press that says nobody brings none, so it is refused `APPROVAL_REQUIRED`.
 
 ---
 
@@ -1149,10 +986,11 @@ On the graph `buildNavigationGraph` returns (source: `src/tree/appmap.ts`):
 graph.requiredStateKeys();   // → sorted, deduped string[] of every guard key the graph reads
 ```
 
-It is the sorted, deduped set of state keys every guard reads — across all action `when`s,
-container-node `when`s (they AND-compose into every descendant action's guard), journey
+It is the sorted, deduped set of state keys every guard reads — across all action `when`s and
+`enabledWhen`s, container-node `when`s (they AND-compose into every descendant action's guard), journey
 preconditions, and every `humanDecides.doneWhen` — whether or not the node is currently mounted.
-(A `doneWhen` key nobody seeds leaves that decision's `made` at `'unknown'` forever: honest, and
+(An `enabledWhen` key nobody seeds switches nothing off: an agent is offered a button that is grey on the
+screen. A `doneWhen` key nobody seeds leaves that decision's `made` at `'unknown'` forever: honest, and
 degraded.) Seed each of these keys in your state
 projector so guards decide instead of deferring (see §4). This is the one call that closes the
 guard-honesty loop.
@@ -1164,24 +1002,22 @@ guard-honesty loop.
 Everything the runtime DERIVES rather than OBSERVES is flagged, never laundered as fact:
 `guardUnevaluated` (guard key absent from state), `activation: 'assumed'` (declared subtree,
 nothing registered), `presence: 'unknown'` (ambiguous mounted tabs), `materialized: false`
-(declared but no handler wired — on a served edge, and on a fire result together with
+(declared but no handler wired — on an edge, and on a fire result together with
 `executed: false` when the fire itself ran nothing), `toNodeClaimed: true` (the cursor moved on a
 declared `goTo` claim, unconfirmed), `effectVerified: 'unobservable'` (no report to check against),
 `verifyHeld: 'unevaluable'` (a declared `verify` contract could not be run — an unknown state key, or a
 predicate that threw; never read as a refusal), `enumeration: 'mounted-window'` (instance list is
 partial), `made: 'unknown'` (a decision's `doneWhen` could not be evaluated — never "not yet") and an
 ABSENT `madeBy` (the delta that made it carried no identity — the library says neither that the human
-did it nor that they didn't). App text and produced data ride a strict
-DATA channel; only authored strings reach the planner's instruction channel.
+did it nor that they didn't).
 
-**Absence is a stance, not an oversight.** `enabled`, `blockedBecause`, `busy`, `holds`, `goesTo`,
-`unblockedBy`, `inFlight`, `humanDecides` and `stillWorking` are PRESENCE-ONLY: a key means the app said
+**Absence is a stance, not an oversight.** `enabled`, `blockedBecause`, `busy`, `holds`, `navigatesTo`
+and `humanDecides` are PRESENCE-ONLY: a key means the app said
 so, and no key means this library DOES NOT KNOW — never "clickable", "no reason", "not busy", "the box
-is empty", "nothing would free it", "the agent's to decide" or "finished". A cheerful default on every row would be a claim about a
+is empty", "it stays here" or "the agent's to decide". A cheerful default on every row would be a claim about a
 session nobody was asked about.
-**And no clock is evidence:** nothing here expires a `busy` label or a work row, `settleWithinMs`
-decides how long to wait and never what the answer is, and a caller who stops waiting reports
-UNFINISHED — never done, never failed.
+**And no clock is evidence:** nothing here expires a `busy` label or a work row, and a caller who stops
+waiting reports UNFINISHED — never done, never failed.
 
 **Derived, never authored.** Three reads join declarations the app already made for other reasons, so
 none of them can drift from the graph and none of them is a thing to maintain: `journeyPlan`'s step

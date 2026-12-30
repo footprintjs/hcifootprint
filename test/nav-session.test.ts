@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { InteractionSession, buildNavigationGraph } from '../src/index.js';
 import type { NavigationGraph, FireResult } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -65,8 +66,7 @@ describe('a piece of the app arriving on screen, and what it brings with it', ()
     const handle = session.registerActions('catalog.filter-rail', {
       handlers: { 'set-color': (payload) => { color = (payload as { color: string }).color; } },
     });
-    const fired = session.fire('catalog.filter-rail.set-color', {
-      source: 'agent',
+    const fired = agentPress(session, 'catalog.filter-rail.set-color', {
       payload: { color: 'red' },
     });
     expect(fired.ok).toBe(true);
@@ -112,7 +112,7 @@ describe('a piece of the app arriving on screen, and what it brings with it', ()
     expect(edge.description).toBe('Filter dresses by color');
     expect(warnings.some((w) => w.includes('the declared action wins'))).toBe(true);
     // …and nothing was wired, because there was nothing to wire.
-    expect(session.fire('catalog.filter-rail.set-color', { source: 'agent', payload: {} })).toMatchObject({
+    expect(agentPress(session, 'catalog.filter-rail.set-color', { payload: {} })).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
     });
@@ -130,7 +130,7 @@ describe('modal overlay — masking and auto-resume', () => {
 
     const modal = session.registerActions('checkout.confirm-order');
     expect(served(session)).toEqual(['checkout.confirm-order.place-order']);
-    const blocked = session.fire('checkout.edit-cart', { source: 'agent' });
+    const blocked = agentPress(session, 'checkout.edit-cart');
     expect(blocked).toMatchObject({ ok: false, reason: 'BLOCKED_BY_OVERLAY', overlay: 'checkout.confirm-order' });
     // the refusal is a gap-ledger row, typed
     expect(session.gaps().at(-1)).toMatchObject({ rejectionReason: 'BLOCKED_BY_OVERLAY' });
@@ -141,8 +141,17 @@ describe('modal overlay — masking and auto-resume', () => {
 
   it('a modal is NEVER assumed active: firing into a closed modal is NODE_NOT_VISIBLE', () => {
     const session = shopMap().createSession({ node: 'checkout', onWarn: () => undefined });
-    const fired = session.fire('checkout.confirm-order.place-order', { source: 'agent' });
+    const fired = agentPress(session, 'checkout.confirm-order.place-order');
     expect(fired).toMatchObject({ ok: false, reason: 'NODE_NOT_VISIBLE', node: 'checkout.confirm-order' });
+  });
+
+  it('a modal serves what stands in its parts too', () => {
+    const map = buildNavigationGraph('shop', {
+      pages: { checkout: { modals: { sizes: { areas: { list: { actions: { pick: { does: 'Pick a size' } } } } } } } },
+    });
+    const session = map.createSession({ node: 'checkout', onWarn: () => undefined });
+    session.registerActions('checkout.sizes');
+    expect(served(session)).toEqual(['checkout.sizes.list.pick']);
   });
 
   it('an explicitly hidden modal (kept mounted for animation) does not mask', () => {
@@ -202,7 +211,7 @@ describe('tabs — the exclusivity prior, unions over guessed winners', () => {
     session.registerActions('checkout.shipping');
     expect(served(session)).toContain('checkout.shipping.save-address');
     expect(served(session)).not.toContain('checkout.payment.save-card');
-    const fired = session.fire('checkout.payment.save-card', { source: 'agent' });
+    const fired = agentPress(session, 'checkout.payment.save-card');
     expect(fired).toMatchObject({ ok: false, reason: 'NODE_NOT_VISIBLE' });
   });
 
@@ -227,10 +236,26 @@ describe('tabs — the exclusivity prior, unions over guessed winners', () => {
     session.setVisible('checkout.payment', true);
     expect(served(session)).toContain('checkout.payment.save-card');
     expect(served(session)).not.toContain('checkout.shipping.save-address');
-    expect(session.fire('checkout.shipping.save-address', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'checkout.shipping.save-address')).toMatchObject({
       ok: false,
       reason: 'NODE_NOT_VISIBLE',
       node: 'checkout.shipping',
+    });
+  });
+
+  it('a hidden part of the tab that is shown stays hidden', () => {
+    const map = buildNavigationGraph('shop', {
+      pages: { checkout: { tabs: { payment: { areas: { card: { actions: { save: { does: 'Save the card' } } } } } } } },
+    });
+    const session = map.createSession({ node: 'checkout', onWarn: () => undefined });
+    session.show('checkout.payment');
+    expect(served(session)).toEqual(['checkout.payment.card.save']);
+    session.setVisible('checkout.payment.card', false);
+    expect(served(session)).toEqual([]);
+    expect(agentPress(session, 'checkout.payment.card.save')).toMatchObject({
+      ok: false,
+      reason: 'NODE_NOT_VISIBLE',
+      node: 'checkout.payment.card',
     });
   });
 
@@ -242,7 +267,7 @@ describe('tabs — the exclusivity prior, unions over guessed winners', () => {
     const edges = session.available().edges;
     expect(edges.find((e) => e.affordanceId === 'checkout.shipping.save-address')!.activation).toBe('shown');
     expect(edges.find((e) => e.affordanceId === 'checkout.payment.save-card')).toBeUndefined();
-    expect(session.fire('checkout.payment.save-card', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'checkout.payment.save-card')).toMatchObject({
       ok: false,
       reason: 'NODE_NOT_VISIBLE',
     });
@@ -253,11 +278,11 @@ describe('STILL_MOUNTING — retriable, never a fake GUARD_FAILED', () => {
   it('mounts in use + assumed node + execution intent + no handler → retriable rejection', () => {
     const session = shopMap().createSession({ onWarn: () => undefined });
     session.registerActions('catalog'); // the page shell registered — presence is IN USE
-    const fired = session.fire('catalog.filter-rail.set-color', { source: 'agent', payload: { color: 'red' } });
+    const fired = agentPress(session, 'catalog.filter-rail.set-color', { payload: { color: 'red' } });
     expect(fired).toMatchObject({ ok: false, reason: 'STILL_MOUNTING', node: 'catalog.filter-rail' });
     // …the rail mounts a beat later, and the same call succeeds:
     session.registerActions('catalog.filter-rail', { handlers: { 'set-color': () => undefined } });
-    expect(session.fire('catalog.filter-rail.set-color', { source: 'agent', payload: { color: 'red' } }).ok).toBe(true);
+    expect(agentPress(session, 'catalog.filter-rail.set-color', { payload: { color: 'red' } }).ok).toBe(true);
   });
 
   it('record-only fires (invoke:false, the DOM sensor) are never blocked by mounting', () => {
@@ -275,14 +300,14 @@ describe('STILL_MOUNTING — retriable, never a fake GUARD_FAILED', () => {
     const session = shopMap().createSession({ onWarn: () => undefined });
     // Nothing is bound anywhere: firing would execute nothing, so it is refused
     // (not a fake STILL_MOUNTING — nothing is en route either).
-    expect(session.fire('catalog.filter-rail.set-color', { source: 'agent', payload: {} })).toMatchObject({
+    expect(agentPress(session, 'catalog.filter-rail.set-color', { payload: {} })).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
     });
     // The app self-reporting its OWN motion is untouched — that motion happened.
     expect(session.fire('catalog.filter-rail.set-color', { source: 'user', payload: {} }).ok).toBe(true);
     const tour = shopMap().createSession({ onWarn: () => undefined, allowUnmaterializedFires: true });
-    expect(tour.fire('catalog.filter-rail.set-color', { source: 'agent', payload: {} })).toMatchObject({
+    expect(agentPress(tour, 'catalog.filter-rail.set-color', { payload: {} })).toMatchObject({
       ok: true,
       executed: false,
       materialized: false,
@@ -392,7 +417,7 @@ describe('structure-swap — presence flips are world motion; instance churn is 
 describe('repeats — one parameterized tool, instance keys as data', () => {
   it('fire without an instance → INSTANCE_REQUIRED with the known keys', () => {
     const session = shopMap().createSession({ node: 'orders', state: { orderIds: ['o-1', 'o-2'] } });
-    const fired = session.fire('orders.order-card.cancel-order', { source: 'agent' });
+    const fired = agentPress(session, 'orders.order-card.cancel-order');
     expect(fired).toMatchObject({ ok: false, reason: 'INSTANCE_REQUIRED', instances: ['o-1', 'o-2'] });
   });
 
@@ -407,8 +432,8 @@ describe('repeats — one parameterized tool, instance keys as data', () => {
     const edge = session.available().edges.find((e) => e.affordanceId === 'orders.order-card.cancel-order')!;
     expect(edge.instances).toEqual(['o-1', 'o-2']);
     expect(edge.enumeration).toBe('selector');
-    expect(session.fire('orders.order-card.cancel-order', { source: 'agent', instance: 'o-2' }).ok).toBe(true);
-    expect(session.fire('orders.order-card.cancel-order', { source: 'agent', instance: 'ghost' })).toMatchObject({
+    expect(agentPress(session, 'orders.order-card.cancel-order', { instance: 'o-2' }).ok).toBe(true);
+    expect(agentPress(session, 'orders.order-card.cancel-order', { instance: 'ghost' })).toMatchObject({
       ok: false,
       reason: 'INSTANCE_UNKNOWN',
     });
@@ -470,20 +495,9 @@ describe('repeats — one parameterized tool, instance keys as data', () => {
       instance: 'o-1',
       handlers: { 'cancel-order': () => { cancelled.push('o-1'); } },
     });
-    session.fire('orders.order-card.cancel-order', { source: 'agent', instance: 'o-1' });
+    agentPress(session, 'orders.order-card.cancel-order', { instance: 'o-1' });
     await tick();
     expect(cancelled).toEqual(['o-1']);
-  });
-});
-
-describe('contextBrief — focus and frontier lines', () => {
-  it('renders focus and the mounted frontier under the current page', () => {
-    const session = shopMap().createSession({ node: 'checkout', onWarn: () => undefined });
-    session.registerActions('checkout.shipping');
-    session.fire('checkout.shipping.save-address', { source: 'user' });
-    const brief = session.contextBrief();
-    expect(brief.text).toContain('Focus: checkout.shipping.');
-    expect(brief.text).toContain('Mounted here: checkout.shipping.');
   });
 });
 
@@ -504,9 +518,9 @@ describe('the render cap says its size (1.13.0)', () => {
     expect(edge.instancesTotal).toBe(200);
     expect(edge.enumeration).toBe('selector');
     // Fireability stays uncapped — instance #51 fires.
-    expect(session.fire(edge.affordanceId, { source: 'agent', instance: 'row-150' }).ok).toBe(true);
+    expect(agentPress(session, edge.affordanceId, { instance: 'row-150' }).ok).toBe(true);
     // And both instance refusals state the same total.
-    const refused = session.fire(edge.affordanceId, { source: 'agent', instance: 'ghost' });
+    const refused = agentPress(session, edge.affordanceId, { instance: 'ghost' });
     expect(refused).toMatchObject({ ok: false, reason: 'INSTANCE_UNKNOWN', instancesTotal: 200 });
   });
 });
@@ -520,7 +534,7 @@ describe('INSTANCE_UNKNOWN carries a coverage verdict — window absence is not 
       state: { orderIds: ['o-1', 'o-2'] },
       allowUnmaterializedFires: true,
     });
-    const refused = session.fire('orders.order-card.cancel-order', { source: 'agent', instance: 'ghost' });
+    const refused = agentPress(session, 'orders.order-card.cancel-order', { instance: 'ghost' });
     expect(refused).toMatchObject({
       ok: false,
       reason: 'INSTANCE_UNKNOWN',
@@ -542,7 +556,7 @@ describe('INSTANCE_UNKNOWN carries a coverage verdict — window absence is not 
     });
     const session = map.createSession({ onWarn: () => undefined });
     session.registerActions('inbox.row', { instance: 'm-1' });
-    const refused = session.fire('inbox.row.archive', { source: 'agent', instance: 'ghost' });
+    const refused = agentPress(session, 'inbox.row.archive', { instance: 'ghost' });
     expect(refused).toMatchObject({
       ok: false,
       reason: 'INSTANCE_UNKNOWN',
@@ -558,7 +572,7 @@ describe('INSTANCE_UNKNOWN carries a coverage verdict — window absence is not 
       throw new Error('store not ready');
     }).createSession({ onWarn: () => undefined });
     session.registerActions('inbox.row', { instance: 'm-1' });
-    const refused = session.fire('inbox.row.archive', { source: 'agent', instance: 'ghost' });
+    const refused = agentPress(session, 'inbox.row.archive', { instance: 'ghost' });
     expect(refused).toMatchObject({
       ok: false,
       reason: 'INSTANCE_UNKNOWN',
@@ -576,7 +590,7 @@ describe('INSTANCE_UNKNOWN carries a coverage verdict — window absence is not 
       state: {},
       allowUnmaterializedFires: true,
     });
-    const refused = session.fire('inbox.row.archive', { source: 'agent', instance: 'ghost' });
+    const refused = agentPress(session, 'inbox.row.archive', { instance: 'ghost' });
     expect(refused).toMatchObject({
       ok: false,
       reason: 'INSTANCE_UNKNOWN',
@@ -605,8 +619,8 @@ describe('INSTANCE_UNKNOWN carries a coverage verdict — window absence is not 
         handlers: { archive: () => undefined },
       });
     // A mounted id past the render cap fires — the cap trims what is SHOWN, never what is real.
-    expect(session.fire('inbox.row.archive', { source: 'agent', instance: 'm-55' }).ok).toBe(true);
-    const refused = session.fire('inbox.row.archive', { source: 'agent', instance: 'ghost' });
+    expect(agentPress(session, 'inbox.row.archive', { instance: 'm-55' }).ok).toBe(true);
+    const refused = agentPress(session, 'inbox.row.archive', { instance: 'ghost' });
     expect(refused).toMatchObject({
       ok: false,
       reason: 'INSTANCE_UNKNOWN',

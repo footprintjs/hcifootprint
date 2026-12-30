@@ -12,6 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import type { NavigationGraphDef } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 // Annotated (not `as const`): the annotation keeps the binding literals
 // contextually typed against the Binding union while arrays stay mutable.
@@ -73,9 +74,12 @@ describe('ENTRY_NOT_MATERIALIZED — the fifth typed refusal', () => {
     });
   });
 
-  it('the default principal is agent — a bare commitJourney() gates identically', () => {
+  it('a bare commitJourney() gates identically, and says of nobody that it was theirs', () => {
     const session = buildNavigationGraph('shop', graphDef()).createSession({ node: 'catalog' });
     expect(session.commitJourney('purchase')).toMatchObject({ ok: false, reason: 'ENTRY_NOT_MATERIALIZED' });
+    expect(session.gaps()).toMatchObject([{ principal: 'unknown' }]);
+    session.registerActions('catalog', { handlers: { 'add-to-cart': () => undefined } });
+    expect(session.commitJourney('purchase')).toMatchObject({ ok: true, frame: { principal: 'unknown' } });
   });
 
   it('order preserved: the existing four refusals still answer FIRST', () => {
@@ -174,7 +178,7 @@ describe("the gate asks 'could the entry act AT ALL' — instance-keyed wiring c
       handlers: { 'cancel-order': () => undefined },
     });
     // Sanity: the entry really is agent-drivable right now…
-    expect(session.fire('orders.order-card.cancel-order', { source: 'agent', instance: 'o-123' }).ok).toBe(true);
+    expect(agentPress(session, 'orders.order-card.cancel-order', { instance: 'o-123' }).ok).toBe(true);
     // …so the frame must open.
     expect(session.commitJourney('cancel', { source: 'agent' })).toMatchObject({ ok: true });
   });
@@ -209,12 +213,14 @@ describe("the gate asks 'could the entry act AT ALL' — instance-keyed wiring c
   });
 });
 
-describe('the SERVE gate stays structural', () => {
-  it('page actions remain reachable while a frame is open (escape guaranteed) — unchanged', () => {
+describe('an open frame shuts nobody in', () => {
+  it('page actions remain reachable while a frame is open, and it can always be left', () => {
     const session = buildNavigationGraph('shop', graphDef()).createSession({ node: 'catalog' });
     session.registerActions('catalog', { handlers: { 'add-to-cart': () => undefined } });
-    session.commitJourney('purchase', { source: 'agent' });
-    const served = session.toMCPTools().map((t) => t.name);
-    expect(served).toContain('shop.leave-journey'); // the frame that opens can always be left
+    const reachable = () => session.available().edges.map((edge) => edge.affordanceId);
+    const before = reachable();
+    expect(session.commitJourney('purchase', { source: 'agent' }).ok).toBe(true);
+    expect(reachable()).toEqual(before);
+    expect(session.leaveJourney()?.status).toBe('cancelled');
   });
 });

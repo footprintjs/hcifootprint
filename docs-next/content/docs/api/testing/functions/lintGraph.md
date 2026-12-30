@@ -6,7 +6,7 @@ title: lintGraph
 
 > **lintGraph**(`graph`, `opts?`): [`LintFinding`](/api/testing/interfaces/LintFinding)[]
 
-Defined in: [src/testing/model/lint.ts:108](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/model/lint.ts#L108)
+Defined in: [src/testing/model/lint.ts:110](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/model/lint.ts#L110)
 
 Report every stale-logic drift provable from the graph alone. Returns an
 empty array for a clean graph. Advisory by default; pass initialState +

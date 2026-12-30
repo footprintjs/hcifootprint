@@ -1,5 +1,219 @@
 # Changelog
 
+## [6.0.0] - 2026-12-30
+
+HCI says what the screen offers, and keeps the record of what was done there. An agent looks, asks, and is asked for a
+person's yes in one place, the action list of [FootTrail](https://github.com/footprintjs/foottrailjs). `joinActionList()`
+brings the actions of a session into that list, and `joinLiveControls()` the connected controls of a page.
+
+### What an app notices
+
+What hurts most comes first. There is no bridge: an old name is not there any more, and an old option is not read, without a
+word at run time. TypeScript points at most of both. It does not see an old option on an action of the map, such as
+`freshness`, or in an object that you make somewhere else. So search your code for
+[the names that are gone](#the-names-that-are-gone).
+
+- **The tools of HCI for an agent are gone, with the doors `./mcp` and `./webmcp`.** The five were `whats_here`, `do_action`,
+  `did_it_work`, `why` and the one for each journey. In their place, put your session into a list with `joinActionList`, and
+  give the model the two tools of FootTrail, `look` and `ask`. They come from `foottrailjs/tools`, `foottrailjs/mcp` serves
+  them over MCP, and `foottrailjs/page` puts them in the page for an agent of the browser. All three stand in
+  [Two tools for any model](https://footprintjs.github.io/hcifootprint/docs/map/two-tools). Make one `list.agent()` for each conversation, as it
+  remembers what it has read.
+- **The list is young.** `hcifootprint/action-list` and FootTrail (0.3) are marked as experimental: their names and answers
+  can still change in a minor release. So name exact versions of both in your `package.json`.
+- **An agent now reads the whole state of the session, and what people send with a press.** The old tools named a single value
+  now and then, and never the whole. Now each look has all that you report with `updateState()`, and each step has its
+  `input`, also what a person has typed. So do four things, and then read one `agent.look()` yourself:
+  - **Hide what is nobody's business before you join the list:** `createTrail({ redact: ['card'] })`. The record of the session
+    itself (`transitions()`, `commitLog()`) still keeps it in clear. More under
+    [What is hidden](https://footprintjs.github.io/hcifootprint/docs/actions/one-list-for-the-page#what-is-hidden).
+  - **Give back what an agent has to know of an error:** `{ ok: false, error: 'More than was paid' }`. Once the trail hides any
+    name, an agent reads of an `Error` that a function throws only its kind. A plain text that is thrown goes through whole.
+    What you give back reaches the click of a person too: its `error` is that text then, and no `Error`. So look at what your
+    buttons show.
+  - **Keep a long table out of the state.** Offers and names are cut at 40, but the state goes out whole, at each look. Let the
+    agent look the table up, with [an action that gives back data](https://footprintjs.github.io/hcifootprint/docs/actions/reading-data).
+  - **Give a list in the place of a `Set` or a `Map`.** Of these, and of a big number such as `10n`, an agent reads nothing, and
+    nobody warns you.
+- **In a session, an agent presses through a list, and no other way.** `session.fire(id, { source: 'agent' })` is
+  refused with `LIST_REQUIRED`, for each action, and nothing runs. `asAgent()` is gone. An agent of your own takes
+  `list.agent()`, with `look()` and `ask()`. What it has already done without HCI you report with `invoke: false`, as before.
+- **A press that does not say whose it is stands in the record as `unknown`, and no longer as `agent`. Where the action wants
+  a yes, it does not run any more:** it is refused with `APPROVAL_REQUIRED`. Nor does it where the session enforces who may
+  press (`enforcePrincipalPolicy`) and the action has a `mayInvoke`: `PRINCIPAL_NOT_ALLOWED`. TypeScript points at each `fire()`
+  that does not say it. Write there:
+  - **`source: 'user'` where a person has pressed.**
+  - **`source: 'system'` where a function of yours presses another button.** With `'user'` there, an agent could do again what
+    may run only once. Neither word asks anybody. So where that other button wants a yes, put `confirm: true` on your own action
+    too, and say in its `does` what it brings along. And where the session enforces who may press, name `'system'` in the
+    `mayInvoke` of that button. Else it is refused, also when a person has pressed yours, and no warning comes. Where only
+    people may press it, say `mayInvoke: ['human']` on your own action too, or an agent gets there through it.
+- **Only the list can bring the yes of a person.** What the app marks with `confirm: true` or `requiresHumanApproval` needs
+  one in every session. Before, `session.fire()` let an agent do it at once, unless the session had the option
+  `requireHumanApproval`. That option is gone, and so are the cards of the session, with `confirmAsk()`, `approveAsk()`,
+  `declineAsk()` and all that belongs to them. In their place, write one function `confirm`: it gets the question, shows it
+  to the person, and gives back `'user'` for a yes. A yes counts once, so there is no "always allow". Nor is a no
+  remembered: when the agent asks again, the person is asked again. The question says what the action does, the row, and the
+  whole input. The cards said more. [The yes of a person](https://footprintjs.github.io/hcifootprint/docs/actions/receipts) tells how to show that
+  beside the question.
+- **A yes counts only for the very button that stood there when the question was put, and only while nothing has changed that
+  the action `reads`.** So say in the map what it reads. Without that, every change of the state takes the yes away, such as
+  a letter in a search field. The map checker names each such action (`yes-without-reads`). And let a part of the page stay
+  connected while it is there: where it is connected anew at each redraw, no yes ever counts. In both cases the agent hears
+  `gone on`, and the person is asked again.
+- **The call of the model stays open until the person has answered, and their yes runs the action at once.** The old tool
+  only said that a yes was needed, and the card waited. When nobody waits for the answer any more, take the question away:
+  `confirm` gets a signal for that as its second argument (`until`). In a loop of your own you hand it over with
+  `turn(calls, until)`. Without it, a late yes still runs the action. Over MCP the client says how long it waits, often 60
+  seconds. When it tells the server that it waits no longer, the question goes away, and a yes after that does nothing.
+- **An agent waits until your app has reported.** The old tools answered at once, and never waited. On the list, a press of an
+  action that says what it `writes` is over with a report of all that, under the same names and in one go. **So report also
+  when nothing is different,** such as for a filter that is set already. Otherwise the agent waits for a report that belongs to
+  no other press, and that can be for ever. A store tap that hands on only what is different never does that. The recipe for it
+  stands under ["Report also when nothing has changed"](https://footprintjs.github.io/hcifootprint/docs/actions/one-list-for-the-page#what-the-list-hears),
+  with a rule for what may run only once, such as a payment.
+  Does an action always lead to the same state? Then say in the map what holds when it is done, such as
+  `verify: { view: { eq: 'billing' } }`: a press that finds it so is over at once.
+- **`freshness`, `expectedVersion`, `offerId` and `acknowledgementId` are gone, and nobody tells an app that still writes
+  one.** The list judges whether an agent has seen the last changes, at each of its presses. `session.fire()` does not ask
+  for that. The list goes by what an action `reads` and `writes`, so say both in the map:
+  [what an agent has to have seen](https://footprintjs.github.io/hcifootprint/docs/actions/freshness-and-single-flight#what-an-agent-has-to-have-seen).
+  It is so for the press of a person too. Before, `expectedVersion` was compared for everybody, and a press with an old one
+  was refused. Now it runs. Where it should not, let the function of the action look first.
+- **The press of a person is not held to a plain JSON Schema any more.** It runs as it came, and so does one of the app itself.
+  A click that is only reported is written down. Before, all three were refused with `PAYLOAD_INVALID`. Where an input has to
+  be right whoever presses, give the action a checker of its own in the map, such as a Zod schema. An agent is held to the schema
+  by the list, and to more of it than before: an `enum`, one of several types, each part at any depth. It hears `does not fit`, with
+  a sentence for each part. Limits, such as `maximum` or `maxLength`, the list does not look at, nor did the old tools: only a
+  checker of your own does. The option `checkPayloadShape` is gone.
+- **Of some things an agent hears less than from the old tools.** A look has up to 40 offers and 40 names of what cannot be
+  done, and says how many more there are (`more`). Which rows there are, it hears only from a list action or from a refusal.
+  That an action needs a yes, it hears when it asks for it. That a press is still at work, it hears once. It does not hear
+  which action would free one that is off, that nobody has reported what a condition is about, the whole way to a far page
+  (only the next button), the gesture of an action that nobody has wired, what a field of the page holds, or how far a journey
+  is. What your agent needs of these, put into the state of the session, or give it an action that tells.
+- **What your app says of a busy button (`setBusy`) stands behind what the button does now:** `Send the money (now: Sending…)`.
+  As before, that stops nobody. Where a second press would do harm, let only one through at a time
+  (`concurrency: { mode: 'single-flight' }`), or switch the button off while it works and say why:
+  [For an agent](https://footprintjs.github.io/hcifootprint/docs/actions/when-a-control-is-busy#for-an-agent).
+- **What the list turns away by itself does not stand in `session.gaps()`:** a name that nothing has, an action that is not
+  possible now, an input that does not fit, a row that is not there. The trail tells it to whoever listens. The few lines
+  for that stand in [One list for the page](https://footprintjs.github.io/hcifootprint/docs/actions/one-list-for-the-page#what-stays-the-same).
+  **The no of a person stands nowhere.** Before, `session.confirms()` had it, with who and when. Your `confirm` hears it
+  first, so write it down there.
+- **Nothing opens a journey by itself any more, and nothing ends one but a `when` of its own that no longer holds.** The old
+  tool of a journey did both. So call `session.commitJourney('purchase', { source: 'agent' })` where one begins, and
+  `session.leaveJourney()` where it is over. Without the first, `journeyStanding()` does not move, also when all the steps are
+  done. Without the second, the next journey is refused (`FRAME_ALREADY_OPEN`, in the answer of `commitJourney()` alone), and
+  the old one goes on standing as `done`. In a test, call `leaveJourney()` before `expectJourneyCompleted()`. A journey that you
+  begin without a `source` stands as `unknown`, and no longer as an agent's. One that waits for a yes stands as `in-progress`:
+  `awaiting-human` and `declined` are gone, as only a card could bring it there. An agent hears nothing of your journeys.
+  [Journeys](https://footprintjs.github.io/hcifootprint/docs/map/journeys) says how to put a plan on the list.
+- **On a tour (`allowUnmaterializedFires`), an agent hears of each step that it has `failed`,** as no function is connected.
+  And yet the next page opens. So tell your model beforehand that this is a tour. The old tool answered `ok: true`, with
+  `executed: false`.
+- **A live control that wants a yes is offered to an agent by the list alone,** so bring your runtime in with
+  `joinLiveControls`. [Live controls in the list](https://footprintjs.github.io/hcifootprint/docs/actions/live-controls-in-the-list)
+  says how, what each control is called there, and how an agent gets to read its values (`valueFor`).
+  `runtime.forPrincipal('agent').offers()` leaves such a control out. And `connectAction()` takes only `'user'` or `'system'`
+  as `invokedBy`.
+- **No plan of several live controls runs by itself any more:** `beginWalk()` is gone, with `run` and `parallel`. An agent did
+  a whole row of steps with it, and read nothing in between. On the list it can ask for several in one turn too. `turn(calls)`
+  goes on after a step only when your app has
+  [said what came of it](https://footprintjs.github.io/hcifootprint/docs/actions/live-controls-in-the-list#how-a-press-ends), and
+  when nothing is new that it has not read. **So where your own code ran the plan of an agent, give its calls to the list.** Only
+  there a person is asked for a yes. For a plan of the app itself, press each step as `runtime.forPrincipal('system')`.
+  [Several in a row](https://footprintjs.github.io/hcifootprint/docs/actions/live-bindings#several-in-a-row) has the code. **Not with
+  `connection.invoke()`,** which stands in the record as whoever `invokedBy` names, mostly a person, and runs also what only a
+  person may press. **What a walk held back by itself, nothing holds back now:**
+  - **`run` stopped after a step that did not work.** `whenInvoked` does not throw then. So look at its `status`, and go on
+    only after `performed`. Over MCP and in the page
+    [a step of an agent can run after one that did not work](https://footprintjs.github.io/hcifootprint/docs/map/two-tools#over-mcp).
+    So let each function check by itself, as it runs, what must be true before it.
+  - **A plan with a step that its caller may not do was refused as a whole.** Now the steps before it have run when the no comes.
+  - **No plan of an agent, or of the app itself, could have a step that a person decides** (`decisionOwner: 'human'`). The list
+    tells the agent that a person decides, and lets it press. To keep it from the agent, say `mayInvoke: ['human']` too, or let
+    the list ask for
+    [the yes of a person](https://footprintjs.github.io/hcifootprint/docs/actions/live-controls-in-the-list#the-yes-of-a-person).
+  - What a walk wrote down (`record()`), `interrupt`, and the limit of `parallel` are gone too. A turn of an agent is stopped
+    with `turn(calls, until)`.
+- **No row `'dead-end'` stands in `session.gaps()` any more, and no warning comes of it.** It also came at pages that work.
+  The map checker names the pages whose map has no way out (`dead-end-page`), as a note that lets the check pass. Whether a
+  function is connected to a way out, it cannot see. An agent hears from the list why an action cannot be done now. A page that
+  the map does not know is a row of the kind `'off-graph'`, one for each name. The part `offGraph` of a row is gone.
+- **In your tests, `testApp(...).agent` is the agent of FootTrail itself:** `look()`, `ask(name, input)`, and `yes()` on its
+  answer. `app.list` is the list. `tools()`, `whatsHere()`, `journey()` and `do()` are gone. `conformSource()` asks the list
+  what an agent reads of an action.
+- **`checkActionContracts()` does not ask for `humanApprovalGate` any more.** No switch can take the yes of a person away, so
+  that check is always `active`. Take the word out of `runtime`.
+
+### Added
+
+- **The map checker names an action that wants a yes and does not say what it `reads`** (`yes-without-reads`, a warning, so
+  `checkGraph(map).ok` stays `true`).
+- **A warning names a rule that does nothing:** `when`, `enabledWhen`, `concurrency` or `verify` beside the function of
+  `registerAction()`, or in a row of `fromLiveStore`, while the action is declared without it. Before, nobody was told, and
+  what was meant to run only `once` could run again. Say such a rule where the action is declared, such as in the map. And say
+  the `input` there too: beside the function it does nothing either, and no warning names that yet.
+
+### Fixed
+
+- **What `mode: 'once'` lets through once, an agent could do twice.** Its press called a function that is wrapped with
+  `contextful()`, and that counted as the act of a person, after whom the action may be done anew. Now it counts for whoever
+  has made the press, as far as the session can see that. Where it cannot, call the plain function, and not the wrapped one:
+  [Who has pressed](https://footprintjs.github.io/hcifootprint/docs/actions/contextful-actions#who-has-pressed).
+- **A person who is asked reads the words of the very row.** Where each row brings the whole action, they read those of
+  another one: of the newest, or with `fromLiveStore` of the first. And the function of the right row ran. A row that brings
+  only its function reads as what is said for all rows, or else as the name of the action.
+- **In a live store, a button stays when another row leaves.** Where the map does not have an action, only the first row of
+  `fromLiveStore` declared it. When that row left, the buttons of all the others were dead, for a person too
+  (`UNKNOWN_AFFORDANCE`), and what else the store said in that moment could be lost. Now another row takes its place, and what
+  it says of the action holds for all of them. So where your rows name different conditions, a click can be refused that ran
+  before. It is the same where two parts bring one action with `registerAction()`.
+- **Signs that nobody sees are spelled in the question,** such as one that turns the writing around. So are numbers that JSON
+  has no word for, such as `Infinity`. And an empty input does not stand there any more: models send `{}` where an action
+  takes nothing.
+- **For a live control that wants a yes, only the one of a person counts.** Before, the function also ran when your `confirm`
+  gave back `'system'`.
+- **An agent hears what your function gives back, also when it has reported its change first** (`say`). Most functions do it
+  in that order, and for these it was missing. So look at what yours give back: `redactedKeys` does not cover that. What a
+  function only hands on of the session's own answers says nothing, such as `() => session.updateState({ … })`, and so it is
+  with `sync()`, `fire()`, `whenSettled` and `commitJourney()`, also in `producedFor()`. A function that hands on the end of
+  another press ends as that one has: refused, or without an answer.
+- **When a session leaves the list, nothing of it stays there.** Before, an agent went on reading its last state. Now its last
+  step is `left`, and its values are gone. So let the old session leave before the next one joins.
+- **The number of what was left out of a long answer is right everywhere.** `whenSettled`, `settlementOf()` and
+  `producedFor()` said 1, however many there were.
+- **`checkGraph(map).summary` counts every note.** Before, it did not count those on pages without a way out.
+- **`requiredStateKeys()` names the keys of `enabledWhen` too.** It is the list of what your app has to report. A key that
+  nobody has reported switches nothing off, so an agent was offered a button that was grey on the screen.
+- **`expectJourneyCompleted()` says so when a journey is still open,** and what ends it. Before, it said that it was never opened.
+
+### The names that are gone
+
+- **Main door:** `serveToAgent`, `edgesToMCPTools`, `leaveJourneyTool`, `DoActionArgs`, `ServeResult`, `JourneyCallArgs`,
+  `JourneyToolsOptions`, `JourneyToolsPort`, `JourneyToolsPortWithSettlement`, `MCPToolDescription`, `ContextBrief`,
+  `ContextBriefOptions`, `GroundTruth`, `GroundTruthOptions`, `FreshnessPolicy`, `FreshnessResponse`, `FreshnessMovement`,
+  `OfferRef`, `OfferRecord`, `StaleAcknowledgement`, `ApprovalResult`, `AskStatus`, `ConfirmReceipts`, `ConfirmRecord`,
+  `ConfirmTrailStep`, `ConfirmWillDo`, `ConfirmWillUse`, `HumanApprovalPolicy`, `beginWalk`, `ActionPlanManifest`,
+  `ActionPlanRow`, `ActionPlanRowStatus`, `ActionPlanStep`, `ActionParallelStep`, `ActionWalk`, `ActionWalkWithParallel`,
+  `ActionWalkInterruption`, `ActionWalkRef`.
+- **A session:** `toMCPTools`, `contextBrief`, `groundTruth`, `lookingAt`, `asAgent`, `offerFor`, `offers`, `offerStanding`,
+  `offersDropped`, `offersRetention`, `acknowledgeStale`, `acknowledgements`, `acknowledgementsDropped`,
+  `acknowledgementsRetention`, `carryStale`, `carriedStale`, `keysChangedSince`, `confirmAsk`, `openAskFor`, `approveAsk`,
+  `declineAsk`, `declineConfirm`, `revokeAsk`, `alwaysApprove`, `revokeAlwaysApprove`, `asks`, `confirms`, `onConfirm`,
+  `requiresHumanApproval`, `requiresHumanApprovalFrom`, and the event `'confirm'`.
+- **Options:** `checkPayloadShape`, `freshness`, `maxOffers`, `maxAcknowledgements` and `requireHumanApproval` of a session,
+  `freshness` of an action, and `expectedVersion`, `offerId`, `acknowledgementId` and `askId` of a press.
+- **On a row:** `offerRef` and `mustCiteOffer` of `available()`, `askId` and `offerId` of the record.
+- **Reasons of a refusal:** `STALE_CURSOR`, `OFFER_REQUIRED`, `OFFER_NOT_ON_RECORD`, `WORLD_MOVED`,
+  `ACKNOWLEDGEMENT_REQUIRED`, `ACKNOWLEDGEMENT_STALE`, `APPROVAL_SPENT`, `APPROVAL_MISMATCH`, `APPROVAL_STALE`,
+  `APPROVAL_DECLINED`, `APPROVAL_REVOKED`. `LIST_REQUIRED` is new.
+- **`checkActionContracts()`:** `humanApprovalGate` of `runtime`, and the reason `'human-approval-disabled'`.
+- **Partner:** `@modelcontextprotocol/sdk`. Whoever serves an agent over MCP installs it for `foottrailjs/mcp`. Take 1.32 or
+  newer, as before: older ones have known security holes, and FootTrail does not stop you. Over HTTP the version alone is not
+  enough, as before too: [what is yours to set](https://footprintjs.github.io/hcifootprint/docs/map/two-tools#over-mcp).
+
 ## [5.7.0] - 2026-12-29
 
 ### Added

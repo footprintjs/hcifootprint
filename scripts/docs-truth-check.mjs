@@ -253,7 +253,8 @@ if (args.has('--check')) {
     .join('\n');
   // From ROOT, 'hcifootprint' resolves to this package's own exports, i.e. dist/.
   const ran = spawnSync(process.execPath, ['--input-type=module', '--eval', program], { cwd: ROOT, encoding: 'utf8' });
-  if (ran.status !== 0 || !ran.stdout.trimEnd().endsWith('in the cart: red dress')) {
+  // Its last line is the answer to a press: the app's own function has run, and has said what it changed.
+  if (ran.status !== 0 || !ran.stdout.trimEnd().endsWith('"changes":{"inCart":1}}]')) {
     console.error(`\n✗ the quick start does not run as copied:\n${ran.stdout}${ran.stderr}`);
     process.exit(1);
   }

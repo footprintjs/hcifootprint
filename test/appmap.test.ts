@@ -133,7 +133,7 @@ describe('an app description becomes a graph an agent can plan over', () => {
     ).toThrow(/matches no action/);
   });
 
-  it('rejects reserved characters in names, unknown goTo, empty when, reserved leave-journey', () => {
+  it('rejects reserved characters in names, unknown goTo, empty when, one name for a container and an action', () => {
     expect(() => buildNavigationGraph('x', { pages: { 'a.b': {} } })).toThrow(/reserved character/);
     expect(() =>
       buildNavigationGraph('x', { pages: { a: { actions: { t: { does: 'd', goTo: 'ghost' } } } } }),
@@ -141,9 +141,6 @@ describe('an app description becomes a graph an agent can plan over', () => {
     expect(() =>
       buildNavigationGraph('x', { pages: { a: { actions: { t: { does: 'd', when: {} } } } } }),
     ).toThrow(/empty when/);
-    expect(() =>
-      buildNavigationGraph('x', { pages: { a: { actions: { 'leave-journey': { does: 'd' } } } } }),
-    ).toThrow(/reserved/);
     expect(() =>
       buildNavigationGraph('x', { pages: { a: { areas: { b: {} }, actions: { b: { does: 'd' } } } } }),
     ).toThrow(/both a container and an action/);
@@ -155,6 +152,14 @@ describe('an app description becomes a graph an agent can plan over', () => {
     expect(affordance.binding).toBeUndefined();
     expect(affordance.descriptionSource).toBe('declared');
     expect(affordance.highEffect).toBe(false);
+  });
+
+  it('an action that says only what it reads, or which role it has, keeps that', () => {
+    const { affordances } = buildNavigationGraph('desk', {
+      pages: { home: { actions: { quote: { does: 'Ask for a quote', reads: ['cart'] }, undo: { does: 'Go back', role: 'back' } } } },
+    }).spec;
+    expect(affordances['home.quote'].effect).toEqual({ reads: ['cart'] });
+    expect(affordances['home.undo'].role).toBe('back');
   });
 
   it('the compiled map is frozen — post-compile mutation cannot change what sessions offer', () => {
@@ -208,6 +213,17 @@ describe('which state keys an app must report for the graph to answer honestly',
       'hasPromo',
       'tier',
     ]);
+  });
+
+  it('names what switches a button off as well: a key that nobody has reported switches nothing off', () => {
+    const map = buildNavigationGraph('shop', {
+      pages: { cart: { actions: { order: { does: 'Order', enabledWhen: { inCart: { gt: 0 } } } } } },
+    });
+    expect(map.requiredStateKeys()).toEqual(['inCart']);
+
+    const order = (state: Record<string, unknown>) => map.createSession({ node: 'cart', state }).available().edges[0];
+    expect(order({})?.enabled).not.toBe(false); // nobody has said what is in the cart
+    expect(order({ inCart: 0 })?.enabled).toBe(false);
   });
 
   it('a guard-free graph returns []', () => {
@@ -280,7 +296,7 @@ describe('EVERY REFUSAL TEACHES: a guard whose shape the evaluator would ignore'
 });
 
 describe('EVERY REFUSAL TEACHES: an app description that could not compile into a graph', () => {
-  it('needs a graph id, because the id names every tool the model will ever see', () => {
+  it('needs a graph id', () => {
     const page = { pages: { home: { actions: { go: { does: 'Go' } } } } };
     expect(() => buildNavigationGraph('', page)).toThrow(/requires a non-empty id/);
     expect(() => buildNavigationGraph('   ', page)).toThrow(/requires a non-empty id/);

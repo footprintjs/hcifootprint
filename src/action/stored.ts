@@ -10,26 +10,18 @@
  */
 import type {
   ActionAbandonmentAuthority,
-  ActionBindingRef,
-  ActionBindingSnapshot,
-  ActionContractActivation,
-  ActionDefinitionRecord,
   ActionEffectSettlement,
   ActionInvocation,
   ActionInvocationInput,
   ActionLateSettlement,
   ActionOffer,
   ActionOfferRef,
-  ActionProgress,
-  ActionProgressSnapshot,
   ActionTransitionRef,
-  ActionTransitionSnapshot,
   BindingCoverage,
-  DefinedAction,
+  HumanReporting,
+  ActionInputValidationDisposition,
 } from './types.js';
-import type { Attribution, Binding, Principal } from '../atom/types.js';
-import type { HumanReporting, ReadonlyActionDefinitionContract, ActionInputValidationDisposition, ActionDefinitionRef, ActionLifecycle, ActionInputSource } from './types.js';
-import type { BindingRegistration } from '../registry/registry.js';
+import type { Attribution, Binding } from '../atom/types.js';
 import type { TransitionProgress } from './progress-ledger.js';
 
 export const COVERAGE_RANK: Readonly<Record<BindingCoverage, number>> = Object.freeze({

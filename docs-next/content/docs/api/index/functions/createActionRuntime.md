@@ -6,7 +6,7 @@ title: createActionRuntime
 
 > **createActionRuntime**(`options?`): [`ActionRuntime`](/api/index/interfaces/ActionRuntime)
 
-Defined in: [src/action/connection.ts:88](https://github.com/footprintjs/hcifootprint/blob/main/src/action/connection.ts#L88)
+Defined in: [src/action/connection.ts:87](https://github.com/footprintjs/hcifootprint/blob/main/src/action/connection.ts#L87)
 
 Create an isolated framework-neutral action-binding runtime.
 

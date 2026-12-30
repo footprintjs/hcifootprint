@@ -2,7 +2,7 @@
  * THE TRANSCRIPT — one real run of the guarded journey, printed.
  *
  * `npm run example:wizard`. Every line the docs page shows comes out of this
- * script: it drives the same wiring the tests drive, through the Mode B port a
+ * script: it drives the same wiring the tests drive, through the two tools a
  * remote model actually holds, and prints what came back. Nothing is
  * hand-written into the page — if the library's words change, this output
  * changes with them and the page is rewritten from it.
@@ -10,159 +10,111 @@
  * Deterministic by construction: no clock, no network, no model. The only
  * moving part is the app.
  */
-import { serveToAgent } from '../../src/index.js';
-import type { ServeResult } from '../../src/index.js';
+import { createActions, createTrail } from 'foottrailjs';
+import type { Heard, Look } from 'foottrailjs';
+import { agentTools } from 'foottrailjs/tools';
+import { joinActionList } from '../../src/action-list/index.js';
+import { lintGraph } from '../../src/testing/lint.js';
 import { wireWizard } from './wire.js';
-
-const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+import type { WiredWizard } from './wire.js';
 
 function section(title: string): void {
   console.log(`\n── ${title} ${'─'.repeat(Math.max(0, 74 - title.length))}`);
 }
 
-/** One result, small enough to read: the fields a model would act on. */
-function show(result: ServeResult, keys: string[]): void {
-  const picked: Record<string, unknown> = {};
-  for (const key of keys) if (result[key] !== undefined) picked[key] = result[key];
-  console.log(JSON.stringify(picked));
+/** The input an action takes as one line — the shape a caller TYPES. */
+function shapeOf(takes: unknown): string {
+  type Shape = { properties?: Record<string, Shape & { type?: string }>; required?: string[] };
+  const lineOf = ({ properties, required = [] }: Shape): string => {
+    const parts = Object.entries(properties ?? {}).map(
+      ([name, part]) => `${name}${required.includes(name) ? '' : '?'}: ${part.properties ? lineOf(part) : (part.type ?? 'any')}`,
+    );
+    return parts.length > 0 ? `{ ${parts.join(', ')} }` : '{}';
+  };
+  return lineOf(takes as Shape);
 }
 
-function showActions(result: ServeResult): void {
-  for (const row of result['actions'] as Array<Record<string, unknown>>) {
-    const marks = [
-      row['highEffect'] === true ? 'high-effect' : undefined,
-      row['expects'] === undefined ? undefined : `expects ${describe(row['expects'])}`,
-    ].filter(Boolean);
-    console.log(`  ${String(row['action']).padEnd(22)} ${marks.join(' · ')}`.trimEnd());
-  }
+/** What a look says of the actions, small enough to read. */
+function showActions({ offers, notNow }: Pick<Look, 'offers' | 'notNow'>): void {
+  for (const { action, takes } of offers) console.log(`  ${action.padEnd(24)} ${shapeOf(takes)}`);
+  for (const { why, actions } of notNow) console.log(`  not now: ${actions.join(', ')} — ${JSON.stringify(why)}`);
 }
 
-/** The expected input as one line — the shape a caller TYPES. */
-function describe(expects: unknown): string {
-  if (typeof expects === 'string') return expects;
-  const schema = expects as { properties?: Record<string, { type?: string }>; required?: string[] };
-  const required = new Set(schema.required ?? []);
-  const fields = Object.entries(schema.properties ?? {}).map(
-    ([name, property]) => `${name}${required.has(name) ? '' : '?'}: ${property.type ?? 'any'}`,
-  );
-  return `{ ${fields.join(', ')} }`;
+/** What the map checker says of the pages. */
+function showPages({ graph }: Pick<WiredWizard, 'graph'>): void {
+  const findings = lintGraph(graph, { startPage: 'wizard' }).filter(({ page }) => page !== undefined);
+  if (findings.length === 0) console.log('  each page can be reached and left');
+  for (const { code, message } of findings) console.log(`  ${code}: ${message}`);
 }
 
 async function main(): Promise<void> {
   const wired = wireWizard();
-  const port = serveToAgent(wired.session);
+  const list = createActions(createTrail());
+  joinActionList(wired.session, list);
+  const { turn } = agentTools(list.agent(), (question) => {
+    console.log(`the person is asked: ${question.join(' ')}? — and says yes`);
+    return 'user';
+  });
 
-  /**
-   * Which controls the app currently says are greyed. Read off `available()`
-   * — the IN-PROCESS surface — because that is where the marker lives; over
-   * the Mode B wire the same fact arrives as the TOOL_DISABLED refusal below.
-   */
-  const greyedLine = (): string => {
-    const greyed = wired.session
-      .available()
-      .edges.filter((edge) => edge.enabled === false)
-      .map((edge) => edge.affordanceId);
-    return `(available() marks greyed: ${greyed.length > 0 ? greyed.join(', ') : 'nothing'})`;
+  /** One call of the model. Prints the answer, and what can be done now that it did not know of. */
+  const ask = async (action: string, payload?: object): Promise<void> => {
+    const [answer] = await turn([{ name: 'ask', input: { action, input: { payload } } }]);
+    const { now, ...heard } = answer as Heard & { now?: Look };
+    console.log(JSON.stringify(heard));
+    if (now?.offers.length || now?.notNow.length) {
+      console.log('now:');
+      showActions(now);
+    }
+  };
+  /** What the session has written down about the press that came last. */
+  const showRecord = async (): Promise<void> => {
+    const { id, effectVerified } = wired.session.transitions().filter(({ cause }) => cause.kind === 'fired').at(-1)!;
+    const { effectStatus, outcome, verifyHeld } = await wired.session.settlementOf(id);
+    console.log('the record says:', JSON.stringify({ effectStatus, outcome, effectVerified, verifyHeld }));
   };
 
-  section('turn 1 · the model asks where it is');
-  const here = port.call('wizard.whats_here', {});
-  console.log((here['facts'] as string).split('\n').slice(-2).join('\n'));
-  console.log('actions:');
-  showActions(here);
-  console.log('(wizard.pick-recipe is absent: its guard has not opened yet)');
-  console.log(greyedLine());
+  section('turn 1 · the model looks');
+  const [seen] = (await turn([{ name: 'look' }])) as Look[];
+  console.log('state:', JSON.stringify(seen!.state));
+  showActions(seen!);
 
-  section('turn 2 · it opens the journey');
-  const opened = port.call('wizard.journey.new-project', {});
-  show(opened, ['frame', 'judgment', 'readySteps']);
+  section('beside it · how far the journey is, for the app to read');
+  for (const { affordanceId, status } of wired.session.journeyPlan('new-project').steps) {
+    console.log(`  ${affordanceId.padEnd(24)} ${status}`);
+  }
 
-  section('turn 3 · it reaches for Next while the button is greyed');
-  show(port.call('wizard.journey.new-project', { step: 'next-to-review' }), [
-    'judgment',
-    'did',
-    'reason',
-  ]);
+  section('turn 2 · it reaches for Next while the button is greyed');
+  await ask('wizard.next-to-review');
 
-  section('turn 4 · it names the project — and the app agrees it happened');
-  const named = port.call('wizard.journey.new-project', {
-    step: 'name-it',
-    input: { name: 'Ion channel screen' },
-  });
-  show(named, ['ok', 'did', 'effectStatus', 'howToSettle']);
-  await flush();
-  show(port.call('wizard.did_it_work', { transitionId: named['transitionId'] }), [
-    'settled',
-    'did',
-    'effectStatus',
-    'writesObserved',
-    'verifyHeld',
-  ]);
+  section('turn 3 · it names the project — and the app agrees it happened');
+  await ask('wizard.name-it', { name: 'Ion channel screen' });
 
-  section('turn 5 · it picks a recipe the app does not have');
-  const picked = port.call('wizard.journey.new-project', {
-    step: 'pick-recipe',
-    input: { recipe: 'not-a-recipe' },
-  });
-  await flush();
-  show(port.call('wizard.did_it_work', { transitionId: picked['transitionId'] }), [
-    'settled',
-    'did',
-    'effectStatus',
-    'outcome',
-    'writesObserved',
-    'verifyHeld',
-    'error',
-  ]);
+  section('turn 4 · it picks a recipe the app does not have');
+  await ask('wizard.pick-recipe', { recipe: 'not-a-recipe' });
+  await showRecord();
 
-  section('turn 6 · it picks a real one, and Next un-greys');
-  port.call('wizard.journey.new-project', { step: 'pick-recipe', input: { recipe: 'dose-response' } });
-  await flush();
-  const afterRecipe = port.call('wizard.whats_here', {});
-  showActions(afterRecipe);
-  console.log(greyedLine());
+  section('turn 5 · it picks a real one, and Next un-greys');
+  await ask('wizard.pick-recipe', { recipe: 'dose-response' });
 
-  section('turn 7 · Next, through the app’s own router — no handler anywhere');
-  const moved = port.call('wizard.journey.new-project', { step: 'next-to-review' });
-  await flush();
-  show(port.call('wizard.did_it_work', { transitionId: moved['transitionId'] }), [
-    'settled',
-    'did',
-    'effectStatus',
-    'verifyHeld',
-    'toNode',
-    'youAreOn',
-  ]);
+  section('turn 6 · Next, through the app’s own router — no handler anywhere');
+  await ask('wizard.next-to-review');
+  await showRecord();
   console.log(`the app’s own router is at ${wired.app.path}`);
 
-  section('turn 8 · the last step is high-effect: it stops and shows receipts');
-  const asked = port.call('wizard.do_action', { action: 'create-project' });
-  show(asked, ['judgment', 'action', 'does', 'askId']);
-  console.log(JSON.stringify((asked['receipts'] as Record<string, unknown>)['willDo']));
+  section('turn 7 · the last step needs a yes: a person is asked, and then it runs');
+  await ask('review.create-project');
 
-  section('turn 9 · the human says yes');
-  const created = port.call('wizard.do_action', { action: 'create-project', confirm: true });
-  await flush();
-  show(port.call('wizard.did_it_work', { transitionId: created['transitionId'] }), [
-    'settled',
-    'did',
-    'effectStatus',
-    'writesObserved',
-    'verifyHeld',
-    'data',
-  ]);
+  section('what the record says to whoever looks next');
+  for (const { by, step, approvedBy, ended } of list.agent().look().happened) {
+    console.log(`  ${step.padEnd(26)} by ${by}: ${ended}${approvedBy ? `, with the yes of the ${approvedBy}` : ''}`);
+  }
 
-  section('the facts block the model reads every turn');
-  console.log(wired.session.groundTruth().text);
+  section('the pages, as the map checker sees them');
+  showPages(wired);
 
   section('CONTROL · the same wizard, built without the crossLinks spine');
   const spineless = wireWizard({ crossLinks: false });
-  spineless.session.sync('projects');
-  console.log(spineless.warnings[0]);
-  const row = spineless.session.gaps().find((gap) => gap.kind === 'dead-end');
-  // Selected fields: the row also carries a wall-clock timestamp, and a
-  // transcript a doc is written from must be the same bytes every run.
-  show({ ...row } as ServeResult, ['kind', 'node', 'availableActions', 'availableJourneys']);
+  showPages(spineless);
 
   wired.detach();
   spineless.detach();

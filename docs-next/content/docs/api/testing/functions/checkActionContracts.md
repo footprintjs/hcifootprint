@@ -6,7 +6,7 @@ title: checkActionContracts
 
 > **checkActionContracts**(`declarations`, `environment`): [`ActionContractReport`](/api/testing/interfaces/ActionContractReport)
 
-Defined in: [src/action/contracts.ts:270](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L270)
+Defined in: [src/action/contracts.ts:267](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L267)
 
 Classify every activation clause modeled by the supplied runtime, binding,
 and evidence snapshots, plus capabilities explicitly requested by binding

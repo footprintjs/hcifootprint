@@ -38,7 +38,7 @@ describe('journeys declared away from the graph, and read back into it', () => {
     expect(Object.isFrozen(src.journeys.purchase)).toBe(true);
   });
 
-  it('refuses journey names the compiler would refuse — journey ids feed MCP tool names', () => {
+  it('refuses journey names the compiler would refuse', () => {
     expect(() => fromJourneys({ 'bad.id': { does: 'x', steps: ['a'] } })).toThrow(/reserved character/);
     expect(() => fromJourneys({ '': { does: 'x', steps: ['a'] } })).toThrow(/empty name\./);
   });

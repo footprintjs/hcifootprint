@@ -4,16 +4,13 @@ title: JourneyStanding
 
 # Interface: JourneyStanding
 
-Defined in: [src/atom/types.ts:3064](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3064)
+Defined in: [src/atom/types.ts:2119](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2119)
 
 WHERE ONE JOURNEY STANDS — [Session.journeyStanding](/api/index/classes/Session#journeystanding)'s answer, folded
-fresh from the plan, the ask book, the decisions book, retained settlements
-and frame history every time you ask.
+fresh from the plan, the decisions book, retained settlements and frame
+history every time you ask.
 
-A NEW PUBLISHED TYPE, and its `standing` strings are data on THIS type alone:
-no existing union grows for it. `EffectStatus`, `Settlement`, `StepStatus`,
-`FrameStatus`, `FireResult['reason']`, `GapRecord['rejectionReason']`,
-`GapReason` and the [Binding](/api/index/type-aliases/Binding) kinds are byte-identical to what they were.
+Its `standing` strings are data on THIS type alone.
 
 ## Properties
 
@@ -21,21 +18,15 @@ no existing union grows for it. `EffectStatus`, `Settlement`, `StepStatus`,
 
 > **evidence**: `object`
 
-Defined in: [src/atom/types.ts:3091](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3091)
+Defined in: [src/atom/types.ts:2139](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2139)
 
-Why that word, in facts — POINTERS and structural evidence, never a receipts pack.
+Why that word, in facts — pointers and structural evidence.
 
 #### about?
 
 > `optional` **about?**: `string`
 
 `'with-the-human'` — the app's own words for what is being decided (DATA).
-
-#### askId?
-
-> `optional` **askId?**: `string`
-
-`'awaiting-human'` / `'declined'` — the card. A POINTER, never the receipts.
 
 #### blockedOn?
 
@@ -79,7 +70,7 @@ The governing step (the first not-done step in chain order), where one exists.
 
 > `optional` **transitionId?**: `string`
 
-`'failed'` — a POINTER to the settled fire. The receipt itself is `did_it_work`'s to serve.
+`'failed'` — a POINTER to the settled fire. The receipt itself is [Session.settlementOf](/api/index/classes/Session#settlementof)'s to give.
 
 ***
 
@@ -87,27 +78,22 @@ The governing step (the first not-done step in chain order), where one exists.
 
 > **journeyId**: `string`
 
-Defined in: [src/atom/types.ts:3065](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3065)
+Defined in: [src/atom/types.ts:2120](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2120)
 
 ***
 
 ### standing
 
-> **standing**: `"failed"` \| `"done"` \| `"declined"` \| `"blocked"` \| `"in-progress"` \| `"awaiting-human"` \| `"with-the-human"`
+> **standing**: `"failed"` \| `"done"` \| `"blocked"` \| `"in-progress"` \| `"with-the-human"`
 
-Defined in: [src/atom/types.ts:3082](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3082)
+Defined in: [src/atom/types.ts:2132](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2132)
 
 - `'done'` — every step is done, or a completed frame closed it.
 - `'in-progress'` — open, and nothing is holding it (including a journey
   nobody has started: `stepsDone: 0` says plainly that nothing has fired).
-- `'awaiting-human'` — the governing step's card is open. The referent is a
-  CARD, and `evidence.askId` names it.
 - `'with-the-human'` — the governing step's decision belongs to a person and
-  nothing was fired. There is no card and no id: the human answers through
-  the app's own control.
+  nothing was fired: the human answers through the app's own control.
 - `'blocked'` — the governing step's guard was evaluated and failed.
 - `'failed'` — the governing step's LAST attempt came to rest badly. NEVER
   minted from any pause: a refusal is not an execution, so nothing ran and
   nothing failed.
-- `'declined'` — the human answered no to the governing step's latest card,
-  through their own door.

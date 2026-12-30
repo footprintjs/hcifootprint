@@ -111,12 +111,11 @@ A route table naming both fixture pages — for a routes source.
 
 > **state**: `Record`\<`string`, `unknown`\>
 
-Defined in: [src/testing/conform.ts:210](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/conform.ts#L210)
+Defined in: [src/testing/conform.ts:209](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/conform.ts#L209)
 
-The projected state that puts every field where the library promises to serve
-it: the guard PASSES (so the row is offered at all) and `enabledWhen` FAILS
-(so the row is switched off, the only condition under which a blocked sentence
-is ever served).
+The projected state the run begins with: the guard PASSES (so the action can
+be reached at all) and `enabledWhen` FAILS (so it is switched off, the only
+condition under which a blocked sentence is ever told).
 
 ***
 

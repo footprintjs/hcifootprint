@@ -8,29 +8,14 @@
  * @internal
  */
 import type {
-  ActionAbandonmentAuthority,
-  ActionBindingRef,
-  ActionBindingSnapshot,
-  ActionContractActivation,
-  ActionDefinitionRecord,
-  ActionEffectSettlement,
-  ActionInvocation,
-  ActionInvocationInput,
-  ActionLateSettlement,
-  ActionOffer,
-  ActionOfferRef,
   ActionProgress,
   ActionProgressSnapshot,
   ActionTransitionRef,
-  ActionTransitionSnapshot,
-  BindingCoverage,
-  DefinedAction,
+  ActionProgressObservation,
+  ReadonlyActionDefinitionContract,
+  ActionLifecycle,
 } from './types.js';
-import type { Binding, Principal } from '../atom/types.js';
 import { snapshotDeclaration } from './declarations.js';
-import type { ActionProgressObservation } from './types.js';
-import type { HumanReporting, ReadonlyActionDefinitionContract, ActionInputValidationDisposition, ActionDefinitionRef, ActionLifecycle, ActionInputSource } from './types.js';
-import type { BindingRegistration } from '../registry/registry.js';
 
 export interface TransitionProgress {
   readonly channel: ActionProgress;

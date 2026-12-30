@@ -4,7 +4,7 @@ title: JourneyDef
 
 # Interface: JourneyDef
 
-Defined in: [src/tree/types.ts:325](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L325)
+Defined in: [src/tree/types.ts:306](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L306)
 
 A named multi-step flow, in the navigation graph's authoring vocabulary.
 
@@ -23,7 +23,7 @@ An app that already keeps a journey list feeds it in with `fromJourneys()`.
 
 > **does**: `string`
 
-Defined in: [src/tree/types.ts:326](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L326)
+Defined in: [src/tree/types.ts:307](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L307)
 
 ***
 
@@ -31,13 +31,13 @@ Defined in: [src/tree/types.ts:326](https://github.com/footprintjs/hcifootprint/
 
 > **steps**: (`string` \| \{ `step`: `string`; \})[]
 
-Defined in: [src/tree/types.ts:343](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L343)
+Defined in: [src/tree/types.ts:324](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L324)
 
 Steps by qualified path ('checkout.confirm-order.place-order') or
 unambiguous suffix ('place-order').
 
 THE OBJECT ELEMENT FORM — `{ step: 'place-order' }` — compiles identically
-to the bare string and carries NOTHING beyond `step` in this release. It
+to the bare string and carries NOTHING beyond `step`. It
 exists because per-step conditional metadata has to have exactly ONE
 authoring carrier: two features orbit it (a per-edge guard is designed and
 parked), and deciding the carrier once means the next one lands as a new
@@ -54,4 +54,4 @@ names it.
 
 > `optional` **when?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/tree/types.ts:344](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L344)
+Defined in: [src/tree/types.ts:325](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L325)

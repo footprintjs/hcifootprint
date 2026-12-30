@@ -1,6 +1,6 @@
 ---
-title: When the world moved under the row
-description: "The tier above disclosure: cite the row you planned against, declare what a control does when something it was offered under has since moved, and allow one occurrence at a time. All of it opt-in; none of it on by default."
+title: What an agent has seen, and one press at a time
+description: "The list turns an agent's press away when something that the action depends on has changed since the agent's last look. And an action can say that it runs one at a time, or only once."
 ---
 
 ## The failure this prevents
@@ -8,209 +8,50 @@ description: "The tier above disclosure: cite the row you planned against, decla
 A preregistered campaign measured what a warning is worth. In **20 of 33** residual-harm rows, the
 decisive warning was on the exact control, at the exact turn, and the model fired anyway.
 
-`staleReads` and `staleWrites` say a key moved and [refuse
-nothing](/actions/reading-an-action-row) — correctly, because whether that matters is *meaning*, and
-meaning is yours. This page is the other half: a way for you to say that it matters, and to get a
-refusal that names what moved.
-
 **A warning can be ignored. A required protocol step cannot be skipped silently.**
 
-<Callout type="info">
-  Everything here is off unless you turn it on. A session and a graph that declare neither policy
-  serve byte-identical rows and refuse byte-identical fires.
-</Callout>
+## What an agent has to have seen
 
-## Step 1 — every served row now has a name
-
-`available()` stamps each edge with an `offerRef`, and `fire()` may cite it.
-
-```ts
-const edge = session.available().edges.find((e) => e.affordanceId === 'ledger.settle')!;
-edge.offerRef;
-// { offerId: 'offer#3', actionId: 'ledger.settle', node: 'ledger', stateVersion: 7, structureVersion: 2 }
-
-session.fire('ledger.settle', { source: 'agent', offerId: edge.offerRef!.offerId });
-```
-
-**It is a citation, not a capability.** It is printed on the row a model reads, and holding one
-authorizes nothing — guard, payload shape, disabled, materialisation and human approval all run
-exactly as they did. What it buys is a *join*: the library can now compare what was true when you
-were offered a row against what is true now. `expectedVersion` could only approximate that, because
-it was a number you typed by hand and tied to no row.
-
-Read the record back with `session.offerFor(offerId)`:
-
-```ts
-session.offerFor('offer#3');
-// { offerId: 'offer#3', actionId: 'ledger.settle', node: 'ledger',
-//   stateVersion: 7, structureVersion: 2, version: 9, servedAt: 1754500000000,
-//   guardEvaluated: ['claim.stage'], guardUnevaluated: [],
-//   staleReads: [], staleWrites: [] }
-```
-
-An offer's id is minted from its **facts**, so looking twice at an unchanged world hands back the
-same id — a session that looks ten times mints one offer per action, not ten. The ledger is bounded
-(`maxOffers`, default 500) and says so: `session.offersDropped()` counts evictions on every session,
-and the first one warns you *where citations are required* — the only place a dropped one costs
-anything. A fire citing a dropped id is refused with `why: 'evicted'` rather than being told it made
-the id up; one that cites a **retained** id minted for a different control is refused
-`why: 'other-action'`, with `offeredFor` naming the row it does belong to. Only `'unknown'` means an
-id this session never handed out.
-
-### The window, not just the loss
-
-A drop **count** says how much is gone. It cannot say *what is still answerable* — and that is the
-question a caller holding an id actually has. So the bound states its window:
-
-```ts
-session.offersRetention();
-// → { minted: 640, dropped: 140, firstRetained: 'offer#141', lastRetained: 'offer#640' }
-
-session.acknowledgementsRetention(); // the same shape, for the acknowledgement ledger
-```
-
-Everything from `firstRetained` to `lastRetained` can be answered; everything before it is evicted
-and countable. Both ends are **absent** while the ledger is empty — never a fabricated placeholder,
-because an id that was never minted is a different fact from an id that expired.
-
-And you can ask about one id without firing anything:
-
-```ts
-session.offerStanding('offer#12');
-// → 'retained' | 'evicted' | 'unknown'
-```
-
-Three answers, and the middle one is the point: `'evicted'` says *this session really did hand that
-out, and the cap dropped it* — which is a different sentence from `'unknown'` ("nothing by that name
-was ever minted here"). Collapsing them would tell a caller it invented an id it was given.
-
-Sensing trails are bounded on the same terms: `session.sensedTrailsDropped()` counts what the cap
-removed, and asking for an evicted trail says **EVICTED** with the surviving count rather than
-answering in a way indistinguishable from "nothing was ever sensed there".
-
-<Callout type="info">
-  The same rule reaches the render caps. A list cut at 30 entries appends `… N more omitted`, an
-  object cut at 40 keys carries a `'…': 'N more key(s) omitted'` entry, and a repeats row states
-  `instancesTotal` beside the instances it shows — so 50 of 200 can never read as 50 of 50.
-  Fireability was always uncapped; now the row says so.
-</Callout>
-
-## Step 2 — declare what a moved world costs
-
-Per action, or once for the session. Four axes, three answers.
+The [list of the page](doc:one-list-for-the-page#what-an-agent-is-asked-for) compares each press of an agent with
+the agent's last look. When something that the action depends on has changed since then, the press is turned
+away, and the agent has to look again. An action depends on what it `reads`, on what it `writes`, and on
+what stands in its conditions (`when`, `enabledWhen`). The first two only you can say:
 
 ```ts
 'settle-claim': {
-  does: 'Settle the claim',
-  reads: ['claim.total'],
-  writes: ['purse.left'],
-  freshness: { readChanges: 'require-ack', writeChanges: 'refuse' },
+  does: 'Settle the claim for the amount on it',
+  when: { 'claim.stage': { eq: 'open' } },
+  reads: ['claim.total'], // what its outcome is computed from
+  writes: ['purse.left'], // what it changes
 }
 ```
 
-```ts
-map.createSession({ node: 'ledger', state, freshness: { writeChanges: 'require-ack' } });
-```
+So a new amount turns the press away, and a word that somebody types into the search does not. An action
+that does not say what it reads and what it writes is stopped by every change. So say both, with
+`writes: []` for one that changes nothing.
 
-| axis | what it compares against the offer |
-| --- | --- |
-| `guardChanges` | a key this control's availability was judged on has been committed since |
-| `readChanges` | a declared `reads` key has been committed since |
-| `writeChanges` | a declared `writes` key has been committed since |
-| `positionChanges` | the cursor is on a different page, or the served surface has changed |
+`session.fire()` asks for no look. It judges each press against the page as it is at that moment.
 
-| answer | what a fire gets |
-| --- | --- |
-| `'disclose'` | **the default** — the stamp on the row, and nothing refused. Today's behaviour. |
-| `'require-ack'` | `ACKNOWLEDGEMENT_REQUIRED` until the caller performs the step |
-| `'refuse'` | `WORLD_MOVED`, naming the axes and the keys |
-
-An action's answer wins **axis by axis** over the session default, so adjusting one line does not
-switch the other three off.
-
-```ts
-const fired = session.fire('ledger.settle', { source: 'agent', offerId });
-// { ok: false, reason: 'WORLD_MOVED', affordanceId: 'ledger.settle', offerId: 'offer#3',
-//   moved: [{ axis: 'writes', response: 'refuse', keys: ['purse.left'] }] }
-```
-
-Key names only. Nothing here holds, compares or serves a value, and `moved` never says *who* moved
-the key or that your write would be wrong.
-
-<Callout type="warn">
-  An enforcing axis requires the fire to cite an offer (`OFFER_REQUIRED`). There is nothing to
-  compare a fire against otherwise — and judging against "now" would grade every uncited fire as
-  fresh, which makes the policy something a caller opts out of by saying less.
-</Callout>
-
-## Step 3 — the acknowledgement, and what it does not prove
-
-`acknowledgeStale` now writes an append-only row and hands back its id.
-
-```ts
-const { cleared, acknowledgementId } =
-  session.acknowledgeStale('ledger.settle', ['claim.total'], { offerId });
-
-session.fire('ledger.settle', { source: 'agent', offerId, acknowledgementId });
-```
-
-```ts
-session.acknowledgements();
-// [{ acknowledgementId: 'ack#1', actionId: 'ledger.settle', offerId: 'offer#3',
-//    principal: 'agent', keys: ['claim.total'],
-//    acknowledgedAtStateVersion: 7, timestamp: 1754500000000 }]
-```
-
-<Callout type="warn">
-  **This records that a protocol step was performed.** It is not evidence that a model read a value,
-  understood a consequence, weighed a risk, or decided well. This library never serves a value, so it
-  cannot know any of that — and no field on the row claims it.
-</Callout>
-
-A row **stops authorizing** as soon as `stateVersion` moves again (`ACKNOWLEDGEMENT_STALE`): a step
-performed against different facts is not a step performed against these. The row itself is never
-edited or rewritten — it stays on the ledger as what it always was.
-
-A row that named keys covers exactly those keys. A row that named none covers everything for that
-control — the caller made the larger statement, not the smaller one.
-
-**The trail is bounded, and says so.** The refused → acknowledge → refire loop writes one row per
-turn, so the ledger keeps the most recent `maxAcknowledgements` (default 500) and drops the oldest
-whole. Because that means a cited receipt can expire, the bound is answered rather than absorbed:
-`session.acknowledgementsDropped()` counts evictions, the integrator is warned once, and a fire
-citing a dropped receipt is refused with `why: 'evicted'` — a step you really did perform, dropped by
-this library's own limit. It is never reported as a pointer you made up.
-`session.acknowledgementsRetention()` answers the window the same way the offer ledger's does
-(`{ minted, dropped, firstRetained, lastRetained }`), so "which receipts can still be cited?" has an
-answer that does not require guessing at the cap.
-
-<Callout type="info">
-  This warning is said to **every** session that fills the ledger, unlike the offer ledger's. Nothing
-  enters this one except through an explicit `acknowledgeStale` call, so it can never reach somebody
-  who switched nothing on.
-</Callout>
-
-## Step 4 — one occurrence at a time
+## One occurrence at a time
 
 The mechanism the repeated-payment row demanded.
 
 ```ts
 'pay-invoice': {
   does: 'Pay the invoice',
-  confirm: true,
   writes: ['invoice.paid'],
   concurrency: { mode: 'single-flight', scope: 'payload' },
 }
 ```
 
 ```ts
-session.fire('counter.pay', { source: 'agent', payload: { invoice: 'A' } });   // ok
-session.fire('counter.pay', { source: 'agent', payload: { invoice: 'A' } });
+session.fire('counter.pay', { source: 'user', payload: { invoice: 'A' } });   // ok
+session.fire('counter.pay', { source: 'user', payload: { invoice: 'A' } });   // a double click
 // { ok: false, reason: 'PRIOR_FIRE_PENDING', affordanceId: 'counter.pay',
 //   pendingTransitionId: 'counter.pay#0', scope: 'payload', howToSettle: '…' }
 ```
 
-Default is `'parallel'` — what every release before this one did. `scope` is `'action'` (default,
+An agent on the list hears the same reason. Default is `'parallel'`: nothing is held back. `scope` is `'action'` (default,
 one at a time whatever it carries), `'instance'` (one per repeats card) or `'payload'` (one per
 identical input).
 
@@ -233,7 +74,7 @@ a function of its own for each card.
 And it never refuses reality — the app self-reporting motion it already performed (`invoke: false`,
 the record-only DOM sensor) passes untouched.
 
-## Step 5 — once, and the receipt survives settlement
+## Once, and the receipt survives settlement
 
 `single-flight`'s window closes the moment the fire settles — by design. The duplicate-execution
 failure happens after that: the first fire settled, a later turn planned from a context that still
@@ -249,11 +90,13 @@ showed the button, and the second press executed. `mode: 'once'` keeps the windo
 ```
 
 ```ts
-session.fire('counter.pay', { source: 'agent' });          // ok — and it SETTLES
-session.fire('counter.pay', { source: 'agent' });
-// { ok: false, reason: 'DUPLICATE_EXECUTION', affordanceId: 'counter.pay',
-//   priorTransitionId: 'counter.pay#0', scope: 'action', howToRepeat: '…' }
+await agent.ask('counter.pay'); // { ended: 'done', … } — it has settled
+agent.look();
+await agent.ask('counter.pay');
+// { refused: 'not now', why: [{ reason: 'DUPLICATE_EXECUTION' }] }
 ```
+
+`session.fire()` answers with the same reason, and names the first press as `priorTransitionId`.
 
 **Only a person reopens it** — a user-attributed transition after the receipt. And the repeat is then
 **reported, not refused**: it fires, and both the result and the transition record carry
@@ -261,15 +104,47 @@ session.fire('counter.pay', { source: 'agent' });
 knowing second occurrence, never a gate that missed one. The `basis` is on the evidence because a
 person the library sensed and a person a caller asserted are not worth the same.
 
-A call of a `contextful` function counts as a person's press, also when the function of an agent's
-press makes that call. So an agent can reopen it that way. A function that only your own code calls is
-wrapped with [`{ principal: 'system' }`](doc:contextful-actions). Then its calls reopen nothing.
+**So let no function of yours pass for a person,** or an agent does the thing again:
 
-Two more edges of the law: a **refused** first occurrence minted no receipt (it provably did not
-execute — the retry is clean), while an **unobservable** one counts, because on a repeat-suppression
-boundary an unprovable non-execution is not a non-execution. That includes a handler that returned
-[`{ ok: 'unknown' }`](doc:waiting-for-the-app#when-the-reply-is-lost) because the reply was lost. A
-handler that throws instead is telling this gate that nothing ran, and the gate opens. While the
+- **A press that your function makes says `source: 'system'`,** and not `'user'`. Where the session
+  [enforces who may press](doc:attribution-and-authority#principalpolicy--who-may-perform-this), the `mayInvoke` of that button
+  names `'system'` too.
+- **In your own functions call the plain function, and not the one that is wrapped with
+  [`contextful`](doc:contextful-actions#who-has-pressed):** a call of that one can count as a person's press. One that only
+  your own code calls is wrapped with `{ principal: 'system' }`.
+- **In `sync()` and `updateState()`, `principal: 'user'` is only for what a person has done.** A router hears also of the pages
+  that your functions open. So it says `session.sync(page)`, and no more.
+
+Two more edges of the law. A **refused** first occurrence minted no receipt: the gate takes it that nothing was
+done, and the retry is clean. So your function opens the gate again with a no: when it throws, gives back `{ ok: false }`, or
+hands on the no that the session itself has given it at once, such as `return session.fire(…)` for a button that is off, or
+`return session.updateState(…)` for a report that it could not take. A `verify` that does not hold is such a no too. (Only the
+failed end of another press, handed on, leaves the gate closed. Where yours may be tried again after it, give back
+`{ ok: false, error }`.) All that opens the gate does so also when your function has paid already. **So once it has paid, it must
+not end with a no any more.** Catch what breaks after that:
+
+```ts
+'pay-invoice': async () => {
+  // A no of the bank may be tried again. A lost reply is another matter:
+  // for that, give back { ok: 'unknown' } here (see below).
+  await bank.pay();
+  try {
+    session.updateState({ 'invoice.paid': true });
+    await mail.sendReceipt();
+  } catch (error) {
+    // No mail, and it has paid all the same. So this must not break either:
+    tellTheOffice(error);
+  }
+},
+```
+
+The report alone is not enough. It keeps the gate closed only when it has counted as the report of this very press, and that is
+not sure: [it can count](doc:attribution-and-authority#every-transition-says-which-rung-filed-it) for another press that is still
+open, or for none.
+
+An **unobservable** one counts, because on a repeat-suppression boundary an unprovable non-execution is not a
+non-execution. That includes a handler that returned
+[`{ ok: 'unknown' }`](doc:waiting-for-the-app#when-the-reply-is-lost) because the reply was lost. While the
 first occurrence is still unresolved, `'once'` answers exactly as `single-flight` does:
 `PRIOR_FIRE_PENDING`, the stronger fact. The served row carries this verdict too (`alreadyPerformed`, action scope only), and it clears
 the moment a person acts.
@@ -277,22 +152,18 @@ the moment a person acts.
 ## Where the gates sit
 
 ```
-guard → payload → disabled → materialisation → PRIOR_FIRE_PENDING → freshness → human approval → run
+guard → payload → disabled → materialisation → PRIOR_FIRE_PENDING → who may do it → the yes of a person → run
 ```
 
 After every capability refusal, so a control that is greyed out or wired to nothing still says the
-word that was already true. And **before** the human-approval gate, under that gate's own law: nobody
-is sent to approve an action this session is about to turn away. The served row carries the verdict
-too (`heldByPriorFire`), so a serving layer stops summoning a person to confirm a fire it will refuse
-as a repeat.
+word that was already true. And **before** [the yes of a person](doc:receipts): nobody is asked about a
+press that would be turned away as a repeat. The served row carries the verdict too (`heldByPriorFire`).
 
 ## What none of it says
 
-- **No value crosses.** Key names, page ids, version numbers, session-local ids.
-- **It does not say who moved the key** — only that a key this control declares was committed since
-  the row went out. If your own earlier fire wrote it, that is still a key that moved.
+- **No value crosses.** A refusal names the earlier fire by its id, and no input.
 - **A refusal is your declared response to a mechanical fact**, not the library's opinion about your
   plan.
 
-The full law, including the acts that were considered and refused, is in
-[docs/design/freshness-and-single-flight.md](https://github.com/footprintjs/hcifootprint/blob/main/docs/design/freshness-and-single-flight.md).
+Why settlement clears a hold, and nothing else does, is in
+[docs/design/freshness-and-single-flight.md](https://github.com/footprintjs/hcifootprint/blob/main/docs/design/freshness-and-single-flight.md#rule-5--single-flight-clears-on-settlement-and-on-nothing-else).

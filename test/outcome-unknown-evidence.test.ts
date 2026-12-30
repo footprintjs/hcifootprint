@@ -13,14 +13,12 @@
  *    again. Only an explicit answer (`reject`, `observeEffect`) stands against it.
  * 2. A fire whose outcome is unknown stays that way until something NAMES it, and
  *    its late answer is never credited to a neighbour.
- * 3. Every surface a model or a person decides from keeps saying so.
+ * 3. Every surface an app or a person decides from keeps saying so.
  */
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { NavigationGraphDef, Session, SessionOptions, VerifyContract } from '../src/index.js';
-import { mcpServer } from '../src/mcp.js';
+import { agentPress } from './agent-press.js';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const ORDERED: VerifyContract = { 'order.id': { ne: '' } };
@@ -46,7 +44,6 @@ function checkout(
       },
       thanks: { actions: { back: { does: 'Go back' } } },
     },
-    journeys: { buy: { does: 'Buy it', steps: ['checkout.pay'] } },
   });
   const warnings: string[] = [];
   const session = map.createSession({
@@ -64,7 +61,7 @@ function checkout(
       },
     },
   });
-  const press = () => session.fire('checkout.pay', { source: 'agent' });
+  const press = () => agentPress(session, 'checkout.pay');
   const pay = async () => {
     const fired = press();
     if (!fired.ok) throw new Error(`refused: ${fired.reason}`);
@@ -72,7 +69,7 @@ function checkout(
     return fired.transition.id;
   };
   const row = (id: string) => session.transitions().find((t) => t.id === id);
-  return { session, server, warnings, press, pay, row, port: serveToAgent(session) };
+  return { session, server, warnings, press, pay, row };
 }
 
 /** A spec with a handler that loses contact on every action named in `lost`. */
@@ -84,7 +81,7 @@ function world(spec: NavigationGraphDef, lost: string[], node: string, state: Re
     );
     session.registerActions(page, { handlers });
   }
-  return { session, port: serveToAgent(session) };
+  return session;
 }
 
 describe('"unknown" overrules what was guessed while the handler ran', () => {
@@ -99,7 +96,7 @@ describe('"unknown" overrules what was guessed while the handler ran', () => {
   for (const verify of [undefined, ORDERED]) {
     it.each(guesses)(`%s, then the reply is lost (${verify ? 'with a check' : 'no check'})`, async (_label, guess) => {
       let lose = (): void => {};
-      const { session, server, press, pay, row, port } = checkout(
+      const { session, server, press, pay, row } = checkout(
         (live) => {
           guess(live, live.transitions()[0].id); // from inside the handler, as an app does
           return new Promise((resolve) => (lose = () => resolve(LOST)));
@@ -113,11 +110,7 @@ describe('"unknown" overrules what was guessed while the handler ran', () => {
 
       expect(row(id)).toMatchObject({ outcome: 'pending', outcomeUnknown: true });
       expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'unobservable', outcome: 'pending' });
-      expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({
-        effectStatus: 'unobservable',
-        outcomeUnknown: true,
-      });
-      expect(session.groundTruth().text).toContain('MAY have happened — agent fired checkout.pay');
+      expect(session.unknownOutcomes().map((open) => open.id)).toEqual([id]);
       expect(press()).toMatchObject({ ok: false, reason: 'DUPLICATE_EXECUTION', priorTransitionId: id });
       expect(server.orders).toBe(1);
 
@@ -129,7 +122,7 @@ describe('"unknown" overrules what was guessed while the handler ran', () => {
   }
 
   it('and when the answer is yes, every surface says yes, though the check said no at first', async () => {
-    const { session, press, pay, port } = checkout(
+    const { session, press, pay, row } = checkout(
       async (live) => {
         live.updateState({ submitting: true });
         await tick();
@@ -140,8 +133,8 @@ describe('"unknown" overrules what was guessed while the handler ran', () => {
     const id = await pay();
     await tick();
     session.updateState({ 'order.id': 'A1' }, { transitionId: id });
-    expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({ outcomeNow: 'committed' });
-    expect(session.groundTruth().text).toContain('DID happen — agent fired checkout.pay');
+    expect(row(id)).toMatchObject({ outcome: 'committed' });
+    expect(session.unknownOutcomes()).toEqual([]);
     expect(press().ok).toBe(false);
   });
 
@@ -170,7 +163,7 @@ describe('"unknown" overrules what was guessed while the handler ran', () => {
         }),
       },
     });
-    session.fire('checkout.pay', { source: 'agent' });
+    agentPress(session, 'checkout.pay');
     await tick();
     expect(early).toMatchObject({ effectStatus: 'performed' });
     expect(after()).toEqual({ ...early, effectStatus: 'unobservable', outcome: 'pending' });
@@ -233,7 +226,7 @@ describe('naming the fire answers it only with something that shows it', () => {
 
     session.updateState({ 'order.status': 'paid', 'order.id': 'A1' }, { transitionId: id });
     expect(row(id)).toMatchObject({ outcome: 'committed', effectVerified: true });
-    expect(session.groundTruth().text).toMatch(/DID happen/);
+    expect(session.unknownOutcomes()).toEqual([]);
   });
 
   it('a fire that is in the log already takes a named report too, and still has one entry', async () => {
@@ -262,19 +255,19 @@ describe('the late answer is nobody else’s', () => {
   };
 
   it('a report on the same key is not read as another action happening', async () => {
-    const { session, port } = world(SHARED, ['pay'], 'checkout', { 'order.status': '' });
-    session.fire('checkout.pay', { source: 'agent' });
+    const session = world(SHARED, ['pay'], 'checkout', { 'order.status': '' });
+    agentPress(session, 'checkout.pay');
     await tick();
     session.sync('orders');
-    port.call('shop.journey.refunds');
+    session.commitJourney('refunds');
 
     expect(session.updateState({ 'order.status': 'paid' })).toMatchObject({ attributed: false });
     expect(session.transitions().filter((t) => t.cause.affordanceId === 'orders.refund')).toEqual([]);
-    expect(port.call('shop.journey.refunds')).toMatchObject({ frame: 'open' });
+    expect(session.journeyFrame()).toMatchObject({ status: 'open', firedSteps: [], inferredSteps: [] });
   });
 
   it('a component that went away cannot take that knowledge along', async () => {
-    const { session } = world(SHARED, [], 'orders', { 'order.status': '' });
+    const session = world(SHARED, [], 'orders', { 'order.status': '' });
     let lose = (): void => {};
     const mounted = session.registerActions('orders', {
       actions: {
@@ -285,7 +278,7 @@ describe('the late answer is nobody else’s', () => {
         },
       },
     });
-    session.fire('orders.charge', { source: 'agent' });
+    agentPress(session, 'orders.charge');
     await tick();
     mounted.unregister();
     lose();
@@ -310,8 +303,8 @@ describe('the late answer is nobody else’s', () => {
 });
 
 describe('every surface keeps saying it', () => {
-  it('the facts and the brief keep a standing line on later turns', async () => {
-    const { session, port } = world(
+  it('the list of unknown outcomes keeps naming it when the page has changed', async () => {
+    const session = world(
       {
         pages: {
           checkout: { actions: { pay: { does: 'Pay' } } },
@@ -321,101 +314,35 @@ describe('every surface keeps saying it', () => {
       ['pay'],
       'checkout',
     );
-    session.fire('checkout.pay', { source: 'agent' });
+    agentPress(session, 'checkout.pay');
     await tick();
     session.sync('orders');
-    const later = port.call('shop.whats_here', { sinceVersion: session.version });
-
-    expect(JSON.stringify(later)).toMatch(/Outcome unknown[^.]*checkout\.pay/);
-    for (const text of [
-      session.contextBrief({ sinceVersion: session.version }).text,
-      session.groundTruth({ sinceVersion: session.version }).text,
-    ])
-      expect(text).toMatch(/Outcome unknown[^.]*checkout\.pay/);
-  });
-
-  it("the person's confirm card says the earlier attempt may have happened", async () => {
-    const { session } = world(
-      { pages: { checkout: { actions: { pay: { does: 'Pay', confirm: true } } } } },
-      ['pay'],
-      'checkout',
-    );
-    session.fire('checkout.pay', { source: 'agent' });
-    await tick();
-    const { receipts } = session.confirmAsk('checkout.pay', { source: 'agent' });
-    expect(receipts.recentSteps).toContainEqual(expect.objectContaining({ what: 'checkout.pay', outcomeUnknown: true }));
+    expect(session.unknownOutcomes()).toMatchObject([{ affordanceId: 'checkout.pay' }]);
   });
 
   it("'superseded' stops the tracking, not the not-knowing", async () => {
-    const { session, press, pay, row, port } = checkout(() => LOST);
+    const { session, press, pay, row } = checkout(() => LOST);
     const id = await pay();
     session.reject(id, { outcome: 'superseded' });
 
     expect(row(id)).toMatchObject({ outcome: 'superseded', outcomeUnknown: true });
-    expect(port.call('shop.journey.buy')).toMatchObject({ readySteps: [], stepsWithUnknownOutcome: [{ step: 'checkout.pay', transitionId: id }] });
     expect(press()).toMatchObject({ ok: false, howToRepeat: expect.stringMatching(/may or may not have/) });
     expect(session.unknownOutcomes()).toEqual([]);
   });
 
-  it('a journey step on another page keeps the warning', async () => {
-    const { session, pay, port } = checkout(() => LOST);
-    const id = await pay();
-    port.call('shop.journey.buy');
-    session.sync('thanks');
-    expect(port.call('shop.journey.buy')).toMatchObject({
-      stepsWithUnknownOutcome: [{ step: 'checkout.pay', transitionId: id }],
-      laterSteps: [],
-    });
-  });
-
-  it('a second press is refused with the reason, not a bare code', async () => {
-    const { pay, port } = checkout(() => LOST);
-    const id = await pay();
-    expect(port.call('shop.do_action', { action: 'pay' })).toMatchObject({
-      reason: 'DUPLICATE_EXECUTION',
-      priorTransitionId: id,
-      why: expect.stringMatching(/may or may not have happened/),
-    });
-  });
-
-  it('and the reason for one that worked does not say that nobody knows', async () => {
-    const { pay, port } = checkout((live) => {
-      live.updateState({ 'order.id': 'A1' });
-    });
-    const id = await pay();
-    const again = port.call('shop.do_action', { action: 'checkout.pay' });
-    expect(id).toBeTruthy();
-    expect(again).toMatchObject({ reason: 'DUPLICATE_EXECUTION' });
-    expect(again).not.toHaveProperty('why');
-  });
-
-  it('over MCP, a step that worked is not marked unknown because a neighbour is', async () => {
-    const { session } = world(
-      {
-        pages: { checkout: { actions: { pay: { does: 'Pay' }, mail: { does: 'Mail' }, sms: { does: 'Text' } } } },
-        journeys: { buy: { does: 'Buy it', steps: ['pay', 'mail', 'sms'] } },
-      },
+  it('one that worked is not marked unknown because a neighbour is', async () => {
+    const session = world(
+      { pages: { checkout: { actions: { pay: { does: 'Pay' }, mail: { does: 'Mail' }, sms: { does: 'Text' } } } } },
       ['pay', 'sms'],
       'checkout',
     );
-    const client = new Client({ name: 'test', version: '1' });
-    const [ours, theirs] = InMemoryTransport.createLinkedPair();
-    await Promise.all([mcpServer(session).connect(ours), client.connect(theirs)]);
-    const step = async (name: string): Promise<Record<string, unknown>> => {
-      const result = await client.callTool({ name: 'shop.journey.buy', arguments: { step: name } });
-      return JSON.parse((result.content as { text: string }[])[0].text) as Record<string, unknown>;
-    };
+    for (const name of ['pay', 'mail', 'sms']) agentPress(session, `checkout.${name}`);
+    await tick();
 
-    await step('pay');
-    const mail = await step('mail');
-    expect(mail).toMatchObject({ effectStatus: 'performed', stepsWithUnknownOutcome: [{ step: 'checkout.pay' }] });
+    expect(session.unknownOutcomes().map((open) => open.affordanceId)).toEqual(['checkout.pay', 'checkout.sms']);
+    const mail = session.transitions().find((t) => t.cause.affordanceId === 'checkout.mail')!;
+    expect(session.settlementIfKnown(mail.id)).toMatchObject({ effectStatus: 'performed' });
     expect(mail).not.toHaveProperty('outcomeUnknown');
-
-    const sms = await step('sms');
-    expect(sms).toMatchObject({ outcomeUnknown: true });
-    expect(sms['stepsWithUnknownOutcome']).toEqual(
-      expect.arrayContaining([expect.objectContaining({ step: 'checkout.pay' })]),
-    );
   });
 });
 
@@ -430,7 +357,7 @@ describe('nor is a check that held all along an answer', () => {
       ['a filter', ORDERED],
       ['a function', placed],
     ])(`the second order of a session, ${what}, reply lost: nobody knows (%s)`, async (_kind, verify) => {
-      const { session, pay, port } = checkout(
+      const { session, pay, row } = checkout(
         async () => {
           session.updateState(report(session));
           await tick();
@@ -440,9 +367,8 @@ describe('nor is a check that held all along an answer', () => {
       );
       const id = await pay();
       await tick();
-      expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({ outcomeUnknown: true });
-      expect(session.unknownOutcomes().map((row) => row.id)).toEqual([id]);
-      expect(session.groundTruth().text).toContain('MAY have happened — agent fired checkout.pay');
+      expect(row(id)).toMatchObject({ outcomeUnknown: true });
+      expect(session.unknownOutcomes().map((open) => open.id)).toEqual([id]);
     });
   }
 
@@ -462,7 +388,7 @@ describe('while an outcome is unknown, a report it may have written closes nothi
     }).createSession({ node: 'checkout', state: { 'order.status': '' }, onWarn: () => undefined, ...session });
     s.registerActions('checkout', { handlers: { pay: () => LOST, refund } });
     const fire = async (id: 'checkout.pay' | 'checkout.refund') => {
-      const fired = s.fire(id, { source: 'agent' });
+      const fired = agentPress(s, id);
       if (!fired.ok) throw new Error(fired.reason);
       await tick();
       return fired.transition.id;
@@ -480,7 +406,7 @@ describe('while an outcome is unknown, a report it may have written closes nothi
     s.updateState({ 'order.status': 'paid' });
     expect(s.state()['order.status']).toBe('paid');
     expect(s.awaitingSettlement()).toEqual([refund]);
-    expect(s.groundTruth().text).not.toContain('DID happen');
+    expect(s.transitions().filter((row) => row.cause.kind === 'fired' && row.outcome === 'committed')).toEqual([]);
     // Naming it settles it, and so does the app's answer for the first one.
     s.updateState({ 'order.status': 'refunded' }, { transitionId: refund });
     expect(await s.settlementOf(refund)).toMatchObject({ effectStatus: 'performed' });
@@ -512,12 +438,12 @@ describe('while an outcome is unknown, a report it may have written closes nothi
   });
 
   it('one of several declared writes is an answer: the rest can follow', async () => {
-    const { session } = world(
+    const session = world(
       { pages: { home: { actions: { order: { does: 'Order', writes: ['order.id', 'order.total'] } } } } },
       ['order'],
       'home',
     );
-    const fired = session.fire('home.order', { source: 'agent' });
+    const fired = agentPress(session, 'home.order');
     if (!fired.ok) throw new Error(fired.reason);
     await tick();
     session.updateState({ 'order.id': 'A1' }, { transitionId: fired.transition.id });
@@ -526,7 +452,7 @@ describe('while an outcome is unknown, a report it may have written closes nothi
   });
 
   it('superseded first and lost after is held the same way as lost first', async () => {
-    const { session, press, pay, port, row } = checkout(async () => {
+    const { session, press, row } = checkout(async () => {
       await tick();
       return LOST;
     });
@@ -538,15 +464,14 @@ describe('while an outcome is unknown, a report it may have written closes nothi
     await tick();
     expect(session.unknownOutcomes()).toEqual([]);
     expect(row(id)).toMatchObject({ outcome: 'superseded', outcomeUnknown: true });
-    expect(port.call('shop.do_action', { action: 'checkout.pay' })).toMatchObject({
+    expect(press()).toMatchObject({
       reason: 'DUPLICATE_EXECUTION',
-      why: expect.stringContaining('may or may not'),
+      howToRepeat: expect.stringContaining('may or may not'),
     });
     const entries = session.commitLog().length;
     session.updateState({ 'order.id': 'A1' }, { transitionId: id });
     expect(row(id)).toMatchObject({ outcome: 'committed', effectVerified: true });
     expect(session.commitLog()).toHaveLength(entries + 1);
-    void pay;
   });
 
   it('and an outside no reopens it', async () => {

@@ -6,9 +6,9 @@ title: defineJourneyMap
 
 > `const` **defineJourneyMap**: \<`Def`\>(`id`, `rawDef`) => [`NavigationGraph`](/api/index/interfaces/NavigationGraph)\<[`NodePathsOf`](/api/index/type-aliases/NodePathsOf)\<`Def`\>\> = `buildNavigationGraph`
 
-Defined in: [src/tree/appmap.ts:459](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/appmap.ts#L459)
+Defined in: [src/tree/appmap.ts:450](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/appmap.ts#L450)
 
-THE OFFICIAL VOCABULARY (1.10.0): you declare the JourneyMap; the session is the
+THE OFFICIAL VOCABULARY: you declare the JourneyMap; the session is the
 Walker; the recording carries both.
 
 `defineJourneyMap` is a PERMANENT thin alias of [buildNavigationGraph](/api/index/functions/buildNavigationGraph) —
@@ -24,11 +24,12 @@ of which lands on the record as a `Cause`:
 
   • **human**  — a real click, sensed and attributed (`principal: 'user'`;
                  `watchPage` records it with no report call in any onClick);
-  • **agent**  — the four served verbs — `whats_here` / `why` / `do_action` /
-                 `did_it_work` — through the MCP door (`principal: 'agent'`);
+  • **agent**  — a press through the action list that the page shares
+                 (`joinActionList`, `principal: 'agent'`);
   • **guard**  — your DATA decides: an action's `when` / `enabledWhen` judged
                  against the state your store pushed, so a control is off and
-                 off for a reason it can name (`blockedBecause`, `unblockedBy`).
+                 off for a reason it can name (`blockedBecause`,
+                 `whatUnblocks()`).
 
 A move nobody offered is still a move: the world's own (`Cause.kind:
 'stimulus'` — back button, server push, session expiry) is recorded rather

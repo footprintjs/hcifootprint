@@ -1,6 +1,7 @@
 /** One function that notes its own calls (`contextful`), and several parts of the page that bring it. */
 import { describe, expect, it } from 'vitest';
 import { contextful, defineJourneyMap } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const later = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -155,7 +156,7 @@ describe('a function that several parts bring', () => {
   it('for two rows still does for an agent what it asks for, in the row that it names', async () => {
     const { session, comes } = page();
     for (const row of ['A', 'B']) comes('open', row);
-    expect(session.fire('desk.row.open', { instance: 'A', source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'desk.row.open', { instance: 'A' }).ok).toBe(true);
     await later();
     expect(session.transitions().map(({ instance }) => instance)).toEqual(['A']);
   });
@@ -170,7 +171,7 @@ describe('a function that several parts bring', () => {
       functionFor(clicked)();
       await later();
       const [noted] = session.transitions().filter(({ cause }) => cause.kind === 'fired');
-      const may = (instance: string) => session.fire('desk.row.quick', { instance, source: 'agent' }).ok;
+      const may = (instance: string) => agentPress(session, 'desk.row.quick', { instance }).ok;
       return { noted: noted.instance, may: { [clicked]: may(clicked), other: may(clicked === 'A' ? 'B' : 'A') } };
     }
 
@@ -190,7 +191,7 @@ describe('a function that several parts bring', () => {
     let left = 1;
     const again: () => number = contextful(() => (left-- > 0 ? again() : 0));
     comes(action, instance, again);
-    session.fire(id as 'desk.save', { source: 'agent', instance } as never);
+    agentPress(session, id, { instance });
     await later();
     expect(left).toBe(-1);
     expect(session.transitions().filter(({ cause }) => 'affordanceId' in cause).map(({ cause }) => 'principal' in cause && cause.principal)).toEqual(['agent']);

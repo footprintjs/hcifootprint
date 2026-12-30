@@ -5,8 +5,8 @@
  * The capture-phase assertion is the one worth reading. It is not a preference
  * test: it proves the sensor's fire is judged against the page the human ACTED on
  * rather than the page the app's own handler navigated to a microsecond later. Get
- * that wrong and the sensor invents STALE_CURSOR and NOT_ON_NODE refusals for
- * actions that were perfectly legal.
+ * that wrong and the sensor invents NOT_ON_NODE refusals for actions that were
+ * perfectly legal.
  *
  * Mutation proof: watch-page.ts did not exist before this change, so every test
  * here fails against pre-change source.

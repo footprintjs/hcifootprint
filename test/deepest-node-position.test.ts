@@ -8,7 +8,7 @@
  * answer for below-page position was `focus`, and focus moved only on `sync()`
  * and `fire()` — so a PERSON clicking a tab, which is the whole mixed-initiative
  * case, could never move it. That app's workaround was to mount the visible
- * node and serve its own `lookingAt` beside the library's `youAreOn`.
+ * node and tell its agent of the deeper place on its own.
  *
  * So position has three tiers and now three doors:
  *
@@ -16,7 +16,7 @@
  *   container  observeFocus('run-detail.why') — where INSIDE it; serving does NOT move
  *   state      updateState(...)               — what is true in there; not position
  *
- * The rule the docs, the README, llms.txt, CLAUDE.md and the JSDoc all say in
+ * The rule the docs, llms.txt, CLAUDE.md and the JSDoc all say in
  * the same words: **Sync pages; observe the deeper place. `sync()` moves the
  * walker and decides what is served; `observeFocus()` says which tab or area the
  * reader is in. Declare containers, and report the deepest one on screen.**
@@ -29,7 +29,7 @@
  * no warning naming the door that works.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 
 const runsMap = () =>
   buildNavigationGraph('runs', {
@@ -48,20 +48,16 @@ const runsMap = () =>
 
 const session = (node = 'run-detail', onWarn: (m: string) => void = () => undefined) =>
   runsMap().createSession({ node, onWarn });
-/** The position lines of the facts block — what the model actually reads. */
-const position = (facts: string): string[] =>
-  facts.split('\n').filter((line) => line.startsWith('You are on') || line.startsWith('Focus'));
 const served = (s: ReturnType<typeof session>): string[] =>
   s.available().edges.map((edge) => edge.affordanceId).sort();
 
 describe('a page-level sync is the whole answer, and it is a coarse one', () => {
-  it('stops at the page: the open tab is nowhere in the facts', () => {
+  it('stops at the page: the open tab is nowhere', () => {
     const s = session('run-list');
     s.sync('run-detail');
 
-    expect(position(s.groundTruth().text)).toEqual(['You are on: run-detail.']);
+    expect(s.node).toBe('run-detail');
     expect(s.focus).toBe('run-detail');
-    expect(s.lookingAt).toBeNull();
   });
 });
 
@@ -74,11 +70,6 @@ describe('observeFocus — the deeper place, without moving the walker', () => {
     expect(s.node).toBe('run-detail'); // the walker did not move…
     expect(served(s)).toEqual(before); // …so neither did what is served
     expect(s.focus).toBe('run-detail.why');
-    expect(s.lookingAt).toBe('run-detail.why');
-    expect(position(s.groundTruth().text)).toEqual([
-      'You are on: run-detail.',
-      'Focus: run-detail.why.',
-    ]);
   });
 
   it('is an observation, not motion: no transition, no version bump', () => {
@@ -119,8 +110,7 @@ describe('observeFocus — the deeper place, without moving the walker', () => {
     s.observeFocus('run-detail.why');
     s.observeFocus('run-detail');
 
-    expect(s.lookingAt).toBeNull();
-    expect(position(s.groundTruth().text)).toEqual(['You are on: run-detail.']);
+    expect(s.focus).toBe('run-detail');
   });
 
   it('refuses a node this map does not declare, BY NAME', () => {
@@ -128,7 +118,7 @@ describe('observeFocus — the deeper place, without moving the walker', () => {
     expect(() => s.observeFocus('run-detail.summary' as never)).toThrow(
       /unknown node 'run-detail.summary'/,
     );
-    expect(s.lookingAt).toBeNull();
+    expect(s.focus).toBe('run-detail');
   });
 
   it('refuses a node on another page, and names the sync that would fix it', () => {
@@ -143,23 +133,10 @@ describe('observeFocus — the deeper place, without moving the walker', () => {
     // anyone, and `show()` is what opens one.
     const s = session();
     s.observeFocus('run-detail.share');
-    expect(s.lookingAt).toBeNull();
+    expect(s.focus).toBe('run-detail');
 
     s.show('run-detail.share');
-    expect(s.lookingAt).toBe('run-detail.share');
-  });
-});
-
-describe('the served answer carries both halves', () => {
-  it('youAreOn is the page that serves; lookingAt is the deeper place, when there is one', () => {
-    const s = session();
-    const port = serveToAgent(s);
-
-    expect(port.call('runs.whats_here', {})).not.toHaveProperty('lookingAt');
-    s.observeFocus('run-detail.why');
-    const here = port.call('runs.whats_here', {});
-    expect(here['youAreOn']).toBe('run-detail');
-    expect(here['lookingAt']).toBe('run-detail.why');
+    expect(s.focus).toBe('run-detail.share');
   });
 });
 
@@ -173,7 +150,7 @@ describe('sync() with a container path does the safe thing, and says so', () => 
     expect(result).not.toHaveProperty('offGraph');
     expect(s.node).toBe('run-detail');
     expect(served(s)).toContain('run-detail.export'); // a session that serves, not a dead one
-    expect(s.lookingAt).toBeNull(); // and it did NOT quietly do observeFocus's job
+    expect(s.focus).toBe('run-detail'); // and it did NOT quietly do observeFocus's job
   });
 
   it('names the door that actually reports the tab, once per path', () => {
@@ -194,7 +171,7 @@ describe('sync() with a container path does the safe thing, and says so', () => 
 
     expect(result).toMatchObject({ changed: true, offGraph: true });
     expect(s.node).toBe('/runs/42/some-view-nobody-declared');
-    expect(s.groundTruth().text).toContain('(an unmapped location, off the authored graph)');
+    expect(s.focus).toBe('/runs/42/some-view-nobody-declared'); // and nothing deeper is known there
   });
 });
 
@@ -202,11 +179,11 @@ describe('the tiers keep their own doors', () => {
   it('show() says which tab is VISIBLE; observeFocus() says where the READER is', () => {
     const s = session();
     s.show('run-detail.why'); // visibility only — the exclusivity prior
-    expect(s.lookingAt).toBeNull(); // …and it moves nobody
+    expect(s.focus).toBe('run-detail'); // …and it moves nobody
     expect(served(s)).not.toContain('run-detail.timeline.scrub');
 
     s.observeFocus('run-detail.why'); // position only
-    expect(s.lookingAt).toBe('run-detail.why');
+    expect(s.focus).toBe('run-detail.why');
     expect(served(s)).not.toContain('run-detail.timeline.scrub'); // unchanged by the observation
   });
 });

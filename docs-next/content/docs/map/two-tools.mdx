@@ -1,0 +1,136 @@
+---
+title: Two tools for any model
+description: "An agent gets two tools, `look` and `ask`, and they stay the same whatever your app can do. Give them to a model in your own loop, over MCP, or in the page for an agent that the browser brings."
+---
+
+A model that gets one tool for each button needs new tools on each page. Here it gets two, and they never change: **`look`**
+says what can be done now, and **`ask`** does one thing of that. What the page offers just now stands in the answer.
+
+> **Experimental,** as the list is that they belong to. They may still change in a minor release.
+
+The two belong to the [list of the page](doc:one-list-for-the-page). `joinActionList` puts the actions of your session
+there, and [FootTrail](https://github.com/footprintjs/foottrailjs) makes the tools:
+
+```ts twoslash
+import type { InteractionSession } from 'hcifootprint';
+declare const session: InteractionSession;
+declare function showQuestion(question: readonly unknown[]): Promise<boolean>;
+// ---cut---
+import { createActions, createTrail } from 'foottrailjs';
+import { agentTools } from 'foottrailjs/tools';
+import { joinActionList } from 'hcifootprint/action-list';
+
+const list = createActions(createTrail());
+joinActionList(session, list);
+
+// Asks a person of your app for a yes, where an action wants one.
+// The model has no way to say it itself.
+const confirm = async (question: readonly unknown[]) => (await showQuestion(question)) && ('user' as const);
+const { system, tools, turn } = agentTools(list.agent(), confirm);
+```
+
+- **`system`** is what to say to the model about the two. Put your own words behind it.
+- **`tools`** are the two themselves: a name, a description, and the form of the input as JSON Schema.
+- **`turn(calls)`** takes what the model has called, and gives back an answer for each call. They are done one after the other,
+  and it stops where one did not work, or where the page is no longer as the model has read it. So hand over all calls of one
+  answer in one go. **When your chat can be stopped or closed, hand over a signal too:** `turn(calls, until)`. Once that ends
+  nothing more is begun, and a yes that comes later does nothing.
+
+**Make one `list.agent()` for each conversation.** It remembers what it has read.
+
+[The guide of FootTrail](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#a-model) has the whole loop, and
+what to do when a turn is stopped.
+
+## What a look says of your map
+
+| in a look | what it is |
+|---|---|
+| `offers` | what can be done on this page now, up to 40: the name, what it `does`, where it leads, whether it is [busy](doc:when-a-control-is-busy), and the input that it `takes` |
+| `notNow` | the names of the rest, up to 40 too, each with its reason: a [guard](doc:guards) that does not hold, a button that is off, another page. For another page it also says which button leads there (`goBy`), when one only leads there and changes nothing |
+| `happened` | what was done since the last look, who did it, and how it ended. So a model reads what has happened, and not only what it has said itself |
+| `state` | all that your app has told the session, whole and as plain data, and the page that is open (`youAreOn`) |
+
+The offers and names stay short on a big page: what cannot be done stands there once for each reason, and what is left out is
+counted (`more`). The model finds it with a word: `look({ about: 'refund' })`. [Guarded journeys](doc:guarded-journeys) shows a
+whole run.
+
+**The state is not cut. The model reads all of it at each look, and in `happened` what people have sent with a press.** So:
+
+- **Hide what is nobody's business.** [What is hidden](doc:one-list-for-the-page#what-is-hidden) says how.
+- **Keep a long table out of it,** and let the model look it up, with [an action that gives back data](doc:reading-data).
+- **Give plain data, such as a list in the place of a `Set`.** Of a `Set`, a `Map` or a `10n` the model reads nothing, and nobody
+  warns you. To clear a value, report `null`: `undefined` clears nothing.
+
+## Over MCP
+
+For an agent that is no part of your app:
+
+```ts
+import { mcpServer } from 'foottrailjs/mcp';
+
+const server = mcpServer(agentTools(list.agent(), confirm), { name: 'shop', version: '1.0.0' });
+await server.connect(transport); // yours: stdio, or HTTP
+```
+
+It needs `@modelcontextprotocol/sdk`, which you install yourself. Take 1.32 or newer: older ones have known security holes, and
+FootTrail does not stop you. Make one server for each client, as an agent remembers what it has read.
+
+**Over HTTP the new version alone is not enough.** Three things are yours:
+
+- **How large a request may be.** A single one can
+  [use up the memory of your server](https://github.com/advisories/GHSA-46jr-4wx8-v453), and up to 4 MiB are let in. Set
+  `maxRequestBodySize` on the transport to what your actions need. Where your app reads the request itself, that option does
+  nothing, so set the limit there. The option `maxToolInputElements` of that notice does not exist for this server.
+- **Who may connect.** Whoever reaches the server acts as the agent of your user. Where your sign-in service makes tokens for
+  other services too, [check that a token was made for yours](https://github.com/advisories/GHSA-rvq5-wwqv-78pq).
+- **What checks the input.** With Zod, take 4.6.6 or newer:
+  [an older one](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) can run out of memory over one long list.
+
+**A client can send its calls one by one,** and nobody can tell whether the model has read the answer before. So a step can run
+after one that did not work. **What must be true before a step, its function has to check by itself,** as it runs and right
+before it changes something:
+
+```ts
+'clear-note': () => {
+  const { text, onServer } = store.note; // as it is now
+  if (text !== onServer) return { ok: false, error: 'Save it first.' };
+  store.clearNote();
+},
+```
+
+Compare the two, as here: a mark such as `saved` still says yes from the last time. **Ask your store there.** What the function
+had when it was connected is old, such as the state of a React component or a row of a store. A React ref does it too, if you
+write it where you change the state. One that each redraw brings up to date is a press behind, as an agent can take two steps
+before anything is drawn again. A function that puts a new note in the place of the old one needs this check too. A
+[`when`](doc:guards) is no such check, as it goes by what your app has reported last.
+
+The function of a live control does `throw new Error('Save it first.')` instead. Where your trail hides a name, an agent hears of
+that only `Error`. Then let [`onReturn`](doc:live-controls-in-the-list#how-a-press-ends) give the `reason`.
+
+**The client says how long it waits for an answer,** often 60 seconds, and your person may need longer for a yes. When the client
+tells the server that it waits no longer, the question goes away, and a yes after that does nothing. One that is simply gone may
+not tell it. So close the server when you know of it.
+
+## In the page, for an agent that the browser brings
+
+This is WebMCP. It is a draft, and few browsers have it:
+
+```ts
+import { putInPage, type PageTools } from 'foottrailjs/page';
+
+const page = (document as unknown as { modelContext: PageTools }).modelContext;
+const { stop } = await putInPage(agentTools(list.agent(), confirm), page);
+```
+
+Here too the calls [can come one by one](doc:two-tools#over-mcp).
+
+What each of the two does when a client goes away stands in
+[the same guide](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#a-model).
+
+## Who may do what
+
+The tools have no rules of their own. The session judges each press as always, whoever asks: its [guards](doc:guards), its
+checks of the input, [who may do it](doc:attribution-and-authority), and [what a person has to say yes to](doc:receipts).
+
+Controls that you connect without a session come into the same list with
+[`joinLiveControls`](doc:live-controls-in-the-list).

@@ -32,6 +32,7 @@ import type { NavigationGraphSpec } from '../../atom/types.js';
 import type { NavigationGraph } from '../../tree/types.js';
 import { stepDependencies } from '../../graph/step-deps.js';
 import { unsatisfiableKeys } from './satisfiable.js';
+import { yesWithoutReads } from './yes-without-reads.js';
 
 export type LintSeverity = 'error' | 'warning' | 'info';
 
@@ -46,7 +47,8 @@ export type LintCode =
   | 'unconsumed-write'
   | 'waypoint-page'
   | 'ambiguous-binding'
-  | 'unevidenceable-tab';
+  | 'unevidenceable-tab'
+  | 'yes-without-reads';
 
 export interface LintFinding {
   code: LintCode;
@@ -432,7 +434,7 @@ export function lintGraph(graph: NavigationGraph, opts?: LintOptions): LintFindi
     });
   }
 
-  return findings;
+  return [...findings, ...yesWithoutReads(affList)];
 }
 
 const SEVERITY_RANK: Record<LintSeverity, number> = { error: 3, warning: 2, info: 1 };

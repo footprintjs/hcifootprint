@@ -20,6 +20,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import type { NavigationGraph } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 function shop(): NavigationGraph {
   return buildNavigationGraph('undef', {
@@ -55,7 +56,7 @@ describe('updateState drops undefined uniformly (rule 1)', () => {
 
     // Settlement path (the incident's path): handler reports undefined.
     s.registerHandlers({ group: 'g', handlers: { select: () => {} } });
-    const fired = s.fire('select', { source: 'agent' });
+    const fired = agentPress(s, 'select');
     expect(fired.ok).toBe(true);
     const settled = s.updateState({ sel: undefined });
     expect(settled.ok).toBe(true);
@@ -73,7 +74,7 @@ describe('updateState drops undefined uniformly (rule 1)', () => {
   it('a declared write reported as undefined is a MISSING write — effectVerified false', async () => {
     const s = shop().createSession({ node: 'p', state: { sel: '' } });
     s.registerHandlers({ group: 'g', handlers: { select: () => {} } });
-    const fired = s.fire('select', { source: 'agent' });
+    const fired = agentPress(s, 'select');
     if (!fired.ok) throw new Error('fire refused');
     await new Promise((resolve) => setTimeout(resolve, 0)); // let the handler complete
     const settled = s.updateState({ sel: undefined });
@@ -100,7 +101,7 @@ describe('guards treat undefined as unevaluable (rule 2)', () => {
   it('fire on such an edge records the honesty marker on the transition', () => {
     const s = shop().createSession({ node: 'p', state: { sel: undefined } });
     s.registerHandlers({ group: 'g', handlers: { buy: () => {} } });
-    const fired = s.fire('buy', { source: 'agent' });
+    const fired = agentPress(s, 'buy');
     if (!fired.ok) throw new Error('fire refused');
     expect(fired.transition.guardUnevaluated).toEqual(['sel']);
   });
@@ -124,14 +125,14 @@ describe('the null-dress regression, end to end', () => {
     });
 
     // The agent passes the WRONG key — exactly the live episode.
-    const opened = s.fire('select', { source: 'agent', payload: { id: 'd3' } });
+    const opened = agentPress(s, 'select', { payload: { id: 'd3' } });
     expect(opened.ok).toBe(true); // v0 ships no JSON-Schema validator (documented)
     expect(s.state()['sel']).toBe(''); // undefined report dropped — old value retained
 
     // Before the fix: guard `sel ne ''` matched the stored undefined and the
     // shop sold [null]. Now: '' fails the guard and the fire is REFUSED.
     expect(s.available().edges.map((e) => e.affordanceId)).not.toContain('buy');
-    const bought = s.fire('buy', { source: 'agent' });
+    const bought = agentPress(s, 'buy');
     expect(bought.ok).toBe(false);
     if (bought.ok) throw new Error('unreachable');
     expect(bought.reason).toBe('GUARD_FAILED');

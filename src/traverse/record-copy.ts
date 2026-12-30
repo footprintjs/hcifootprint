@@ -29,8 +29,6 @@ export function copyRecord(t: TransitionRecord): TransitionRecord {
     ...(t.guardUnevaluated
       ? { guardUnevaluated: [...t.guardUnevaluated] }
       : {}),
-    ...(t.askId !== undefined ? { askId: t.askId } : {}),
-    ...(t.offerId !== undefined ? { offerId: t.offerId } : {}),
     ...(t.payload !== undefined ? { payload: cloneSafe(t.payload) } : {}),
     ...(t.produced !== undefined ? { produced: cloneSafe(t.produced) } : {}),
     // The capture envelope is plain data by construction (names, types, and

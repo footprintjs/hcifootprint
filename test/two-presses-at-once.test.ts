@@ -1,6 +1,7 @@
 /** A person and an agent press at the same time. What led to a value is what stood there when its button was pressed. */
 import { describe, expect, it } from 'vitest';
 import { contextful, defineJourneyMap } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const later = () => new Promise((resolve) => setImmediate(resolve));
 /** A desk: a person opens orders, and an agent sends a voucher for the open one. The server answers when told to. */
@@ -38,7 +39,7 @@ describe('two presses at once', () => {
     };
     session.registerActions('desk', { handlers: { send: voucher } });
     await open('A');
-    const pressed = session.fire('desk.send', { source: 'agent' });
+    const pressed = agentPress(session, 'desk.send');
     if (pressed.ok) id = pressed.transition.id;
     await open('B');
     await answers();
@@ -50,7 +51,7 @@ describe('two presses at once', () => {
     const { session, server, open, answers } = desk();
     session.registerActions('desk', { handlers: { send: () => server() } });
     await open('A');
-    const pressed = session.fire('desk.send', { source: 'agent' });
+    const pressed = agentPress(session, 'desk.send');
     const id = pressed.ok ? pressed.transition.id : '';
     await open('B');
     if (what.startsWith('is taken')) session.reject(id, { outcome: 'superseded' });
@@ -83,7 +84,7 @@ describe('two presses at once', () => {
       isFirst = false;
       session.updateState({ order: 'B' }, { stimulus: 'push' });
     });
-    session.fire('desk.send', { source: 'agent' });
+    agentPress(session, 'desk.send');
     await later();
     expect(sourceOf(session.why('voucher'))).toBe('desk.open#0');
   });
@@ -95,7 +96,7 @@ describe('two presses at once', () => {
     session.registerActions('desk', { handlers: { send: () => void session.updateState({ voucher: 'for A' }) } });
     await open('A');
     checking = () => void session.updateState({ order: 'B' }, { stimulus: 'push' });
-    session.fire('desk.send', { source: 'agent', payload: {} });
+    agentPress(session, 'desk.send', { payload: {} });
     await later();
     expect(sourceOf(session.why('voucher'))).toBe('desk.open#0');
   });
@@ -111,7 +112,7 @@ describe('two presses at once', () => {
     session.on('transition', ({ cause, outcome }) => {
       if (cause.kind === 'fired' && cause.affordanceId === 'desk.send' && outcome === 'pending') session.updateState({ order: 'B' }, { stimulus: 'push' });
     });
-    session.fire('desk.send', { source: 'agent' });
+    agentPress(session, 'desk.send');
     session.updateState({ voucher: 'for A' });
     const sent = session.commitLog().find(({ stage }) => stage === 'desk.send');
     expect(sent).toBeDefined();
@@ -130,7 +131,7 @@ describe('two presses at once', () => {
     };
     session.registerActions('desk', { handlers: { send } });
     await open('A');
-    session.fire('desk.send', { source: 'agent' });
+    agentPress(session, 'desk.send');
     await open('B');
     await answers();
     const guesses = session.transitions().filter(({ cause }) => 'inferred' in cause && cause.inferred);
@@ -142,10 +143,10 @@ describe('two presses at once', () => {
     const { session, server, open, answers } = desk();
     session.registerActions('desk', { handlers: { send: async () => void session.updateState({ voucher: String(await server()) }) } });
     await open('A');
-    session.fire('desk.send', { source: 'agent' });
+    agentPress(session, 'desk.send');
     await later();
     await answers('alone');
-    session.fire('desk.send', { source: 'agent' });
+    agentPress(session, 'desk.send');
     await open('B');
     await answers('for A');
     const sent = session.commitLog().filter(({ stage }) => stage === 'desk.send');
@@ -157,7 +158,7 @@ describe('two presses at once', () => {
     const session = defineJourneyMap('m', { pages: { p: { actions } } }).createSession({ node: 'p', state: { list: ['a'], x: 0 } });
     const add = (what: string, x: number) => void session.updateState({ list: [...(session.state().list as string[]), what], x });
     session.registerActions('p', { handlers: { quick: () => add('b', 1), slow: async () => { await later(); add('c', 0); } } });
-    const slow = session.fire('p.slow', { source: 'agent' });
+    const slow = agentPress(session, 'p.slow');
     const id = slow.ok ? slow.transition.id : '';
     session.fire('p.quick', { source: 'user' });
     session.updateState({ list: ['a', 'b'], x: 1 }, { stimulus: 'push' });

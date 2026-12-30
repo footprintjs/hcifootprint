@@ -5,29 +5,8 @@
  * matter, and the answer is committed facts published by the skin.
  * @internal
  */
-import type {
-  ActionAbandonmentAuthority,
-  ActionBindingRef,
-  ActionBindingSnapshot,
-  ActionContractActivation,
-  ActionDefinitionRecord,
-  ActionEffectSettlement,
-  ActionInvocation,
-  ActionInvocationInput,
-  ActionLateSettlement,
-  ActionOffer,
-  ActionOfferRef,
-  ActionProgress,
-  ActionProgressSnapshot,
-  ActionTransitionRef,
-  ActionTransitionSnapshot,
-  BindingCoverage,
-  DefinedAction,
-} from './types.js';
-import type { Binding, Principal } from '../atom/types.js';
-import type { HumanReporting, ReadonlyActionDefinitionContract, ActionInputValidationDisposition, ActionDefinitionRef, ActionLifecycle, ActionInputSource } from './types.js';
+import type { ActionBindingSnapshot } from './types.js';
 import type { BindingRegistration } from '../registry/registry.js';
-import type { AttachedFacts, MutableBindingFacts } from './stored.js';
 
 export function readEnabled(row: BindingRegistration): boolean | undefined {
   const value = row.readEnabled === undefined ? row.enabled : row.readEnabled();

@@ -36,7 +36,7 @@
  *   a no-op fire earns a verdict about an action nobody performed.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import { VERIFY_FAILED_EXPLANATION, checkVerify, filterVerdict } from '../src/traverse/verify.js';
 import type {
   FireResult,
@@ -45,6 +45,7 @@ import type {
   TransitionRecord,
   VerifyContract,
 } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -92,7 +93,7 @@ describe('verify — a handler that RAN is not the same as an action that HAPPEN
       handlers: { pick: () => session.updateState({ recipe: 'sourdough' }, { stimulus: 'push' }) },
     });
 
-    const settled = await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    const settled = await settledOf(agentPress(session, 'setup.pick'));
     expect(settled).toMatchObject({ effectStatus: 'performed', outcome: 'committed', verifyHeld: true });
     expect(settled.error).toBeUndefined();
   });
@@ -107,7 +108,7 @@ describe('verify — a handler that RAN is not the same as an action that HAPPEN
     });
     session.registerActions('setup', { handlers: { pick: () => undefined } });
 
-    const fired = session.fire('setup.pick', { source: 'agent' });
+    const fired = agentPress(session, 'setup.pick');
     const settled = await settledOf(fired);
     expect(settled).toMatchObject({ effectStatus: 'refused', outcome: 'rolled-back', verifyHeld: false });
     const failure = settled.error as { reason: string; explanation: string; evidence: unknown[] };
@@ -129,7 +130,7 @@ describe('verify — a handler that RAN is not the same as an action that HAPPEN
     });
     session.registerActions('setup', { handlers: { pick: () => undefined } });
 
-    const settled = await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    const settled = await settledOf(agentPress(session, 'setup.pick'));
     expect(settled).toMatchObject({ effectStatus: 'refused', outcome: 'rolled-back', verifyHeld: false });
   });
 
@@ -144,7 +145,7 @@ describe('verify — a handler that RAN is not the same as an action that HAPPEN
     });
     session.registerActions('setup', { handlers: { pick: () => undefined } });
 
-    const fired = session.fire('setup.pick', { source: 'agent' });
+    const fired = agentPress(session, 'setup.pick');
     session.updateState({ recipe: 'sourdough' }); // a REAL report, attributed
     const settled = await settledOf(fired);
 
@@ -164,7 +165,7 @@ describe('verify — a handler that RAN is not the same as an action that HAPPEN
     const session = graph.createSession({ node: 'setup', state: { stepDone: false }, onWarn: () => undefined });
     session.registerActions('setup', { handlers: { next: () => undefined } });
 
-    const fired = session.fire('setup.next', { source: 'agent' });
+    const fired = agentPress(session, 'setup.next');
     expect(session.node).toBe('review'); // the claim moved the cursor optimistically
     await settledOf(fired);
     expect(session.node).toBe('setup'); // …and the refusal put it back
@@ -184,7 +185,7 @@ describe('verify — what it cannot check, it does not judge', () => {
     });
     session.registerActions('setup', { handlers: { pick: () => undefined } });
 
-    const settled = await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    const settled = await settledOf(agentPress(session, 'setup.pick'));
     expect(settled).toMatchObject({ effectStatus: 'performed', verifyHeld: 'unevaluable' });
     expect(settled.error).toBeUndefined();
   });
@@ -200,7 +201,7 @@ describe('verify — what it cannot check, it does not judge', () => {
     });
     session.registerActions('setup', { handlers: { pick: () => undefined } });
 
-    const settled = await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    const settled = await settledOf(agentPress(session, 'setup.pick'));
     expect(settled).toMatchObject({ effectStatus: 'refused', verifyHeld: false });
   });
 
@@ -211,7 +212,7 @@ describe('verify — what it cannot check, it does not judge', () => {
     const session = graph.createSession({ node: 'setup', state: {}, onWarn: () => undefined });
     session.registerActions('setup', { handlers: { pick: () => undefined } });
 
-    const settled = await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    const settled = await settledOf(agentPress(session, 'setup.pick'));
     expect(settled.effectStatus).toBe('performed');
     // Silence, not a passing grade: absent cannot be misread as "verified".
     expect(settled).not.toHaveProperty('verifyHeld');
@@ -225,7 +226,7 @@ describe('verify — what it cannot check, it does not judge', () => {
       onWarn: () => undefined,
     });
 
-    const settled = await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    const settled = await settledOf(agentPress(session, 'setup.pick'));
     expect(settled.effectStatus).toBe('unobservable');
     expect(settled).not.toHaveProperty('verifyHeld');
   });
@@ -251,7 +252,7 @@ describe('verify — the predicate the app owns', () => {
       },
     });
 
-    const settled = await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    const settled = await settledOf(agentPress(session, 'setup.pick'));
     expect(settled).toMatchObject({ effectStatus: 'performed', verifyHeld: true });
   });
 
@@ -264,7 +265,7 @@ describe('verify — the predicate the app owns', () => {
     }).createSession({ node: 'setup', state: { recipe: 'sourdough' }, onWarn: () => undefined });
     session.registerActions('setup', { handlers: { pick: () => undefined } });
 
-    await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    await settledOf(agentPress(session, 'setup.pick'));
     expect(handed).not.toBeNull();
     expect(session.state()['recipe']).toBe('sourdough'); // untouched
   });
@@ -276,7 +277,7 @@ describe('verify — the predicate the app owns', () => {
     }).createSession({ node: 'setup', state: { recipe: '' }, onWarn: warn });
     session.registerActions('setup', { handlers: { pick: () => undefined } });
 
-    const settled = await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    const settled = await settledOf(agentPress(session, 'setup.pick'));
     expect(settled).toMatchObject({ effectStatus: 'performed', verifyHeld: 'unevaluable' });
     expect(warn.mock.calls.flat().join(' ')).toContain('verify predicate threw');
   });
@@ -290,36 +291,14 @@ describe('verify — the predicate the app owns', () => {
     });
     session.registerActions('setup', { handlers: { pick: () => undefined } });
 
-    const settled = await settledOf(session.fire('setup.pick', { source: 'agent' }));
+    const settled = await settledOf(agentPress(session, 'setup.pick'));
     expect(settled).toMatchObject({ effectStatus: 'performed', verifyHeld: 'unevaluable' });
     expect(warn.mock.calls.flat().join(' ')).toContain('must answer synchronously');
   });
 });
 
-// ---------------------------------------------------------------------------
-// Over the wire
-// ---------------------------------------------------------------------------
-
-describe('verify — the refusal crosses the wire as words, not [object Object]', () => {
-  it('did_it_work reports refused and carries the contract’s own sentence', async () => {
-    const session = wizard({ recipe: { ne: '' } }).createSession({
-      node: 'setup',
-      state: { recipe: '' },
-      onWarn: () => undefined,
-    });
-    session.registerActions('setup', { handlers: { pick: () => undefined } });
-    const port = serveToAgent(session);
-
-    const fired = port.call('wizard.do_action', { action: 'pick' });
-    await flush();
-    const poll = port.call('wizard.did_it_work', { transitionId: fired['transitionId'] as string });
-
-    expect(poll).toMatchObject({ settled: true, effectStatus: 'refused', outcome: 'rolled-back' });
-    expect(poll['error']).toBe(VERIFY_FAILED_EXPLANATION);
-    expect(() => structuredClone(poll)).not.toThrow();
-  });
-
-  it('the sentence fits the wire’s cap, so it is never chopped mid-clause', () => {
+describe('verify — the refusal in words', () => {
+  it('its sentence fits the cap of an error text, so it is never chopped mid-clause', () => {
     expect(VERIFY_FAILED_EXPLANATION.length).toBeLessThanOrEqual(200);
   });
 });

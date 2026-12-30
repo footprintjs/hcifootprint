@@ -2,12 +2,16 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
+    // The type probes in test/ declare names only for what the compiler says about them.
+    "noUnusedLocals": false,
     "rootDir": ".",
-    // examples/agent-map is the integration the homepage renders. It imports the
-    // library the way a consumer does ('hcifootprint'), so the page can never
-    // show code that would not compile; this maps that specifier to the source.
+    // examples/agent-map is the integration the homepage renders, and examples/readme
+    // the program in the README. They import the library the way a consumer does
+    // ('hcifootprint'), so neither page can show code that would not compile; this
+    // maps that specifier to the source.
     "paths": {
-      "hcifootprint": ["./src/index.ts"]
+      "hcifootprint": ["./src/index.ts"],
+      "hcifootprint/action-list": ["./src/action-list/index.ts"]
     }
   },
   "include": [

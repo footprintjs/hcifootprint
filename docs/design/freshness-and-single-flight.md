@@ -1,5 +1,7 @@
 # The tier above disclosure — offers, freshness, and one occurrence at a time
 
+> **Version 6 has taken out the offers, the acknowledgements and `freshness`.** The action list judges now what an agent has seen, at each of its presses: [What an agent has to have seen](../../docs-next/content/docs/actions/freshness-and-single-flight.mdx#what-an-agent-has-to-have-seen). Rule 5, about single flight, still holds, and the same page says where the gates sit now.
+
 Status: LAW. Not a dated decision record; this note states rules every later build has to keep. It
 governs `AvailableEdge.offerRef`, `FireOptions.offerId` / `acknowledgementId`, `ActionDef.freshness`,
 `SessionOptions.freshness`, `ActionDef.concurrency`, and anything built like them later. It is the

@@ -4,6 +4,7 @@
  */
 import type { Explanation, Principal } from '../atom/types.js';
 import type { Inside } from '../traverse/inside.js';
+import { answersForItself } from '../traverse/principal-policy.js';
 import { nameFor } from './beginning.js';
 import { whyOf } from './refusal.js';
 import type { WayTo } from './way.js';
@@ -24,7 +25,7 @@ export function needsOf({ offeredOnThisNode, guardPassed, node, evidence }: Expl
     // Each row can have a button of its own, and nobody has named one yet.
     doors.hasRows(id) ? undefined : doors.isOff(id, by),
     reasonOf(doors.closedTo(id, by)),
-    by !== 'agent' || doors.couldRun(id) ? undefined : { reason: 'NOT_MATERIALIZED' },
+    answersForItself(by) || doors.couldRun(id) ? undefined : { reason: 'NOT_MATERIALIZED' },
     reasonOf(doors.heldByFirst(id)),
   ]
     .filter((held) => held !== undefined)

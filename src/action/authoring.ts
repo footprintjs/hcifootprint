@@ -8,27 +8,11 @@
  * @internal
  */
 import type {
-  ActionAbandonmentAuthority,
-  ActionBindingRef,
-  ActionBindingSnapshot,
   ActionContractActivation,
-  ActionDefinitionRecord,
-  ActionEffectSettlement,
-  ActionInvocation,
-  ActionInvocationInput,
-  ActionLateSettlement,
-  ActionOffer,
-  ActionOfferRef,
-  ActionProgress,
-  ActionProgressSnapshot,
-  ActionTransitionRef,
-  ActionTransitionSnapshot,
-  BindingCoverage,
-  DefinedAction,
+  HumanReporting,
+  ReadonlyActionDefinitionContract,
+  ActionInputValidationDisposition,
 } from './types.js';
-import type { Binding, Principal } from '../atom/types.js';
-import type { HumanReporting, ReadonlyActionDefinitionContract, ActionInputValidationDisposition, ActionDefinitionRef, ActionLifecycle, ActionInputSource } from './types.js';
-import type { BindingRegistration } from '../registry/registry.js';
 
 export function assertOptionalReader(
   value: unknown,
@@ -65,7 +49,7 @@ export function hasEvidenceBearingSettlement(
   if (settle.writes !== undefined && settle.writes.length > 0) return true;
   if (settle.goTo !== undefined) return true;
   if (settle.verify !== undefined) return true;
-  // A governed value of a declared kind proves the effect (2.6.0) — the
+  // A governed value of a declared kind proves the effect — the
   // clause for an effect whose proof is a NEW thing, not a state key.
   if (settle.evidence !== undefined) return true;
   return (

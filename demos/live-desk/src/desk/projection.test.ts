@@ -39,16 +39,16 @@ describe('projectionOf', () => {
 
   it('carries the guard key and the instance source', () => {
     const projection = projectionOf(new DeskStore().state);
-    expect(projection['composeDraftLength']).toBe(0);
+    expect(projection['composeHasDraft']).toBe(false);
     expect((projection['inboxTicketIds'] as string[]).length).toBe(60);
   });
 
-  it('never carries the draft’s text — a length is a fact about the desk, the words are the user’s', () => {
+  it('never carries the draft’s text — that there is one is a fact about the desk, the words are the user’s', () => {
     const store = new DeskStore();
     store.commands.setDraft('my private words');
     const projection = projectionOf(store.state);
     expect(JSON.stringify(projection)).not.toContain('my private words');
-    expect(projection['composeDraftLength']).toBe(16);
+    expect(projection['composeHasDraft']).toBe(true);
   });
 });
 

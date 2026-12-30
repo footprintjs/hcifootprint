@@ -5,8 +5,9 @@
  * what lets an agent SEE the ids it must pick from for a follow-up step.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { Binding } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const binding: Binding = { kind: 'element', locator: { role: 'button', name: 'B' } };
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -35,7 +36,7 @@ describe('produced data — handler return surfaced on the record', () => {
         },
       },
     });
-    const fired = session.fire('search', { source: 'agent', payload: { query: 'red' } }) as {
+    const fired = agentPress(session, 'search', { payload: { query: 'red' } }) as {
       transition: { id: string };
     };
     await tick();
@@ -56,7 +57,7 @@ describe('produced data — handler return surfaced on the record', () => {
     });
     const session = graph.createSession({ node: 'a', state: {} });
     session.registerHandlers({ group: 'g', handlers: { lookup: () => ({ status: 'processing' }) } });
-    const fired = session.fire('lookup', { source: 'agent' }) as { transition: { id: string } };
+    const fired = agentPress(session, 'lookup') as { transition: { id: string } };
     await tick();
     const first = session.producedFor(fired.transition.id) as { status: string };
     first.status = 'TAMPERED';
@@ -84,7 +85,7 @@ describe('produced data — handler return surfaced on the record', () => {
         }),
       },
     });
-    const fired = session.fire('big', { source: 'agent' }) as { transition: { id: string } };
+    const fired = agentPress(session, 'big') as { transition: { id: string } };
     await tick();
     const produced = session.producedFor(fired.transition.id) as { long: string; fn?: unknown; many: number[] };
     expect(produced.long.length).toBeLessThanOrEqual(201);
@@ -93,6 +94,29 @@ describe('produced data — handler return surfaced on the record', () => {
     // the same "…" grammar the string cap has always used.
     expect(produced.many).toHaveLength(31);
     expect(produced.many[30]).toMatch(/more omitted/);
+  });
+
+  it('each door says the same of what was cut, and counts it right', async () => {
+    const graph = buildNavigationGraph('g', { pages: { a: { actions: { read: { does: 'Read', input: 'none', writes: [] } } } } });
+    const session = graph.createSession({ node: 'a' });
+    const rows = Array.from({ length: 400 }, (_, at) => at);
+    const names = Object.fromEntries(Array.from({ length: 100 }, (_, at) => [`k${at}`, at]));
+    session.registerActions('a', { handlers: { read: () => ({ rows, names }) } });
+    const fired = session.fire('a.read', { source: 'user' });
+    if (!fired.ok) throw new Error('refused');
+    const { id } = fired.transition;
+    const doors = {
+      whenSettled: (await fired.whenSettled).produced,
+      settlementOf: (await session.settlementOf(id)).produced,
+      producedFor: session.producedFor(id),
+      transitions: session.transitions().find((row) => row.id === id)?.produced,
+    };
+    for (const [door, said] of Object.entries(doors)) {
+      const { rows: some, names: few } = said as { rows: unknown[]; names: Record<string, unknown> };
+      expect([door, some.length, some.at(-1)]).toEqual([door, 31, '… 370 more omitted']);
+      expect([door, Object.keys(few).length, few['…']]).toEqual([door, 41, '60 more key(s) omitted']);
+    }
+    expect(new Set(Object.values(doors)).size).toBe(4); // and each of them is a copy of its own
   });
 
   it('captureProduced:false opts a session out entirely', async () => {
@@ -106,32 +130,8 @@ describe('produced data — handler return surfaced on the record', () => {
     });
     const session = graph.createSession({ node: 'a', state: {}, captureProduced: false });
     session.registerHandlers({ group: 'g', handlers: { act: () => ({ secret: 1 }) } });
-    const fired = session.fire('act', { source: 'agent' }) as { transition: { id: string } };
+    const fired = agentPress(session, 'act') as { transition: { id: string } };
     await tick();
     expect(session.producedFor(fired.transition.id)).toBeUndefined();
-  });
-
-  it('Mode B result carries transitionId so the caller can attach produced data', async () => {
-    const map = buildNavigationGraph('shop', {
-      pages: { catalog: { actions: { search: { does: 'Search dresses', writes: ['resultCount'] } } } },
-      journeys: { browse: { does: 'Browse the catalog', steps: ['search'] } },
-    });
-    const session = map.createSession({ node: 'catalog', state: { resultCount: 0 } });
-    const found = [{ id: 'd6', name: 'Scarlet Cocktail Dress' }];
-    session.registerActions('catalog', {
-      handlers: {
-        search: () => {
-          session.updateState({ resultCount: 1 });
-          return found;
-        },
-      },
-    });
-    const port = serveToAgent(session);
-    port.call('shop.journey.browse', {});
-    const step = port.call('shop.journey.browse', { step: 'search' });
-    expect(typeof step['transitionId']).toBe('string');
-    await tick();
-    const produced = session.producedFor(step['transitionId'] as string) as typeof found;
-    expect(produced[0].id).toBe('d6');
   });
 });

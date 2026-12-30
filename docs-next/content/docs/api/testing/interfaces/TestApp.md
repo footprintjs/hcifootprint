@@ -4,7 +4,7 @@ title: TestApp<State>
 
 # Interface: TestApp\<State\>
 
-Defined in: [src/testing/harness.ts:111](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L111)
+Defined in: [src/testing/harness.ts:115](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L115)
 
 ## Type Parameters
 
@@ -16,71 +16,12 @@ Defined in: [src/testing/harness.ts:111](https://github.com/footprintjs/hcifootp
 
 ### agent
 
-> `readonly` **agent**: `object`
+> `readonly` **agent**: `Agent`
 
-Defined in: [src/testing/harness.ts:138](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L138)
+Defined in: [src/testing/harness.ts:147](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L147)
 
-Drive like the planning LLM, through the real Mode B port. Returns ServeResult (needs-confirm is data, never a throw).
-
-#### do()
-
-> **do**(`action`, `args?`): `Promise`\<[`ServeResult`](/api/index/type-aliases/ServeResult)\>
-
-Perform one action outside a journey flow (do_action).
-
-##### Parameters
-
-###### action
-
-`string`
-
-###### args?
-
-`Omit`\<[`DoActionArgs`](/api/index/interfaces/DoActionArgs), `"action"`\>
-
-##### Returns
-
-`Promise`\<[`ServeResult`](/api/index/type-aliases/ServeResult)\>
-
-#### journey()
-
-> **journey**(`journeyId`, `args?`): `Promise`\<[`ServeResult`](/api/index/type-aliases/ServeResult)\>
-
-Open/step a journey by its id (maps to the journey's fixed tool).
-
-##### Parameters
-
-###### journeyId
-
-`string`
-
-###### args?
-
-[`JourneyCallArgs`](/api/index/interfaces/JourneyCallArgs)
-
-##### Returns
-
-`Promise`\<[`ServeResult`](/api/index/type-aliases/ServeResult)\>
-
-#### tools()
-
-> **tools**(): [`MCPToolDescription`](/api/index/interfaces/MCPToolDescription)[]
-
-The FIXED tool array the model sees (one per journey + whats_here/do_action).
-
-##### Returns
-
-[`MCPToolDescription`](/api/index/interfaces/MCPToolDescription)[]
-
-#### whatsHere()
-
-> **whatsHere**(): `Promise`\<[`ServeResult`](/api/index/type-aliases/ServeResult)\>
-
-Call whats_here.
-
-##### Returns
-
-`Promise`\<[`ServeResult`](/api/index/type-aliases/ServeResult)\>
+Drive like a model. It has to `look()` first, and then it can `ask(name, input)`, with
+`{ payload, instance }` as the input. What needs a person's yes comes back with a `yes()`: call it to say yes.
 
 ***
 
@@ -88,9 +29,19 @@ Call whats_here.
 
 > `readonly` **clock**: [`TestClock`](/api/testing/interfaces/TestClock)
 
-Defined in: [src/testing/harness.ts:123](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L123)
+Defined in: [src/testing/harness.ts:127](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L127)
 
 The controllable clock (deterministic dormancy/mount-grace tests).
+
+***
+
+### list
+
+> `readonly` **list**: `Actions`
+
+Defined in: [src/testing/harness.ts:142](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L142)
+
+The list that the session is joined to. Add your app's other actions to it.
 
 ***
 
@@ -98,7 +49,7 @@ The controllable clock (deterministic dormancy/mount-grace tests).
 
 > `readonly` **node**: `string`
 
-Defined in: [src/testing/harness.ts:115](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L115)
+Defined in: [src/testing/harness.ts:119](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L119)
 
 The current page id.
 
@@ -108,7 +59,7 @@ The current page id.
 
 > `readonly` **session**: [`InteractionSession`](/api/index/classes/InteractionSession)
 
-Defined in: [src/testing/harness.ts:113](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L113)
+Defined in: [src/testing/harness.ts:117](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L117)
 
 The real session under the hood — drop to it for anything the facade omits.
 
@@ -118,7 +69,7 @@ The real session under the hood — drop to it for anything the facade omits.
 
 > `readonly` **user**: `object`
 
-Defined in: [src/testing/harness.ts:128](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L128)
+Defined in: [src/testing/harness.ts:132](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L132)
 
 Drive like a human click. Throws on rejection (fail-fast).
 
@@ -206,7 +157,7 @@ Fire + auto-settle but NEVER throw — return the raw FireResult (inspect a reje
 
 > `readonly` **version**: `number`
 
-Defined in: [src/testing/harness.ts:117](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L117)
+Defined in: [src/testing/harness.ts:121](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L121)
 
 The session cursor version.
 
@@ -216,7 +167,7 @@ The session cursor version.
 
 > **advanceTime**(`ms`): `void`
 
-Defined in: [src/testing/harness.ts:125](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L125)
+Defined in: [src/testing/harness.ts:129](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L129)
 
 Advance the injected clock (sugar for clock.advance).
 
@@ -444,7 +395,7 @@ The honesty-marker drift report — the release-readiness signal.
 
 Defined in: [src/testing/harness.ts:160](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L160)
 
-Drain to quiescence (auto-called by user.fire/agent.*; call it after fireRaw/stimulus).
+Drain to quiescence (auto-called by user.fire; call it after fireRaw/stimulus).
 
 #### Returns
 
@@ -456,7 +407,7 @@ Drain to quiescence (auto-called by user.fire/agent.*; call it after fireRaw/sti
 
 > **state**(): `State`
 
-Defined in: [src/testing/harness.ts:119](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L119)
+Defined in: [src/testing/harness.ts:123](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L123)
 
 A detached snapshot of the projected state.
 
@@ -496,7 +447,7 @@ A world-initiated state change (server push, background update) — never blamed
 
 > **warnings**(): `string`[]
 
-Defined in: [src/testing/harness.ts:121](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L121)
+Defined in: [src/testing/harness.ts:125](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L125)
 
 Dev warnings the session emitted (StrictMode notes, handler errors, drift warnings).
 

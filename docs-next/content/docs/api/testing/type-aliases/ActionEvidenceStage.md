@@ -6,4 +6,4 @@ title: ActionEvidenceStage
 
 > **ActionEvidenceStage** = `"availability"` \| `"settlement"` \| `"both"`
 
-Defined in: [src/action/contracts.ts:95](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L95)
+Defined in: [src/action/contracts.ts:94](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L94)

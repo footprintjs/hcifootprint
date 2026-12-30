@@ -4,8 +4,8 @@
  *
  * `updateState()` associates a committed state delta with a fire through a
  * ladder: an explicit `transitionId`, a report from inside the handler's own
- * call, the app's own wrapped function running, a unique effect signature, the
- * oldest pending fire, an explicit stimulus, and a floor that names nobody.
+ * call, the app's own wrapped function running, the oldest pending fire, a
+ * unique effect signature, an explicit stimulus, and a floor that names nobody.
  * Every rung wrote the same shape of row, so a reader holding the log could not
  * tell the rungs apart — and two of them are GUESSES. FIFO settles by ARRIVAL
  * ORDER, which is not evidence of anything; a signature match proves the delta
@@ -29,8 +29,7 @@
  *
  * WHY A PURE MODULE. The table below is a LAW: ten bases, one certainty each,
  * total and closed. Kept out of the session so it can be read (and tested)
- * without a graph, a clock or a fire — the same reason approval-gate.ts is a
- * pure function with the world passed in.
+ * without a graph, a clock or a fire.
  */
 import type {
   Affordance,

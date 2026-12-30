@@ -300,7 +300,6 @@ textarea {
 .rack,
 .clusters,
 .receipts,
-.confirms,
 .ids {
   list-style: none;
   margin: 0;
@@ -373,8 +372,7 @@ textarea {
 }
 
 .clusters > li,
-.receipts > li,
-.confirms > li {
+.receipts > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -1,10 +1,8 @@
-/** Preheld verify conditions are evidence about fire time, not an action result. */
+/** What held before a press is evidence about that moment. It says nothing of how the press ended, and overrules nothing of it. */
 import { describe, expect, it } from 'vitest';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
-import type { InteractionSession, ServeResult } from '../src/index.js';
-import { mcpServer } from '../src/mcp.js';
+import { buildNavigationGraph } from '../src/index.js';
+import type { InteractionSession } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 function desk(handler: (input: unknown, session: InteractionSession) => unknown) {
   const graph = buildNavigationGraph('desk', {
@@ -28,121 +26,81 @@ function desk(handler: (input: unknown, session: InteractionSession) => unknown)
       },
     },
   });
-  const session = graph.createSession({
-    node: 'home',
-    state: { quantity: 1 },
-    requireHumanApproval: true,
-    onWarn: () => undefined,
-  });
+  const session = graph.createSession({ node: 'home', state: { quantity: 1 }, onWarn: () => undefined });
   session.registerActions('home', { handlers: { set: (input) => handler(input, session) } });
-  return { session, port: serveToAgent(session, { source: 'agent' }) };
+  const press = (quantity: number) => {
+    const fired = agentPress(session, 'home.set', { payload: { quantity } });
+    if (!fired.ok) throw new Error(fired.reason);
+    expect(fired.alreadyTrue).toEqual(HELD_BEFORE);
+    return fired;
+  };
+  return { session, press };
 }
 
-function expectHistoricalEvidence(answer: ServeResult) {
-  expect(answer['alreadyTrue']).toHaveLength(2);
-  expect(answer['why']).toContain('held before this action fired');
-  expect(answer['why']).toContain('not whether the action succeeded or changed anything');
-  expect(answer['why']).toContain('effectStatus, outcome, outcomeNow');
-  expect(answer['why']).not.toMatch(/nothing needed changing|nothing was written|Do not wait|hold right now/);
-}
+/** Both halves of the range, read at the quantity that was there before the press. */
+const HELD_BEFORE = (['gte', 'lte'] as const).map((op) => ({
+  key: 'quantity',
+  op,
+  threshold: op === 'gte' ? 1 : 99,
+  actualSummary: '1',
+  result: true,
+  redacted: false,
+}));
 
-const text = (result: unknown): ServeResult =>
-  JSON.parse((result as { content: { text: string }[] }).content[0]!.text) as ServeResult;
-
-describe('alreadyTrue explains its evidence without overruling the actual result', () => {
+describe('alreadyTrue is evidence about the moment of the press, and does not overrule the result', () => {
   it('retains the invalid-quantity failure beside the fire-time range evidence', async () => {
     let calls = 0;
-    const { session, port } = desk(() => {
+    const { session, press } = desk(() => {
       calls++;
       throw new Error('quantity must be between 1 and 99');
     });
-    const fired = port.call('desk.do_action', { action: 'set', input: { quantity: 0 } });
-    const id = fired['transitionId'] as string;
-    expect(fired['ok']).toBe(true);
-    await session.settlementOf(id);
-    const answer = port.call('desk.did_it_work', { transitionId: id });
-    expect(answer).toMatchObject({
-      settled: true,
+    const settled = await press(0).whenSettled;
+    expect(settled).toMatchObject({
       effectStatus: 'refused',
       outcome: 'rejected',
-      error: 'Error: quantity must be between 1 and 99',
+      error: new Error('quantity must be between 1 and 99'),
     });
+    expect(settled.transition.alreadyTrue).toEqual(HELD_BEFORE);
     expect(calls).toBe(1);
     expect(session.state()['quantity']).toBe(1);
-    expectHistoricalEvidence(fired);
-    expectHistoricalEvidence(answer);
-    expect(port.settledAnswer(id)).toMatchObject({ why: answer['why'], error: answer['error'] });
   });
 
   it('does not call a successful write a no-op merely because a broad range held before it', async () => {
-    const { session, port } = desk((_input, live) => live.updateState({ quantity: 3 }));
-    const fired = port.call('desk.do_action', { action: 'set', input: { quantity: 3 } });
-    const id = fired['transitionId'] as string;
-    await session.settlementOf(id);
-    const answer = port.call('desk.did_it_work', { transitionId: id });
-    expect(answer).toMatchObject({ effectStatus: 'performed', outcome: 'committed', writesObserved: true, verifyHeld: true });
+    const { session, press } = desk((_input, live) => live.updateState({ quantity: 3 }));
+    const settled = await press(3).whenSettled;
+    expect(settled).toMatchObject({ effectStatus: 'performed', outcome: 'committed', verifyHeld: true });
+    expect(settled.transition.effectVerified).toBe(true);
     expect(session.state()['quantity']).toBe(3);
-    expect(answer['alreadyTrue']).toEqual(fired['alreadyTrue']);
-    expect(JSON.stringify(answer['alreadyTrue'])).toContain('"actualSummary":"1"');
-    expectHistoricalEvidence(answer);
+    expect(settled.transition.alreadyTrue).toEqual(HELD_BEFORE);
   });
 
   it('leaves an unfinished handler pending and later exposes its rejection', async () => {
     let reject!: (reason: Error) => void;
     const work = new Promise<void>((_resolve, refuse) => { reject = refuse; });
-    const { session, port } = desk(() => work);
-    const fired = port.call('desk.do_action', { action: 'set', input: { quantity: 3 } });
-    const id = fired['transitionId'] as string;
-    expect(port.settledAnswer(id)).toBeUndefined();
-    expect(port.call('desk.did_it_work', { transitionId: id })).toMatchObject({ settled: false, judgment: 'still-pending' });
+    const { session, press } = desk(() => work);
+    const { id } = press(3).transition;
+    expect(session.settlementIfKnown(id)).toBeUndefined();
     reject(new Error('the write was refused later'));
-    await session.settlementOf(id);
-    const answer = port.call('desk.did_it_work', { transitionId: id });
-    expect(answer).toMatchObject({ effectStatus: 'refused', error: 'Error: the write was refused later' });
-    expectHistoricalEvidence(fired);
-    expectHistoricalEvidence(answer);
+    const settled = await session.settlementOf(id);
+    expect(settled).toMatchObject({ effectStatus: 'refused', error: new Error('the write was refused later') });
+    expect(settled.transition.alreadyTrue).toEqual(HELD_BEFORE);
   });
 
   it('does not describe the earlier conditions as current after the handler makes verify false', async () => {
-    const { session, port } = desk((_input, live) => live.updateState({ quantity: 0 }));
-    const fired = port.call('desk.do_action', { action: 'set', input: { quantity: 3 } });
-    const id = fired['transitionId'] as string;
-    await session.settlementOf(id);
-    const answer = port.call('desk.did_it_work', { transitionId: id });
-    expect(answer).toMatchObject({ effectStatus: 'refused', writesObserved: true, verifyHeld: false });
+    const { session, press } = desk((_input, live) => live.updateState({ quantity: 0 }));
+    const settled = await press(3).whenSettled;
+    expect(settled).toMatchObject({ effectStatus: 'refused', verifyHeld: false });
+    expect(settled.transition.effectVerified).toBe(true);
     expect(session.state()['quantity']).toBe(0);
-    expectHistoricalEvidence(answer);
+    expect(settled.transition.alreadyTrue).toEqual(HELD_BEFORE);
   });
 
-  it('keeps a late rollback and its instruction beside the original receipt', async () => {
-    const { session, port } = desk((_input, live) => live.updateState({ quantity: 3 }));
-    const fired = port.call('desk.do_action', { action: 'set', input: { quantity: 3 } });
-    const id = fired['transitionId'] as string;
-    await session.settlementOf(id);
-    session.reject(id);
-    const answer = port.call('desk.did_it_work', { transitionId: id });
-    expect(answer).toMatchObject({ effectStatus: 'performed', outcome: 'committed', outcomeNow: 'rolled-back' });
-    expect(answer['howToAct']).toBeTypeOf('string');
-    expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'performed', outcome: 'committed' });
-    expectHistoricalEvidence(answer);
-  });
-
-  it('serves the same truthful explanation through the real MCP client and folded settlement', async () => {
-    const { session, port } = desk(() => { throw new Error('quantity must be between 1 and 99'); });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const server = mcpServer(session);
-    await server.connect(serverTransport);
-    const client = new Client({ name: 'already-true-regression', version: '0.0.0' });
-    await client.connect(clientTransport);
-    try {
-      const answer = text(await client.callTool({ name: 'desk.do_action', arguments: { action: 'set', input: { quantity: 0 } } }));
-      expect(answer).toMatchObject({ effectStatus: 'refused', outcome: 'rejected', error: 'Error: quantity must be between 1 and 99' });
-      const id = answer['transitionId'] as string;
-      expect(port.settledAnswer(id)).toMatchObject({ why: answer['why'], error: answer['error'] });
-      expectHistoricalEvidence(answer);
-    } finally {
-      await client.close();
-      await server.close();
-    }
+  it('keeps a late rollback beside the original receipt', async () => {
+    const { session, press } = desk((_input, live) => live.updateState({ quantity: 3 }));
+    const { transition, whenSettled } = press(3);
+    await whenSettled;
+    session.reject(transition.id);
+    expect(session.transitions()[0]).toMatchObject({ outcome: 'rolled-back', alreadyTrue: HELD_BEFORE });
+    expect(session.settlementIfKnown(transition.id)).toMatchObject({ effectStatus: 'performed', outcome: 'committed' });
   });
 });

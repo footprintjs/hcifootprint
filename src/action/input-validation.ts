@@ -7,30 +7,14 @@
  * runs — never after it half-ran.
  */
 import type {
-  ActionAbandonmentAuthority,
   ActionBindingRef,
-  ActionBindingSnapshot,
-  ActionContractActivation,
-  ActionDefinitionRecord,
-  ActionEffectSettlement,
-  ActionInvocation,
-  ActionInvocationInput,
-  ActionLateSettlement,
-  ActionOffer,
-  ActionOfferRef,
-  ActionProgress,
-  ActionProgressSnapshot,
-  ActionTransitionRef,
-  ActionTransitionSnapshot,
-  BindingCoverage,
-  DefinedAction,
+  ActionDefinitionRef,
+  ActionInputSchemaAdapter,
+  ActionInputSchemaContext,
+  ActionInputValidationDisposition,
 } from './types.js';
-import type { Binding, Principal } from '../atom/types.js';
 import { snapshotDeclaration } from './declarations.js';
 import { takesNoInput } from '../traverse/expects.js';
-import type { HumanReporting, ReadonlyActionDefinitionContract, ActionDefinitionRef, ActionLifecycle, ActionInputSource } from './types.js';
-import type { BindingRegistration } from '../registry/registry.js';
-import type { ActionInputSchemaAdapter, ActionInputSchemaContext, ActionInputValidationDisposition, ActionInputSchemaResult } from './types.js';
 
 export class ActionInputValidationError extends TypeError {
   readonly code = 'ACTION_INPUT_INVALID' as const;

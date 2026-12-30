@@ -4,7 +4,7 @@ title: RecordOnlyFire
 
 # Type Alias: RecordOnlyFire
 
-> **RecordOnlyFire** = `Omit`\<[`FireOptions`](/api/index/interfaces/FireOptions), `"invoke"`\> & `object`
+> **RecordOnlyFire** = `Omit`\<[`FireOptions`](/api/index/type-aliases/FireOptions), `"invoke"`\> & `object`
 
 Defined in: [src/sensor/types.ts:52](https://github.com/footprintjs/hcifootprint/blob/main/src/sensor/types.ts#L52)
 

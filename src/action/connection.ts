@@ -16,13 +16,12 @@ import type {
 import { createTransitionProgress } from './progress-ledger.js';
 import { readBusy, readEnabled, snapshotBindingFacts } from './binding-facts.js';
 import { snapshotDeclaration } from './declarations.js';
-import { assertPrincipal, verdictForPrincipal } from './principals.js';
+import { assertPrincipal, needsYes, verdictForPrincipal } from './principals.js';
 import { isForAPromise, isThenable, silenceRejectedThenable, validateActionInput } from './input-validation.js';
 import { goThrough, openInside, type Follower, type LiveControl, type NotOffered } from './inside.js';
 
-// Compatibility re-exports: these names were born in this file and the
-// barrel and tests address them here; the implementations now live with
-// their concerns.
+// The barrel and the tests take these names from here; the implementations
+// live with their concerns.
 export { withObserverCapture } from './observer-capture.js';
 export { ActionInputValidationError } from './input-validation.js';
 
@@ -611,9 +610,9 @@ class DefaultActionRuntime implements ActionRuntime {
       definitionRef === undefined
         ? this.#registry.bindingRegistrations()
         : this.#registry.bindingsFor(definitionRef);
-    return Object.freeze(
-      rows.map((row) => this.#offerFor<P, Id>(principal, row)).filter((offer) => typeof offer !== 'string'),
-    );
+    // What an agent cannot have is not offered to it. A list has its own way in (`openInside`), and asks the person.
+    const isOpen = ({ binding }: BindingRegistration) => !needsYes(this.#definitionRecords.get(binding.definition.definitionId)!.contract, principal);
+    return Object.freeze(rows.filter(isOpen).map((row) => this.#offerFor<P, Id>(principal, row)).filter((offer) => typeof offer !== 'string'));
   }
 
   /** What this principal may invoke of one control now, or why there is nothing. */
@@ -1196,10 +1195,10 @@ class DefaultActionRuntime implements ActionRuntime {
       }) as ActionInvocation<Output, Id, Behavior>;
     }
 
-    // Native promise resolution reads `then` first, exactly as before. Quote
-    // ordinary synchronous data before returning to its caller, but publish it
-    // only at the existing microtask close. A possible thenable/accessor stays
-    // on the native resolution path; reflection failure cannot change execution.
+    // Native promise resolution reads `then` first. Quote ordinary synchronous
+    // data before returning to its caller, but publish it only at the microtask
+    // close. A possible thenable/accessor stays on the native resolution path;
+    // reflection failure cannot change execution.
     const resolved = Promise.resolve(produced as Output);
     let prepared: Quotation | undefined;
     try {

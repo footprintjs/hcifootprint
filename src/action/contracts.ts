@@ -40,7 +40,6 @@ export type ActionContractReason =
   | 'runtime-policy-unresolved'
   | 'decision-owner-is-disclosure'
   | 'human-approval-active'
-  | 'human-approval-disabled'
   | 'evidence-producer-present'
   | 'evidence-producer-missing'
   | 'evidence-inventory-incomplete'
@@ -131,14 +130,12 @@ export type ActionContractRuntimeSnapshot =
   | {
       readonly complete: true;
       readonly principalEnforcement: boolean;
-      readonly humanApprovalGate: boolean;
       /** Whether this environment will execute function-valued settle.verify clauses. */
       readonly predicateVerification: boolean;
     }
   | {
       readonly complete: false;
       readonly principalEnforcement?: boolean;
-      readonly humanApprovalGate?: boolean;
       /** Omitted when predicate-executor activation is not yet known. */
       readonly predicateVerification?: boolean;
     };
@@ -369,38 +366,16 @@ export function checkActionContracts(
       });
     }
 
+    // No switch of a runtime takes this away.
     if (principal?.requiresHumanApproval === true) {
-      const principalGate = environment.runtime.principalEnforcement;
-      const approvalGate = environment.runtime.humanApprovalGate;
-      if (principalGate === false || approvalGate === false) {
-        pending.push({
-          definition,
-          kind: 'principal-human-approval',
-          disposition: 'inert',
-          reason: 'human-approval-disabled',
-          message: `Action '${definition.definitionId}' requires human approval, but at least one runtime gate is disabled.`,
-          remedy:
-            'Enable both principal enforcement and the runtime human-approval gate.',
-        });
-      } else if (principalGate === true && approvalGate === true) {
-        pending.push({
-          definition,
-          kind: 'principal-human-approval',
-          disposition: 'active',
-          reason: 'human-approval-active',
-          message: `Human approval is enforced for '${definition.definitionId}'.`,
-          remedy: 'No change is required.',
-        });
-      } else {
-        pending.push({
-          definition,
-          kind: 'principal-human-approval',
-          disposition: 'unresolved',
-          reason: 'runtime-policy-unresolved',
-          message: `Whether '${definition.definitionId}' enforces human approval is unknown.`,
-          remedy: 'Provide both effective runtime gate values.',
-        });
-      }
+      pending.push({
+        definition,
+        kind: 'principal-human-approval',
+        disposition: 'active',
+        reason: 'human-approval-active',
+        message: `An agent gets '${definition.definitionId}' from an action list alone, and the list asks a person first.`,
+        remedy: 'No change is required.',
+      });
     }
 
     if (contract.guard?.when !== undefined) {

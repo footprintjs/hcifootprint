@@ -1,13 +1,11 @@
 /**
  * D18 phase 1 — the version split and structure-swap world motion.
  *
- * `version` stays the single CAS/sinceVersion cursor (total order over ALL
- * world motion); `stateVersion` counts committed state deltas only;
- * `structureVersion` counts served-structure changes only (frames + coalesced
- * registration/presence swaps). Registration flips now bump the cursor —
- * fixing the verified v1 gap where a plan made before a mount/unmount passed
- * CAS after it — but coalesced per microtask so StrictMode/HMR churn never
- * becomes world-motion in the trace.
+ * `version` is the one cursor (total order over ALL world motion);
+ * `stateVersion` counts committed state deltas only; `structureVersion` counts
+ * served-structure changes only (frames + coalesced registration/presence
+ * swaps). Registration flips bump the cursor, but coalesced per microtask so
+ * StrictMode/HMR churn never becomes world-motion in the trace.
  */
 import { describe, expect, it } from 'vitest';
 import { shop, initialState, wire } from './fixture.js';
@@ -59,16 +57,5 @@ describe('version split — state × structure × total', () => {
     await tick();
     expect(s.version).toBe(v); // net-zero churn: no row, no bump
     expect(s.transitions().filter((t) => t.cause.stimulus === 'structure-swap')).toHaveLength(0);
-  });
-
-  it('the CAS fix: a plan made before a mount goes stale after it', async () => {
-    const s = shop().createSession({ node: 'catalog', state: initialState });
-    const planned = s.available().version;
-    s.registerHandlers({ group: 'late', handlers: { login: () => undefined } });
-    await tick();
-    const rejected = s.fire('login', { source: 'agent', expectedVersion: planned });
-    expect(rejected).toMatchObject({ ok: false, reason: 'STALE_CURSOR' });
-    const fresh = s.fire('login', { source: 'agent', expectedVersion: s.available().version });
-    expect(fresh.ok).toBe(true);
   });
 });

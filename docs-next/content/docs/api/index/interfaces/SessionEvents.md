@@ -4,25 +4,15 @@ title: SessionEvents
 
 # Interface: SessionEvents
 
-Defined in: [src/atom/types.ts:1158](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1158)
+Defined in: [src/atom/types.ts:933](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L933)
 
 ## Properties
-
-### confirm
-
-> **confirm**: [`ConfirmRecord`](/api/index/interfaces/ConfirmRecord)
-
-Defined in: [src/atom/types.ts:1174](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1174)
-
-A confirm-journal row landed — an ask, an approval, or a decline (a deep copy).
-
-***
 
 ### gap
 
 > **gap**: [`GapRecord`](/api/index/interfaces/GapRecord)
 
-Defined in: [src/atom/types.ts:1172](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1172)
+Defined in: [src/atom/types.ts:947](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L947)
 
 A new unmet-demand row was recorded (a deep copy).
 
@@ -32,7 +22,7 @@ A new unmet-demand row was recorded (a deep copy).
 
 > **state**: `object`
 
-Defined in: [src/atom/types.ts:1168](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1168)
+Defined in: [src/atom/types.ts:943](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L943)
 
 A committed state delta landed (the `state` version moved).
 
@@ -50,9 +40,9 @@ A committed state delta landed (the `state` version moved).
 
 > **structure**: `object`
 
-Defined in: [src/atom/types.ts:1170](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1170)
+Defined in: [src/atom/types.ts:945](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L945)
 
-The served tool-surface changed — frame open/close, or a mount/enable flip.
+What is on offer changed — a mount or an enable flip — or a journey frame opened or closed.
 
 #### structureVersion
 
@@ -68,10 +58,10 @@ The served tool-surface changed — frame open/close, or a mount/enable flip.
 
 > **transition**: [`TransitionRecord`](/api/index/interfaces/TransitionRecord)
 
-Defined in: [src/atom/types.ts:1166](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1166)
+Defined in: [src/atom/types.ts:941](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L941)
 
 A new, newly-settled, or newly-corroborated occurrence (a snapshot of the
 record). The third case is [TransitionRecord.arrival](/api/index/interfaces/TransitionRecord#arrival) turning
-'observed': the record did not change otherwise and the version did not move,
-so a consumer counting events per fire sees one more than it did before 0.9.0
-for a fire whose edge declares `navigatesTo`.
+'observed': the record did not change otherwise and the version did not
+move, so a consumer counting events per fire sees one more for a fire whose
+edge declares `navigatesTo`.

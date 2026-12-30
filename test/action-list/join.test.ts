@@ -52,7 +52,7 @@ it('says which page is open, also when the state is empty, and its actions stand
 it('an agent does it through the session, and all of it stands on one line', async () => {
   const { ask, book, session } = await joined();
   await ask('desk.open', { payload: { id: 'A' } });
-  expect(await ask('desk.send', undefined, 'user')).toEqual({ changes: {} });
+  expect(await ask('desk.send', undefined, 'user')).toEqual({ changes: {}, say: { number: 'V-1' } });
   expect(since(book)).toEqual([
     { action: 'desk.open', by: 'agent', input: { payload: { id: 'A' } }, approved: undefined, said: [['landed', { order: 'A' }], ['done', {}]] },
     { action: 'desk.send', by: 'agent', input: {}, approved: 'user', said: [['landed', { voucher: 'V-1' }], ['done', {}]] },
@@ -94,14 +94,13 @@ it('says what an action waits for, and what is wrong with an input', async () =>
   const { ask, session, book } = await joined();
   expect(await ask('desk.send')).toMatchObject({ needs: [{ reason: 'GUARD_FAILED' }] });
   expect(await ask('other.back')).toEqual({ needs: [{ reason: 'NOT_ON_NODE', node: 'desk' }] });
-  expect(await ask('desk.open', { id: 'A' })).toMatchObject({ flaw: expect.stringContaining('payload') });
-  expect(await ask('desk.open', { payload: { id: 5 } })).toEqual({ refused: { reason: 'PAYLOAD_INVALID', issues: expect.any(String) } });
-  expect(session.gaps().length).toBeGreaterThan(0); // the session writes down what it refuses, as always
-  expect(since(book)).toEqual([]);
+  expect(await ask('desk.open', { id: 'A' })).toEqual({ flaw: ['`input` does not take `id`. It takes `payload`.', '`input.payload.id` is missing, and has to be string.'] });
+  expect(await ask('desk.open', { payload: { id: 5 } })).toEqual({ flaw: ['`input.payload.id` has to be string.'] });
+  expect([session.gaps(), since(book)]).toEqual([[], []]); // nothing of it has come to the session
 });
 
 it('asks for the yes of a person, and hands over just what was approved', async () => {
-  const { ask, runs, session } = await joined({ state: { order: 'A' } });
+  const { ask, runs } = await joined({ state: { order: 'A' } });
   expect(await ask('desk.send', { payload: { euros: 5 } })).toEqual({ question: 'Send a voucher: {"euros":5}' });
   expect(await ask('desk.send')).toEqual({ question: 'Send a voucher' });
   expect(await ask('desk.send', { payload: 0 })).toEqual({ question: 'Send a voucher: 0' });
@@ -111,7 +110,6 @@ it('asks for the yes of a person, and hands over just what was approved', async 
   payload.euros = 9999;
   await answer;
   expect(runs).toEqual([{ euros: 5 }]);
-  expect(session.confirms()).toEqual([]);
 });
 
 /** Like Ajv with `useDefaults` and `removeAdditional`: it writes into what it checks. */
@@ -165,8 +163,9 @@ it('the question says that something is hidden, and not what', async () => {
 });
 
 it('nobody is asked about an input that the session will refuse, or that cannot be copied', async () => {
-  const { ask, got } = await withRefund();
+  const { ask, got, session } = await withRefund();
   expect(await ask('desk.refund', { payload: { euros: 'ten' } })).toEqual({ refused: { reason: 'PAYLOAD_INVALID', issues: 'Error: euros has to be a number' } });
+  expect(session.gaps()).toMatchObject([{ affordanceId: 'desk.refund', rejectionReason: 'PAYLOAD_INVALID' }]); // it writes down what it refuses
   expect(await ask('desk.refund', { payload: { euros: 5, more: () => 9 } })).toMatchObject({ refused: { reason: 'APPROVAL_REQUIRED' } });
   expect(got).toEqual([]);
 });
@@ -178,19 +177,8 @@ it('nor about one that does not have the shape the app has said, and a yes does 
   session.registerActions('desk', { actions: { refund: { does: 'Pay back', confirm: true, input, writes: [], handler: (form: unknown) => void got.push(form) } } } as never);
   await later();
   for (const approved of [undefined, 'user'] as const)
-    expect(await ask('desk.refund', { payload: { cents: 5 } }, approved)).toMatchObject({ refused: { reason: 'PAYLOAD_INVALID' } });
+    expect(await ask('desk.refund', { payload: { cents: 5 } }, approved)).toEqual({ flaw: ['`input.payload.euros` is missing, and has to be number.'] });
   expect(got).toEqual([]);
-});
-
-it('where the app has told the session not to look at the shape, a person is asked all the same', async () => {
-  const { ask, session } = await joined({ checkPayloadShape: false });
-  const got: unknown[] = [];
-  const input = { type: 'object', properties: { euros: { type: 'number' } }, required: ['euros'] };
-  session.registerActions('desk', { actions: { refund: { does: 'Pay back', confirm: true, input, writes: [], handler: (form: unknown) => void got.push(form) } } } as never);
-  await later();
-  expect(await ask('desk.refund', { payload: { cents: 5 } })).toEqual({ question: 'Pay back: {"cents":5}' });
-  await ask('desk.refund', { payload: { cents: 5 } }, 'user');
-  expect(got).toEqual([{ cents: 5 }]);
 });
 
 it('whoever is no person needs the yes, whatever another list calls it', async () => {
@@ -212,34 +200,22 @@ it('nobody but a person can say yes', async () => {
   expect(session.gaps().map(({ rejectionReason }) => rejectionReason)).toEqual(['APPROVAL_REQUIRED', 'APPROVAL_REQUIRED', 'APPROVAL_REQUIRED']);
 });
 
-it('one yes is enough, also where the session asks for one by itself', async () => {
-  const { ask, runs, session } = await joined({ state: { order: 'A' }, requireHumanApproval: true });
-  await ask('desk.send', undefined, 'user');
-  expect(runs).toHaveLength(1);
-  expect(session.fire('desk.send', { source: 'agent' })).toMatchObject({ ok: false, reason: 'APPROVAL_REQUIRED' });
-});
-
-it('the app is warned that nobody has approved it only where nobody was asked', async () => {
+it('the app is warned only of a press that comes past the list', async () => {
   const onWarn = vi.fn();
   const { ask, session } = await joined({ state: { order: 'A' }, onWarn });
   await ask('desk.send', undefined, 'user');
+  await ask('desk.send', undefined, 'system'); // nobody but a person can say yes, so it is refused
   expect(onWarn).not.toHaveBeenCalled();
-  session.fire('desk.send', { source: 'agent' });
-  expect(onWarn).toHaveBeenCalledWith(expect.stringContaining('NO human approval'));
+  session.fire('desk.send', { source: 'agent' } as never);
+  expect(onWarn).toHaveBeenCalledWith(expect.stringContaining('an agent presses through an action list'));
 });
 
 it('a direct press is judged as ever, and never held up by the list', async () => {
   const { session, runs } = await joined({ state: { order: 'A' } });
   expect(session.fire('desk.send', { source: 'user' }).ok).toBe(true);
-  expect(session.fire('desk.send', { source: 'agent' }).ok).toBe(true);
+  expect(session.fire('desk.ping', { source: 'system' }).ok).toBe(true);
   await later();
-  expect(runs).toHaveLength(2);
-});
-
-it('the list judges what is stale, also where the session has a rule of its own for that', async () => {
-  const { ask, session } = await joined({ freshness: { readChanges: 'refuse', writeChanges: 'refuse' } });
-  expect(session.fire('desk.note', { source: 'agent' })).toMatchObject({ ok: false, reason: 'OFFER_REQUIRED' });
-  expect(await ask('desk.note')).toEqual({ changes: {} });
+  expect(runs).toHaveLength(1);
 });
 
 it('follows the parts of the page as they come and go', async () => {
@@ -315,7 +291,7 @@ it('a press that is still at work when the session leaves says how it ended, and
   const { ask, leave } = await joined({ state: { order: 'A' } });
   const answer = ask('desk.send', undefined, 'user');
   leave();
-  expect(await answer).toEqual({});
+  expect(await answer).toEqual({ say: { number: 'V-1' } });
 });
 
 it('an action that the list does not take is left out, and the app hears of it', async () => {

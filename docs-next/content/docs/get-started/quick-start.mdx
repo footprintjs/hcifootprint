@@ -4,7 +4,7 @@ description: Author the graph, connect it to your running app, serve it to any L
 ---
 
 ```bash
-npm install hcifootprint
+npm install hcifootprint foottrailjs
 ```
 
 Three steps, one small program. Put the three blocks below into one file, `quick-start.mjs`, in
@@ -14,8 +14,8 @@ the program calls the tools itself, where your model would.
 ## 1. Describe the app
 
 Describe the app as the tree you already picture — pages, the containers inside them, and the
-actions inside those. Each action needs one sentence; that sentence is both your label and the
-tool description the LLM reads.
+actions inside those. Each action needs one sentence; that sentence is both your label and
+what an agent reads of the action.
 
 ```ts twoslash
 import { buildNavigationGraph } from 'hcifootprint';
@@ -27,6 +27,8 @@ const graph = buildNavigationGraph('shop', {
         'search': { does: 'Search dresses by name or color' },
         'add-to-cart': {
           does: 'Add the open dress to the cart',
+          input: 'none', // it takes nothing
+          writes: ['inCart'], // what it changes, by the names in your state
           when: { authenticated: { eq: true } },
         },
       },
@@ -34,7 +36,15 @@ const graph = buildNavigationGraph('shop', {
     checkout: {
       modals: {
         'confirm-order': {
-          actions: { 'place-order': { does: 'Place the order', confirm: true } },
+          actions: {
+            'place-order': {
+              does: 'Place the order',
+              input: 'none',
+              reads: ['inCart'], // a yes counts only while nothing of this has changed
+              writes: ['orders'],
+              confirm: true, // an agent needs the yes of a person
+            },
+          },
         },
       },
     },
@@ -46,8 +56,10 @@ const graph = buildNavigationGraph('shop', {
 ```
 
 `buildNavigationGraph` validates and freezes the whole definition in one call — unknown
-`goTo` targets, guard-operator typos, ambiguous journey steps and contradictory guards all
-throw at build time, not at runtime. See [The navigation graph](doc:navigation-graph).
+`goTo` targets, guard-operator typos, ambiguous journey steps, and an action that asks for another value
+than its own page does, all throw as soon as the map is built, so when your app starts, and not at the
+first click. See
+[The navigation graph](doc:navigation-graph).
 
 If your app already owns a route table or a journey list, you don't have to re-type them:
 [the graph grows from sources](doc:graph-sources).
@@ -65,20 +77,25 @@ const graph = buildNavigationGraph('shop', {
     catalog: {
       actions: {
         'search': { does: 'Search dresses by name or color' },
-        'add-to-cart': { does: 'Add the open dress to the cart' },
+        'add-to-cart': { does: 'Add the open dress to the cart', input: 'none', writes: ['inCart'] },
       },
     },
     checkout: {},
   },
 });
 // ---cut---
+// what the app holds when it starts, as far as your map names it
+const session = graph.createSession({ state: { inCart: 0, authenticated: false } });
+
 // your app: you already have these functions
 const shop = {
+  inCart: 0,
   search: () => ['red dress', 'blue dress'],
-  addToCart: () => console.log('in the cart: red dress'),
+  addToCart: () => {
+    shop.inCart += 1;
+    session.updateState({ inCart: shop.inCart }); // after each change, whoever made it
+  },
 };
-
-const session = graph.createSession();
 
 // your router reports the page, and again on every change
 session.sync('catalog');
@@ -92,7 +109,7 @@ const group = session.registerActions('catalog', {
 });
 // group.setEnabled('search', false) greys a button out; group.unregister() on unmount
 
-// your store reports state, and the guards are checked again
+// your app reports what has changed, and the conditions are checked again
 session.updateState({ authenticated: true });
 ```
 
@@ -102,42 +119,45 @@ typed union.
 
 ## 3. Serve it to the LLM
 
-Serve the session as a fixed set of MCP-shaped tools. The tool list never changes; what's
-doable *right now* arrives inside each tool result.
+Put the session's actions into a list, and give the model the two tools of that list. The tools
+never change. What can be done *right now* stands in the answer to `look`. When a press has changed
+that, its answer brings a new look along (`now`).
 
 ```ts twoslash
 import { buildNavigationGraph } from 'hcifootprint';
 const graph = buildNavigationGraph('shop', {
-  pages: { catalog: { actions: { 'add-to-cart': { does: 'Add the open dress to the cart' } } } },
-  journeys: { purchase: { does: 'Buy a dress end to end', steps: ['add-to-cart'] } },
+  pages: { catalog: { actions: { 'add-to-cart': { does: 'Add the open dress to the cart', input: 'none', writes: ['inCart'] } } } },
 });
-const session = graph.createSession();
+const session = graph.createSession({ state: { inCart: 0 } });
 // ---cut---
-import { serveToAgent } from 'hcifootprint';
+import { createActions, createTrail } from 'foottrailjs';
+import { agentTools } from 'foottrailjs/tools';
+import { joinActionList } from 'hcifootprint/action-list';
 
-const port = serveToAgent(session);
+const list = createActions(createTrail());
+joinActionList(session, list);
+const { tools, turn } = agentTools(list.agent(), (question) => {
+  console.log('A person reads:', question); // in your app: show it, and wait for their click
+  return 'user'; // here they always say yes
+});
 
-// the tool list: one tool per journey, plus the four general ones
-console.log(port.tools().map((tool) => tool.name));
+// the tools, whatever your app can do: [ 'look', 'ask' ]
+console.log(tools.map((tool) => tool.name));
 
-// what can be done now? → { readySteps, judgment, youAreOn, ... }
-console.log(port.call('shop.journey.purchase', {}));
+// what can be done now? → { offers, notNow, happened, state }
+console.log(JSON.stringify(await turn([{ name: 'look' }]), null, 2));
 
-// take the step it offered: your own addToCart runs and prints "in the cart: red dress"
-port.call('shop.journey.purchase', { step: 'catalog.add-to-cart' });
+// take one of the offers: your own addToCart runs → [{ ended: 'done', step, changes: { inCart: 1 } }]
+console.log(JSON.stringify(await turn([{ name: 'ask', input: { action: 'catalog.add-to-cart' } }])));
 ```
 
-The agent plans over journeys, sees only what's available at the current position, and acts
-through your own handlers — with the human able to approve high-effect steps. That's the whole
-integration: `tools()` + `call()` for any framework, [a real MCP server](doc:mcp), or the optional
-[browser WebMCP bridge](doc:webmcp). The bridge takes your host's context explicitly and uses an
-owner `AbortSignal` for cleanup; it delegates to the same session and approval rules. Read its
-browser compatibility and React lifecycle guidance before registering.
+The agent sees only what is available at the current position, hears why the rest is not, and acts through your own
+functions. Before `place-order` runs for it, a person is asked. That is the whole integration.
+[Two tools for any model](doc:two-tools) shows the same two in your own loop, over MCP, and in the page.
 
-For large action lists, `actionProjection: { maxBytes: 4096 }` on `serveToAgent` opts into
-[bounded action rows](doc:modes#bounded-action-rows): complete rows, explicit omissions and
-continuation cursors that refuse stale state. The limit covers the `actions` array's UTF-8 JSON
-bytes, not the whole response or model tokens. Default serving is unchanged.
+**Before an agent meets real people,** read two parts of [one list for the whole page](doc:one-list-for-the-page):
+[what is hidden](doc:one-list-for-the-page#what-is-hidden), as the model gets all that your app reports and what people send,
+and [what the list hears](doc:one-list-for-the-page#what-the-list-hears), so that no agent waits for ever.
 
 ## Where next
 

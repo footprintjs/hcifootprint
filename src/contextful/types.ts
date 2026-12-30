@@ -15,8 +15,8 @@
  *    {@link ContextfulOptions.redact} has seen it. The library owns mechanism
  *    and honesty; the app owns meaning — and its data.
  * 2. TWO-STRING FIREWALL. Everything here is DATA channel. No captured string
- *    is ever composed into agent-facing prose (a brief, a tool description, a
- *    result sentence). Injection through a captured `<div>` is the attack this
+ *    is ever composed into agent-facing prose (what an action says it does, why
+ *    it is refused). Injection through a captured `<div>` is the attack this
  *    kills.
  * 3. SENSING IS EVIDENCE, NOT PROOF. Listener-derived causality is stamped
  *    `inferred` and carries the correlation rule that produced it, ON the
@@ -34,10 +34,15 @@ import type { AnchorSource } from './anchor-port.js';
  * Who a DIRECT call is filed under — a call the APP made itself, through its
  * own button, rather than one that arrived through `fire()`.
  *
- * 'agent' is deliberately not expressible: an agent has exactly one door into
- * this library and it is `fire()`, so a wrapped function invoked directly is by
- * construction the app's own code acting. Default 'user'; say 'system' when the
- * caller is a timer or a subscription rather than a person at the keyboard.
+ * 'agent' is deliberately not expressible: an agent presses through an action
+ * list, so a wrapped function invoked directly is by construction the app's own
+ * code acting. Say 'system' when the caller is a timer or a subscription rather
+ * than a person at the keyboard. Without a name it is 'user', except inside the
+ * function of another press of the same session: there it counts for whoever has
+ * made that press. The session cannot see that once this function has waited for
+ * something, nor when it was a live control that was pressed, an action of another
+ * session, or one that the app has put on the list itself. So call the plain
+ * function there, and not the wrapped one.
  */
 export type DirectPrincipal = 'user' | 'system';
 

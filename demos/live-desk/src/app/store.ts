@@ -137,11 +137,10 @@ export class DeskStore {
     closeCompose: () => this.#commit({ ...this.#state, composeOpen: false, composeDraft: '' }),
     setDraft: (text) => this.#commit({ ...this.#state, composeDraft: text }),
 
-    sendMessage: (payload) => {
-      const text = messageOf(payload) || this.#state.composeDraft;
+    sendMessage: () => {
       const sent = this.#state.sentCount + 1;
       this.#commit({ ...this.#state, sentCount: sent, composeOpen: false, composeDraft: '' });
-      return { sent, text };
+      return { sent };
     },
 
     switchTab: (tab: TabId) => this.#commit({ ...this.#state, tab }),
@@ -204,7 +203,7 @@ function searchWordsOf(payload: unknown): string[] {
     .filter((word) => word.length > 2);
 }
 
-/** The reply/send payload an agent supplies. Anything else is an empty message. */
+/** The words of a reply. Anything else is an empty message. */
 function messageOf(payload: unknown): string {
   if (typeof payload === 'object' && payload !== null && 'message' in payload) {
     const message = (payload as { message: unknown }).message;

@@ -1,8 +1,8 @@
 # traverse — the driver (layer 2)
 
-**Job:** the `traverse()` counterpart to footprintjs's `run()`. A `Session` is a traversal moved **one edge at a time from outside** — `fire()` (agent), wrapped triggers / the future DOM sensor (user), `sync()` (world) — all into ONE footprint commit log with provenance.
+**Job:** the `traverse()` counterpart to footprintjs's `run()`. A `Session` is a traversal moved **one edge at a time from outside** — `fire()` (a press, whoever makes it), `sync()` (the world) — all into ONE footprint commit log with provenance.
 
-**Depends on:** `atom/`, `registry/`, `serve/`, and foottrace's record — written through `foottrace/write` and read through `foottrace`. Guard evaluation and schema helpers still come from `footprintjs/advanced`; its executor, frame and scope are not used.
+**Depends on:** `atom/`, `registry/`, and foottrace's record — written through `foottrace/write` and read through `foottrace`. Guard evaluation and schema helpers still come from `footprintjs/advanced`; its executor, frame and scope are not used.
 
 The commit discipline that makes foottrace's toolchain work unchanged on UI sessions:
 
@@ -14,11 +14,11 @@ one settled transition → one fresh RecordFrame at the root address (under the 
 
 so `causalChain` / `sliceForKey` / `arrayProvenance` answer "why is the app in this state?" with zero new query code (`session.why(key)`).
 
-Also lives here: CAS on `cursorVersion` + guard re-evaluation at fire time · settlement/attribution (transitionId-precise > explicit-stimulus > FIFO) · tier-2 effect-signature inference (exactly-one match, `inferred` flag) · journey frames (commit/leave/demote, derived dependency DAG) · `contextBrief()` (the traverse-path delta, authored strings only).
+Also lives here: guard re-evaluation at fire time · settlement/attribution (transitionId-precise > explicit-stimulus > FIFO) · tier-2 effect-signature inference (exactly-one match, `inferred` flag) · journey frames (commit/leave/demote, derived dependency DAG).
 
 Longevity rules (from the footprint execution-model adjudication): a fresh frame per transition (nothing holds it after its commit), every write at the root address, monotonic `runtimeStageId` counter.
 
-**One record per session, written through `foottrace/write`.** The record layer introduced in footprintjs 9.47.0 now lives in foottrace 1.0.0: the heap (`SharedMemory`), the log (`EventLog`) and one step's frame (`RecordFrame`). The session holds the heap, the log and ONE frozen encoding, and builds a fresh frame per transition (`session.ts · #state`, `#log`, `#encoding`, `#frameReading`, `#commitDelta`). A fire's frame is built when its guard is read, and waits with it. So an answer that comes after another commit says when the guard was read (`beganAt`), and `why()` does not take that other commit for what the guard has read. Before 2.7.0 it borrowed the engine's frame for this (`ExecutionRuntime` + `newRoot` + a `ScopeFacade` with a read tap); the record is byte-identical across both moves:
+**One record per session, written through `foottrace/write`.** It has three parts: the heap (`SharedMemory`), the log (`EventLog`) and one step's frame (`RecordFrame`). The session holds the heap, the log and ONE frozen encoding, and builds a fresh frame per transition (`session.ts · #state`, `#log`, `#encoding`, `#frameReading`, `#commitDelta`). A fire's frame is built when its guard is read, and waits with it. So an answer that comes after another commit says when the guard was read (`beganAt`), and `why()` does not take that other commit for what the guard has read.
 
 ```ts
 import { EventLog, RecordFrame, SharedMemory } from 'foottrace/write';
@@ -43,7 +43,7 @@ frame.commit(() => ({ stage: stageName, stageId: stageName, runtimeStageId }));
 
 Each dial leaves a mark in the log — `'delta'` commits a grown array as an `append` of its tail, `'reads-prefix'` puts `readKeys` on every row — and `test/trace.test.ts` reads both marks back, so a frame that slips back to foottrace's defaults fails there. A `redactedKeys` write carries the whole-value scrub, so the log holds foottrace's `'REDACTED'` and the heap the value; the redaction test in the same file reads both.
 
-`Session.commitLog()` returns `CommitBundle[]`. Import that type directly from `foottrace`; hcifootprint no longer re-exports it. The runtime API and record bytes are unchanged. The supported engine is the host-supplied `footprintjs ^14.0.0` required peer; record writing and reading use `foottrace ^2.1.0`.
+`Session.commitLog()` returns `CommitBundle[]`. Import that type directly from `foottrace`. The engine is `footprintjs`, a required peer that the host supplies; record writing and reading use `foottrace`. `package.json` names the versions of both.
 
 ## settlement.ts + handler-result.ts — "was it actually done?"
 
@@ -56,16 +56,16 @@ ONCE with the final truth, which never rejects; refusals arrive as data).
 settlement wins. `handler-result.ts` holds the one narrow test that decides
 whether a handler's return value is a REFUSAL (`{ok:false}` — routed exactly
 like a throw), an UNKNOWN (`{ok:'unknown'}` — the app lost contact) or DATA
-(kept as `produced`). `unknown-outcomes.ts` holds the unknown ones until the app
+(kept as `produced`). What the session itself has answered to a report is no
+data: a function that hands that on has given nothing back. `unknown-outcomes.ts` holds the unknown ones until the app
 names each with an answer; they never sit in the pending queue, where they could
 take a neighbour's report. "Unknown" overrules a receipt that some state report
 closed while the handler ran, and only an explicit answer (`reject`,
-`observeEffect`) stands against it. `attempt-verdict.ts`
-is the one place an attempt's fate becomes the words `groundTruth()` prints.
+`observeEffect`) stands against it. `error-text.ts` puts an app's error into a
+short text, for a warning and for the reason on a row.
 
-`guard-eval.ts` answers a declared condition over the state it is handed,
-`record-copy.ts` makes the detached copies that leave the session, and
-`brief-line.ts` words one row of `contextBrief()`.
+`guard-eval.ts` answers a declared condition over the state it is handed, and
+`record-copy.ts` makes the detached copies that leave the session.
 
 Kept deliberately apart: `effectStatus` is the INVOCATION axis (did our side
 run?) while `TransitionRecord.effectVerified` is the STATE axis (were the
@@ -101,8 +101,7 @@ part said beside the function to hold back an agent, `confirm` and
 - All of them count together, and with the declaration: a yes is needed as soon as
   one part asks for it, and an agent is let in only where every part lets it in.
 - Only an agent, or somebody unknown, is held to them. A person and the app itself
-  go by the declaration alone, and so does a port that speaks for them
-  (`serve/asks-first.ts`).
+  go by the declaration alone.
 - Nothing here throws, because a mount that fails would take the button away from
   the person too. What cannot be read lets no agent in, with one warning for each
   action.
@@ -113,8 +112,8 @@ part said beside the function to hold back an agent, `confirm` and
 the handle, for a live store's row that says a rule later. A rule is added and never
 taken back, for the function it came with stays connected too. It is no public option.
 
-What it does not do: the words, the input, the conditions and the address stay
-those of the declaration.
+What it does not do: the input, the conditions and the address stay those of the
+declaration, and so do the words that an agent reads.
 
 ## app-listeners.ts — a broken log is no reason for a button to do nothing
 
@@ -123,80 +122,63 @@ The app's own listeners and its `onWarn` run in the middle of a press.
 `safeSink` holds the log: what that throws reaches the app as an unhandled
 rejection. Every call of the app's listeners goes through these two.
 
-## approval-gate.ts + same-input.ts + bound-input.ts — an approval we cannot prove is not an approval
+## An agent presses through a list
 
-`confirm: true` was the AGENT asserting that a human approved: a boolean in the
-model's own tool arguments, tied to no recorded decision, so a model that never
-asked was indistinguishable from one that got a yes. Worse, nothing in the
-library could RECORD a human approval — the only writer of an `'approved'` row
-was `fire()` itself, stamping the firing principal on the row that claimed to
-authorize it.
+`fire()` runs a press that says `source: 'agent'` only when an action list brings it
+(`inside.ts · viaList`), and else refuses `LIST_REQUIRED`. That is one condition, before
+anything is looked up. The list knows what the agent has seen, judges what it hands
+over, and asks a person for the yes.
 
-`SessionOptions.requireHumanApproval` (opt-in, absent by default) closes it in
-two halves. The missing half first: `approveAsk` / `declineAsk` /
-`alwaysApprove` / `revokeAlwaysApprove` are human-side doors that stamp
-`principal: 'user'` with **no argument to override it**, and require `by`. Then
-the gate — one insertion in base `fire()`, after the capability refusals and
-before the tour arm, keyed on the PRINCIPAL rather than the door, so a direct
-in-process agent fire is gated while the app-self-report tier is not.
+- What an agent has already done is reported with `invoke: false`, and written down.
+- A press that does not say whose it is stands as `unknown`. It can be the click of a
+  person, so it runs. And it is held to all that an agent is held to
+  (`principal-policy.ts · answersForItself`).
 
-`approval-gate.ts` is a PURE function taking the open asks, a row lookup, the
-standing grants, the clock and the policy — no `Session` import — because the
-verdict has ten branches and every one is something somebody will try; testing
-it without a session is what makes each mutation proof three lines.
-`pastTheNo` in it is asked for every press of an agent, also where no yes is
-needed: a no is a no. Once the person has said no to anything about that button,
-the input is copied, and the copy is what is compared and what runs. What cannot
-be compared, or not be copied, counts as the one declined, and never as the one a
-yes was given to. Nor does a row count that an agent names where there are none:
-it gets nobody past a no. To send nothing, `{}`, `''` or `null` is all the same. A yes that the person took back counts as never given: the no
-before it holds again.
+## The yes of a person
 
-`same-input.ts` answers "is this the input the human was shown?" and is the one
-module in the library that declines toward **REFUSE**: `payload-shape.ts` passes
-what it cannot judge because a wrong rejection has no appeal, while an
-unprovable match on a security boundary is not a match. Same stance, opposite
-default; the reason is which mistake is unrecoverable. Values the receipts
-snapshot cannot hold faithfully — a `Map`, a `Date`, a cycle, anything past the
-caps — are `'cannot-judge'`, and the gate refuses rather than guessing.
+Where the app wants one (`confirm: true`, or a policy with `requiresHumanApproval`),
+`fire()` refuses `APPROVAL_REQUIRED`, unless an action list brings the yes. That is
+one condition in `session.ts · fire`, behind all that is about the button and behind
+who may do it at all.
 
-`bound-input.ts` is the reason that comparison means anything. The ask used to
-hold the CALLER'S OBJECT, so a caller keeping its reference could change the
-payload after the human's yes and the gate compared one object against itself —
-verdict `'same'`. The ask now binds a detached copy, and a value that cannot be
-copied faithfully binds to a symbol stand-in that can never match, rather than
-falling back to the reference (a `Proxy` over a plain object renders faithfully
-and refuses to clone — exactly the shape a swap would use).
+- The list asks the person, and has the very copy run that was asked about
+  (`../action-list/action.ts`, `validate-payload.ts · tidied`). What cannot be copied
+  cannot be approved.
+- It brings the yes under a symbol that no door of the package hands out
+  (`inside.ts · VIA_LIST`). So no option and no word of a caller can pass for it.
+- A person (`source: 'user'`) and the app itself (`'system'`) answer for themselves.
+  What is only reported (`invoke: false`) is written down, whoever did it.
+- A press that does not say whose it is needs a yes too, and has no way to bring one.
+  The first refusal of each action tells the app what to do.
 
-## payload-shape.ts — the input contract, enforced
+## same-input.ts — is it the same input again?
 
-A declared schema reached the model but not the door: `.safeParse`/`.parse`
-validators ran, a plain **JSON Schema** did not — it only described the payload,
-so a planner's guessed key arrived at the handler as `undefined`. This module is
-the structural check that closes it, and `expects` on every served action row
-(`serve/modes.ts`) is the other half: the shape is visible BEFORE the fire, and
-a wrong one comes back as `PAYLOAD_INVALID` carrying what was expected.
+One text for an input, or none where this library cannot render it faithfully: a
+`Map`, a `Date`, a cycle, anything past the caps. `single-flight.ts` compares by it.
+It declines toward **REFUSE**: an input that cannot be told from the first one counts as
+the same, for the other mistake is the second payment.
 
-**Teachable, not complete** — and the name (`SessionOptions.checkPayloadShape`,
-default true) says so. It judges required keys, declared primitive types, closed
-objects, one level of nesting; `$ref`/`allOf`/`anyOf`/`oneOf`/`enum`/`format`/
-`pattern` it DECLINES to judge and passes, and `patternProperties` stands the
-closed-object rule down (it allows keys by regex, which this checker does not
-evaluate). Declining is the same stance `#evalGuard` takes on an unevaluable
-key: what cannot be evaluated is never reported as false, because a wrong
-rejection blocks an action the app would have accepted and the caller has no
-appeal.
+## validate-payload.ts and no-input.ts — what `fire()` holds a payload against
 
-Messages are built from KEY NAMES and TYPE NAMES only — never values — and both
-the count and the length of the names shown are capped, because a received shape
-renders what the CALLER sent. `issues` rides `FireResult` to the caller and into
-the Mode B rejection a model reads; the gap ledger stores the rejection reason
-alone, never this string.
+Two things, and both for every source, the record-only sensor included:
 
-The gate is source-blind: an agent fire, a `user`/`system` fire and the
-record-only sensor fire all answer for the payload. That is where zod already
-sat in 0.3.0 — a schema is the app's statement about its own door, and a fire
-that disagrees with it is drift worth a ledger row whoever made it.
+- **A checker of the app's own** (`safeParse` or `parse`, such as Zod). It is the
+  app's code at its own door and the only judge of its input, so what it turns away
+  is drift worth a ledger row, whoever made it.
+- **`input: 'none'`.** A real payload is refused with the shape it sent. A blank one
+  (`undefined`, `''`, `{}`) becomes nothing at all, so that it cannot override the
+  app's own default.
+
+A plain **JSON Schema** describes a payload and turns nothing away here. A page often
+takes more than its description says, and a click of a person that works must not be
+refused by it. An agent reads the description before it presses (`expects.ts`), and the
+action list holds it to that before anybody is asked for a yes
+(`../action-list/input.ts`).
+
+What `no-input.ts` says is built from KEY NAMES and TYPE NAMES only — never values —
+and both the count and the length of the names shown are capped, because a received
+shape renders what the CALLER sent. `issues` rides `FireResult` to the caller; the gap
+ledger stores the rejection reason alone, never this string.
 
 ## named-row.ts — the row that a press names
 
@@ -223,15 +205,16 @@ suppressions can never disagree about identity. They differ only in window:
   hand). It reopens only when a **person acts on the screen** after the
   receipt — and the repeat then FIRES carrying `FireResult.repeated` (report,
   don't refuse: the field lesson a consumer's hand-rolled version paid for).
-  A REFUSED first occurrence minted nothing; an `'unobservable'` one counts,
+  A REFUSED first occurrence minted nothing (but a function that hands on how
+  another press has failed has run itself, and keeps it); an `'unobservable'` one counts,
   because on a repeat-suppression boundary an unprovable non-execution is not
   a non-execution — the same decline-toward-refuse stance as the payload rule.
 
 Scopes are shared words (`action` | `instance` | `payload`), the payload
-identity is the approval gate's own canonical rendering, a row that an agent
+identity is the text of `same-input.ts`, a row that an agent
 names where there are none makes no other fire of it, and both verdicts ride
-the served row (`heldByPriorFire` / `alreadyPerformed`, action scope only) so a
-serving layer never sends a person to approve a fire about to be turned away.
+the served row (`heldByPriorFire` / `alreadyPerformed`, action scope only) so
+nobody sends a person to approve a fire about to be turned away.
 
 ## Answering with a value: `tryJourneyPlan()`
 
@@ -250,6 +233,26 @@ where that word is turned into an id: an action on that node first, then a
 root-level action offered on its page. Where only other pages offer it, the
 function is not connected and the app is warned, because nothing says whether it
 meant that action or one of its own. A whole dotted id is taken at its word.
+
+## said-by-parts.ts + mounted-action.ts — an action that only mounted parts declare
+
+Of an action that the map does not have, more than one part can say what it does:
+a part that is mounted twice, or the rows of a list. `said-by-parts.ts` keeps what
+each of them says, for as long as it is mounted, and answers two questions.
+
+- **Who speaks for the action?** The newest declaration. A part that brought its
+  function to an action which another one had declared, and said for itself what it
+  does, waits (`given-with.ts`: the rows of a live store, `registerAction()`). When
+  the one who speaks leaves, the newest of the others does. So a button never goes
+  because the part of something else has. What such a part says is only then judged:
+  what is no declaration is passed over, with one warning, and its own button goes on
+  as long as somebody speaks.
+- **What does this very row say?** Its newest words, or else those for all rows.
+  What only another row has said never counts for it, because a person who is asked
+  would say yes to something else.
+
+`mounted-action.ts` makes the action of what a part says, by the laws of the
+compiler and in its words.
 
 ## nav-session.ts — the D18 composition layer
 

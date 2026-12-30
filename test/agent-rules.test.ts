@@ -2,14 +2,16 @@
  * `confirm` and `principalPolicy` stay with the function they were said beside, also where the action is declared already.
  * They hold back an agent. A person's press, and everything else the declaration says, stay as they were.
  */
+import { createActions, createTrail } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
-import { defineJourneyMap, fromLiveStore, serveToAgent } from '../src/index.js';
+import { joinActionList } from '../src/action-list/index.js';
+import { defineJourneyMap, fromLiveStore } from '../src/index.js';
 import type { InteractionSession } from '../src/index.js';
 import { AgentRules } from '../src/traverse/agent-rules.js';
+import { agentPress } from './agent-press.js';
 
-const BY = { by: 'ada' };
 const HUMAN = { principalPolicy: { mayInvoke: ['human' as const] } };
-const GATES = { requireHumanApproval: true, enforcePrincipalPolicy: true } as const;
+const GATES = { enforcePrincipalPolicy: true } as const;
 const tick = (): Promise<void> => new Promise((done) => setImmediate(done));
 
 type Rules = Record<string, unknown>;
@@ -35,7 +37,8 @@ const open = (inMap: Rules = {}, options: Rules = GATES) => {
 };
 
 const press = (session: InteractionSession, source: string, id = 'cart.wipe', instance?: string): string => {
-  const result = session.fire(id, { source, ...(instance === undefined ? {} : { instance }) } as Any);
+  const row = instance === undefined ? {} : { instance };
+  const result = source === 'agent' ? agentPress(session, id, row) : session.fire(id, { source, ...row } as Any);
   return result.ok ? 'ran' : result.reason;
 };
 const edge = (session: InteractionSession, id = 'cart.wipe'): Any =>
@@ -71,10 +74,11 @@ describe.each(JOINS)('a function that joins an action of the map: %s', (_name, j
     expect(press(session, 'agent')).toBe('APPROVAL_REQUIRED');
     expect(press(session, 'user')).toBe('ran');
     expect(press(session, 'system')).toBe('ran');
-    const { askId } = session.confirmAsk('cart.wipe', { source: 'agent' } as Any);
-    session.approveAsk(askId, BY);
-    expect(session.fire('cart.wipe', { source: 'agent', askId }).ok).toBe(true);
-    await tick();
+    const list = createActions(createTrail());
+    joinActionList(session, list);
+    const agent = list.agent();
+    agent.look();
+    await (await agent.ask('cart.wipe')).yes?.();
     expect(ran).toHaveLength(3);
   });
 
@@ -156,14 +160,19 @@ describe.each(JOINS)('a function that joins an action of the map: %s', (_name, j
     expect(press(session, 'agent')).toBe('ran');
   });
 
-  it('a policy that cannot be read lets no agent in, says so once, and takes nothing from a person', async () => {
-    const { session, ran, warned, run } = open();
+  it.each([
+    ['PRINCIPAL_NOT_ALLOWED', GATES],
+    ['APPROVAL_REQUIRED', {}],
+  ])('a policy that cannot be read lets no agent in (%s), says so once, and takes nothing from a person', async (reason, options) => {
+    const { session, ran, warned, run } = open({}, options);
     join(session, { principalPolicy: { mayInvoke: ['user'] } }, run('wipe'));
-    expect(press(session, 'agent')).toBe('PRINCIPAL_NOT_ALLOWED');
+    expect(press(session, 'agent')).toBe(reason);
     expect(press(session, 'user')).toBe('ran');
     await tick();
     expect(ran).toEqual(['wipe']);
-    expect(warned.filter((text) => /'cart.wipe' came with .* that cannot be read.*write 'human'/.test(text))).toHaveLength(1);
+    const told = warned.filter((text) => /'cart.wipe' came with .* that cannot be read.*write 'human'/.test(text));
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain('With enforcePrincipalPolicy: true the press of an agent is refused, and without it an agent needs the yes of a person.');
   });
 
   it('a word that a policy does not have lets no agent in either: ignored, it would hold nobody back', () => {
@@ -194,15 +203,6 @@ describe.each(JOINS)('a function that joins an action of the map: %s', (_name, j
     expect(press(session, 'agent')).toBe('PRINCIPAL_NOT_ALLOWED');
     expect(edge(session).highEffect).toBe(true);
     expect(warned.join()).toMatch(/cannot be read.*the store is gone/);
-  });
-
-  it('a port that speaks for a person or for the app asks by the declaration, a port for an agent by the row', () => {
-    const { session, run } = open({}, {});
-    join(session, { confirm: true }, run('wipe'));
-    const said = (source: string) => serveToAgent(session as Any, { source } as Any).call('shop.do_action', { action: 'wipe' });
-    expect(said('user').ok).toBe(true);
-    expect(said('system').ok).toBe(true);
-    expect(said('agent')).toMatchObject({ ok: false, judgment: 'needs-confirm' });
   });
 });
 
@@ -294,10 +294,9 @@ describe('a live store', () => {
     const { session, warned } = open();
     const { source, says } = store([row('A'), row('B'), row('C')]);
     source.attach(session, (text) => void warned.push(text));
-    // The row that declared the action leaves, so greying out B throws, and the read never gets to C.
-    says([row('B', { enabled: false }), row('C', { confirm: true })]);
+    // A new row says nothing of what it does, so the read ends there and never gets to C.
+    says([row('A'), { ...row('B'), name: 'keep', does: '' }, row('C', { confirm: true })]);
     expect(warned.join()).toMatch(/could not be reconciled/);
-    session.registerActions('cart.row', { instance: 'D', actions: { drop: { does: 'x', handler: () => {} } } });
     expect(press(session, 'agent', 'cart.row.drop', 'C')).toBe('APPROVAL_REQUIRED');
     expect(press(session, 'user', 'cart.row.drop', 'C')).toBe('ran');
   });
@@ -420,27 +419,8 @@ describe('a live store', () => {
 });
 
 describe('the doors an agent comes through', () => {
-  it('without approvals on record the model is still asked to confirm first', async () => {
-    const { session, ran, run } = open({}, {});
-    session.registerAction('cart' as Any, 'wipe', { does: 'x', confirm: true, handler: run('wipe') });
-    const door = serveToAgent(session as Any);
-    expect(door.call('shop.do_action', { action: 'wipe' }).ok).toBe(false);
-    expect(door.call('shop.do_action', { action: 'wipe', confirm: true }).ok).toBe(true);
-    await tick();
-    expect(ran).toEqual(['wipe']);
-  });
-
-  it('the developer is told once when an agent runs such an action and no approvals are asked for', () => {
-    const { session, warned, run } = open({}, {});
-    session.registerAction('cart' as Any, 'wipe', { does: 'x', confirm: true, handler: run('wipe') });
-    press(session, 'user');
-    expect(warned.filter((text) => text.includes('high-effect'))).toHaveLength(0);
-    press(session, 'agent');
-    expect(warned.filter((text) => text.includes('high-effect'))).toHaveLength(1);
-  });
-
   it('a rule needs its switch, as in the map: without enforcement mayInvoke is only shown', () => {
-    const { session, run } = open({}, { requireHumanApproval: true });
+    const { session, run } = open({}, {});
     session.registerAction('cart' as Any, 'wipe', { does: 'x', ...HUMAN, handler: run('wipe') });
     expect(edge(session).mayInvoke).toEqual(['human', 'system']);
     expect(press(session, 'agent')).toBe('ran');
@@ -455,7 +435,7 @@ describe('the doors an agent comes through', () => {
       session.registerAction('cart' as Any, 'wipe', { does: 'x', confirm: true, handler: run('late') });
     };
     session.registerActions('cart' as Any, { handlers: { wipe: run('early') } });
-    const result = session.fire('cart.wipe', { source: 'agent', payload: { n: 1 } });
+    const result = agentPress(session, 'cart.wipe', { payload: { n: 1 } });
     expect(here).toBe(true);
     expect(result.ok ? 'ran' : result.reason).toBe('APPROVAL_REQUIRED');
     await tick();
@@ -467,7 +447,7 @@ describe('the doors an agent comes through', () => {
     session.registerAction('cart' as Any, 'wipe', { does: 'x', confirm: true, handler: run('wipe') });
     expect(press(session, 'user')).toBe('ran');
     expect(press(session, 'system')).toBe('ran');
-    expect(press(session, 'agent')).not.toBe('ran');
+    expect(press(session, 'agent')).toBe('EFFECT_NOT_VERIFIABLE');
   });
 });
 
@@ -545,6 +525,13 @@ it('an approval that only a later part wants counts too', () => {
   expect(rules.strictest({ id: 'one', highEffect: false } as Any).principalPolicy?.requiresHumanApproval).toBe(true);
 });
 
+it('two parts that say something else want no yes, so an agent needs none', () => {
+  const { session, run } = open();
+  for (const decisionOwner of ['human', 'agent'] as const)
+    session.registerAction('cart' as Any, 'wipe', { does: 'x', principalPolicy: { decisionOwner }, handler: run('wipe') });
+  expect(press(session, 'agent')).toBe('ran');
+});
+
 it('a policy that fails with something that is no text is told all the same', () => {
   const warned: string[] = [];
   const rules = new AgentRules((text) => void warned.push(text));
@@ -553,44 +540,10 @@ it('a policy that fails with something that is no text is told all the same', ()
   expect(warned).toHaveLength(1);
 });
 
-it.each(['yes', 1])('a confirm of %j in the map asks at every port, as true does', (confirm) => {
-  const { session } = open({ confirm } as Any, {});
-  session.registerActions('cart', { handlers: { wipe: () => {} } });
-  for (const source of ['agent', 'user', 'system', 'unknown'])
-    expect(serveToAgent(session, { source } as Any).call('shop.do_action', { action: 'wipe' })).toMatchObject({ ok: false, judgment: 'needs-confirm' });
-});
-
-it('a port for a person asks by the row where the session shows no declarations', () => {
-  const answer = (confirm: boolean) => {
-    const { session } = open({ confirm }, {});
-    session.registerActions('cart', { handlers: { wipe: () => {} } });
-    const wrapped = new Proxy(session as Any, {
-      get: (target, key) => (key === 'spec' ? undefined : typeof target[key] === 'function' ? target[key].bind(target) : target[key]),
-    });
-    return serveToAgent(wrapped, { source: 'user' } as Any).call('shop.do_action', { action: 'wipe' });
-  };
-  expect(answer(false).ok).toBe(true);
-  expect(answer(true)).toMatchObject({ ok: false, judgment: 'needs-confirm' });
-});
-
-it('a port for a person still asks where the declaration itself wants a confirm', () => {
-  const { session } = open({ confirm: true }, {});
-  session.registerActions('cart', { handlers: { wipe: () => {} } });
-  expect(serveToAgent(session, { source: 'user' } as Any).call('shop.do_action', { action: 'wipe' })).toMatchObject({ ok: false, judgment: 'needs-confirm' });
-});
-
-it('a journey step asks the same way: a person by the declaration, an agent by every part', () => {
-  const session: Any = defineJourneyMap('m', {
-    pages: { p: { actions: { wipe: { does: 'Wipe' } } } }, journeys: { tidy: { does: 'Tidy up', steps: ['p.wipe'] } },
-  } as Any).createSession({ node: 'p', state: {}, onWarn: () => {} });
-  session.registerAction('p', 'wipe', { does: 'x', confirm: true, handler: () => {} });
-  const step = (source: string) => {
-    const door = serveToAgent(session, { source } as Any);
-    door.call('m.journey.tidy', {});
-    return door.call('m.journey.tidy', { step: 'p.wipe' });
-  };
-  expect(step('agent')).toMatchObject({ ok: false, judgment: 'needs-confirm' });
-  expect(step('user').ok).toBe(true);
+it.each(['yes', 1])('a confirm of %j in the map wants a yes, as true does', (confirm) => {
+  const { session, run } = open({ confirm });
+  session.registerActions('cart' as Any, { handlers: { wipe: run('wipe') } });
+  expect(press(session, 'agent')).toBe('APPROVAL_REQUIRED');
 });
 
 it('the app cannot change a rule by editing the object it came in', () => {

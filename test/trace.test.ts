@@ -9,8 +9,9 @@ import { arrayProvenance, causalChain, commitValueAt, formatCausalChain } from '
 import { shop, initialState, okUpdate, wire } from './fixture.js';
 import { buildNavigationGraph } from '../src/index.js';
 import type { Session } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
-/** user logs in, agent adds two products, walks to checkout, places the order */
+/** user logs in, agent adds two products and walks to checkout, user places the order */
 function playSession(commitValues?: 'full' | 'delta'): Session {
   const s = shop().createSession({
     node: 'catalog',
@@ -23,13 +24,13 @@ function playSession(commitValues?: 'full' | 'delta'): Session {
   wire(s, 'add-to-cart', 'go-to-cart', 'proceed-to-checkout', 'place-order');
   s.fire('login', { source: 'user' });
   s.updateState({ authenticated: true, user: { name: 'ada' } });
-  s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
+  agentPress(s, 'add-to-cart', { payload: { productId: 'p1' } });
   s.updateState({ cart: [{ id: 'p1' }], cartCount: 1 });
-  s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p2' } });
+  agentPress(s, 'add-to-cart', { payload: { productId: 'p2' } });
   s.updateState({ cart: [{ id: 'p1' }, { id: 'p2' }], cartCount: 2 });
-  s.fire('go-to-cart', { source: 'agent' });
-  s.fire('proceed-to-checkout', { source: 'agent' });
-  s.fire('place-order', { source: 'agent' });
+  agentPress(s, 'go-to-cart');
+  agentPress(s, 'proceed-to-checkout');
+  s.fire('place-order', { source: 'user' });
   s.updateState({ orderId: 'ord-1' });
   return s;
 }
@@ -215,7 +216,7 @@ describe('footprint trace toolchain over a UI session', () => {
     });
     const s = graph.createSession({ node: 'home', state: { '': 'on', ready: true } });
     wire(s, 'toggle');
-    s.fire('toggle', { source: 'agent' });
+    agentPress(s, 'toggle');
     okUpdate(s.updateState({ done: true }));
     const bundle = s.commitLog().find((b) => b.runtimeStageId.startsWith('toggle'))!;
     expect(bundle.trace.map((t) => [t.path, t.readKeys])).toEqual([['done', ['', 'ready']]]);
@@ -226,7 +227,7 @@ describe('footprint trace toolchain over a UI session', () => {
     const s = shop().createSession({ node: 'catalog', state: { ...initialState, authenticated: true } });
     wire(s, 'add-to-cart');
     for (let i = 0; i < 25; i++) {
-      s.fire('add-to-cart', { source: 'agent', payload: { productId: `p${i}` } });
+      agentPress(s, 'add-to-cart', { payload: { productId: `p${i}` } });
       s.updateState({ cart: [], cartCount: 0 });
     }
     const ids = s.commitLog().map((b) => b.runtimeStageId);

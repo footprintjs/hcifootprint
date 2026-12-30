@@ -4,9 +4,9 @@ title: CommitJourneyResult
 
 # Type Alias: CommitJourneyResult
 
-> **CommitJourneyResult** = \{ `frame`: [`JourneyFrame`](/api/index/interfaces/JourneyFrame); `ok`: `true`; `plan`: [`JourneyPlan`](/api/index/interfaces/JourneyPlan); `version`: `number`; \} \| \{ `known`: `string`[]; `ok`: `false`; `reason`: `"UNKNOWN_JOURNEY"`; \} \| \{ `ok`: `false`; `reason`: `"STALE_CURSOR"`; `version`: `number`; \} \| \{ `evidence`: `FilterCondition`[]; `ok`: `false`; `reason`: `"PRECONDITION_FAILED"`; \} \| \{ `journeyId`: `string`; `ok`: `false`; `reason`: `"FRAME_ALREADY_OPEN"`; \} \| \{ `affordanceId`: `string`; `gesture?`: [`Binding`](/api/index/type-aliases/Binding); `ok`: `false`; `reason`: `"ENTRY_NOT_MATERIALIZED"`; \}
+> **CommitJourneyResult** = \{ `frame`: [`JourneyFrame`](/api/index/interfaces/JourneyFrame); `ok`: `true`; `plan`: [`JourneyPlan`](/api/index/interfaces/JourneyPlan); `version`: `number`; \} \| \{ `known`: `string`[]; `ok`: `false`; `reason`: `"UNKNOWN_JOURNEY"`; \} \| \{ `evidence`: `FilterCondition`[]; `ok`: `false`; `reason`: `"PRECONDITION_FAILED"`; \} \| \{ `journeyId`: `string`; `ok`: `false`; `reason`: `"FRAME_ALREADY_OPEN"`; \} \| \{ `affordanceId`: `string`; `gesture?`: [`Binding`](/api/index/type-aliases/Binding); `ok`: `false`; `reason`: `"ENTRY_NOT_MATERIALIZED"`; \}
 
-Defined in: [src/atom/types.ts:3238](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3238)
+Defined in: [src/atom/types.ts:2239](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2239)
 
 ## Union Members
 
@@ -19,12 +19,6 @@ Defined in: [src/atom/types.ts:3238](https://github.com/footprintjs/hcifootprint
 ### Type Literal
 
 \{ `known`: `string`[]; `ok`: `false`; `reason`: `"UNKNOWN_JOURNEY"`; \}
-
-***
-
-### Type Literal
-
-\{ `ok`: `false`; `reason`: `"STALE_CURSOR"`; `version`: `number`; \}
 
 ***
 
@@ -46,8 +40,8 @@ Defined in: [src/atom/types.ts:3238](https://github.com/footprintjs/hcifootprint
 
 The never-trap commit gate: the journey's ENTRY step would answer an agent
 fire NOT_MATERIALIZED right now, so the frame that could never act is
-never opened (an agent standing in a room where nothing it was promised
-works is a planning trap, even with the leave-journey escape). Fires only
-for agent commits outside a tour (allowUnmaterializedFires). `gesture`
+never opened (an agent on its way through a journey where nothing it was
+promised works is a planning trap). Fires only for agent commits outside a
+tour (allowUnmaterializedFires). `gesture`
 carries the entry step's declared binding, when it has one — the refusal
 names the wiring that is missing.

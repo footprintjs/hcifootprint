@@ -1,5 +1,7 @@
 # Library asks — the standing intake
 
+> **Version 6 has taken out the tools `whats_here`, `do_action` and `did_it_work`, and the asks, with `askId`, `approveAsk()` and `declineAsk()`, which this names.** An agent uses the app through [one list for the page](docs-next/content/docs/actions/one-list-for-the-page.mdx) now.
+
 Four of this library's releases came out of the same place: somebody wiring a real app hit a
 wall, said so, and the wall turned out to be ours. That is the best input this project gets,
 and until now it lived in chat logs. This file is where it lives instead.

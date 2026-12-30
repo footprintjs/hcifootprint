@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -20,7 +21,7 @@ describe('registerAction routing', () => {
     const edge = session.available().edges.find((e) => e.affordanceId === 'open-help')!;
     expect(edge.materialized).toBe(true);
     expect(session.available().edges.some((e) => e.affordanceId === 'catalog.open-help')).toBe(false);
-    session.fire('open-help', { source: 'agent' });
+    agentPress(session, 'open-help');
     await tick();
     expect(opened).toBe(true);
     handle.unregister();
@@ -33,7 +34,7 @@ describe('registerAction routing', () => {
     const session = map.createSession({ node: 'catalog', state: {} });
     let ran = false;
     session.registerAction('catalog', 'search', { does: '', handler: () => { ran = true; } });
-    session.fire('catalog.search', { source: 'agent' });
+    agentPress(session, 'catalog.search');
     await tick();
     expect(ran).toBe(true);
   });
@@ -46,7 +47,7 @@ describe('registerAction routing', () => {
     const edge = session.available().edges.find((e) => e.affordanceId === 'catalog.rail.clear')!;
     expect(edge.description).toBe('Clear filters');
     expect(edge.descriptionSource).toBe('registration');
-    session.fire('catalog.rail.clear', { source: 'agent' });
+    agentPress(session, 'catalog.rail.clear');
     await tick();
     expect(ran).toBe(true);
   });

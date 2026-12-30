@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "agentfootprint": "^22.1.1",
+    "foottrailjs": "^0.3.0",
     "hcifootprint": "file:../..",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

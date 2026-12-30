@@ -2,11 +2,11 @@
  * P0-1 + P0-2 — "was it actually done?", answered honestly.
  *
  * The reported bug: fire() returned settlement:'settled' before the deferred
- * handler had run, so a caller (and a Mode B planner) read a queued action as a
- * completed one — and a handler that returned {ok:false,error} instead of
- * throwing was recorded as a SUCCESSFUL transition carrying its own failure as
- * `produced` data. fire() stays synchronous; it now says what it knows
- * (`effectStatus`) and hands over a promise for what it does not (`whenSettled`).
+ * handler had run, so a caller read a queued action as a completed one — and a
+ * handler that returned {ok:false,error} instead of throwing was recorded as a
+ * SUCCESSFUL transition carrying its own failure as `produced` data. fire() stays
+ * synchronous; it now says what it knows (`effectStatus`) and hands over a
+ * promise for what it does not (`whenSettled`).
  *
  * MUTATION PROOFS (these fail against 0.3.0, not just on the new fields):
  * - 'settled is not performed' — the sync arm-4 pin.
@@ -15,8 +15,9 @@
  *   the transition and stamped the failure object as data.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { Binding, FireResult, NavigationGraph } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const binding: Binding = { kind: 'element', locator: { role: 'button', name: 'B' } };
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -50,7 +51,7 @@ describe('effectStatus at return time — fire() reports only what it knows', ()
   it('a tap-mode fire is pending: the app’s report will decide', () => {
     const session = app().createSession({ node: 'a', state: { saved: false } });
     session.registerHandlers({ group: 'g', handlers: { save: () => undefined } });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     expect(f.settlement).toBe('awaiting-state');
     expect(f.effectStatus).toBe('pending');
   });
@@ -58,7 +59,7 @@ describe('effectStatus at return time — fire() reports only what it knows', ()
   it('a tapless fire with a handler is pending: the handler has not run yet', () => {
     const session = app().createSession({ node: 'a' }); // no state ⇒ no state tap
     session.registerHandlers({ group: 'g', handlers: { save: () => undefined } });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     expect(f.settlement).toBe('awaiting-state'); // 0.3.0 meaning, unchanged
     expect(f.effectStatus).toBe('pending');
   });
@@ -80,7 +81,7 @@ describe('effectStatus at return time — fire() reports only what it knows', ()
     const ran: string[] = [];
     const session = app().createSession({ node: 'a', state: {} });
     session.registerHandlers({ group: 'g', handlers: { ping: () => ran.push('ping') } });
-    const f = fired(session.fire('ping', { source: 'agent' }));
+    const f = fired(agentPress(session, 'ping'));
     expect(f.settlement).toBe('settled'); // a commit bundle exists…
     expect(f.effectStatus).toBe('pending'); // …and nobody has done anything yet
     expect(ran).toEqual([]); // proof the handler really had not run
@@ -114,7 +115,7 @@ describe('effectStatus at return time — fire() reports only what it knows', ()
       state: { saved: false },
       allowUnmaterializedFires: true,
     });
-    const f = fired(session.fire('save', { source: 'agent' })); // nothing bound
+    const f = fired(agentPress(session, 'save')); // nothing bound
     expect(f).toMatchObject({ settlement: 'settled', executed: false, materialized: false });
     expect(f.effectStatus).toBe('unobservable'); // never 'performed': nothing ran
     expect((await f.whenSettled).effectStatus).toBe('unobservable');
@@ -130,7 +131,7 @@ describe('whenSettled — how the fire came to rest', () => {
   it('a handler that returns data performs, and its data rides the settlement', async () => {
     const session = app().createSession({ node: 'a' }); // tapless: completion IS the signal
     session.registerHandlers({ group: 'g', handlers: { save: () => ({ id: 'row-1' }) } });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     const settled = await f.whenSettled;
     expect(settled.effectStatus).toBe('performed');
     expect(settled.outcome).toBe('committed');
@@ -143,7 +144,7 @@ describe('whenSettled — how the fire came to rest', () => {
   it('carries a COPY of the transition — a consumer cannot rewrite the trace', async () => {
     const session = app().createSession({ node: 'a', state: {} });
     session.registerHandlers({ group: 'g', handlers: { ping: () => undefined } });
-    const f = fired(session.fire('ping', { source: 'agent' }));
+    const f = fired(agentPress(session, 'ping'));
     const settled = await f.whenSettled;
     settled.transition.outcome = 'superseded';
     expect(session.transitions()[0].outcome).toBe('committed');
@@ -164,7 +165,7 @@ describe('whenSettled — how the fire came to rest', () => {
         },
       },
     });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     const settled = await f.whenSettled;
     expect(settled.effectStatus).toBe('refused');
     expect(settled.outcome).toBe('rejected');
@@ -182,7 +183,7 @@ describe('whenSettled — how the fire came to rest', () => {
         },
       },
     });
-    const f = fired(session.fire('go', { source: 'agent' }));
+    const f = fired(agentPress(session, 'go'));
     expect(session.node).toBe('b'); // the claim moved the cursor…
     const settled = await f.whenSettled;
     expect(settled.effectStatus).toBe('refused');
@@ -204,7 +205,7 @@ describe('whenSettled — how the fire came to rest', () => {
         },
       },
     });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     const settled = await f.whenSettled;
     expect(settled.effectStatus).toBe('performed'); // first settlement wins
     expect(settled.outcome).toBe('committed');
@@ -270,7 +271,7 @@ describe('a returned {ok:false} is a failure, not data', () => {
       group: 'g',
       handlers: { save: () => ({ ok: false, error: 'card declined' }) },
     });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     await flush();
 
     // Asserted on the RECORD first, so this proof does not lean on the new
@@ -295,7 +296,7 @@ describe('a returned {ok:false} is a failure, not data', () => {
   it('rolls back a committed navigation claim, same as a throw', async () => {
     const session = app().createSession({ node: 'a', state: {}, onWarn: () => undefined });
     session.registerHandlers({ group: 'g', handlers: { go: () => ({ ok: false }) } });
-    const f = fired(session.fire('go', { source: 'agent' }));
+    const f = fired(agentPress(session, 'go'));
     expect(session.node).toBe('b'); // the claim moved the cursor…
     await flush();
     // Record-level again — 0.3.0 kept this committed and stayed on 'b'.
@@ -316,7 +317,7 @@ describe('a returned {ok:false} is a failure, not data', () => {
       onWarn: () => undefined,
     });
     session.registerHandlers({ group: 'g', handlers: { save: () => ({ ok: false, error: 'nope' }) } });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     await f.whenSettled;
     expect(session.gaps()).toEqual([]); // exact parity with the throw path
   });
@@ -330,39 +331,13 @@ describe('a returned {ok:false} is a failure, not data', () => {
         archive: () => ({ error: 'shown to the user, not a protocol refusal' }),
       },
     });
-    const ok = fired(session.fire('save', { source: 'agent' }));
-    const errorShaped = fired(session.fire('archive', { source: 'agent' }));
+    const ok = fired(agentPress(session, 'save'));
+    const errorShaped = fired(agentPress(session, 'archive'));
     expect((await ok.whenSettled).produced).toEqual({ ok: true, id: 'row-9' });
     expect((await ok.whenSettled).effectStatus).toBe('performed');
     expect((await errorShaped.whenSettled).effectStatus).toBe('performed');
     expect((await errorShaped.whenSettled).produced).toEqual({
       error: 'shown to the user, not a protocol refusal',
     });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// The wire — where the bug was actually reported from
-// ---------------------------------------------------------------------------
-
-describe('Mode B — the planner sees the invocation truth too', () => {
-  function port() {
-    const graph = buildNavigationGraph('shop', {
-      pages: {
-        catalog: { actions: { 'add-to-cart': { does: 'Add the dress to the cart', writes: ['cart'] } } },
-      },
-      journeys: { purchase: { does: 'Buy a dress', steps: ['add-to-cart'] } },
-    });
-    const session = graph.createSession({ state: { cart: [] }, onWarn: () => undefined });
-    session.registerActions('catalog', { handlers: { 'add-to-cart': () => undefined } });
-    return serveToAgent(session);
-  }
-
-  it('do_action carries effectStatus, and no promise ever crosses the wire', () => {
-    const result = port().call('shop.do_action', { action: 'add-to-cart' });
-    expect(result).toMatchObject({ ok: true, settlement: 'awaiting-state', effectStatus: 'pending' });
-    // Wire safety: structuredClone throws on a Promise, so this is the pin that
-    // whenSettled stays in-process while the WORD crosses.
-    expect(() => structuredClone(result)).not.toThrow();
   });
 });

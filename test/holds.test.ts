@@ -16,7 +16,7 @@
  * test: a cached previous read served as current; a fallback to the app's state
  * (or, in a DOM host, to the node) when nothing was declared; a throwing getter
  * rendered as `holds: null`, because null is a value and the honest answer is
- * absence; a redacted key riding `whats_here` in the clear; and a guessed
+ * absence; a redacted key riding the row in the clear; and a guessed
  * instance on a row that stands for many.
  *
  * MUTATION PROOFS (each one run, and the counts are what it actually did):
@@ -35,7 +35,6 @@
  * - Forward a per-INSTANCE declaration too → 1 red: the door files one reader
  *   per action.
  * - Leave `holdsReleases` undrained in `stop()` → 1 red: the watcher's teardown.
- * - Drop the spread in `edgeData` → 3 red: everything that reads the wire.
  * - Bound the value OUTSIDE the reader's try/catch → 1 red: the poisoned getter,
  *   with `available()` itself throwing.
  * - Serve the bounded copy of a Map/Date anyway → 1 red: `holds: {}` on a box
@@ -43,11 +42,14 @@
  * - Warn per served row instead of once per action → 1 red: the flood.
  */
 import { describe, expect, it } from 'vitest';
-import { REDACTED, buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { createActions, createTrail } from 'foottrailjs';
+import { joinActionList } from '../src/action-list/index.js';
+import { REDACTED, buildNavigationGraph } from '../src/index.js';
 import type { AvailableEdge, NavigationGraph } from '../src/index.js';
 import { watchPage } from '../src/sensor/index.js';
 import type { RecordOnlyFire, SensorSession } from '../src/sensor/index.js';
 import { desk, el, humanCommit, mountDesk } from './sensor-fixture.js';
+import { agentPress } from './agent-press.js';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -102,7 +104,6 @@ interface Desk {
 function desk_(opts?: {
   state?: Record<string, unknown>;
   redactedFields?: { payload?: string[]; produced?: string[] };
-  enforce?: boolean;
 }): Desk {
   const warnings: string[] = [];
   const session = deskMap().createSession({
@@ -110,7 +111,6 @@ function desk_(opts?: {
     state: opts?.state ?? {},
     onWarn: (message) => warnings.push(message),
     ...(opts?.redactedFields ? { redactedFields: opts.redactedFields } : {}),
-    ...(opts?.enforce ? { requireHumanApproval: true as const } : {}),
   });
   return { session, warnings };
 }
@@ -263,9 +263,9 @@ describe('absence is a key that is not there', () => {
   it('a value whose OWN getter throws is absence too — the read is not just the call', () => {
     // The reader returns normally and the throw happens one level down, when the
     // value's properties are read (a revoked proxy, a component mid-teardown).
-    // Outside the guard this took down `available()` itself — so `whats_here`,
-    // every gap row and every REFUSED fire went with it, because a refusal builds
-    // the same rows for its gap context.
+    // Outside the guard this took down `available()` itself — so every gap row
+    // and every REFUSED fire went with it, because a refusal builds the same rows
+    // for its gap context.
     const { session, warnings } = desk_();
     session.registerActions('compose', {
       handlers: { save: () => undefined, send: () => undefined },
@@ -284,8 +284,8 @@ describe('absence is a key that is not there', () => {
     // …and the rest of the surface is untouched: the OTHER rows still serve.
     expect(row(session, 'compose.send')).toBeDefined();
     // …and a refused fire of a DIFFERENT action still returns its typed refusal.
-    const refused = session.fire('compose.save', { source: 'agent', payload: { body: 1 } });
-    expect(refused.ok).toBe(false);
+    const refused = agentPress(session, 'compose.send', { payload: { body: 1 } });
+    expect(refused).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
     expect(warnings.some((w) => w.includes('holds reader') && w.includes('threw'))).toBe(true);
   });
 
@@ -318,9 +318,9 @@ describe('absence is a key that is not there', () => {
   });
 
   it('a broken reader warns ONCE per action, not once per served row', () => {
-    // This path runs on every available() — twice per whats_here, and again
-    // inside every refused fire's gap context. An every-turn console flood is its
-    // own bug (watch-page.ts says so in those words about its own sink).
+    // This path runs on every available(), and again inside every refused fire's
+    // gap context. An every-turn console flood is its own bug (watch-page.ts says
+    // so in those words about its own sink).
     const { session, warnings } = desk_();
     session.registerActions('compose', {
       handlers: { save: () => undefined },
@@ -338,16 +338,15 @@ describe('absence is a key that is not there', () => {
 
   it('a bigint crosses as its digits — JSON.stringify would have thrown away the whole answer', () => {
     // A bigint survives structuredClone (this library's usual wire bar) and then
-    // throws in JSON.stringify, which is how every MCP result crosses. One app
-    // value of that type cost the model facts, actions AND journeys.
+    // throws in JSON.stringify, which is how a row crosses to a model. One app
+    // value of that type would cost it every other row as well.
     const { session } = desk_();
     session.registerActions('compose', {
       handlers: { save: () => undefined },
       holds: { save: () => ({ amountCents: 123n }) },
     });
     expect(row(session, 'compose.save')!.holds).toEqual({ amountCents: '123' });
-    const port = serveToAgent(session);
-    expect(() => JSON.stringify(port.call('whats_here'))).not.toThrow();
+    expect(() => JSON.stringify(session.available())).not.toThrow();
   });
 
   it('a REPEATS row holds nothing this library can name — silence, and it says why once', () => {
@@ -462,41 +461,6 @@ describe('precedence and lifetime', () => {
 // ---------------------------------------------------------------------------
 
 describe('the row a model reads', () => {
-  it('whats_here carries holds on the action row, beside what the action expects', () => {
-    const { session } = desk_();
-    session.registerActions('compose', {
-      handlers: { save: () => undefined },
-      holds: { save: () => ({ body: 'ship it' }) },
-    });
-    const here = serveToAgent(session).call('desk.whats_here') as {
-      actions: Array<Record<string, unknown>>;
-    };
-    const save = here.actions.find((action) => action['action'] === 'compose.save')!;
-    expect(save['holds']).toEqual({ body: 'ship it' });
-    expect(save['expects']).toBeDefined();
-  });
-
-  it('no reader means no key on the wire either — the model is told nothing, not "empty"', () => {
-    const { session } = desk_();
-    session.registerActions('compose', { handlers: { save: () => undefined } });
-    const here = serveToAgent(session).call('desk.whats_here') as {
-      actions: Array<Record<string, unknown>>;
-    };
-    expect(here.actions.find((action) => action['action'] === 'compose.save')).not.toHaveProperty('holds');
-  });
-
-  it('null crosses the wire — the test is against undefined, not truthiness', () => {
-    const { session } = desk_();
-    session.registerActions('compose', {
-      handlers: { save: () => undefined },
-      holds: { save: () => null },
-    });
-    const here = serveToAgent(session).call('desk.whats_here') as {
-      actions: Array<Record<string, unknown>>;
-    };
-    expect(here.actions.find((action) => action['action'] === 'compose.save')).toHaveProperty('holds', null);
-  });
-
   it('it is a READING, not a binding: the fire still sends the caller’s own input', async () => {
     const { session } = desk_();
     const sent: unknown[] = [];
@@ -504,7 +468,7 @@ describe('the row a model reads', () => {
       handlers: { save: (input?: unknown) => void sent.push(input) },
       holds: { save: () => ({ body: 'what the box holds' }) },
     });
-    const fired = session.fire('compose.save', { source: 'agent', payload: { body: 'what the caller sent' } });
+    const fired = agentPress(session, 'compose.save', { payload: { body: 'what the caller sent' } });
     await tick();
     expect(sent).toEqual([{ body: 'what the caller sent' }]);
     expect(fired.ok).toBe(true);
@@ -519,35 +483,34 @@ describe('the row a model reads', () => {
 // ---------------------------------------------------------------------------
 
 describe('REDACTION POINT 4 — a hidden field cannot ride the row instead', () => {
-  it('THE LEAK TEST: the password reads [REDACTED] on the row while the approved fire still crosses', async () => {
-    const { session } = desk_({ redactedFields: { payload: ['password'] }, enforce: true });
+  it('THE LEAK TEST: the password reads [REDACTED] on the row while the approved press still gets it', async () => {
+    const { session } = desk_({ redactedFields: { payload: ['password'] } });
+    const got: unknown[] = [];
     session.registerActions('compose', {
-      handlers: { 'sign-in': () => undefined },
+      handlers: {
+        'sign-in': (input) => {
+          got.push(input);
+          session.updateState({ account: 'ada' });
+        },
+      },
       holds: { 'sign-in': () => ({ password: SECRET }) },
     });
-    const port = serveToAgent(session);
 
     // 1. The row a model reads BEFORE anything fires.
-    const here = port.call('desk.whats_here') as { actions: Array<Record<string, unknown>> };
-    const signIn = here.actions.find((action) => action['action'] === 'compose.sign-in')!;
-    expect(signIn['holds']).toEqual({ password: REDACTED });
-    expect(JSON.stringify(here)).not.toContain(SECRET);
+    expect(row(session, 'compose.sign-in')!.holds).toEqual({ password: REDACTED });
+    expect(JSON.stringify(session.available())).not.toContain(SECRET);
 
-    // 2. …and the real value still does everything it always did: the human's
-    //    approval binds to it, and the fire that spends the approval crosses.
-    const { askId } = session.confirmAsk('compose.sign-in', {
-      source: 'agent',
-      input: { password: SECRET },
-    });
-    session.approveAsk(askId, { by: 'alice@ops' });
-    const fired = session.fire('compose.sign-in', {
-      source: 'agent',
-      payload: { password: SECRET },
-      askId,
-    });
-    await tick();
-    expect(fired.ok).toBe(true);
-    expect(session.confirms().map((confirm) => confirm.kind)).toEqual(['ask', 'approved', 'used']);
+    // 2. …and the real value still does everything it always did: it is what the
+    //    person says yes to, and what the app gets.
+    const list = createActions(createTrail());
+    joinActionList(session, list);
+    const agent = list.agent();
+    agent.look();
+    const answer = await agent.ask('compose.sign-in', { payload: { password: SECRET } });
+    expect(JSON.stringify(answer.why)).toContain(REDACTED);
+    expect(JSON.stringify(answer.why)).not.toContain(SECRET);
+    await answer.yes?.();
+    expect(got).toEqual([{ password: SECRET }]);
   });
 
   it('the row and the record hide the SAME field the same way — one value, two homes', async () => {
@@ -557,7 +520,7 @@ describe('REDACTION POINT 4 — a hidden field cannot ride the row instead', () 
       holds: { 'sign-in': () => ({ password: SECRET }) },
     });
     const held = row(session, 'compose.sign-in')!.holds;
-    const fired = session.fire('compose.sign-in', { source: 'agent', payload: { password: SECRET } });
+    const fired = session.fire('compose.sign-in', { source: 'user', payload: { password: SECRET } });
     await tick();
     expect(held).toEqual({ password: REDACTED });
     expect(recordFor(session, fired.ok ? fired.transition.id : '').payload).toEqual(held);
@@ -721,7 +684,7 @@ describe('the sensor forwards the declaration it already has', () => {
 // ---------------------------------------------------------------------------
 
 describe('one reader per served action, never a data bag', () => {
-  it('holds rides the ACTION ROW and nowhere else — whats_here grows no data pillar', () => {
+  it('holds rides the ACTION ROW and nowhere else — available() grows no data pillar', () => {
     // The declined fourth-pillar ask (LIBRARY_ASK.md): the app's own data,
     // declared for the model to answer from. This surface is deliberately not a
     // way back to it — a value is only ever a fact about one served control.
@@ -730,30 +693,30 @@ describe('one reader per served action, never a data bag', () => {
       handlers: { save: () => undefined },
       holds: { save: () => ({ body: 'ship it' }) },
     });
-    const here = serveToAgent(session).call('desk.whats_here') as Record<string, unknown>;
-    expect(Object.keys(here).sort()).toEqual(
-      ['actions', 'brief', 'facts', 'ok', 'journeys', 'version', 'youAreOn'].sort(),
-    );
+    const here = session.available();
+    expect(Object.keys(here).sort()).toEqual(['edges', 'node', 'version']);
     expect(here).not.toHaveProperty('data');
     expect(here).not.toHaveProperty('holds');
   });
 
-  it('a runtime value never enters the STATIC tool array — the same bytes every turn', () => {
+  it('a runtime value never enters what an agent is told of an action — the same bytes every turn', () => {
     // The two-string-class invariant: descriptions and schemas are authored
-    // constants, and `holds` is the most changeable value on the row. A tool
-    // array that moved with the draft in a box would re-cost every turn and put
-    // app data in the one channel that is meant to carry none.
+    // constants, and `holds` is the most changeable value on the row. An offer
+    // that moved with the draft in a box would re-cost every turn and put app
+    // data in the one channel that is meant to carry none.
     const { session } = desk_();
-    let body = 'first';
+    let body = 'ship it';
     session.registerActions('compose', {
       handlers: { save: () => undefined },
       holds: { save: () => ({ body }) },
     });
-    const before = JSON.stringify(session.toMCPTools());
-    body = 'second';
-    expect(JSON.stringify(session.toMCPTools())).toBe(before);
-    expect(before).not.toContain('first');
-    expect(before).not.toContain('holds');
+    const list = createActions(createTrail());
+    joinActionList(session, list);
+    const before = JSON.stringify(list.offers('agent'));
+    body = 'keep it';
+    expect(JSON.stringify(list.offers('agent'))).toBe(before);
+    expect(before).toContain('Save the draft');
+    expect(before).not.toContain('ship it');
   });
 
   it('an action nobody serves here carries nothing, however much was declared for it', () => {

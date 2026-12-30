@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { settle } from '../src/app/settle.js';
 import { createWizardApp } from '../src/app/wizard.js';
 import { readGapBacklog } from '../src/panels/gapBacklog.js';
 import { readGuardKeys, readMarkers } from '../src/panels/markers.js';
 import { readReceipts } from '../src/panels/receipts.js';
+import { agentAt } from './agent.js';
+import { settle } from './settle.js';
 
 /**
  * Every panel is a projection of a live return value. These tests assert the
@@ -55,27 +56,29 @@ describe('the marker panel', () => {
 describe('the demand backlog', () => {
   it('is empty until something is actually refused', () => {
     const app = createWizardApp();
-    expect(readGapBacklog(app.session.gaps())).toMatchObject({ total: 0, byGesture: [], rows: [] });
+    expect(readGapBacklog(app.session.gaps(), app.refusals)).toMatchObject({ total: 0, byGesture: [], rows: [] });
     app.destroy();
   });
 
-  it('clusters by the wiring that is missing, count-desc then label-asc', () => {
+  it('clusters by the wiring that is missing, count-desc then label-asc', async () => {
     const app = createWizardApp();
-    // Two reaches for the unwired click, one for a guard-blocked step.
-    app.session.fire('welcome.import-from-google', { source: 'agent' });
+    // Two reaches for the unwired click, and one for a button of another page.
+    // The gate of the journey tells the session, and the rest the one list.
     app.session.commitJourney('import-signup', { source: 'agent' });
-    app.session.fire('welcome.to-profile', { source: 'agent', expectedVersion: -1 });
+    const ask = agentAt(app.list);
+    await ask('welcome.import-from-google');
+    await ask('plan.choose-plan', { plan: 'pro' });
 
-    const backlog = readGapBacklog(app.session.gaps());
+    const backlog = readGapBacklog(app.session.gaps(), app.refusals);
     expect(backlog.total).toBe(3);
     expect(backlog.byGesture).toEqual([
       { label: 'element', count: 2 },
-      { label: '(no declared gesture)', count: 1 },
+      { label: '(no gesture to wire)', count: 1 },
     ]);
-    expect(backlog.byReason.map((cluster) => cluster.label).sort()).toEqual([
-      'ENTRY_NOT_MATERIALIZED',
-      'NOT_MATERIALIZED',
-      'STALE_CURSOR',
+    expect(backlog.byReason).toEqual([
+      { label: 'ENTRY_NOT_MATERIALIZED', count: 1 },
+      { label: 'NOT_MATERIALIZED', count: 1 },
+      { label: 'NOT_ON_NODE', count: 1 },
     ]);
     app.destroy();
   });
@@ -84,9 +87,9 @@ describe('the demand backlog', () => {
 describe('the receipts panel', () => {
   it('keeps the three truths apart: outcome, verified effect, and a claimed move', async () => {
     const app = createWizardApp();
-    app.session.fire('welcome.verify-email', { source: 'agent' });
-    await settle();
-    app.session.fire('welcome.to-profile', { source: 'agent' });
+    const ask = agentAt(app.list);
+    await ask('welcome.verify-email');
+    await ask('welcome.to-profile');
     await settle();
 
     const reading = readReceipts(app.session.transitions(), app.session.commitLog());
@@ -114,7 +117,7 @@ describe('the receipts panel', () => {
     // The store refuses a blank profile by throwing — the app did not do the
     // thing, so the transition must not be left claiming it did.
     const fired = app.session.fire('profile.save-profile', {
-      source: 'agent',
+      source: 'user',
       payload: { name: ' ', role: 'Engineer' },
     });
     expect(fired.ok).toBe(true);

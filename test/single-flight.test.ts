@@ -2,11 +2,9 @@
  * ONE OCCURRENCE AT A TIME — and it clears on SETTLEMENT, on nothing else.
  *
  * The measured failure this exists for: a high-effect fire went out, its
- * settlement had not come back, and the next turn served the control looking
- * exactly like a fresh one. `priorFireUnsettled` already puts that fact on the
- * row and refuses nothing — correctly, because there are legitimate retries and
- * the caller is the only one who can tell. The stamp was on the row, and the
- * second payment happened anyway. So the app gets to say, per action, that this
+ * settlement had not come back, the next turn was told so, and the second
+ * payment happened anyway. There are legitimate retries, and the caller is the
+ * only one who can tell. So the app gets to say, per action, that this
  * particular repeat is not a turn-by-turn judgement call.
  *
  * WHAT THIS FILE PINS:
@@ -25,7 +23,7 @@
  *    performed (`invoke: false`) is not this session firing twice.
  *
  * MUTATION PROOFS — each one was applied to the source and this file re-run
- * (29 tests); the number is how many died.
+ * (28 tests); the number is how many died.
  * - Make an undeclared action single-flight (default the wrong way) → 1 red.
  * - Clear the flight on the next look instead of on settlement → 4 red.
  * - Clear it when the caller merely ASKS about it (settlementIfKnown) → 1 red.
@@ -36,11 +34,15 @@
  * - Keep the flight after the latch closes (a second ledger that drifts) → 5 red.
  * - Drop observeEffect from HOW_TO_SETTLE (name three doors, not four) → 1 red.
  */
+import { createActions, createTrail } from 'foottrailjs';
+import type { Refusal } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
-import { GraphValidationError, buildNavigationGraph, serveToAgent } from '../src/index.js';
-import type { ConcurrencyPolicy, FireResult, ServeResult } from '../src/index.js';
+import { GraphValidationError, buildNavigationGraph } from '../src/index.js';
+import type { ConcurrencyPolicy, FireResult } from '../src/index.js';
+import { joinActionList } from '../src/action-list/index.js';
 import { priorFlight, scopeOf } from '../src/traverse/single-flight.js';
 import type { Flight } from '../src/traverse/single-flight.js';
+import { agentPress } from './agent-press.js';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -148,24 +150,24 @@ const refused = (fired: FireResult): Extract<FireResult, { ok: false }> => {
 describe('off by default', () => {
   it('two fires are two occurrences, exactly as before', () => {
     const { session } = till();
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
     expect(session.awaitingSettlement()).toHaveLength(2);
   });
 
   it('and an explicit `parallel` says the same thing out loud', () => {
     const { session } = till({ concurrency: { mode: 'parallel' } });
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
   });
 });
 
 describe('single-flight — the second one is refused, with the first one’s id', () => {
   it('the refusal names the fire that is still out there and how to settle it', () => {
     const { session } = till({ concurrency: { mode: 'single-flight' } });
-    const first = session.fire('counter.pay', { source: 'agent' });
+    const first = agentPress(session, 'counter.pay');
     expect(first.ok).toBe(true);
-    const second = refused(session.fire('counter.pay', { source: 'agent' }));
+    const second = refused(agentPress(session, 'counter.pay'));
     expect(second).toEqual({
       ok: false,
       reason: 'PRIOR_FIRE_PENDING',
@@ -180,20 +182,20 @@ describe('single-flight — the second one is refused, with the first one’s id
 
   it('NOTHING BUT A SETTLEMENT CLEARS IT — not a look, not a question, not another fire', async () => {
     const { session } = till({ concurrency: { mode: 'single-flight' } });
-    const first = session.fire('counter.pay', { source: 'agent' });
+    const first = agentPress(session, 'counter.pay');
     const id = (first as Extract<FireResult, { ok: true }>).transition.id;
     // Looking does not clear it. Asking about it does not clear it. Firing
     // something else does not clear it. And no amount of elapsed turns does.
     session.available();
     session.settlementIfKnown(id);
-    session.fire('counter.look', { source: 'agent' });
+    agentPress(session, 'counter.look');
     await tick();
-    expect(refused(session.fire('counter.pay', { source: 'agent' })).reason).toBe('PRIOR_FIRE_PENDING');
+    expect(refused(agentPress(session, 'counter.pay')).reason).toBe('PRIOR_FIRE_PENDING');
 
     // The app reporting the delta IS the settlement for a declared-writes fire.
     session.updateState({ 'invoice.paid': true }, { transitionId: id });
     expect(session.awaitingSettlement()).toHaveLength(0);
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
   });
 
   it('and the handler running to completion settles a fire nothing else will report', async () => {
@@ -205,12 +207,12 @@ describe('single-flight — the second one is refused, with the first one’s id
     session.registerActions('counter', {
       handlers: { ping: () => new Promise<void>((resolve) => (finish = resolve)) },
     });
-    expect(session.fire('counter.ping', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.ping').ok).toBe(true);
     await tick(); // the handler is always deferred — it starts on the next turn
-    expect(refused(session.fire('counter.ping', { source: 'agent' })).reason).toBe('PRIOR_FIRE_PENDING');
+    expect(refused(agentPress(session, 'counter.ping')).reason).toBe('PRIOR_FIRE_PENDING');
     finish!();
     await tick();
-    expect(session.fire('counter.ping', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.ping').ok).toBe(true);
   });
 
   it('the row says so BEFORE the fire — a verdict, beside the fact', () => {
@@ -218,11 +220,13 @@ describe('single-flight — the second one is refused, with the first one’s id
     expect(session.available().edges.find((e) => e.affordanceId === 'counter.pay')).not.toHaveProperty(
       'heldByPriorFire',
     );
-    session.fire('counter.pay', { source: 'agent' });
+    agentPress(session, 'counter.pay');
     expect(
       session.available().edges.find((e) => e.affordanceId === 'counter.pay')!.heldByPriorFire,
     ).toBe(true);
-    // A control that declared nothing never carries the verdict, held or not.
+    // A control that declared nothing never carries the verdict, not even while a press of it is open.
+    agentPress(session, 'counter.look');
+    expect(session.awaitingSettlement()).toHaveLength(2);
     expect(session.available().edges.find((e) => e.affordanceId === 'counter.look')).not.toHaveProperty(
       'heldByPriorFire',
     );
@@ -240,7 +244,7 @@ describe('single-flight — the second one is refused, with the first one’s id
     });
     const session = map.createSession({ node: 'counter', state: {}, onWarn: () => undefined });
     session.registerActions('counter', { handlers: { pay: () => new Promise<void>(() => undefined) } });
-    session.fire('counter.pay', { source: 'agent', payload: { a: 1 } });
+    agentPress(session, 'counter.pay', { payload: { a: 1 } });
     expect(session.available().edges[0]).not.toHaveProperty('heldByPriorFire');
   });
 
@@ -270,26 +274,26 @@ describe('single-flight — the second one is refused, with the first one’s id
         },
       },
     });
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
     await tick();
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
   });
 
   it('the app’s own state report settles it too — the door a tapped session uses', async () => {
     const { session } = till({ concurrency: { mode: 'single-flight' } });
-    const first = session.fire('counter.pay', { source: 'agent' });
+    const first = agentPress(session, 'counter.pay');
     const id = (first as Extract<FireResult, { ok: true }>).transition.id;
     session.updateState({ 'invoice.paid': true }, { transitionId: id });
     await tick();
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
   });
 
   it('and so does reject() — the app saying it did not happen', async () => {
     const { session } = till({ concurrency: { mode: 'single-flight' } });
-    const first = session.fire('counter.pay', { source: 'agent' });
+    const first = agentPress(session, 'counter.pay');
     session.reject((first as Extract<FireResult, { ok: true }>).transition.id);
     await tick();
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
   });
 
   // THE FOURTH DOOR, and the shape this release was built for: an effect the
@@ -319,9 +323,9 @@ describe('single-flight — the second one is refused, with the first one’s id
       onWarn: () => undefined,
     });
     session.registerActions('counter', { handlers: { pay: () => new Promise<void>(() => undefined) } });
-    const first = session.fire('counter.pay', { source: 'agent' });
+    const first = agentPress(session, 'counter.pay');
     const id = (first as Extract<FireResult, { ok: true }>).transition.id;
-    const second = refused(session.fire('counter.pay', { source: 'agent' }));
+    const second = refused(agentPress(session, 'counter.pay'));
     expect(second.reason).toBe('PRIOR_FIRE_PENDING');
     // The sentence must NAME this door, or it is advice that does not work.
     expect(second).toMatchObject({
@@ -330,13 +334,13 @@ describe('single-flight — the second one is refused, with the first one’s id
     session.observeEffect(id, { source: 'stripe-webhook', status: 'performed' });
     await tick();
     expect(session.awaitingSettlement()).toHaveLength(0);
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
   });
 
   it('the refusal is a gap-ledger row like every other', () => {
     const { session } = till({ concurrency: { mode: 'single-flight' } });
-    session.fire('counter.pay', { source: 'agent' });
-    session.fire('counter.pay', { source: 'agent' });
+    agentPress(session, 'counter.pay');
+    agentPress(session, 'counter.pay');
     expect(session.gaps().at(-1)).toMatchObject({
       kind: 'fire-rejected',
       rejectionReason: 'PRIOR_FIRE_PENDING',
@@ -345,7 +349,7 @@ describe('single-flight — the second one is refused, with the first one’s id
 
   it('IT NEVER REFUSES REALITY: the app reporting its own motion is not a repeat', () => {
     const { session } = till({ concurrency: { mode: 'single-flight' } });
-    session.fire('counter.pay', { source: 'agent' });
+    agentPress(session, 'counter.pay');
     expect(session.fire('counter.pay', { source: 'user', invoke: false }).ok).toBe(true);
   });
 });
@@ -382,17 +386,17 @@ describe('the scopes', () => {
 
   it('ACTION scope holds the whole control, whichever card asked', () => {
     const session = cards('action');
-    expect(session.fire('counter.invoices.pay', { source: 'agent', instance: 'inv-1' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.invoices.pay', { instance: 'inv-1' }).ok).toBe(true);
     expect(
-      refused(session.fire('counter.invoices.pay', { source: 'agent', instance: 'inv-2' })).reason,
+      refused(agentPress(session, 'counter.invoices.pay', { instance: 'inv-2' })).reason,
     ).toBe('PRIOR_FIRE_PENDING');
   });
 
   it('INSTANCE scope holds one card, so its neighbour still works', () => {
     const session = cards('instance');
-    expect(session.fire('counter.invoices.pay', { source: 'agent', instance: 'inv-1' }).ok).toBe(true);
-    expect(session.fire('counter.invoices.pay', { source: 'agent', instance: 'inv-2' }).ok).toBe(true);
-    const again = refused(session.fire('counter.invoices.pay', { source: 'agent', instance: 'inv-1' }));
+    expect(agentPress(session, 'counter.invoices.pay', { instance: 'inv-1' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.invoices.pay', { instance: 'inv-2' }).ok).toBe(true);
+    const again = refused(agentPress(session, 'counter.invoices.pay', { instance: 'inv-1' }));
     expect(again).toMatchObject({ reason: 'PRIOR_FIRE_PENDING', scope: 'instance' });
   });
 
@@ -416,11 +420,11 @@ describe('the scopes', () => {
       onWarn: () => undefined,
     });
     session.registerActions('counter', { handlers: { pay: () => new Promise<void>(() => undefined) } });
-    expect(session.fire('counter.pay', { source: 'agent', payload: { invoice: 'A' } }).ok).toBe(true);
-    expect(session.fire('counter.pay', { source: 'agent', payload: { invoice: 'B' } }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay', { payload: { invoice: 'A' } }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay', { payload: { invoice: 'B' } }).ok).toBe(true);
     // Key ORDER is not a difference — the same canonical rendering the approval
     // gate compares over.
-    const repeat = refused(session.fire('counter.pay', { source: 'agent', payload: { invoice: 'A' } }));
+    const repeat = refused(agentPress(session, 'counter.pay', { payload: { invoice: 'A' } }));
     expect(repeat).toMatchObject({ reason: 'PRIOR_FIRE_PENDING', scope: 'payload' });
   });
 
@@ -447,23 +451,32 @@ describe('the scopes', () => {
     // A Map renders as {} through JSON, so two different Maps would compare
     // equal — the library refuses to judge it, and therefore refuses to call it
     // a different payment.
-    expect(session.fire('counter.pay', { source: 'agent', payload: new Map([['a', 1]]) }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay', { payload: new Map([['a', 1]]) }).ok).toBe(true);
     expect(
-      refused(session.fire('counter.pay', { source: 'agent', payload: new Map([['b', 2]]) })).reason,
+      refused(agentPress(session, 'counter.pay', { payload: new Map([['b', 2]]) })).reason,
     ).toBe('PRIOR_FIRE_PENDING');
   });
 });
 
 describe('where the gate sits', () => {
-  it('NOBODY IS ASKED TO APPROVE A FIRE THAT IS ALREADY BEING TURNED AWAY', () => {
+  it('NOBODY IS ASKED TO APPROVE A FIRE THAT IS ALREADY BEING TURNED AWAY', async () => {
     // A person asked to authorize a payment that is then refused as a repeat has
     // been asked for nothing — so the repeat check runs BEFORE the approval gate.
     const { session } = till({ concurrency: { mode: 'single-flight' }, confirm: true });
-    const port = serveToAgent(session);
-    expect(port.call('till.do_action', { action: 'counter.pay', confirm: true })['ok']).toBe(true);
-    const second = port.call('till.do_action', { action: 'counter.pay' });
-    expect(second).toMatchObject({ judgment: 'rejected', reason: 'PRIOR_FIRE_PENDING' });
-    expect(second).not.toMatchObject({ judgment: 'needs-confirm' });
+    const list = createActions(createTrail());
+    joinActionList(session, list);
+    const agent = list.agent();
+    agent.look();
+    const first = (await agent.ask('counter.pay')) as Refusal;
+    expect(first.refused).toBe('needs a yes');
+    void first.yes!();
+    await tick();
+    expect(session.awaitingSettlement()).toHaveLength(1);
+
+    agent.look();
+    const second = await agent.ask('counter.pay');
+    expect(second).toMatchObject({ refused: 'not now', why: [{ reason: 'PRIOR_FIRE_PENDING' }] });
+    expect(second).not.toHaveProperty('yes');
   });
 
   it('a control that is switched off still says so first', () => {
@@ -487,18 +500,9 @@ describe('where the gate sits', () => {
       onWarn: () => undefined,
     });
     session.registerActions('counter', { handlers: { pay: () => new Promise<void>(() => undefined) } });
-    session.fire('counter.pay', { source: 'agent' });
+    agentPress(session, 'counter.pay');
     session.updateState({ 'counter.open': false }, { stimulus: 'push' });
-    expect(refused(session.fire('counter.pay', { source: 'agent' })).reason).toBe('TOOL_DISABLED');
-  });
-
-  it('the model is told the fact, the id, and that nothing expires', () => {
-    const { session } = till({ concurrency: { mode: 'single-flight' } });
-    const port = serveToAgent(session);
-    port.call('till.do_action', { action: 'counter.pay' });
-    const second = port.call('till.do_action', { action: 'counter.pay' }) as ServeResult;
-    expect(second['pendingTransitionId']).toBe(session.awaitingSettlement()[0]);
-    expect(String(second['why'])).toContain('nothing here expires');
+    expect(refused(agentPress(session, 'counter.pay')).reason).toBe('TOOL_DISABLED');
   });
 });
 

@@ -39,30 +39,38 @@ export interface MountController {
  * store and leaving the page unmoved would make the tool's navigation claim
  * true only on the cursor, and `toNodeClaimed` would sit there unconfirmed
  * saying so.
+ *
+ * AND EACH ONE THAT CHANGES THE STORE SAYS THAT IT IS THROUGH, also when nothing
+ * is different now (app/wizard.ts says why).
  */
 export function pageHandlers(
   store: WizardStore,
   router: Router,
+  through: () => void,
 ): Record<WizardPageId, Record<string, ActionHandler>> {
   return {
     welcome: {
       'verify-email': () => {
         store.verifyEmail();
+        through();
       },
     },
     profile: {
       'save-profile': (payload) => {
         store.saveProfile((payload ?? {}) as SaveProfileInput);
+        through();
       },
     },
     plan: {
       'choose-plan': (payload) => {
         store.choosePlan(String((payload as { plan?: unknown } | undefined)?.plan ?? ''));
+        through();
       },
     },
     review: {
       'confirm-signup': () => {
         store.confirmSignup();
+        through();
         // The other half of the declared effect. The address still comes from
         // the route table — the app owns the move, the table owns where to.
         router.push(ROUTES.done.route);
@@ -79,8 +87,9 @@ export function createMountController(
   session: OnboardingSession,
   store: WizardStore,
   router: Router,
+  through: () => void,
 ): MountController {
-  const handlers = pageHandlers(store, router);
+  const handlers = pageHandlers(store, router, through);
   let mounted: { page: WizardPageId; handle: ActionGroupHandle } | null = null;
 
   function release(): void {

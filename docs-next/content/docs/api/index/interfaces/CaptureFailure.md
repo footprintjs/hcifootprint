@@ -4,7 +4,7 @@ title: CaptureFailure
 
 # Interface: CaptureFailure
 
-Defined in: [src/contextful/types.ts:198](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L198)
+Defined in: [src/contextful/types.ts:203](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L203)
 
 What went wrong, if anything did.
 
@@ -14,7 +14,7 @@ What went wrong, if anything did.
 
 > **errorClass**: `string`
 
-Defined in: [src/contextful/types.ts:200](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L200)
+Defined in: [src/contextful/types.ts:205](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L205)
 
 The error's constructor name — captured ALWAYS. A class is not app data.
 
@@ -24,6 +24,6 @@ The error's constructor name — captured ALWAYS. A class is not app data.
 
 > `optional` **message?**: `string`
 
-Defined in: [src/contextful/types.ts:202](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L202)
+Defined in: [src/contextful/types.ts:207](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L207)
 
 The message — only when the app allowlisted [ERROR\_MESSAGE](/api/index/variables/ERROR_MESSAGE).

@@ -1,5 +1,7 @@
 # D18 — The Navigation Graph (v2 core API)
 
+> **Version 6 has taken out `whats_here`, `do_action`, `contextBrief()` and `expectedVersion`, which this names.** An agent uses the app through [one list for the page](../../docs-next/content/docs/actions/one-list-for-the-page.mdx) now.
+
 **Status: DRAFT — uncommitted, awaiting Sanjay's teardown.**
 Adjudicated 2026-07-03 by a five-lens design panel (tree-semantics, authoring-api,
 registration-sensor, adoption-ladder DX, serving-modes) plus an adversarial

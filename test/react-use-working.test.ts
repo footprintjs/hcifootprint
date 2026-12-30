@@ -2,7 +2,7 @@
  * `useWorking` — THE APP'S OWN SPINNER FLAG, ON THE LEDGER, AND NOTHING INVENTED.
  *
  * The core already had both halves: `beginWork`/`done` for the work ledger, and
- * `setBusy` for the label a model reads on the action row. A React component
+ * `setBusy` for the label on the action row. A React component
  * already had the boolean it renders its own spinner from. This hook is the
  * lifecycle between them, so each law below is one edge of that boolean and the
  * answer is always "exactly what the app said, once".
@@ -61,7 +61,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Fragment, createElement, StrictMode, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { InteractionSession, NavigationGraph, ActionHandle } from '../src/index.js';
 import { useWorking } from '../src/react/index.js';
 import type { WorkingSession, WorkingSpec } from '../src/react/index.js';
@@ -546,7 +546,6 @@ describe('an id that arrives after the rise', () => {
 describe('closing a work row is never a verdict about a fire', () => {
   it('a fall carrying an error settles nothing — the fire is still pending', async () => {
     const { session, save } = wired();
-    const port = serveToAgent(session);
     const fired = session.fire('compose.save', { source: 'user' });
     if (!fired.ok) throw new Error('fixture');
     const id = fired.transition.id;
@@ -574,15 +573,10 @@ describe('closing a work row is never a verdict about a fire', () => {
     expect(session.settlementIfKnown(id)).toBeUndefined();
     expect(session.transitions().find((row) => row.id === id)!.outcome).toBe('pending');
     expect(session.pending().map((row) => row.id)).toEqual([id]);
-    expect(port.call('desk.did_it_work', { transitionId: id })).toMatchObject({
-      settled: false,
-      judgment: 'still-pending',
-    });
   });
 
   it('and a clean fall does not report a success either', async () => {
     const { session, save } = wired();
-    const port = serveToAgent(session);
     const id = fireIt(session);
     await flush();
 
@@ -591,7 +585,6 @@ describe('closing a work row is never a verdict about a fire', () => {
     await flush();
 
     expect(session.settlementIfKnown(id)).toBeUndefined();
-    expect(port.call('desk.did_it_work', { transitionId: id })).toMatchObject({ judgment: 'still-pending' });
   });
 
   it('the subpath names no door that could settle one', () => {

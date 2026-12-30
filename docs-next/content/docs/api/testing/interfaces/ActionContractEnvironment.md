@@ -4,7 +4,7 @@ title: ActionContractEnvironment
 
 # Interface: ActionContractEnvironment
 
-Defined in: [src/action/contracts.ts:146](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L146)
+Defined in: [src/action/contracts.ts:143](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L143)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/action/contracts.ts:146](https://github.com/footprintjs/hcifoot
 
 > `readonly` **bindings**: [`ActionBindingContractSnapshot`](/api/testing/interfaces/ActionBindingContractSnapshot)
 
-Defined in: [src/action/contracts.ts:148](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L148)
+Defined in: [src/action/contracts.ts:145](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L145)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/action/contracts.ts:148](https://github.com/footprintjs/hcifoot
 
 > `readonly` **evidence**: [`ActionEvidenceSnapshot`](/api/testing/interfaces/ActionEvidenceSnapshot)
 
-Defined in: [src/action/contracts.ts:149](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L149)
+Defined in: [src/action/contracts.ts:146](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L146)
 
 ***
 
@@ -28,4 +28,4 @@ Defined in: [src/action/contracts.ts:149](https://github.com/footprintjs/hcifoot
 
 > `readonly` **runtime**: [`ActionContractRuntimeSnapshot`](/api/testing/type-aliases/ActionContractRuntimeSnapshot)
 
-Defined in: [src/action/contracts.ts:147](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L147)
+Defined in: [src/action/contracts.ts:144](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L144)

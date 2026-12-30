@@ -5,12 +5,12 @@
  *
  * Mutation proof: the multi-entry /index collapse is this port's own fix —
  * agentfootprint's single-entry original only collapsed the ROOT index, so
- * against that code the `/api/mcp/index` case below fails (the link keeps its
+ * against that code the `/api/react/index` case below fails (the link keeps its
  * trailing /index and 404s on the served site).
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { deriveTitle, rewriteLinks } from '../../scripts/gen-fumadocs-api.mjs';
+import { deriveTitle, onlyOwnSources, rewriteLinks } from '../../scripts/gen-fumadocs-api.mjs';
 
 describe('a generated page arrives with the title a reader should see in the sidebar', () => {
   it('strips the kind prefix and call parens', () => {
@@ -42,7 +42,7 @@ describe('a generated cross-reference points at the route the site really serves
     expect(rewriteLinks('[a](/api/index)')).toBe('[a](/api)');
   });
   it('collapses EVERY module index to its folder route (multi-entry TypeDoc)', () => {
-    expect(rewriteLinks('[m](/api/mcp/index)')).toBe('[m](/api/mcp)');
+    expect(rewriteLinks('[m](/api/react/index)')).toBe('[m](/api/react)');
     expect(rewriteLinks('[l](/api/testing/lint/index#usage)')).toBe(
       '[l](/api/testing/lint#usage)',
     );
@@ -51,6 +51,11 @@ describe('a generated cross-reference points at the route the site really serves
     const md =
       '[x](https://example.com/page.md) [y](https://example.com/api/index)';
     expect(rewriteLinks(md)).toBe(md);
+  });
+  it('a file of another package is named without a link, as it has no page in this repository', () => {
+    const at = (file: string, path: string) => `Defined in: [${file}:52](https://github.com/footprintjs/hcifootprint/blob/main/src/${path}#L52)`;
+    const [other, own] = [at('node\\_modules/@types/node/globals.d.ts', '../node_modules/@types/node/globals.d.ts'), at('src/graph/guards.ts', 'graph/guards.ts')];
+    expect(onlyOwnSources(`${other}\n${own}`)).toBe(`Defined in: node\\_modules/@types/node/globals.d.ts:52\n${own}`);
   });
 });
 

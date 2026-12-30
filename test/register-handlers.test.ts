@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import { shop, initialState, okUpdate } from './fixture.js';
+import { agentPress } from './agent-press.js';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const binding = { kind: 'element', locator: { role: 'button', name: 'Go' } } as const;
@@ -25,7 +26,7 @@ describe('registerHandlers() — the additive live-binding wire', () => {
       group: 'catalog-page',
       handlers: { 'add-to-cart': (payload) => calls.push(payload) },
     });
-    const r = s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
+    const r = agentPress(s, 'add-to-cart', { payload: { productId: 'p1' } });
     expect(r).toMatchObject({ ok: true, settlement: 'awaiting-state' });
     await flush();
     expect(calls).toEqual([{ productId: 'p1' }]);
@@ -60,7 +61,7 @@ describe('registerHandlers() — the additive live-binding wire', () => {
     const s = shop().createSession({ node: 'catalog', state: { ...initialState, authenticated: true } });
     const { unregister } = s.registerHandlers({ group: 'g', handlers: { 'add-to-cart': () => calls.push(1) } });
     unregister();
-    s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
+    agentPress(s, 'add-to-cart', { payload: { productId: 'p1' } });
     await flush();
     expect(calls).toEqual([]); // no live binding → record-only again
   });
@@ -93,7 +94,7 @@ describe('registerHandlers() — the additive live-binding wire', () => {
         },
       },
     });
-    const r = s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
+    const r = agentPress(s, 'add-to-cart', { payload: { productId: 'p1' } });
     await flush();
     const t = (r as { transition: { outcome: string } }).transition;
     expect(t.outcome).toBe('rejected');
@@ -128,8 +129,8 @@ describe('handler races — the handler has first claim on its own record', () =
       },
     });
 
-    const searchFire = s.fire('search', { source: 'agent', payload: { query: 'x' } });
-    const filterFire = s.fire('filter', { source: 'agent', payload: { color: 'red' } });
+    const searchFire = agentPress(s, 'search', { payload: { query: 'x' } });
+    const filterFire = agentPress(s, 'filter', { payload: { color: 'red' } });
     await flush();
 
     const searchT = (searchFire as { transition: { outcome: string } }).transition;
@@ -145,7 +146,7 @@ describe('handler races — the handler has first claim on its own record', () =
     const gate = new Promise<void>((resolve) => (release = resolve));
     const s = shop().createSession({ node: 'catalog', state: { ...initialState, authenticated: true } });
     s.registerHandlers({ group: 'g', handlers: { 'add-to-cart': () => gate } }); // slow async handler
-    s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
+    agentPress(s, 'add-to-cart', { payload: { productId: 'p1' } });
 
     // A server push lands while the handler is mid-flight, with no hints:
     const u = okUpdate(s.updateState({ notifications: 5 }));
@@ -179,7 +180,7 @@ describe('handler races — the handler has first claim on its own record', () =
         },
       },
     });
-    const r = s.fire('go', { source: 'agent' });
+    const r = agentPress(s, 'go');
     expect(s.node).toBe('b'); // the claim moved the cursor…
     await flush();
     const t = (r as { transition: { outcome: string } }).transition;
@@ -206,7 +207,6 @@ describe('tier-2 effect-signature inference — a guess, marked as one', () => {
       inferred: true,
     });
     expect(u.transition.effectVerified).toBe(true);
-    expect(s.contextBrief().text).toContain('[inferred, not observed]');
   });
 
   it('ambiguity refuses to guess: two matching signatures fall back to a stimulus record', () => {

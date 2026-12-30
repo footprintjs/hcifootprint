@@ -1,9 +1,9 @@
 /**
  * The live half, end to end: a real store, a real session, real fires.
  *
- * Every expectation below is a value the SESSION returned. Where a test pins a
- * refusal it pins the typed reason and the gesture that came with it, because
- * that pair is what the demo's panels print.
+ * Every expectation below is a value the SESSION or its one list returned.
+ * Where a test pins a refusal it pins the typed reason and the gesture that
+ * came with it, because that pair is what the demo's panels print.
  */
 import { describe, expect, it } from 'vitest';
 import { NAMED_TICKET_ID } from '../app/tickets.js';
@@ -59,7 +59,7 @@ describe('t1 — a chatty store moves nothing', () => {
 
     desk.store.unmountControl('compose-button');
     await flush();
-    const fired = desk.session.fire('desk.open-compose', { source: 'agent' });
+    const fired = desk.session.fire('desk.open-compose', { source: 'user' });
     expect(fired.ok).toBe(false);
     if (fired.ok) return;
     expect(fired.reason).toBe('UNKNOWN_AFFORDANCE');
@@ -70,13 +70,13 @@ describe('t2 — enabled is a per-row truth', () => {
   it('greyed out refuses TOOL_DISABLED; answering the ticket makes the same fire perform', async () => {
     const desk = await bootDesk();
 
-    const refused = desk.session.fire(ARCHIVE, { source: 'agent', instance: NAMED_TICKET_ID });
+    const refused = desk.session.fire(ARCHIVE, { source: 'user', instance: NAMED_TICKET_ID });
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.reason).toBe('TOOL_DISABLED');
 
     const replied = desk.session.fire(REPLY, {
-      source: 'agent',
+      source: 'user',
       instance: NAMED_TICKET_ID,
       payload: { message: 'Refund is on the way.' },
     });
@@ -92,7 +92,7 @@ describe('t2 — enabled is a per-row truth', () => {
     expect(record?.outcome).toBe('committed');
     expect(record?.effectVerified).toBe(true);
 
-    const performed = desk.session.fire(ARCHIVE, { source: 'agent', instance: NAMED_TICKET_ID });
+    const performed = desk.session.fire(ARCHIVE, { source: 'user', instance: NAMED_TICKET_ID });
     expect(performed.ok).toBe(true);
     if (!performed.ok) return;
     expect((await performed.whenSettled).effectStatus).toBe('performed');
@@ -101,22 +101,32 @@ describe('t2 — enabled is a per-row truth', () => {
   });
 });
 
-describe('t3 — the tab gesture is its own gesture', () => {
-  it('unwired: the refusal names the gesture, and the backlog row names the missing wiring', async () => {
+describe('a ticket leaves the list', () => {
+  it('the first one is archived, and the buttons of all the others stay', async () => {
     const desk = await bootDesk();
+    for (const id of ['t-1', 't-2', 't-3']) {
+      expect(desk.session.fire(REPLY, { instance: id, payload: { message: 'Hello' }, source: 'user' })).toMatchObject({ ok: true });
+      await flush();
+      expect(desk.session.fire(ARCHIVE, { instance: id, source: 'user' })).toMatchObject({ ok: true });
+      await flush();
+    }
+    expect(offeredIds(desk)).toEqual(expect.arrayContaining([REPLY, ARCHIVE]));
+    expect(desk.warnings).toEqual([]);
+  });
+});
 
-    const refused = desk.session.fire('desk.switch-to-archive', { source: 'agent' });
-    expect(refused.ok).toBe(false);
-    if (refused.ok) return;
-    expect(refused.reason).toBe('NOT_MATERIALIZED');
-    if (refused.reason !== 'NOT_MATERIALIZED') return;
-    expect(refused.gesture).toEqual({ kind: 'tab', target: 'desk.archive' });
+describe('t3 — the tab gesture is its own gesture', () => {
+  it('unwired: an agent cannot press it, and the backlog row names the missing wiring', async () => {
+    const desk = await bootDesk();
+    const declared = desk.session.available().edges.find((edge) => edge.affordanceId === 'desk.switch-to-archive');
+    expect(declared?.binding).toEqual({ kind: 'tab', target: 'desk.archive' });
 
-    const row = desk.session.gaps().at(-1);
-    expect(row?.kind).toBe('fire-rejected');
-    expect(row?.rejectionReason).toBe('NOT_MATERIALIZED');
-    expect(row?.affordanceId).toBe('desk.switch-to-archive');
-    expect(row?.gestureKind).toBe('tab');
+    const agent = desk.list.agent();
+    agent.look();
+    const why = [{ reason: 'NOT_MATERIALIZED' }];
+    expect(await agent.ask('desk.switch-to-archive')).toMatchObject({ refused: 'not now', why });
+    await flush();
+    expect(desk.refusals).toEqual([{ action: 'desk.switch-to-archive', refused: 'not now', why, gesture: 'tab' }]);
   });
 
   it('wired: it performs, the tab really flips, and the page cursor does not move', async () => {
@@ -126,7 +136,7 @@ describe('t3 — the tab gesture is its own gesture', () => {
     await flush();
 
     const nodeBefore = desk.session.node;
-    const fired = desk.session.fire('desk.switch-to-archive', { source: 'agent' });
+    const fired = desk.session.fire('desk.switch-to-archive', { source: 'user' });
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     expect((await fired.whenSettled).effectStatus).toBe('performed');
@@ -143,7 +153,7 @@ describe('t3 — the tab gesture is its own gesture', () => {
     expect(offered).not.toContain('desk.inbox.list-tickets');
     expect(desk.store.actions().some((action) => action.node === 'desk.inbox')).toBe(true);
 
-    const masked = desk.session.fire('desk.inbox.list-tickets', { source: 'agent' });
+    const masked = desk.session.fire('desk.inbox.list-tickets', { source: 'user' });
     expect(masked.ok).toBe(false);
     if (masked.ok) return;
     expect(masked.reason).toBe('NODE_NOT_VISIBLE');
@@ -159,7 +169,7 @@ describe('t4 — the render cap caps what is shown, never what can be done', () 
     expect(edge?.instances).not.toContain(NAMED_TICKET_ID);
 
     const fired = desk.session.fire(REPLY, {
-      source: 'agent',
+      source: 'user',
       instance: NAMED_TICKET_ID,
       payload: { message: 'Refund is on the way.' },
     });
@@ -175,7 +185,7 @@ describe('t4 — the render cap caps what is shown, never what can be done', () 
 
   it('an instance that does not exist is refused with the keys that do', async () => {
     const desk = await bootDesk();
-    const fired = desk.session.fire(REPLY, { source: 'agent', instance: 't-999' });
+    const fired = desk.session.fire(REPLY, { source: 'user', instance: 't-999' });
     expect(fired.ok).toBe(false);
     if (fired.ok) return;
     expect(fired.reason).toBe('INSTANCE_UNKNOWN');
@@ -200,7 +210,7 @@ describe('t5 — detach, re-attach, and the door back', () => {
     expect(desk.warnings).toEqual([]);
 
     // And the restored bindings really execute.
-    const fired = desk.session.fire('desk.open-compose', { source: 'agent' });
+    const fired = desk.session.fire('desk.open-compose', { source: 'user' });
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     await fired.whenSettled;
@@ -223,7 +233,7 @@ describe('the modal really masks, and a guard really refuses', () => {
     desk.store.mountControl('compose-modal');
     await flush();
 
-    const blocked = desk.session.fire('desk.open-compose', { source: 'agent' });
+    const blocked = desk.session.fire('desk.open-compose', { source: 'user' });
     expect(blocked.ok).toBe(false);
     if (blocked.ok) return;
     expect(blocked.reason).toBe('BLOCKED_BY_OVERLAY');
@@ -236,13 +246,13 @@ describe('the modal really masks, and a guard really refuses', () => {
     await flush();
 
     expect(offeredIds(desk)).not.toContain('desk.compose.send-message');
-    const refused = desk.session.fire('desk.compose.send-message', { source: 'agent' });
+    const refused = desk.session.fire('desk.compose.send-message', { source: 'user' });
     expect(refused.ok).toBe(false);
     if (refused.ok) return;
     expect(refused.reason).toBe('GUARD_FAILED');
     if (refused.reason !== 'GUARD_FAILED') return;
     expect(refused.evidence).toMatchObject([
-      { key: 'composeDraftLength', op: 'gt', threshold: 0, actualSummary: '0', result: false },
+      { key: 'composeHasDraft', op: 'eq', threshold: true, actualSummary: 'false', result: false },
     ]);
 
     desk.store.commands.setDraft('Hello');

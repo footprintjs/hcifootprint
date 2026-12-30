@@ -41,6 +41,7 @@ import { buildNavigationGraph } from '../src/index.js';
 import type { InteractionSession, NavigationGraph } from '../src/index.js';
 import { okUpdate } from './fixture.js';
 import { readDocPage } from './docs/doc-page.js';
+import { agentPress } from './agent-press.js';
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,7 +86,7 @@ function fireId(session: InteractionSession, action: string): string {
 
 /** The same, by fully qualified id — for the maps that are not the editor. */
 function fireIdOn(session: InteractionSession, affordanceId: string): string {
-  const fired = session.fire(affordanceId, { source: 'agent' });
+  const fired = agentPress(session, affordanceId);
   if (!fired.ok) throw new Error(`fire refused: ${JSON.stringify(fired)}`);
   return fired.transition.id;
 }
@@ -105,8 +106,8 @@ describe('the handler rail — one invocation, one promise, no matching at all',
       },
     });
 
-    const pinged = session.fire('doc.ping', { source: 'agent' });
-    const ponged = session.fire('doc.pong', { source: 'agent' });
+    const pinged = agentPress(session, 'doc.ping');
+    const ponged = agentPress(session, 'doc.pong');
     if (!pinged.ok || !ponged.ok) throw new Error('fire refused');
 
     const [pingSettled, pongSettled] = await Promise.all([pinged.whenSettled, ponged.whenSettled]);

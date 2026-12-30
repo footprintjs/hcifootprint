@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- The picture that comes with a shared link (public/og.png, 1200 x 630). To make it anew:
+     chrome --headless --hide-scrollbars --allow-file-access-from-files --window-size=1200,630 --screenshot=public/og.png og.html -->
+<html lang="en">
+<meta charset="utf-8">
+<title>hcifootprint</title>
+<style>
+  @font-face { font-family: Mono; font-weight: 400; src: url(fonts/plex-mono-400.woff2); }
+  @font-face { font-family: Mono; font-weight: 500; src: url(fonts/plex-mono-500.woff2); }
+  @font-face { font-family: Sans; font-weight: 400; src: url(fonts/plex-sans-400.woff2); }
+  @font-face { font-family: Wide; font-weight: 100 900; font-stretch: 62% 125%; src: url(fonts/archivo-var.woff2); }
+  :root { --bg: #0b1113; --panel: #121a1d; --ink: #e6ecea; --ink2: #8a9a9a; --rule: #253134; --grid: #131d20; --human: #e8a63c; --agent: #4cbacf; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    width: 1200px; height: 630px; padding: 0 72px; display: grid; grid-template-columns: 1fr 336px; column-gap: 60px; align-items: center;
+    background: linear-gradient(var(--grid) 1px, transparent 1px) 0 -1px / 63px 63px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) -1px 0 / 63px 63px, var(--bg);
+    color: var(--ink); font: 400 25px/1.5 Sans;
+  }
+  .over, .marks, .chain small { font-family: Mono; }
+  .over { font-size: 19px; letter-spacing: .14em; color: var(--ink2); }
+  h1 { font: 500 88px/1.1 Mono; letter-spacing: -.045em; margin: 22px 0 16px -5px; }
+  h2 { font: 640 43px/1.16 Wide; font-stretch: 112%; margin-bottom: 26px; }
+  p { color: var(--ink2); max-width: 24em; }
+  .marks { display: flex; gap: 34px; margin-top: 34px; font-size: 18px; color: var(--ink2); }
+  .marks span::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 12px; background: var(--human); border-radius: 50%; box-shadow: 0 0 14px 1px var(--human); }
+  .marks .agent::before { background: var(--agent); border-radius: 1px; transform: rotate(45deg); box-shadow: 0 0 14px 1px var(--agent); }
+  .chain { list-style: none; padding: 0; }
+  .chain li { padding: 13px 0 14px; border: 1.5px solid var(--rule); border-radius: 6px; background: var(--panel); text-align: center; font: 600 27px/1.25 Wide; }
+  .chain li + li { margin-top: 36px; position: relative; }
+  .chain li + li::before { content: ''; position: absolute; left: 50%; top: -31px; height: 24px; border-left: 1.5px solid var(--ink2); }
+  .chain small { display: block; font-size: 18px; font-weight: 400; color: var(--ink2); margin-top: 3px; }
+  .chain .map { border-color: var(--human); } .chain .map small { color: var(--human); }
+  .chain .list { border-color: var(--agent); } .chain .list small { color: var(--agent); }
+</style>
+<main>
+  <div class="over">HUMAN &amp; AGENT · COMPUTER INTERACTION</div>
+  <h1>hcifootprint</h1>
+  <h2>A context engine<br>for your frontend.</h2>
+  <p>An AI works on your real screens, next to a person. Your rules stay in charge.</p>
+  <div class="marks"><span>human — recorded</span><span class="agent">agent — recorded, and gated</span></div>
+</main>
+<ul class="chain">
+  <li>Your app<small>pages, buttons, forms</small></li>
+  <li class="map">Its map<small>hcifootprint</small></li>
+  <li class="list">One list<small>foottrailjs</small></li>
+  <li>Any model<small>look, ask</small></li>
+</ul>
+</html>

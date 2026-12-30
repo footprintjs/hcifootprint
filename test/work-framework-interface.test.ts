@@ -26,7 +26,7 @@
  * not a quirk of a skin, so the honest place to break it is here too.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { InteractionSession, NavigationGraph, ActionHandle } from '../src/index.js';
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -98,7 +98,6 @@ describe('the work ledger, driven with no framework at all', () => {
 
   it('a failure closes the row with the app’s own error — and settles nothing', async () => {
     const { session, save, busyOf } = wired();
-    const port = serveToAgent(session);
     const fired = session.fire('compose.save', { source: 'user' });
     if (!fired.ok) throw new Error('fixture');
     await flush();
@@ -113,9 +112,7 @@ describe('the work ledger, driven with no framework at all', () => {
     expect(session.openWork()).toEqual([]);
     expect(busyOf('compose.save')).toBeUndefined();
     expect(session.settlementIfKnown(fired.transition.id)).toBeUndefined();
-    expect(port.call('desk.did_it_work', { transitionId: fired.transition.id })).toMatchObject({
-      judgment: 'still-pending',
-    });
+    expect(session.pending().map((row) => row.id)).toEqual([fired.transition.id]);
   });
 
   it('the id a fire handed back binds the row exactly, with no call window to be inside of', () => {

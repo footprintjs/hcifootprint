@@ -1,22 +1,20 @@
 /**
- * errorText — an app's failure, rendered for the wire.
+ * errorText — an app's failure, as a short text.
  *
- * Two jobs, both load-bearing where a settlement crosses a tool result: the
- * text is BOUNDED (a stack trace is the rest of the model's context window),
- * and rendering never throws (a poll that crashes tells the caller nothing at
- * all — the one answer this library never gives).
+ * Two jobs: the text is BOUNDED (a stack trace would bury the sentence around
+ * it), and rendering never throws (a warning that crashes tells nobody
+ * anything).
  *
  * MUTATION PROOFS: drop the cap and 'caps a long failure' fails; drop the
  * try/catch and the two unrenderable cases throw instead of answering; drop the
- * structured arm and a verify refusal reaches the model as '[object Object]' —
- * a refusal that teaches nothing, which is the one kind this library does not
- * ship.
+ * structured arm and a verify refusal reads '[object Object]' — a refusal that
+ * teaches nothing, which is the one kind this library does not ship.
  */
 import { describe, expect, it } from 'vitest';
-import { errorText } from '../src/serve/error-text.js';
+import { errorText } from '../src/traverse/error-text.js';
 import { VERIFY_FAILED_EXPLANATION } from '../src/traverse/verify.js';
 
-describe('an app’s own failure, rendered small enough to cross a wire', () => {
+describe('an app’s own failure, short enough to stand in a sentence', () => {
   it('renders the ordinary shapes an app fails with', () => {
     expect(errorText(new Error('api down'))).toBe('Error: api down');
     expect(errorText('card declined')).toBe('card declined');

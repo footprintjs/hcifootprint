@@ -14,6 +14,7 @@ function alone(more: Partial<Inside> = {}) {
     hasRows: () => true,
     wantsYes: () => true,
     policyOf: () => undefined,
+    wordsOf: () => refund.description,
     // The checker of the app fills in a note.
     tidied: (_id: string, payload: unknown) => ({ payload: { ...(payload as Form), note: 'none' } }),
     covered: (payload: unknown) => ({ ...(payload as Form), card: 'hidden' }),
@@ -56,16 +57,16 @@ it('takes no name of a row where there are no rows, as a person would read it an
   const [inRows, alone_] = [alone().action, alone({ hasRows: () => false }).action];
   const named = { instance: 'only a test' };
   expect(inRows.check(about(named))).toBe(false);
-  expect(alone_.check(about(named))).toBe('Send an object with nothing but payload. What the action itself takes goes under payload.');
+  expect(alone_.check(about(named))).toEqual(['`input` does not take `instance`. It takes `payload`.']);
   expect(alone_.check(about(input))).toBe(false);
 });
 
-it('says what the session would say to this very press, but first what is wrong with its form', () => {
+it('says what the session would say to this very press, but first what does not fit', () => {
   const refusalOf = vi.fn(() => ({ ok: false, reason: 'INSTANCE_UNKNOWN', instances: ['A-1'] }) as const);
   const [inRows, alone_] = [alone({ refusalOf }).action, alone({ hasRows: () => false, refusalOf }).action];
   expect(inRows.check(about({ instance: 'B-9' }))).toEqual([{ reason: 'INSTANCE_UNKNOWN', instances: ['A-1'] }]);
   expect(refusalOf).toHaveBeenLastCalledWith('desk.refund', 'agent', { payload: { note: 'none' }, instance: 'B-9' });
-  expect(alone_.check(about({ instance: 'B-9' }))).toContain('nothing but payload');
+  expect(alone_.check(about({ instance: 'B-9' }))).toEqual(['`input` does not take `instance`. It takes `payload`.']);
 });
 
 it('asks nobody where no yes is wanted, or where the session will refuse the input', () => {
@@ -117,7 +118,7 @@ it('says that nobody has approved it, whoever else has said yes, or when the inp
 
 it('says how it has ended in the words of the list', () => {
   const { action } = alone();
-  expect(action.tells({ ok: false, reason: 'STALE_CURSOR', version: 4 })).toEqual({ refused: { reason: 'STALE_CURSOR', version: 4 } });
+  expect(action.tells({ ok: false, reason: 'NOT_ON_NODE', node: 'home' })).toEqual({ refused: { reason: 'NOT_ON_NODE', node: 'home' } });
   expect(action.tells({ effectStatus: 'performed' } as never)).toEqual({ say: 'paid' });
   expect(action.tells({ goesOn: { id: 'desk.refund#1' } } as never)).toEqual({ noAnswer: 'later' });
 });

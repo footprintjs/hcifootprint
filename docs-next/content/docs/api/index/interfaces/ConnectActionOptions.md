@@ -115,17 +115,15 @@ Defined in: [src/action/types.ts:363](https://github.com/footprintjs/hcifootprin
 
 ### invokedBy?
 
-> `readonly` `optional` **invokedBy?**: `"agent"` \| `"system"` \| `"user"`
+> `readonly` `optional` **invokedBy?**: `"system"` \| `"user"`
 
-Defined in: [src/action/types.ts:384](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L384)
+Defined in: [src/action/types.ts:382](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L382)
 
-Who invokes THIS connection through its direct doors (`invoke`,
-`invokeContinuation`). Declared, never inferred: `humanReporting` says
-which subsystem reports a person's interaction, not who called `invoke()`.
-Checked against the definition's `principal.mayInvoke` at connect, so it
-can never file an invocation under a principal the definition refuses.
-Absent: direct invocations stay `'unknown'`. A caller other than this
-one uses the principal port (`runtime.forPrincipal`), which stamps its own.
+Who invokes THIS connection through its direct doors (`invoke`, `invokeContinuation`). Declared, never inferred:
+`humanReporting` says which subsystem reports a person's interaction, not who called `invoke()`. Checked against the
+definition's `principal.mayInvoke` at connect, so it can never file an invocation under a principal the definition
+refuses. Absent: direct invocations stay `'unknown'`. An agent has no direct door: it asks through an action list
+(`joinLiveControls`). Any other caller uses the principal port (`runtime.forPrincipal`), which stamps its own.
 
 ***
 

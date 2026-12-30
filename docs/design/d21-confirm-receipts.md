@@ -1,5 +1,7 @@
 # D21 — Receipts on the high-effect ask, and decisions that leave a record
 
+> **Version 6 has taken out the cards that this is about, with `ConfirmReceipts`, `askId`, `confirmAsk()`, `declineConfirm()`, `confirms()` and `onConfirm`, which this names.** The yes of a person can come from an action list alone now: [The yes of a person](../../docs-next/content/docs/actions/receipts.mdx).
+
 **Status: SHIPPED 2026-07-24.** Extends D18's `needs-confirm` gate (`§7`,
 `§8`) with an evidence pack and an auditable ask→decision→fire chain. Library
 suite 299/299 green; typecheck clean; zero breaking changes to the driver.

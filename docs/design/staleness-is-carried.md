@@ -1,5 +1,7 @@
 # Staleness is carried until it is answered — and what may count as an answer
 
+> **Version 6 has taken out all that this is about: `staleReads`, `staleWrites`, `carryStale()`, `carriedStale()` and `acknowledgeStale()`.** The action list knows now for each agent what it has seen, and judges that at each of its presses: [What an agent has to have seen](../../docs-next/content/docs/actions/freshness-and-single-flight.mdx#what-an-agent-has-to-have-seen).
+
 Status: LAW. Not a dated decision record (the `dNN-*.md` files record what one numbered decision
 decided, at the time); this note states a rule every later build has to keep. It governs
 `staleReads` and `staleWrites` on the agent's row, `session.carryStale` / `carriedStale` /

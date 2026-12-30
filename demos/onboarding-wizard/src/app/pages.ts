@@ -139,6 +139,9 @@ export const HAND_PAGES = {
       'confirm-signup': {
         does: 'Create the account with the details on screen.',
         confirm: true,
+        // A yes counts only while nothing of this has changed. Without `reads`,
+        // any change would take it away, also one that has nothing to do with it.
+        reads: ['profileComplete', 'plan'],
         writes: ['signedUp'],
         goTo: 'done',
         // You cannot create the same account twice.

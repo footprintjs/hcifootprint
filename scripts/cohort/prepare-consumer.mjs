@@ -29,8 +29,7 @@ export function prepareConsumer(consumer, tarball) {
   writeFileSync(join(consumer, 'package.json'), `${JSON.stringify({
     name: 'hcifootprint-packed-cohort-proof', private: true, type: 'module',
     scripts: { 'check:types': 'tsc --noEmit', 'check:identity': 'node identity.mjs', 'check:runtime': 'node runtime.mjs' },
-    dependencies: { hcifootprint: `file:${tarball}`, ...runtimeVersions,
-      react: lockedVersion('react'), '@modelcontextprotocol/sdk': lockedVersion('@modelcontextprotocol/sdk') },
+    dependencies: { hcifootprint: `file:${tarball}`, ...runtimeVersions, react: lockedVersion('react') },
     devDependencies: { typescript: lockedVersion('typescript'), '@types/node': lockedVersion('@types/node'), '@types/react': lockedVersion('@types/react') },
   }, null, 2)}\n`);
   writeFileSync(join(consumer, 'public-imports.json'), `${JSON.stringify(Object.keys(pkg.exports).map((key) => key === '.' ? pkg.name : `${pkg.name}/${key.slice(2)}`).sort(), null, 2)}\n`);

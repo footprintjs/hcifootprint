@@ -5,21 +5,21 @@ description: Who invoked it, every transition the ledger holds, an effect proven
 
 ## Why
 
-A binding that re-runs a backend tool and **mints a new dataset** used to
-need five hand-written parts around the library: a fake state key so it may
-say `verified`, an observer per connection that settles the same way every
-time, two indexes of transition refs (and a guard so trimming one does not
-forget a ref the other still reads), a field saying "a person did this", and
-a fold computing which ranges ride the next question. Each of those is a
-fact the runtime already holds. 2.6.0 gives each one a door.
+A binding that re-runs a backend tool and **mints a new dataset** needs more than a
+call: an effect that counts as `verified` without a made-up state key, one observer
+for all connections of a definition, every transition in one list, the word that a
+person did this, and the ranges that ride the next question. The runtime holds each
+of those facts already, and each has a door here.
 
 ## Who invoked it
 
 `ConnectActionOptions.invokedBy` declares who calls a connection's direct
 doors. It is checked once, at connect, against the definition's
 `principal.mayInvoke` — so it can never file an invocation under a principal
-the definition refuses. Every `ActionTransitionSnapshot` now carries an
-`attribution` (the 1.7.0 `Attribution` type): `'caller-asserted'` for a
+the definition refuses. It is `'user'` or `'system'`: an agent does not press a
+connection itself, it asks through [the list](doc:live-controls-in-the-list).
+Every `ActionTransitionSnapshot` carries an
+`attribution` ([`Attribution`](doc:attribution-and-authority)): `'caller-asserted'` for a
 principal port or `invokedBy`, `'unknown'` for neither. It is never read off
 `humanReporting` — which subsystem reports a click is not who called
 `invoke()`.
@@ -59,15 +59,17 @@ without spending the terminal. Say it plainly: the evidence VALUE is
 schema-checked only when the mounted catalog gives that kind a schema;
 otherwise only the kind is governed, and the value itself is not checked.
 Either way the value is detached first, once, with `structuredClone`: what
-the record holds is what was checked, and a class instance, `Map` or `Date`
-your code still holds cannot change it afterwards. A value that cannot be
-cloned (a function inside it, a Proxy, a host object) refuses, again without
-spending the terminal. The snapshot and the verified settlement carry
+the record holds is what was checked, and nothing that your code still holds
+can change it afterwards. **So give plain data.** A `Map`, a `Set` or a `Date`
+in it refuses, as nobody can freeze one, and so does what cannot be cloned (a
+function inside it, a Proxy, a host object), again without spending the
+terminal. Write an ISO text or a list in its place. With `settle.onReturn`,
+only `onInvocationError` hears of that refusal. The snapshot and the verified settlement carry
 `evidenceKind`.
 
-It is deliberately not `produces`: `produces` is what the handler returns —
-the value a walk carries to the next step — and for a refetch the return (a
-reply envelope) and the proof (the new dataset) are different values.
+It is deliberately not `produces`: `produces` is what the handler returns, and
+for a refetch the return (a reply envelope) and the proof (the new dataset) are
+different values.
 
 ## Settle when the action returns
 

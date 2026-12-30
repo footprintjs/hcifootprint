@@ -306,6 +306,28 @@ test('what is hidden stays hidden, in the values and in what a function throws',
   assert.ok(!JSON.stringify([trail.save(), agent.look()]).includes('4111'));
 });
 
+test('a plain text that is thrown goes to the agent whole, also where the trail hides a name (the guide says so)', async () => {
+  const { put, list } = page({ redact: ['card'] });
+  put('pay', () => {
+    throw '4111 is no card';
+  });
+  const agent = list.agent();
+  agent.look();
+  const { ended, why } = await agent.ask('pay[n]');
+  assert.deepEqual([ended, why], ['failed', '4111 is no card']);
+});
+
+test('a function that presses another action of the list, and names nobody, passes for a person (the guide says: call the plain function)', async () => {
+  const { put, trail, list } = page();
+  const paid: number[] = [];
+  const pay = list.add('pay', { does: 'Pay', reads: [], writes: [], confirm: () => ['Pay'], run: () => void paid.push(1) });
+  put('close', () => pay.press(), { settle: verified });
+  const agent = list.agent();
+  agent.look();
+  await agent.ask('close[n]');
+  assert.deepEqual([paid, trail.steps().slice(-2).map(({ action, by }) => `${by.kind} ${action}`)], [[1], ['agent close[n]', 'user pay']]);
+});
+
 test('what turns out after the controls have left is told to nobody', async () => {
   const { put, trail, joined } = page();
   const save = put('save', () => 1);

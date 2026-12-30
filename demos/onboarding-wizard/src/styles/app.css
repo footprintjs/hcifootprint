@@ -396,9 +396,20 @@ button.primary {
   margin-bottom: 2px;
 }
 
+.bubble .text {
+  white-space: pre-wrap; /* the steps of a walk stand one below the other */
+}
+
 .calls {
   padding-left: 18px;
   font-size: 12px;
+}
+
+.question {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid;
+  border-radius: 8px;
 }
 
 .starters {

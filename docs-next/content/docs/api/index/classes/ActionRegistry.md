@@ -30,7 +30,7 @@ Defined in: [src/registry/registry.ts:149](https://github.com/footprintjs/hcifoo
 
 > **bindingRegistrations**(): [`BindingRegistration`](/api/index/interfaces/BindingRegistration)[]
 
-Defined in: [src/registry/registry.ts:345](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L345)
+Defined in: [src/registry/registry.ts:351](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L351)
 
 Every structured live binding, without the legacy compatibility rows.
 
@@ -44,7 +44,7 @@ Every structured live binding, without the legacy compatibility rows.
 
 > **bindingsFor**(`definition`): [`BindingRegistration`](/api/index/interfaces/BindingRegistration)[]
 
-Defined in: [src/registry/registry.ts:372](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L372)
+Defined in: [src/registry/registry.ts:378](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L378)
 
 Every live binding of one definition, in connection order.
 
@@ -84,7 +84,7 @@ The app's own busy label for a registered tool, or undefined if it has not said.
 
 > **handlerFor**(`affordanceId`): [`ActionHandler`](/api/index/type-aliases/ActionHandler) \| `undefined`
 
-Defined in: [src/registry/registry.ts:324](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L324)
+Defined in: [src/registry/registry.ts:330](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L330)
 
 #### Parameters
 
@@ -102,7 +102,7 @@ Defined in: [src/registry/registry.ts:324](https://github.com/footprintjs/hcifoo
 
 > **handlerForBinding**(`binding`): [`ActionHandler`](/api/index/type-aliases/ActionHandler) \| `undefined`
 
-Defined in: [src/registry/registry.ts:359](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L359)
+Defined in: [src/registry/registry.ts:365](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L365)
 
 Resolve the handler for one exact structured binding.
 
@@ -122,7 +122,7 @@ Resolve the handler for one exact structured binding.
 
 > **hasAny**(): `boolean`
 
-Defined in: [src/registry/registry.ts:333](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L333)
+Defined in: [src/registry/registry.ts:339](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L339)
 
 True when anything is registered — the signal that materialization is meaningful.
 
@@ -156,7 +156,7 @@ Whether a registered tool is currently clickable. Undefined if not registered.
 
 > **isRegistered**(`affordanceId`): `boolean`
 
-Defined in: [src/registry/registry.ts:328](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L328)
+Defined in: [src/registry/registry.ts:334](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L334)
 
 #### Parameters
 
@@ -276,7 +276,7 @@ readonly [`Binding`](/api/index/type-aliases/Binding)[]
 
 > **registrationFor**(`binding`): [`BindingRegistration`](/api/index/interfaces/BindingRegistration) \| `undefined`
 
-Defined in: [src/registry/registry.ts:364](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L364)
+Defined in: [src/registry/registry.ts:370](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L370)
 
 A copy of one exact structured registration, or nothing once disconnected.
 
@@ -296,7 +296,7 @@ A copy of one exact structured registration, or nothing once disconnected.
 
 > **registrations**(): [`Registration`](/api/index/interfaces/Registration)[]
 
-Defined in: [src/registry/registry.ts:338](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L338)
+Defined in: [src/registry/registry.ts:344](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L344)
 
 All that run something now. One that waits is not among them.
 
@@ -310,7 +310,7 @@ All that run something now. One that waits is not among them.
 
 > **setBindingBusy**(`binding`, `busy`): `boolean`
 
-Defined in: [src/registry/registry.ts:400](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L400)
+Defined in: [src/registry/registry.ts:406](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L406)
 
 Set or clear the busy label on one binding without changing any sibling.
 
@@ -334,7 +334,7 @@ Set or clear the busy label on one binding without changing any sibling.
 
 > **setBindingEnabled**(`binding`, `enabled`): `boolean`
 
-Defined in: [src/registry/registry.ts:391](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L391)
+Defined in: [src/registry/registry.ts:397](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L397)
 
 Flip enabledness on one binding without changing any sibling.
 
@@ -420,7 +420,7 @@ part that says it: while it waits, it keeps this for when it is back.
 
 > **touchBinding**(`binding`): `boolean`
 
-Defined in: [src/registry/registry.ts:467](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L467)
+Defined in: [src/registry/registry.ts:473](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L473)
 
 Mark an attachment-host replacement whose public facts are otherwise equal.
 
@@ -440,7 +440,7 @@ Mark an attachment-host replacement whose public facts are otherwise equal.
 
 > **unregisterBinding**(`binding`): `boolean`
 
-Defined in: [src/registry/registry.ts:475](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L475)
+Defined in: [src/registry/registry.ts:481](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L481)
 
 Disconnect one exact binding. Idempotent.
 
@@ -460,7 +460,7 @@ Disconnect one exact binding. Idempotent.
 
 > **unregisterGroup**(`group`): `string`[]
 
-Defined in: [src/registry/registry.ts:309](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L309)
+Defined in: [src/registry/registry.ts:315](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L315)
 
 Remove every registration owned by `group`. Returns the ids of those that did not wait: what they ran has changed.
 
@@ -480,7 +480,7 @@ Remove every registration owned by `group`. Returns the ids of those that did no
 
 > **updateBinding**(`binding`, `update`): `boolean`
 
-Defined in: [src/registry/registry.ts:409](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L409)
+Defined in: [src/registry/registry.ts:415](https://github.com/footprintjs/hcifootprint/blob/main/src/registry/registry.ts#L415)
 
 Replace committed facts for one stable binding identity.
 

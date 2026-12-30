@@ -9,7 +9,7 @@
  *    narrowing conflicts.
  * 2. FLAT PROJECTION: the tree compiles to a Session-compatible
  *    NavigationGraphSpec (qualified dot-path ids, composed guards, on=[page]) so
- *    every existing layer — frames, brief, gap ledger, MCP emission, the
+ *    every existing layer — frames, gap ledger, action list, the
  *    footprint trace stack — works on tree graphs unchanged. NavSession adds
  *    the tree semantics ON TOP of that projection.
  */
@@ -25,9 +25,8 @@ import type {
 import { GraphValidationError, checkLiteralHref, checkSegment, composeGuards, guardStateKeys, validateBlockedBecause, validateGuardShape, validateHumanDecides, validateObservability, validatePrincipalPolicy } from '../graph/guards.js';
 import { noInputFlag, schemaOf, takesNoInput } from '../traverse/expects.js';
 // ONE LAW, TWO DOORS: the same refusal a mount-declared action gets
-// (traverse/nav-session.ts). The policy modules own their own vocabulary, so a
-// new axis or scope cannot be added in one place and left unjudged in another.
-import { validateFreshness } from '../traverse/freshness.js';
+// (traverse/nav-session.ts). The policy module owns its own vocabulary, so a new
+// mode or scope cannot be added in one place and left unjudged in another.
 import { validateConcurrency } from '../traverse/single-flight.js';
 import { mergeSources } from '../graph/sources/merge.js';
 import { actionsOf, journeysOf } from './authoring-keys.js';
@@ -146,7 +145,7 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
     }
 
     // The controls declared on this node, read through the ONE door that knows
-    // the authoring keys (`actions:`) and refuses the renamed one by name.
+    // the authoring keys (`actions:`) and refuses a wrong one by name.
     for (const [name, action] of Object.entries(actionsOf(nodeDef) ?? {})) {
       checkSegment(`action '${name}' on '${path}'`, name);
       if (childNames.has(name)) {
@@ -188,11 +187,6 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
     action: ActionDef,
     guardChain: WhereFilter[],
   ): void {
-    if (qualifiedId === 'leave-journey' || qualifiedId.endsWith('.leave-journey')) {
-      throw new GraphValidationError(
-        `action name 'leave-journey' is reserved — it is the synthetic escape tool served while a journey frame is open.`,
-      );
-    }
     if (!action.does || !action.does.trim()) {
       throw new GraphValidationError(
         `action '${qualifiedId}' needs a 'does' — it is the one authored string both the consumer and the LLM read.`,
@@ -248,12 +242,10 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
         destination: action.goTo !== undefined,
       });
     }
-    // Freshness and concurrency are ENFORCING declarations, so a typo in one is
-    // the worst kind of silence: the app believes a control is protected and it
-    // is not. Both are refused here, at authoring, whether or not any session
-    // ever turns enforcement on — the same door `enabledWhen` and `verify` are
+    // Concurrency is an ENFORCING declaration, so a typo in it is the worst kind
+    // of silence: the app believes a control is protected and it is not. It is
+    // refused here, at authoring — the same door `enabledWhen` and `verify` are
     // judged at, and for the same reason.
-    if (action.freshness !== undefined) validateFreshness(`action '${qualifiedId}'`, action.freshness);
     if (action.concurrency !== undefined) {
       validateConcurrency(`action '${qualifiedId}'`, action.concurrency);
     }
@@ -309,7 +301,6 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
         // written declarations, not code, so the compiled affordance holds its
         // own bytes and a consumer editing the object they authored cannot widen
         // (or switch off) an enforcement rule after the graph was built.
-        ...(action.freshness !== undefined ? { freshness: structuredClone(action.freshness) } : {}),
         ...(action.concurrency !== undefined
           ? { concurrency: structuredClone(action.concurrency) }
           : {}),
@@ -332,8 +323,7 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
   // -- journeys (qualified paths, unambiguous-suffix resolution) --------------
   const journeys: Record<string, Journey> = Object.create(null) as Record<string, Journey>;
   for (const [journeyId, journeyDef] of Object.entries(journeysOf(def) ?? {})) {
-    // Journey ids feed MCP tool names — same character rules as path segments,
-    // or two distinct journeys could sanitize to ONE colliding tool name.
+    // Same character rules as path segments: one law for every authored name.
     checkSegment(`journey '${journeyId}'`, journeyId);
     if (!journeyDef.does || !journeyDef.does.trim()) {
       throw new GraphValidationError(`journey '${journeyId}' needs a 'does' (planner-facing text).`);
@@ -357,10 +347,10 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
   /**
    * THE ONE PER-STEP CARRIER, read. A step is a bare name or the object element
    * `{ step }`, and the two compile identically — the object form exists so the
-   * per-step conditional metadata already designed (and parked) lands as a field
-   * on a shape that exists rather than as a second shape. It carries nothing
-   * else in this release, and a shape that is neither dies here rather than
-   * reaching the resolver as `[object Object]`.
+   * per-step conditional metadata already designed (and parked) lands as a
+   * field on a shape that exists rather than as a second shape. It carries
+   * nothing else, and a shape that is neither dies here rather than reaching
+   * the resolver as `[object Object]`.
    */
   function stepNameOf(journeyId: string, step: string | { step: string }): string {
     if (typeof step === 'string') return step;
@@ -411,7 +401,7 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
     // node.guard (composed into mount-declared actions at runtime) — so fold those in too.
     requiredStateKeys: () =>
       guardStateKeys([
-        ...Object.values(spec.affordances).map((aff) => aff.guard),
+        ...Object.values(spec.affordances).flatMap((aff) => [aff.guard, aff.enabledWhen]),
         ...Object.values(spec.journeys).map((journey) => journey.precondition),
         ...Object.values(nodes).map((node) => node.guard),
         // A decision's own "it has been decided" reads projected state like any
@@ -427,7 +417,7 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
 }
 
 /**
- * THE OFFICIAL VOCABULARY (1.10.0): you declare the JourneyMap; the session is the
+ * THE OFFICIAL VOCABULARY: you declare the JourneyMap; the session is the
  * Walker; the recording carries both.
  *
  * `defineJourneyMap` is a PERMANENT thin alias of {@link buildNavigationGraph} —
@@ -443,11 +433,12 @@ export function buildNavigationGraph<const Def extends NavigationGraphDef>(
  *
  *   • **human**  — a real click, sensed and attributed (`principal: 'user'`;
  *                  `watchPage` records it with no report call in any onClick);
- *   • **agent**  — the four served verbs — `whats_here` / `why` / `do_action` /
- *                  `did_it_work` — through the MCP door (`principal: 'agent'`);
+ *   • **agent**  — a press through the action list that the page shares
+ *                  (`joinActionList`, `principal: 'agent'`);
  *   • **guard**  — your DATA decides: an action's `when` / `enabledWhen` judged
  *                  against the state your store pushed, so a control is off and
- *                  off for a reason it can name (`blockedBecause`, `unblockedBy`).
+ *                  off for a reason it can name (`blockedBecause`,
+ *                  `whatUnblocks()`).
  *
  * A move nobody offered is still a move: the world's own (`Cause.kind:
  * 'stimulus'` — back button, server push, session expiry) is recorded rather
@@ -460,7 +451,7 @@ export const defineJourneyMap = buildNavigationGraph;
 
 /**
  * The declared map a Walker walks — a permanent alias of {@link NavigationGraph},
- * exported forever beside it (1.10.0). Same type, both names: annotate with
+ * exported forever beside it. Same type, both names: annotate with
  * whichever word the surrounding code speaks.
  */
 export type JourneyMap<Paths extends string = string> = NavigationGraph<Paths>;

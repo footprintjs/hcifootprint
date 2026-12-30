@@ -26,21 +26,21 @@
  * TWO SEAMS, because a field can survive one and die at the next:
  * - `'compile'` — did the declaration reach the compiled record the graph holds
  *   for this action (its affordance)?
- * - `'serve'` — does an agent-visible surface carry it: the row the real
- *   `whats_here` port answers with, and the `available()` edge behind it?
+ * - `'serve'` — can an agent read it, in what an action list offers it
+ *   (`joinActionList`)?
  *
  * A dropped field is reported ONCE, at the seam that lost it. A declaration that
- * never compiled cannot reach a served row either, and saying so twice would send
+ * never compiled cannot reach an offer either, and saying so twice would send
  * the reader to two places for one fix.
  *
  * WHAT THIS DOES NOT TEST: the library's own presence laws. `blockedBecause` is
- * served only while a control is off, `enabledWhen` reaches a reader as one
- * `enabled: false` stamp and nowhere else, `humanDecides` rides as a bare `true`.
- * The fixture puts every field in the state the library PROMISES to serve it in
- * and then asks one question — did the ADAPTER's threading survive. Whether the
- * law itself is right is what the rest of the suite is for. Where a law couples
- * two fields (a blocked sentence needs a switched-off row) the coupling is stated
- * at the field, and a source that drops one honestly loses both.
+ * told only while a control is off, `when` only while it does not hold,
+ * `humanDecides` as three words behind the sentence. The fixture puts every field
+ * in the state the library PROMISES to tell it in and then asks one question —
+ * did the ADAPTER's threading survive. Whether the law itself is right is what the
+ * rest of the suite is for. Where a law couples two fields (a blocked sentence
+ * needs a switched-off control) the coupling is stated at the field, and a source
+ * that drops one honestly loses both.
  *
  * WHAT A FIELD/SEAM PAIR WITH NOTHING TO READ COSTS: a sentence. Every excluded
  * pair carries its reason in `report.excluded`, because a checker whose pass is
@@ -56,13 +56,14 @@
  * expectConformance((fixture) => fromLiveStore(fixture.store));
  * ```
  */
-import { toolNameFrom } from '../serve/tool-name.js';
-import { serveToAgent } from '../serve/modes.js';
+import { createActions, createTrail } from 'foottrailjs';
+import type { Offer } from 'foottrailjs';
+import { nameFor } from '../action-list/beginning.js';
+import { joinActionList } from '../action-list/join.js';
 import { buildNavigationGraph } from '../tree/appmap.js';
 import type {
   Affordance,
   AvailableEdge,
-  AvailableJourney,
   Effect,
   Journey,
   NavigationGraphSpec,
@@ -111,7 +112,6 @@ export const DECLARABLE_ACTION_FIELDS = [
   'input',
   'verify',
   'humanDecides',
-  'freshness',
   'concurrency',
   'principalPolicy',
   'observability',
@@ -145,7 +145,7 @@ void MANIFEST_COMPLETE;
 // Report
 // ---------------------------------------------------------------------------
 
-/** Where a declaration is read: the compiled affordance, or an agent-visible surface. */
+/** Where a declaration is read: in the compiled affordance, or in what an agent is offered. */
 export type ConformanceSeam = 'compile' | 'serve';
 
 export interface ConformanceReport {
@@ -202,10 +202,9 @@ export interface ConformanceFixture {
   /** The journey id in {@link ConformanceFixture.journeys}. */
   journeyId: string;
   /**
-   * The projected state that puts every field where the library promises to serve
-   * it: the guard PASSES (so the row is offered at all) and `enabledWhen` FAILS
-   * (so the row is switched off, the only condition under which a blocked sentence
-   * is ever served).
+   * The projected state the run begins with: the guard PASSES (so the action can
+   * be reached at all) and `enabledWhen` FAILS (so it is switched off, the only
+   * condition under which a blocked sentence is ever told).
    */
   state: Record<string, unknown>;
 }
@@ -258,10 +257,9 @@ function makeFixture(page: string): ConformanceFixture {
       about: 'the conformance fixture decision',
       doneWhen: { 'conformance.decided': { eq: true } },
     },
-    // Enforcement declarations, in a shape both authoring doors accept. The
+    // An enforcement declaration, in a shape both authoring doors accept. The
     // fixture never FIRES, so nothing here can refuse anything — the question at
     // both seams is only whether the declaration was threaded.
-    freshness: { readChanges: 'require-ack', writeChanges: 'refuse' },
     concurrency: { mode: 'single-flight', scope: 'payload' },
     // Who may act, whose choice it is, and whether a yes is required — all three
     // populated, because a source that threads one of them and drops the other
@@ -336,18 +334,17 @@ function actionForDef(fixture: ConformanceFixture): ActionDef {
 // Reading a value at a seam
 // ---------------------------------------------------------------------------
 
-/** One served row, read as data — the port answers with plain objects. */
-type ServedRow = Record<string, unknown>;
-
 interface ActionProbe {
   affordance: Affordance;
   edge: AvailableEdge;
-  row: ServedRow;
+  /** What an agent is offered, as the fixture stands. */
+  offer: Offer;
+  /** The same once its guard does not hold. */
+  shut: Offer;
 }
 
 interface JourneyProbe {
   compiled: Journey;
-  served: AvailableJourney;
   expected: JourneyDef;
   /** The step id the fixture journey's suffix resolves to. */
   stepId: string;
@@ -381,13 +378,29 @@ function effectOf(affordance: Affordance): Effect {
   return affordance.effect ?? {};
 }
 
+/** One thing that stands in the way of an action, as a list tells it. */
+interface InTheWay {
+  readonly reason: string;
+  readonly evidence?: readonly object[];
+  readonly blockedBecause?: unknown;
+}
+
+function inTheWay({ why = [] }: Offer, reason: string): InTheWay | undefined {
+  return (why as readonly InTheWay[]).find((each) => each.reason === reason);
+}
+
+/** Whether it names a condition on this key of the state. */
+function isAbout(held: InTheWay | undefined, key: string): boolean {
+  return held?.evidence?.some((condition) => key in condition) === true;
+}
+
 /**
  * The session's MERGED spec — the compiled record it holds for every action, the
  * ones a live source declared at mount included.
  *
- * `Session.spec` is protected on purpose: what a consumer reads is the SERVED
- * projection, never the raw spec. Reading the compiled record is this helper's
- * entire job at the compile seam, and there is no other door to it — a live
+ * `Session.spec` is protected on purpose: what a consumer reads is the
+ * projection of it, never the raw spec. Reading the compiled record is this
+ * helper's entire job at the compile seam, and there is no other door to it — a live
  * source's declaration lands on a session-private overlay by design, so the
  * graph's own spec does not hold it. The reach is stated here rather than hidden,
  * and it stays inside the library that owns the class.
@@ -399,10 +412,10 @@ function mergedSpec(session: InteractionSession): NavigationGraphSpec {
 /**
  * Run one field table against one probe, folding the three lists.
  *
- * `probe === null` means no agent-visible declaration exists to read AT ALL — the
- * source contributed nothing the graph compiled, or contributed something nothing
- * is served. Every field it was meant to carry is dropped at both seams: one
- * answer, rather than fourteen guesses about which copy point lost it.
+ * `probe === null` means no declaration exists to read AT ALL — the source
+ * contributed nothing the graph compiled. Every field it was meant to carry is
+ * dropped at both seams: one answer, rather than fourteen guesses about which
+ * copy point lost it.
  */
 function diff<P>(
   checks: Record<string, FieldChecks<P>>,
@@ -413,7 +426,7 @@ function diff<P>(
   for (const field of Object.keys(checks)) {
     const name = `${prefix}${field}`;
     // ONE ROW PER DROPPED FIELD, at the seam that LOST it. A declaration that
-    // never reached the compiled record cannot reach a served row either, and
+    // never reached the compiled record cannot reach an offer either, and
     // reporting that twice would put the reader in two places at once — the fix
     // is at the first seam, so that is the one the report names.
     let lost: ConformanceSeam | null = null;
@@ -452,28 +465,28 @@ function actionChecks(fixture: ConformanceFixture): Record<DeclarableActionField
   return {
     does: {
       compile: (p) => p.affordance.description === action.does,
-      serve: (p) => p.row['does'] === action.does,
+      // What the list knows of an action stands behind the app's own sentence.
+      serve: (p) => p.offer.does.startsWith(action.does),
     },
     binding: {
       compile: (p) => same(p.affordance.binding, action.binding),
-      // The AGENT's row never carries a binding — that is the firewall, not a
-      // drop — so the served surface read here is `available()`'s own edge, which
-      // an in-process consumer reads and an actuation layer acts on.
-      serve: (p) => same(p.edge.binding, action.binding),
+      serve: {
+        because:
+          'an agent presses an action by its name. How the control is found on the page stays with the app: ' +
+          'that is the firewall, not a drop.',
+      },
     },
     when: {
       compile: (p) => same(p.affordance.guard, action.when),
-      // A guard is not served as a filter; it is served as the EVIDENCE behind the
-      // row being offered at all. A dropped guard leaves the row with no condition
-      // naming this key.
-      serve: (p) => p.edge.evidence.some((condition) => condition.key === GUARD_KEY),
+      // A guard is told only as what stands in the way, and so only while it does
+      // not hold.
+      serve: (p) => isAbout(inTheWay(p.shut, 'GUARD_FAILED'), GUARD_KEY),
     },
     enabledWhen: {
       compile: (p) => same(p.affordance.enabledWhen, action.enabledWhen),
-      // Declarative disabledness reaches an agent as exactly one stamp. The fixture
-      // state FAILS the filter, so a surviving declaration switches the row off and
-      // a dropped one leaves it clickable.
-      serve: (p) => p.row['enabled'] === false,
+      // The fixture state FAILS the filter, so a surviving declaration stands in the
+      // way with its condition and a dropped one leaves the action open.
+      serve: (p) => isAbout(inTheWay(p.offer, 'TOOL_DISABLED'), ENABLED_KEY),
     },
     blockedBecause: {
       // PRESENCE, NOT BYTES, at this seam — and deliberately. The field has TWO
@@ -483,104 +496,88 @@ function actionChecks(fixture: ConformanceFixture): Record<DeclarableActionField
       // the app's actual sentence, so a mangled reason is still caught, one seam
       // later, which is also where a reader that answers wrong shows up at all.
       compile: (p) => p.affordance.blockedBecause !== undefined,
-      // COUPLED TO THE ROW BEING OFF, by the library's own presence law: a live
+      // COUPLED TO THE ACTION BEING OFF, by the library's own presence law: a live
       // control carries no blocked sentence however the app declared one. The
       // fixture supplies that off-state through `enabledWhen`, so a source that
-      // drops THAT honestly loses this too — two agent-visible facts, two rows.
-      serve: (p) => same(p.row['blockedBecause'], action.blockedBecause),
+      // drops THAT honestly loses this too — two facts that an agent reads, two rows.
+      serve: (p) => same(inTheWay(p.offer, 'TOOL_DISABLED')?.blockedBecause, action.blockedBecause),
     },
     writes: {
       compile: (p) => same(effectOf(p.affordance).writes, action.writes),
-      // READABLE AT THIS SEAM SINCE THE WRITE SIDE REACHED THE ROW. It used to
-      // be a stated absence — "declared writes surface after the fact, at
-      // settlement and in what-would-free-it" — and that stopped being true
-      // when `available()` began carrying them, so that the serving layer could
-      // stamp `staleWrites`. The same seam `reads` is read at, for the same
-      // reason: the DERIVED half (`staleWrites`) needs a transition to exist at
-      // all, and a fixture with none would test the intersection rather than
-      // the thread.
-      serve: (p) => same(p.edge.writes, action.writes),
+      serve: {
+        because:
+          'the list goes by it and does not tell it: an agent that has not seen the last change of one of these ' +
+          'keys has to look again. That needs a change and a press, and this fixture makes neither.',
+      },
     },
     reads: {
       compile: (p) => same(effectOf(p.affordance).reads, action.reads),
-      // The AGENT's row carries only the DERIVED half of this declaration
-      // (`staleReads`), and only once one of the named keys has actually been
-      // written since the caller's last look — a fixture with no transitions in
-      // it can never produce one, and asking for it here would test the
-      // intersection rather than the thread. So the seam read is `available()`'s
-      // own edge, which carries the declaration itself, exactly as `binding`
-      // above is read there.
-      serve: (p) => same(p.edge.reads, action.reads),
+      serve: {
+        because: 'the list goes by it and does not tell it, exactly as for `writes`.',
+      },
     },
     goTo: {
       compile: (p) => effectOf(p.affordance).navigatesTo === action.goTo,
-      serve: (p) => p.row['goesTo'] === action.goTo,
+      serve: (p) => p.offer.does.includes(`leads to the page ${JSON.stringify(action.goTo)}`),
     },
     confirm: {
       compile: (p) => p.affordance.highEffect === action.confirm,
-      serve: (p) => p.row['highEffect'] === action.confirm,
+      serve: {
+        because:
+          'an agent hears of it when it asks for the action: the list then wants the yes of a person first. This ' +
+          'fixture is never pressed.',
+      },
     },
     input: {
       compile: (p) => same(p.affordance.schema, action.input),
-      serve: (p) => same(p.row['expects'], action.input),
+      serve: (p) => same((p.offer.takes as { properties: { payload?: unknown } }).properties.payload, action.input),
     },
     verify: {
       compile: (p) => same(p.affordance.verify, action.verify),
       serve: {
         because:
-          "the app's own post-settlement check never crosses the wire — it is evaluated in-process, once, at " +
+          "the app's own post-settlement check is never told — it is evaluated in-process, once, at " +
           'settlement. There is nothing to read at this seam.',
       },
     },
     humanDecides: {
       compile: (p) => same(p.affordance.humanDecides, action.humanDecides),
-      // Presence is the whole claim on the row; the filter behind it never rides.
-      serve: (p) => p.row['humanDecides'] === true,
-    },
-    freshness: {
-      compile: (p) => same(p.affordance.freshness, action.freshness),
-      serve: {
-        because:
-          'a freshness policy never crosses the wire — it is read in-process, at fire time, to decide what a ' +
-          'stale citation costs. What an agent sees is the OFFER on the row and, if it fires against a moved ' +
-          'world, the typed refusal; both need a fire, and this fixture makes none.',
-      },
+      // That a person decides is the whole claim; the filter behind it is never told.
+      // `decisionOwner` is told in the same words and the fixture declares both, so
+      // this says that ONE of them has arrived. Which one was lost, the compile
+      // seam says.
+      serve: (p) => p.offer.does.includes('a person decides'),
     },
     concurrency: {
       compile: (p) => same(p.affordance.concurrency, action.concurrency),
       serve: {
         because:
-          'a concurrency policy never crosses the wire either. Its agent-visible consequence is ' +
-          '`priorFireUnsettled` on the row and the PRIOR_FIRE_PENDING refusal, and both require an unsettled ' +
-          'fire — a fixture with none would test the intersection rather than the thread (the reason `reads` ' +
-          'is read at the edge above).',
+          'an agent hears of it only while a press is open or once one is done: PRIOR_FIRE_PENDING or ' +
+          'DUPLICATE_EXECUTION then stands in the way. This fixture is never pressed.',
       },
     },
     principalPolicy: {
       compile: (p) => same(p.affordance.principalPolicy, action.principalPolicy),
-      // TWO OF THE THREE FACTS REACH A READER, and the row carries them whether
-      // or not any session enforces: `mayInvoke` (who may act) and
-      // `decisionOwner` (whose choice it is), each under its own key. The third
-      // — `requiresHumanApproval` — is a rule about a gate rather than a fact
-      // about the row, so it rides no served surface; a source that drops the
-      // whole declaration still fails here on the two that do.
-      serve: (p) =>
-        same(p.edge.mayInvoke, action.principalPolicy?.mayInvoke) &&
-        p.edge.decisionOwner === action.principalPolicy?.decisionOwner,
+      // TWO OF THE THREE FACTS REACH A READER, whether or not any session enforces:
+      // `mayInvoke` (who may act), and `decisionOwner` (whose choice it is) in the
+      // words read at `humanDecides` above. The third — `requiresHumanApproval` — is
+      // a rule about a gate, and an agent hears of it when it asks, as of `confirm`.
+      serve: (p) => p.offer.does.includes('not meant for an agent'),
     },
     observability: {
       compile: (p) => p.affordance.observability === action.observability,
       serve: {
         because:
           "how an effect can be SEEN is read in-process, at fire time, to decide whether a high-effect " +
-          'action may run under `effectPolicy`. Its agent-visible consequence is the EFFECT_NOT_VERIFIABLE ' +
-          'refusal, which needs a fire and an enforcing session — this fixture makes neither, and asking ' +
-          'here would test the intersection rather than the thread (the reason `verify` is stated above).',
+          'action may run under `effectPolicy`. An agent hears of it as EFFECT_NOT_VERIFIABLE, which needs an ' +
+          'enforcing session — this fixture has none.',
       },
     },
     role: {
       compile: (p) => p.affordance.role === action.role,
-      serve: (p) => p.edge.role === action.role,
+      serve: {
+        because: 'an agent goes by what an action does. Its role is for whoever draws or finds the control.',
+      },
     },
     on: {
       // STATED, NOT CHECKED. `on` is the root-level multi-attach extension, and no
@@ -595,7 +592,7 @@ function actionChecks(fixture: ConformanceFixture): Record<DeclarableActionField
       },
       serve: {
         because:
-          '`on` decides WHICH pages offer the row, never what the row says. A source that contributes root ' +
+          '`on` decides WHICH pages offer the action, never what is told of it. A source that contributes root ' +
           'actions must extend this table.',
       },
     },
@@ -605,8 +602,8 @@ function actionChecks(fixture: ConformanceFixture): Record<DeclarableActionField
       compile: (p) => p.edge.materialized === true,
       serve: {
         because:
-          'a handler never crosses the wire. The served row discloses only whether one is mounted, which is ' +
-          'the compile-seam read above.',
+          'a handler is never told. An agent hears only when there is none, and whether one is mounted is the ' +
+          'compile-seam read above.',
       },
     },
   };
@@ -614,21 +611,15 @@ function actionChecks(fixture: ConformanceFixture): Record<DeclarableActionField
 
 /** The journey vocabulary a journeys source threads — compile-locked to `JourneyDef`. */
 function journeyChecks(): Record<keyof Required<JourneyDef>, FieldChecks<JourneyProbe>> {
+  const serve = {
+    because:
+      'an action list has actions and no journeys, so an agent is told of none. The app reads them with ' +
+      '`session.availableJourneys()`.',
+  };
   return {
-    does: {
-      compile: (p) => p.compiled.description === p.expected.does,
-      serve: (p) => p.served.description === p.expected.does,
-    },
-    steps: {
-      compile: (p) => same(p.compiled.steps, [p.stepId]),
-      serve: (p) => same(p.served.steps, [p.stepId]),
-    },
-    when: {
-      compile: (p) => same(p.compiled.precondition, p.expected.when),
-      // A precondition reaches a reader as the evidence behind `feasible`, exactly
-      // the way an action's guard reaches one.
-      serve: (p) => p.served.evidence.some((condition) => condition.key === GUARD_KEY),
-    },
+    does: { compile: (p) => p.compiled.description === p.expected.does, serve },
+    steps: { compile: (p) => same(p.compiled.steps, [p.stepId]), serve },
+    when: { compile: (p) => same(p.compiled.precondition, p.expected.when), serve },
   };
 }
 
@@ -638,9 +629,8 @@ type RouteTableEntry = Extract<Parameters<typeof fromRoutes>[0][string], object>
 function pageChecks(): Record<keyof Required<RouteTableEntry>, FieldChecks<PageProbe>> {
   const servedNowhere = {
     because:
-      'a page is not a served row. Its route reaches an agent as a minted navigation gesture and as the ' +
-      "address `sync()` matches against; a page's own `does` rides the compiled graph. There is nothing to " +
-      'read at this seam.',
+      'a page is no action. Its route is the address of a minted navigation gesture and what `sync()` matches ' +
+      "against; a page's own `does` rides the compiled graph. There is nothing to read at this seam.",
   };
   return {
     route: { compile: (p) => p.compiled.route === p.expected.route, serve: servedNowhere },
@@ -678,7 +668,7 @@ export interface ConformanceOptions {
 }
 
 /**
- * Run a source's declarations through the real compiler and the real serving port
+ * Run a source's declarations through the real compiler and a real action list
  * and report every field that did not come out the other side.
  *
  * @example
@@ -738,19 +728,16 @@ function conformLive(
     onWarn: noop,
   });
   try {
-    // ONE question, not two. An affordance that never compiled and an affordance
-    // nothing is served are the same fact to a reader — no agent can see the
-    // declaration — and `available()` yields an edge only for a compiled
-    // affordance, so the edge alone answers both.
     const edge = session.available().edges.find((candidate) => candidate.affordanceId === fixture.actionId);
     let probe: ActionProbe | null = null;
     if (edge !== undefined) {
-      const port = serveToAgent(session, { source: 'agent' });
-      const rows = port.call(toolName(session.graphId, 'whats_here'))['actions'] as ServedRow[];
-      // whats_here maps every available() edge to exactly one row, and `edge` came
-      // out of that same slice — so this lookup cannot miss.
-      const row = rows.find((candidate) => candidate['action'] === fixture.actionId)!;
-      probe = { affordance: mergedSpec(session).affordances[fixture.actionId], edge, row };
+      const list = createActions(createTrail());
+      joinActionList(session, list);
+      // The list has every action of the compiled record, and `edge` is one of them — so this lookup cannot miss.
+      const offered = () => list.offers('agent').find(({ action }) => action === nameFor(fixture.actionId))!;
+      const offer = offered();
+      session.updateState({ [GUARD_KEY]: false });
+      probe = { affordance: mergedSpec(session).affordances[fixture.actionId], edge, offer, shut: offered() };
     }
     diff(actionChecks(fixture), probe, '', report);
     return report;
@@ -779,23 +766,11 @@ function conformJourneys(
     },
     sources: [source],
   } satisfies NavigationGraphDef);
-  const session = graph.createSession({
-    node: fixture.page,
-    state: fixture.state,
-    onWarn: noop,
-  });
-  const served = session.availableJourneys().journeys.find((row) => row.id === fixture.journeyId);
-  let probe: JourneyProbe | null = null;
-  if (served !== undefined) {
-    // availableJourneys() walks the compiled spec, so a journey it listed is a
-    // journey the spec holds.
-    probe = {
-      compiled: graph.spec.journeys[fixture.journeyId],
-      served,
-      expected: fixture.journeys[fixture.journeyId],
-      stepId: fixture.actionId,
-    };
-  }
+  const compiled = graph.spec.journeys[fixture.journeyId];
+  const probe: JourneyProbe | null =
+    compiled === undefined
+      ? null
+      : { compiled, expected: fixture.journeys[fixture.journeyId], stepId: fixture.actionId };
   diff(journeyChecks(), probe, 'journey.', report);
   return report;
 }
@@ -819,11 +794,4 @@ function conformRoutes(
     compiled === undefined ? null : { compiled, expected: fixture.routes[fixture.page] };
   diff(pageChecks(), probe, 'page.', report);
   return report;
-}
-
-/** The port's tool name for one generic, sanitized exactly as the real serving layer does. */
-function toolName(graphId: string, generic: string): string {
-  // The REAL encoder, imported rather than mirrored. Copying it is how this
-  // checker came to reproduce the fold it was meant to catch.
-  return toolNameFrom(graphId, generic);
 }

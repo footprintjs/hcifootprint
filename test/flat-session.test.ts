@@ -18,8 +18,9 @@
  * and the setEnabled case below stops recording a structure swap.
  */
 import { describe, expect, it } from 'vitest';
-import { Session, buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { Session, buildNavigationGraph } from '../src/index.js';
 import type { ActionGroup } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -99,6 +100,27 @@ describe('binding and unbinding a flat graph’s handlers is world motion', () =
     await tick();
     expect(session.structureVersion).toBeGreaterThan(settled);
     expect(session.available().edges.find((e) => e.affordanceId === 'compose.send')?.enabled).toBe(false);
+  });
+
+  it('refuses a press of a button that is off, whether the map or the part that mounted it says so', () => {
+    const { spec } = buildNavigationGraph('desk', {
+      pages: {
+        compose: {
+          actions: {
+            send: { does: 'Send the message', enabledWhen: { written: { eq: true } } },
+            draft: { does: 'Save a draft' },
+          },
+        },
+      },
+    });
+    const session = new Session(spec, { node: 'compose', state: { written: false }, onWarn: () => undefined });
+    const mounted = session.registerHandlers({
+      group: 'composer',
+      handlers: { 'compose.send': () => undefined, 'compose.draft': () => undefined },
+    });
+    mounted.setEnabled('compose.draft', false);
+    for (const id of ['compose.send', 'compose.draft'])
+      expect(agentPress(session, id)).toMatchObject({ ok: false, reason: 'TOOL_DISABLED' });
   });
 
   it('a group governs only the controls it mounted — reaching past that is refused by name', () => {
@@ -227,30 +249,9 @@ describe('the action-group handle a subclass builds for itself', () => {
     await tick();
     // The handle let go of the binding the session was holding, so there is
     // nothing left to execute the fire.
-    expect(session.fire('compose.send', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'compose.send')).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
     });
-  });
-});
-
-describe('position on a graph with no container tree', () => {
-  /**
-   * `lookingAt` is the served half of "where inside the current node the reader
-   * is", and the flat door answers it honestly by having nothing to answer:
-   * there is no container tree, so there is nothing below a page for anyone to
-   * be in. `observeFocus` is the tree layer's door and does not exist here.
-   *
-   * MUTATION PROOF: make the base getter return `this.node` and the served
-   * result grows a `lookingAt` that merely repeats `youAreOn` — a second
-   * position that says nothing, handed to a model as if it did.
-   */
-  it('says nothing below the page, and serves no lookingAt beside youAreOn', () => {
-    const session = flat();
-    expect(session.lookingAt).toBeNull();
-
-    const here = serveToAgent(session).call('desk.whats_here', {});
-    expect(here['youAreOn']).toBe('compose');
-    expect(here).not.toHaveProperty('lookingAt');
   });
 });

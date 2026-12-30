@@ -15,13 +15,14 @@
  * false), ledger the missing binding, and disclose claimed navigation.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { Binding, NavigationGraph } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const binding: Binding = { kind: 'element', locator: { role: 'button', name: 'B' } };
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-/** The tester's shape: a goTo action an agent can call through Mode B. */
+/** The tester's shape: a goTo action an agent can ask for. */
 function tourMap(): NavigationGraph {
   return buildNavigationGraph('shop', {
     pages: {
@@ -44,18 +45,15 @@ function tourMap(): NavigationGraph {
 describe('the reported repro: a success-shaped no-op', () => {
   it('guide mode, no handlers: an agent goTo fire is rejected NOT_MATERIALIZED and the cursor stays put', () => {
     const session = tourMap().createSession({ node: 'catalog', onWarn: () => undefined });
-    const port = serveToAgent(session);
 
-    const result = port.call('shop.do_action', { action: 'go-checkout' });
+    const result = agentPress(session, 'catalog.go-checkout');
 
     expect(result).toMatchObject({
       ok: false,
-      judgment: 'rejected',
-      did: 'catalog.go-checkout',
+      affordanceId: 'catalog.go-checkout',
       reason: 'NOT_MATERIALIZED',
     });
-    expect(result['why']).toContain('Nothing in the app is wired to execute this action yet');
-    expect(result['retriable']).toBeUndefined(); // nothing is expected to arrive
+    expect(result).not.toHaveProperty('retriable'); // nothing is expected to arrive
     expect(session.node).toBe('catalog'); // the cursor NEVER moved on a claim
     expect(session.transitions()).toHaveLength(0); // nothing was recorded as done
 
@@ -88,19 +86,19 @@ describe('the gate — every arm where nothing would execute', () => {
 
   it('a navigation-only action (no declared writes) is refused', () => {
     const s = armsGraph().createSession({ node: 'a' });
-    expect(s.fire('go', { source: 'agent' })).toMatchObject({ ok: false, reason: 'NOT_MATERIALIZED', affordanceId: 'go' });
+    expect(agentPress(s, 'go')).toMatchObject({ ok: false, reason: 'NOT_MATERIALIZED', affordanceId: 'go' });
     expect(s.node).toBe('a');
   });
 
   it('a declared-writes action in a TAPLESS session is refused (it would settle a lie)', () => {
     const s = armsGraph().createSession({ node: 'a' });
-    expect(s.fire('save', { source: 'agent' })).toMatchObject({ ok: false, reason: 'NOT_MATERIALIZED' });
+    expect(agentPress(s, 'save')).toMatchObject({ ok: false, reason: 'NOT_MATERIALIZED' });
     expect(s.transitions()).toHaveLength(0);
   });
 
   it('a declared-writes action in a TAPPED session is refused — the pend-forever hang dies with it', () => {
     const s = armsGraph().createSession({ node: 'a', stateTap: true });
-    expect(s.fire('save', { source: 'agent' })).toMatchObject({ ok: false, reason: 'NOT_MATERIALIZED' });
+    expect(agentPress(s, 'save')).toMatchObject({ ok: false, reason: 'NOT_MATERIALIZED' });
     expect(s.pending()).toEqual([]); // nothing would ever have reported
   });
 });
@@ -112,7 +110,7 @@ describe('the gate — every arm where nothing would execute', () => {
 describe('allowUnmaterializedFires — the guide/tour rung, told honestly', () => {
   it('the fire proceeds, and the result says plainly that nothing ran', () => {
     const s = tourMap().createSession({ node: 'catalog', allowUnmaterializedFires: true, onWarn: () => undefined });
-    const fired = s.fire('catalog.go-checkout', { source: 'agent' });
+    const fired = agentPress(s, 'catalog.go-checkout');
 
     expect(fired).toMatchObject({ ok: true, settlement: 'settled', executed: false, materialized: false });
     if (!fired.ok) throw new Error('unreachable');
@@ -121,18 +119,15 @@ describe('allowUnmaterializedFires — the guide/tour rung, told honestly', () =
     expect(fired.transition.effectVerified).toBe('unobservable');
   });
 
-  it('the tour walks: the cursor moves on the claim and the next page serves its edges', () => {
+  it('the tour walks: the cursor moves on the claim and the next page offers its edges', () => {
     const s = tourMap().createSession({ node: 'catalog', allowUnmaterializedFires: true, onWarn: () => undefined });
-    const port = serveToAgent(s);
-    const result = port.call('shop.do_action', { action: 'go-checkout' });
+    const result = agentPress(s, 'catalog.go-checkout');
 
     expect(result).toMatchObject({
       ok: true,
-      did: 'catalog.go-checkout',
       executed: false,
       materialized: false,
-      toNodeClaimed: true, // moved on a CLAIM — re-sync() before trusting it
-      youAreOn: 'checkout',
+      transition: { toNodeClaimed: true }, // moved on a CLAIM — re-sync() before trusting it
     });
     expect(s.node).toBe('checkout');
     expect(s.available().edges.map((e) => e.affordanceId)).toEqual(['checkout.place-order']);
@@ -143,7 +138,7 @@ describe('allowUnmaterializedFires — the guide/tour rung, told honestly', () =
     const exported: unknown[] = [];
     s.onGap((row) => exported.push(row));
 
-    s.fire('catalog.go-checkout', { source: 'agent' });
+    agentPress(s, 'catalog.go-checkout');
 
     expect(s.gaps()).toHaveLength(1);
     expect(s.gaps()[0]).toMatchObject({
@@ -156,14 +151,6 @@ describe('allowUnmaterializedFires — the guide/tour rung, told honestly', () =
     expect(exported).toHaveLength(1); // exporters see it live, like every other row
   });
 
-  it('contextBrief flags the no-op, so the next turn cannot re-read it as success', () => {
-    const s = tourMap().createSession({ node: 'catalog', allowUnmaterializedFires: true, onWarn: () => undefined });
-    s.fire('catalog.go-checkout', { source: 'agent' });
-    const text = s.contextBrief().text;
-    expect(text).toContain('not materialized — nothing executed');
-    expect(text).toContain('navigation claimed, unconfirmed');
-  });
-
   it('a declared-writes no-op settles unobservably instead of pending forever', () => {
     const s = tourMap().createSession({
       node: 'catalog',
@@ -171,7 +158,7 @@ describe('allowUnmaterializedFires — the guide/tour rung, told honestly', () =
       allowUnmaterializedFires: true,
       onWarn: () => undefined,
     });
-    const fired = s.fire('catalog.add-to-cart', { source: 'agent' });
+    const fired = agentPress(s, 'catalog.add-to-cart');
     expect(fired).toMatchObject({
       ok: true,
       settlement: 'settled', // NOT 'awaiting-state': no report is coming
@@ -190,7 +177,7 @@ describe('allowUnmaterializedFires — the guide/tour rung, told honestly', () =
       allowUnmaterializedFires: true,
       onWarn: () => undefined,
     });
-    const fired = s.fire('catalog.add-to-cart', { source: 'agent' });
+    const fired = agentPress(s, 'catalog.add-to-cart');
     if (!fired.ok) throw new Error('unreachable');
     const noOpId = fired.transition.id;
 
@@ -215,12 +202,12 @@ describe('A CLAIM IS NEVER A FACT: a navigating fire discloses where it CLAIMS t
   it('a BOUND navigating fire still discloses the claim — only sync() confirms position', () => {
     const s = tourMap().createSession({ node: 'catalog', onWarn: () => undefined });
     s.registerActions('catalog', { handlers: { 'go-checkout': () => undefined } });
-    const port = serveToAgent(s);
 
-    const result = port.call('shop.do_action', { action: 'go-checkout' });
-    expect(result).toMatchObject({ ok: true, toNodeClaimed: true, youAreOn: 'checkout' });
-    expect(result['executed']).toBeUndefined(); // it DID execute — no no-op markers
-    expect(result['materialized']).toBeUndefined();
+    const result = agentPress(s, 'catalog.go-checkout');
+    expect(result).toMatchObject({ ok: true, transition: { toNodeClaimed: true } });
+    expect(s.node).toBe('checkout');
+    expect(result).not.toHaveProperty('executed'); // it DID execute — no no-op markers
+    expect(result).not.toHaveProperty('materialized');
 
     // The consumer rule: re-sync() after a claimed navigation. Reality agrees here.
     expect(s.sync('checkout')).toMatchObject({ changed: false, node: 'checkout' });
@@ -229,10 +216,9 @@ describe('A CLAIM IS NEVER A FACT: a navigating fire discloses where it CLAIMS t
   it('a non-navigating bound fire carries no claim flag', () => {
     const s = tourMap().createSession({ node: 'catalog', state: { cart: [] }, onWarn: () => undefined });
     s.registerActions('catalog', { handlers: { 'add-to-cart': () => undefined } });
-    const port = serveToAgent(s);
-    const result = port.call('shop.do_action', { action: 'add-to-cart' });
-    expect(result['ok']).toBe(true);
-    expect(result['toNodeClaimed']).toBeUndefined();
+    const result = agentPress(s, 'catalog.add-to-cart');
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.transition.toNodeClaimed).toBeUndefined();
   });
 });
 
@@ -265,21 +251,13 @@ describe('what the gate never touches', () => {
   it('a registered handler satisfies the gate — plain success, no markers', () => {
     const s = tourMap().createSession({ node: 'catalog', onWarn: () => undefined });
     s.registerActions('catalog', { handlers: { 'go-checkout': () => undefined } });
-    const fired = s.fire('catalog.go-checkout', { source: 'agent' });
+    const fired = agentPress(s, 'catalog.go-checkout');
     expect(fired.ok).toBe(true);
     if (!fired.ok) throw new Error('unreachable');
     expect(fired.executed).toBeUndefined();
     expect(fired.materialized).toBeUndefined();
     expect(fired.transition.materialized).toBeUndefined();
-    // The GATE ledgered nothing: no rejection row, no missing-binding row.
-    expect(s.gaps().filter((gap) => gap.kind !== 'dead-end')).toHaveLength(0);
-    // The one row that IS here is the page-level never-trap, and it is true:
-    // this fire's claimed navigation landed on 'checkout', which offers one
-    // action and has nothing wired to perform it. The fire succeeded; the
-    // ROOM it opened onto is the unmet demand.
-    expect(s.gaps()).toMatchObject([
-      { kind: 'dead-end', node: 'checkout', availableActions: ['checkout.place-order'] },
-    ]);
+    expect(s.gaps()).toEqual([]);
   });
 
   it('an INSTANCE-keyed handler satisfies the gate for that row', async () => {
@@ -299,10 +277,10 @@ describe('what the gate never touches', () => {
     const s = map.createSession({ node: 'list', state: { ids: ['o-1', 'o-2'] }, onWarn: () => undefined });
     s.registerActions('list.card', { instance: 'o-1', handlers: { cancel: () => undefined } });
     await tick();
-    expect(s.fire('list.card.cancel', { source: 'agent', instance: 'o-1' }).ok).toBe(true);
+    expect(agentPress(s, 'list.card.cancel', { instance: 'o-1' }).ok).toBe(true);
     // A row that exists but is not mounted keeps its BETTER answer: mounts are
     // en route, so it stays retriable rather than being called unmaterialized.
-    expect(s.fire('list.card.cancel', { source: 'agent', instance: 'o-2' })).toMatchObject({
+    expect(agentPress(s, 'list.card.cancel', { instance: 'o-2' })).toMatchObject({
       ok: false,
       reason: 'STILL_MOUNTING',
     });
@@ -328,7 +306,7 @@ describe('taxonomy order — the new gate never masks a better answer', () => {
   it("a node whose mounts have not arrived still answers STILL_MOUNTING (retriable)", () => {
     const s = mountingMap().createSession({ node: 'catalog', onWarn: () => undefined });
     s.registerActions('catalog', { handlers: { help: () => undefined } }); // the session runs on mounts
-    expect(s.fire('catalog.rail.set-color', { source: 'agent' })).toMatchObject({
+    expect(agentPress(s, 'catalog.rail.set-color')).toMatchObject({
       ok: false,
       reason: 'STILL_MOUNTING',
     });
@@ -337,12 +315,12 @@ describe('taxonomy order — the new gate never masks a better answer', () => {
   it('a registered-but-greyed action still answers TOOL_DISABLED', () => {
     const s = mountingMap().createSession({ node: 'catalog', onWarn: () => undefined });
     s.registerActions('catalog', { handlers: { help: () => undefined }, enabled: { help: false } });
-    expect(s.fire('catalog.help', { source: 'agent' })).toMatchObject({ ok: false, reason: 'TOOL_DISABLED' });
+    expect(agentPress(s, 'catalog.help')).toMatchObject({ ok: false, reason: 'TOOL_DISABLED' });
   });
 
   it('an unknown id still answers UNKNOWN_AFFORDANCE', () => {
     const s = mountingMap().createSession({ node: 'catalog', onWarn: () => undefined });
-    expect(s.fire('ghost', { source: 'agent' })).toMatchObject({ ok: false, reason: 'UNKNOWN_AFFORDANCE' });
+    expect(agentPress(s, 'ghost')).toMatchObject({ ok: false, reason: 'UNKNOWN_AFFORDANCE' });
   });
 });
 
@@ -351,24 +329,9 @@ describe('taxonomy order — the new gate never masks a better answer', () => {
 // ---------------------------------------------------------------------------
 
 describe('the row says whether the act could reach the app at all', () => {
-  it('a touring session stamps materialized:false on every served edge', () => {
+  it('a touring session stamps materialized:false on every edge', () => {
     const s = tourMap().createSession({ node: 'catalog', allowUnmaterializedFires: true, onWarn: () => undefined });
     expect(s.available().edges.map((e) => e.materialized)).toEqual([false, false]);
-  });
-
-  it('Mode B surfaces it in whats_here actions and in readySteps', () => {
-    const s = tourMap().createSession({ node: 'catalog', allowUnmaterializedFires: true, onWarn: () => undefined });
-    const port = serveToAgent(s);
-    const here = port.call('shop.whats_here');
-    expect((here['actions'] as Array<Record<string, unknown>>)[0]).toMatchObject({
-      action: 'catalog.go-checkout',
-      materialized: false,
-    });
-    const opened = port.call('shop.journey.purchase', {});
-    expect((opened['readySteps'] as Array<Record<string, unknown>>)[0]).toMatchObject({
-      step: 'catalog.go-checkout',
-      materialized: false,
-    });
   });
 
   it('without the opt-in and with an empty registry the marker stays absent (v0.2 behavior)', () => {
@@ -434,7 +397,7 @@ describe('the gate does not care what the affordance claims to do', () => {
   it('refuses a write-only click with no handler, and ledgers it like any other', () => {
     const s = kindsGraph().createSession({ node: 'a', state: { draft: null }, stateTap: true });
 
-    expect(s.fire('save-draft', { source: 'agent' })).toEqual({
+    expect(agentPress(s, 'save-draft')).toEqual({
       ok: false,
       reason: 'NOT_MATERIALIZED',
       affordanceId: 'save-draft',
@@ -458,7 +421,7 @@ describe('the gate does not care what the affordance claims to do', () => {
     const s = kindsGraph().createSession({ node: 'a', state: { draft: null }, stateTap: true });
     const ids = ['save-draft', 'open-b', 'submit-and-go', 'open-help'];
 
-    const rejections = ids.map((id) => s.fire(id, { source: 'agent' }));
+    const rejections = ids.map((id) => agentPress(s, id));
 
     expect(rejections.map((r) => (r.ok ? 'ok' : r.reason))).toEqual([
       'NOT_MATERIALIZED',
@@ -476,8 +439,8 @@ describe('the gate does not care what the affordance claims to do', () => {
     const s = kindsGraph().createSession({ node: 'a', state: { draft: null }, stateTap: true });
     s.registerHandlers({ group: 'app', handlers: { 'save-draft': () => undefined } });
 
-    expect(s.fire('save-draft', { source: 'agent' })).toMatchObject({ ok: true });
-    expect(s.fire('open-b', { source: 'agent' })).toMatchObject({ ok: false, reason: 'NOT_MATERIALIZED' });
+    expect(agentPress(s, 'save-draft')).toMatchObject({ ok: true });
+    expect(agentPress(s, 'open-b')).toMatchObject({ ok: false, reason: 'NOT_MATERIALIZED' });
   });
 
   it('the self-report tier passes for a write-only click, exactly as for a navigation', () => {

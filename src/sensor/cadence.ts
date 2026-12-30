@@ -77,13 +77,13 @@ export function debounceMsOf(cadence: Cadence): number | undefined {
  * a press and a `change` each have exactly ONE moment per act, so there is
  * nothing to coalesce.
  *
- * ASKING THE CADENCE WITHOUT THE MOMENT is the bug this replaces. A page-wide
- * `{ debounceMs }` then reached clicks too, and two real clicks inside one window
- * became ONE ledger row — a human act erased by the previous act's own timer, with
- * no report arm that could say so. It also held `fire()`'s truth gates open past
- * the cursor they are meant to be judged against (watch-page.ts's capture-phase
- * note), and let a `stop()` inside the window discard an act that had already
- * happened. All three are pinned in test/sensor-cadence.test.ts.
+ * ASKING THE CADENCE WITHOUT THE MOMENT is the bug this prevents. A page-wide
+ * `{ debounceMs }` would reach clicks too, and two real clicks inside one window
+ * would become ONE ledger row — a human act erased by the previous act's own timer,
+ * with no report arm that could say so. It would also hold `fire()`'s truth gates
+ * open past the cursor they are meant to be judged against (watch-page.ts's
+ * capture-phase note), and let a `stop()` inside the window discard an act that had
+ * already happened. All three are pinned in test/sensor-cadence.test.ts.
  *
  * Written as "the cadence's own value moment" rather than as the literal
  * `'input'`, so this stays one derivation with {@link valueEvent}: no cadence can
