@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import type { Binding } from '../src/index.js';
 import { shop, initialState } from './fixture.js';
+import { agentPress } from './agent-press.js';
 
 const binding: Binding = { kind: 'element', locator: { role: 'button', name: 'B' } };
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -40,7 +41,7 @@ describe('an app that reports no state still gets its controls offered, honestly
     const s = taplessGraph().createSession({ node: 'a', allowUnmaterializedFires: true });
     const edge = s.available().edges.find((e) => e.affordanceId === 'guarded')!;
     expect(edge.guardUnevaluated).toEqual(['vip']);
-    const fired = s.fire('guarded', { source: 'agent' });
+    const fired = agentPress(s, 'guarded');
     expect(fired.ok).toBe(true); // the app is the enforcer at this rung
     // …and the RECORD says which conditions were taken on faith:
     expect((fired as { transition: { guardUnevaluated?: string[] } }).transition.guardUnevaluated).toEqual(['vip']);
@@ -64,7 +65,7 @@ describe('an app that reports no state still gets its controls offered, honestly
     const s = taplessGraph().createSession({ node: 'a', state: { vip: false } });
     // vip is reported (false) → real evaluation hides the edge; no marker.
     expect(s.available().edges.map((e) => e.affordanceId)).toEqual(['save']);
-    expect(s.fire('guarded', { source: 'agent' })).toMatchObject({ ok: false, reason: 'GUARD_FAILED' });
+    expect(agentPress(s, 'guarded')).toMatchObject({ ok: false, reason: 'GUARD_FAILED' });
   });
 
   it('a mixed guard: evaluable conditions decide, absent keys are listed', () => {
@@ -89,7 +90,7 @@ describe('an app that reports no state still gets its controls offered, honestly
 describe('an app that reports no state still gets an answer, instead of waiting forever', () => {
   it('no tap, no handler: a declared-writes fire settles immediately as unobservable', () => {
     const s = taplessGraph().createSession({ node: 'a', allowUnmaterializedFires: true });
-    const fired = s.fire('save', { source: 'agent' });
+    const fired = agentPress(s, 'save');
     expect(fired).toMatchObject({ ok: true, settlement: 'settled' });
     expect((fired as { transition: { outcome: string; effectVerified?: unknown } }).transition).toMatchObject({
       outcome: 'committed',
@@ -102,7 +103,7 @@ describe('an app that reports no state still gets an answer, instead of waiting 
     const s = taplessGraph().createSession({ node: 'a' });
     let ran = false;
     s.registerHandlers({ group: 'g', handlers: { save: async () => { ran = true; } } });
-    const fired = s.fire('save', { source: 'agent' });
+    const fired = agentPress(s, 'save');
     expect(fired).toMatchObject({ ok: true, settlement: 'awaiting-state' });
     expect(s.pending()).toHaveLength(1);
     await tick();
@@ -116,7 +117,7 @@ describe('an app that reports no state still gets an answer, instead of waiting 
   it('no tap, handler THROWS: still rejects — a failed action never lies committed', async () => {
     const s = taplessGraph().createSession({ node: 'a', onWarn: () => undefined });
     s.registerHandlers({ group: 'g', handlers: { save: () => { throw new Error('boom'); } } });
-    s.fire('save', { source: 'agent' });
+    agentPress(s, 'save');
     await tick();
     const record = s.transitions().find((t) => t.cause.affordanceId === 'save')!;
     expect(record.outcome).toBe('rejected');

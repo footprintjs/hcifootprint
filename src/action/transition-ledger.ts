@@ -16,7 +16,6 @@ import type {
   ActionTransitionRef,
   ActionTransitionSnapshot,
 } from './types.js';
-import type { ActionLateSettlement } from './types.js';
 import type { StoredTransition } from './stored.js';
 import {
   snapshotAbandonmentAuthority,

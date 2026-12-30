@@ -57,11 +57,12 @@ that function. The category of glue this deletes is the fake do-nothing handler,
 to get a navigation past `NOT_MATERIALIZED`.
 [`test/no-fake-handlers.test.ts`](test/no-fake-handlers.test.ts) proves it both ways: the app
 registers handlers for exactly the four tools that change something, and withholding the `navigate`
-option refuses the identical fire.
+option refuses the identical ask.
 
 A click is not an address, and the library never pretends otherwise: `welcome.import-from-google`
-declares an element gesture, nothing is wired to it, and firing it is refused with the gesture
-riding the refusal — "this is a click on the *Import from Google* button", not "nothing is bound".
+declares an element gesture, nothing is wired to it, and whoever asks for it hears `not now` with
+the reason `NOT_MATERIALIZED`. The demand backlog keeps which gesture is missing: a click on an
+element, not "nothing is bound".
 
 **3. A journey that could never act is never opened.**
 `import-signup` starts with that unwired click. Press **Try to commit as the agent** on it and the
@@ -71,14 +72,26 @@ reachable while a journey IS open — including the way back — so the traveler
 
 ## Watch the agent do it
 
-Press a starter prompt. The assistant reads `whats_here`, unlocks the journey, walks the wizard
-page by page, fills the profile from your own words in the shape the app advertised, and then
-**stops** at the high-effect step with the receipts it was handed. It creates nothing until you say
-yes.
+Press a starter prompt. The assistant looks at the page, looks up the journey, walks the wizard page
+by page, and fills the profile from your own words in the shape the app advertised. Before the
+account is created, **the app asks you**, in a card in the chat. The model has no way to say yes,
+whatever it writes. Say no, and nothing has changed.
 
-Its tools are the library's Mode B surface — one tool per journey plus three fixed generics
-(`whats_here`, `do_action`, `why`) — and that array never changes for the life of the conversation.
-Disclosure rides the result channel instead, which is what keeps a prompt cache warm.
+It works on [one list](https://github.com/footprintjs/foottrailjs) that has all the actions of the
+wizard ([`src/app/one-list.ts`](src/app/one-list.ts)), and it gets two tools for it, `look` and
+`ask`. They stay the same on every page and for the whole conversation. What is possible where it
+stands comes with the answers. The journeys are one more thing it can look up, in the words of
+[`src/app/journeys.ts`](src/app/journeys.ts).
+
+Two details worth knowing, because they are the ones that bite:
+
+**A press is over when the app reports.** The store calls nobody when nothing is different, as when
+the email is verified once more. So each function says at its end that it is through, and a press
+that still waits then gets its report. Without that, an assistant would wait for ever.
+
+**A yes stands for what the person has seen.** `confirm-signup` says what it `reads`: the profile
+and the plan. When one of these changes before the yes, the yes no longer counts, and no account is
+created. Without `reads`, any change on the page would take the yes away.
 
 ## No panel states a fact the session did not return
 
@@ -91,7 +104,7 @@ panel carries a chip naming the call it came from:
 | What is possible here | `session.available()` |
 | Journeys, and whether they can start | `session.availableJourneys()` + `session.available()` |
 | Receipts | `session.transitions()` + `session.commitLog()` |
-| Demand backlog | `session.gaps()` |
+| Demand backlog | `session.gaps()` + the trail of the one list |
 | URL round-trip | `matchRoute(graph.spec.pages, path) ?? path` |
 
 The receipts panel keeps three truths apart because the library does: whether the record committed,
@@ -115,9 +128,12 @@ test — both drive the same object.
 | `src/app/store.ts` | the app's data, and the lean projection guards read |
 | `src/app/router.ts` | twenty lines, no dependencies — this is what `navigate` calls |
 | `src/app/mounts.ts` | one page's handlers at a time |
-| `src/app/wizard.ts` | the four connections that make it an app |
+| `src/app/one-list.ts` | the wizard's actions and journeys on the one list, and what was asked for in vain |
+| `src/app/wizard.ts` | the five connections that make it an app |
 | `src/panels/*` | pure projections of live return values |
-| `src/agent/*` | the Mode B bridge, the scripted model, the providers |
+| `src/agent/assistant.ts` | an agentfootprint Agent with the two tools of the list |
+| `src/agent/script/` | the scripted model: it makes each sentence of a real answer |
+| `src/agent/providers.ts` | which model answers |
 | `src/keys/keyStore.ts` | the only module that touches a key |
 
 ## Bring your own key
@@ -128,4 +144,4 @@ the provider's host — it reaches no backend, because this app has none. **Forg
 every slot from both storages. No `VITE_*` environment variable is ever read: Vite would inline one
 into the built bundle and publish it to every visitor.
 
-The live model runs the same tools, the same session and the same panels. Only who answers changes.
+The live model gets the same two tools, the same list and the same panels. Only who answers changes.

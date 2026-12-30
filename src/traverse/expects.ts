@@ -1,12 +1,11 @@
 /**
  * The INPUT CONTRACT an action advertises — derived ONCE, served everywhere.
  *
- * Mode B has always rendered it as `expects` on its result rows; `available()`
- * served only the raw `schema` (a live validator, useful in-process, unusable
- * over a wire). So a consumer driving the port directly re-derived the contract
- * by hand — which schema kinds serialize, which decline — and a law duplicated
- * at the consumer is drift by construction. One helper now answers for both,
- * so the same edge can never teach two shapes.
+ * A row of `available()` carries it as `expects`, and the action list brings the
+ * same to an agent. The raw `schema` is a live validator, useful in-process and
+ * unusable over a wire, and whoever derived the contract from it by hand — which
+ * schema kinds serialize, which decline — would drift. One helper answers for
+ * all, so the same edge can never teach two shapes.
  *
  * Two kinds of answer, and a deliberate third that is silence:
  * - a DECLARED schema renders as the wire form of itself: zod → normalizeSchema,

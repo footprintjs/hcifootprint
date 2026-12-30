@@ -1,5 +1,7 @@
 # Who did it, who may do it, and how anyone would know
 
+> **Version 6 has taken out `requireHumanApproval`, `serveToAgent()`, `did_it_work` and `principalOfActor`, which this names.** Its five rules hold. The yes of a person can come from an action list alone now: [The yes of a person](../../docs-next/content/docs/actions/receipts.mdx).
+
 Status: LAW. Not a dated decision record; this note states rules every later build has to keep. It
 governs `TransitionRecord.attribution`, `SessionOptions.attributionPolicy`, `ActionDef.principalPolicy`
 / `SessionOptions.enforcePrincipalPolicy`, `ActionDef.observability` / `SessionOptions.effectPolicy` /

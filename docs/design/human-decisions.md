@@ -1,5 +1,7 @@
 # Human decisions — whose the choice is, and the words for a flow a person is holding
 
+> **Version 6 has taken out the asks, with `askId` and `asks()`, and `requireHumanApproval`, `groundTruth()`, `whats_here` and `did_it_work`, which this names.** `humanDecides` stays. The yes of a person can come from an action list alone now: [The yes of a person](../../docs-next/content/docs/actions/receipts.mdx).
+
 Status: DESIGN (Round A). Nothing here is built; Round B builds exactly this and nothing beyond
 it.
 

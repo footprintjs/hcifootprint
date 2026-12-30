@@ -28,7 +28,8 @@
  * non-execution is not a non-execution (same stance as the payload rule in
  * single-flight.ts, same reason: a false block costs one report, a false pass
  * is the second payment). Only a REFUSED settlement provably did not execute,
- * and it erases the receipt.
+ * and it erases the receipt. One exception: a function that hands on how
+ * ANOTHER press has failed has run itself, so its receipt stays.
  *
  * ATTRIBUTION IS RECORDED, NOT VERIFIED — here as everywhere. The reopening
  * evidence carries the motion row's `basis` (`'sensed-click'` vs

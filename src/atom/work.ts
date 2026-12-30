@@ -74,8 +74,7 @@ export interface BeginWorkOptions {
 
 /**
  * One piece of work the app has open RIGHT NOW ({@link Session.openWork}) — the
- * sibling of {@link PendingInfo} (fires awaiting the app's state report) and
- * {@link AskStatus} (cards awaiting a person).
+ * sibling of {@link PendingInfo} (fires awaiting the app's state report).
  *
  * THE HOLE IT FILLS. A fire can come to rest while the app is still working: an
  * upload that reports its delta and keeps uploading, a handler that hands off to
@@ -93,10 +92,9 @@ export interface WorkRow {
   workId: string;
   /**
    * The app's own words for this work, when it gave any — DATA, and only data.
-   * It is never rendered into an authored sentence, into `groundTruth()`, or
-   * into the facts block: a runtime string in the one block a model is told to
-   * trust above its own account is an instruction carrying the app's authority.
-   * Capped like every other app string that crosses (200 characters).
+   * It is never rendered into an authored sentence: a runtime string there would
+   * be an instruction carrying the app's authority. Capped like every other app
+   * string that crosses (200 characters).
    */
   label?: string;
   /**

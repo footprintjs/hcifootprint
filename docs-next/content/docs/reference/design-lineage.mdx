@@ -1,6 +1,6 @@
 ---
 title: Design lineage
-description: The numbered design documents that decided the library's load-bearing shapes — what each locked in, and where to read the full reasoning.
+description: The numbered design documents that decided the library's load-bearing shapes, and the versions of its neighbours that go together.
 ---
 
 The library's shape was decided in numbered design documents, kept in the repo under
@@ -8,50 +8,27 @@ The library's shape was decided in numbered design documents, kept in the repo u
 records the constraint that forced the design, not just the winner — read them when you want
 to know *why* a surface is the way it is.
 
-## The shared record — migrating from 2.x
-
-The session writes its record with `RecordFrame`, `SharedMemory` and `EventLog`
-from `foottrace/write`. Trace readers such as `causalChain` and `sliceForKey`
-come from `foottrace`. They read the same record bytes as before extraction.
-
-`Session.commitLog()` still returns `CommitBundle[]`, but hcifootprint no longer
-re-exports `CommitBundle`. Add `foottrace ^1.0.0` to your application's dependencies
-and import this type from its owner, `foottrace`:
-
-```ts twoslash
-import { buildNavigationGraph } from 'hcifootprint';
-import type { CommitBundle } from 'foottrace';
-
-const graph = buildNavigationGraph('shop', { pages: { catalog: {} } });
-const session = graph.createSession();
-const rows: CommitBundle[] = session.commitLog();
-```
-
-The removed type export is a breaking change from 2.x. The session methods and
-record bytes are unchanged. HCI depends on `foottrace ^1.0.0` and accepts
-`footprintjs ^9.47.0 || ^10.0.0`; guard evaluation and schema normalization stay
-in footprintjs.
-
 ## D18 — the navigation graph
 
 The canonical authoring surface: pages → areas / tabs / modals → tools, one `does` sentence
-with two readers, typed node paths, mount-time action declaration, the presence sensor, and
-Mode B (`serveToAgent`). Everything on [The navigation graph](doc:navigation-graph),
-[Presence](doc:presence) and [Journeys as fixed tools](doc:modes) traces here.
+with two readers, typed node paths, mount-time action declaration and the presence sensor.
+Everything on [The navigation graph](doc:navigation-graph) and [Presence](doc:presence) traces
+here.
 [Read D18](https://github.com/footprintjs/hcifootprint/blob/main/docs/design/d18-navigation-graph.md).
 
-## D21 — confirm receipts
+## D21 — a person reads what they agree to
 
-The `needs-confirm` ask carries **receipts** — `willDo`, the guard evidence, the position,
-the recent trail — and both answers land in an auditable ask→decision→fire journal, separate
-from the gap ledger. The reasoning behind [Confirms &amp; receipts](doc:receipts).
+An agent's own word that somebody has agreed counts for nothing, and a person has to read what is
+going to happen before they say yes. The reasoning behind [the yes of a person](doc:receipts). The
+[list of the page](doc:one-list-for-the-page) puts the question, and the yes stands on the step. The
+document itself speaks of a card and a journal, which the library does not have.
 [Read D21](https://github.com/footprintjs/hcifootprint/blob/main/docs/design/d21-confirm-receipts.md).
 
 ## D22 — materialized fires
 
-An agent fire that would execute nothing is refused (`NOT_MATERIALIZED`) instead of settling
-a success-shaped no-op; tours opt in and get honest no-ops. The 0.3.0 behavior change that
-[the adoption ladder](doc:adoption-ladder) leans on.
+The press of an agent that would execute nothing is refused (`NOT_MATERIALIZED`) instead of settling
+a success-shaped no-op; tours opt in and get honest no-ops. [The adoption ladder](doc:adoption-ladder)
+leans on it.
 [Read D22](https://github.com/footprintjs/hcifootprint/blob/main/docs/design/d22-materialized-fires.md).
 
 ## D23 — graph sources
@@ -64,11 +41,32 @@ gates. The reasoning behind [Graph sources](doc:graph-sources),
 decision and the tree-shake geometry with the measured probe numbers.
 [Read D23](https://github.com/footprintjs/hcifootprint/blob/main/docs/design/d23-graph-sources.md).
 
-## 5.0.0 stable engine ownership
+## The shared record
 
-The historical migrations above describe their original release lines. The
-5.0.0 uses the host-supplied `footprintjs ^14.0.0` required peer and
-`foottrace ^2.1.0`; engines 11, 12, 13 and engine prereleases are excluded.
-Install the engine explicitly in the application and regenerate its lock;
-HCI must resolve the same physical engine as the caller's chart. This changes
-dependency ownership, not the action-completion or public-import contracts.
+[foottrace](https://github.com/footprintjs/foottrace) keeps the record of a session, and
+[footprintjs](https://github.com/footprintjs/footPrint) judges the guards. `session.commitLog()` gives you the rows. What
+reads them, such as `causalChain` and `sliceForKey`, comes from `foottrace`, and so does the type of a row. So name
+`foottrace` in your own `package.json` when you import from it:
+
+```ts twoslash
+import { buildNavigationGraph } from 'hcifootprint';
+import type { CommitBundle } from 'foottrace';
+
+const graph = buildNavigationGraph('shop', { pages: { catalog: {} } });
+const session = graph.createSession();
+const rows: CommitBundle[] = session.commitLog();
+```
+
+Your app chooses the engine, and has one copy of it. Take a reader that the engine supports. These pairs are tested:
+
+| footprintjs | foottrace |
+|---|---|
+| 17.0.0 | 4.6.3 |
+| 16.0.0 | 4.6.2 |
+| 15.3.0 | 4.2.0 |
+| 15.2.0 | 4.0.0 |
+| 15.0.0 | 3.3.1 |
+| 14.11.0 | 3.3.1 |
+| 14.0.0 | 2.1.0 |
+
+`npm ls footprintjs foottrace foottrailjs --all` shows what your app has, and a second copy if there is one.

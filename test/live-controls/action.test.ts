@@ -22,10 +22,10 @@ function actionOf(parts: object, at: object = {}, noted?: LiveControlsOptions['n
   const control = controlFor(inside.controls()[0]!, {}, never);
   const invoke = runtime.forPrincipal('agent').invoke as never;
   const action = actionFor(control, offer, () => (offer ? { offer } : { why: answer as never }), { runtime, inside, presses, noted, invoke });
-  list.add('go', action);
+  const entry = list.add('go', action);
   const agent = list.agent();
   agent.look();
-  return { action, agent };
+  return { action, agent, entry };
 }
 const order = { invocation: 'scalar', inputSchema: z.object({ euros: z.number() }) };
 
@@ -103,4 +103,33 @@ it('a checker that changes what it gets has changed it once when the function he
   const { agent } = actionOf({ invocation: 'scalar', inputSchema: inCents, mutate: (input: unknown) => void got.push(input) });
   expect((await agent.ask('go', { euros: 5 })).ended).toBe('done');
   expect(got).toEqual([{ euros: 500 }]);
+});
+
+it.each(['system', 'unknown', { kind: 'system', id: 'policy' }] as const)('only the yes of a person counts, and not the one of %j', async (who) => {
+  let ran = 0;
+  const { agent } = actionOf({ principal: { requiresHumanApproval: true }, mutate: () => ran++ });
+  const [answer] = await agent.turn([{ ask: 'go' }], () => who);
+  expect([answer, ran]).toMatchObject([{ refused: 'by the app', why: ['Only the yes of a person counts here.'] }, 0]);
+  expect([await agent.turn([{ ask: 'go' }], () => ({ kind: 'user', id: 'ann' })), ran]).toMatchObject([[{ ended: 'done' }], 1]);
+});
+
+it.each(['user', 'system', { kind: 'user', id: 'ann' }] as const)('who answers for themselves needs no yes: a press by %j, such as from a search box of the page', async (by) => {
+  let ran = 0;
+  const { entry } = actionOf({ principal: { requiresHumanApproval: true }, mutate: () => ran++ });
+  await entry.press(undefined, by);
+  expect(ran).toBe(1);
+});
+
+it('and one that says of nobody who it is needs one', async () => {
+  let ran = 0;
+  const { entry } = actionOf({ principal: { requiresHumanApproval: true }, mutate: () => ran++ });
+  await entry.press(undefined, 'unknown');
+  expect(ran).toBe(0);
+});
+
+it('where nobody has to say yes, nobody is asked for one', async () => {
+  let ran = 0;
+  const { agent } = actionOf({ mutate: () => ran++ });
+  expect(await agent.ask('go')).toMatchObject({ ended: 'done' });
+  expect(ran).toBe(1);
 });

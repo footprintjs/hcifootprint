@@ -42,7 +42,7 @@ fail closed in the library's own voice.
 `LiveAction extends RegisteredActionDef`, so a published row carries the whole
 authoring vocabulary — `enabledWhen`, `blockedBecause`, `writes`, `goTo`,
 `confirm`, `input`, `verify` — and an action a store INTRODUCES gets all of it
-end to end (guard evidence, `unblockedBy`, the typed refusal). Written down
+end to end (guard evidence, `whatUnblocks()`, the typed refusal). Written down
 here because it was true and stated nowhere: integrations wired `enabled: false`
 by hand for months while the declarative door stood open. The carve-out is the
 merge order itself — attach last and only BIND — so a row whose id the graph
@@ -51,6 +51,11 @@ already declares binds its handler and keeps the DECLARATION's own
 graph does not have. A root-level action's one word is its id only on the pages
 that offer it; the handler of a row on any other page is not connected, and a
 warning says so.
+
+Many rows may introduce the same action. The first one declares it for all of
+them, conditions too, and when that row leaves, the newest of the others does.
+What a row says in `does` a person reads for that row alone
+(`src/traverse/said-by-parts.ts`).
 
 One field is a live bit the reconcile tracks by VALUE: a changed
 `blockedBecause` SENTENCE releases the registration and declares it again (a
@@ -70,8 +75,8 @@ available here. `LiveBindingPort.whenPageChanges` is the door (optional and
 severable: a port without it keeps store-emissions-only behaviour). It fires on
 an OBSERVED page change, never on a navigation the app merely CLAIMED — a claim
 moves the cursor before the app's own handler has run, so a read there describes
-the page the app has not left yet. Nothing re-reads at `whats_here`/report time:
-a read must never mutate the structure it is about to serve.
+the page the app has not left yet. Nothing re-reads when somebody looks: a read
+must never mutate the structure it is about to serve.
 
 ## Error stance of the live source (split by WHO is on the stack)
 

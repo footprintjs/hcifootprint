@@ -8,12 +8,12 @@
  * const addToCart = contextful(shop.add, { watch: true, anchor: () => buttonRef.current });
  *
  * session.registerActions('catalog', { handlers: { 'add-to-cart': addToCart } });
- * // the agent's door:  session.fire('catalog.add-to-cart', { source: 'agent' })
+ * // the agent's door:  agent.ask('catalog.add-to-cart', { payload: { qty: 2 } })
  * // the human's door:  <button onClick={() => addToCart({ qty: 2 })}>
  * ```
  *
- * The agent's fire already went through `fire()`, so the session captures around
- * it. The human's click never did — the app called its own function — so THIS is
+ * The agent's press comes through `fire()` (an action list brings it), so the
+ * session captures around it. The human's click never did — the app called its own function — so THIS is
  * where that call enters the ledger: the wrapper reports it record-only
  * (`invoke: false`, the one canonical door — the browser has already run the
  * app's code, and a fire that also invoked would run one human click twice) and
@@ -142,7 +142,7 @@ function sense(anchor: AnchorSource, options: ContextfulOptions = {}): SenseDecl
 }
 
 /**
- * Wrap a handler so both doors into one action — the agent's `fire()` and the
+ * Wrap a handler so both doors into one action — the agent's press and the
  * app's own call — land in the same capture envelope. See the module header.
  */
 export const contextful = Object.assign(wrap, { sense });

@@ -7,8 +7,8 @@
  * app's own handlers, so recognition and fire()'s truth gates evaluate against the
  * cursor as it was WHEN THE HUMAN ACTED. Let the app's onClick navigate first and
  * the same click would be judged against the page it LANDED on — inventing
- * STALE_CURSOR and NOT_ON_NODE refusals for actions that were perfectly legal
- * when they happened. It is the same refuse-before-perform ordering live-desk's
+ * NOT_ON_NODE refusals for actions that were perfectly legal when they
+ * happened. It is the same refuse-before-perform ordering live-desk's
  * hand-written shim already relies on (demos/live-desk/src/ui/act.ts:1-12).
  *
  * WHY invoke:false, AND WHY THE TYPE MAKES IT THE ONLY OPTION. The browser has
@@ -43,7 +43,6 @@ import type {
   BindingAwarePageWatch,
   Coverage,
   ControlAttachment,
-  PageWatch,
   SensorReport,
   SensorSession,
   WatchOptions,
@@ -256,7 +255,7 @@ export function watchPage(
    * is IMPOSSIBLE. That advisory is honest when it is said and stale a moment
    * later, and a report stream that cannot take it back leaves a consumer
    * believing a wall the app has already torn down — the one thing this channel
-   * exists not to do. coverage() was always right; now the stream agrees with it.
+   * exists not to do. So the stream agrees with coverage().
    *
    * THE ARM IS PICKED FROM THE SENTENCE, by identity against the constant that
    * wrote it. That keeps one derivation: a consumer's arm can never disagree with

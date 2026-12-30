@@ -4,7 +4,7 @@ title: TestClock
 
 # Interface: TestClock
 
-Defined in: [src/testing/harness.ts:71](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L71)
+Defined in: [src/testing/harness.ts:72](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L72)
 
 A controllable clock for deterministic time-dependent staleness tests.
 
@@ -14,7 +14,7 @@ A controllable clock for deterministic time-dependent staleness tests.
 
 > **advance**(`ms`): `void`
 
-Defined in: [src/testing/harness.ts:74](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L74)
+Defined in: [src/testing/harness.ts:75](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L75)
 
 #### Parameters
 
@@ -32,7 +32,7 @@ Defined in: [src/testing/harness.ts:74](https://github.com/footprintjs/hcifootpr
 
 > **now**(): `number`
 
-Defined in: [src/testing/harness.ts:72](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L72)
+Defined in: [src/testing/harness.ts:73](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L73)
 
 #### Returns
 
@@ -44,7 +44,7 @@ Defined in: [src/testing/harness.ts:72](https://github.com/footprintjs/hcifootpr
 
 > **set**(`ms`): `void`
 
-Defined in: [src/testing/harness.ts:73](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L73)
+Defined in: [src/testing/harness.ts:74](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L74)
 
 #### Parameters
 

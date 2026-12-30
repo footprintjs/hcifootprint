@@ -28,30 +28,21 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import { shop, initialState, okUpdate, wire } from './fixture.js';
+import { agentPress } from './agent-press.js';
 
 const binding = { kind: 'element', locator: { role: 'button', name: 'Go' } } as const;
 
 describe('EVERY REFUSAL TEACHES: reaching for what cannot be acted on', () => {
   it('an action nobody declared is named as unknown, and answered with what IS reachable', () => {
     const s = shop().createSession({ node: 'catalog', state: initialState });
-    const r = s.fire('ghost', { source: 'agent' });
+    const r = agentPress(s, 'ghost');
     expect(r).toMatchObject({ ok: false, reason: 'UNKNOWN_AFFORDANCE', available: ['login'] });
   });
 
-  it('a plan made against a world that has since moved is refused, and told the current version', () => {
-    const s = shop().createSession({ node: 'catalog', state: initialState });
-    const { version } = s.available();
-    // the user acts while the agent is planning:
-    s.updateState({ authenticated: true }, { principal: 'user' });
-    const r = s.fire('login', { source: 'agent', expectedVersion: version });
-    expect(r).toMatchObject({ ok: false, reason: 'STALE_CURSOR' });
-    expect((r as { version: number }).version).toBe(s.version);
-  });
-
-  it('a guard is judged again at the moment of the act, even when nobody asked for a version check', () => {
+  it('a guard is judged again at the moment of the act', () => {
     const s = shop().createSession({ node: 'catalog', state: initialState });
     s.updateState({ authenticated: true }, { stimulus: 'push' }); // login guard (eq:false) now fails
-    const r = s.fire('login', { source: 'user' }); // no expectedVersion supplied
+    const r = s.fire('login', { source: 'user' });
     expect(r).toMatchObject({ ok: false, reason: 'GUARD_FAILED' });
     expect((r as { evidence: unknown[] }).evidence).toEqual([
       expect.objectContaining({ key: 'authenticated', op: 'eq', result: false }),
@@ -60,7 +51,7 @@ describe('EVERY REFUSAL TEACHES: reaching for what cannot be acted on', () => {
 
   it('an action that exists but is not on this page is refused for that reason and no other', () => {
     const s = shop().createSession({ node: 'catalog', state: { ...initialState, authenticated: true, cartCount: 1 } });
-    expect(s.fire('place-order', { source: 'agent' })).toMatchObject({ ok: false, reason: 'NOT_ON_NODE' });
+    expect(agentPress(s, 'place-order')).toMatchObject({ ok: false, reason: 'NOT_ON_NODE' });
   });
 
   it('a payload the author’s own schema rejects is refused in that schema’s own words', () => {
@@ -215,7 +206,7 @@ describe('the app taking it back — a fire the world refused after the fact', (
     const versionBefore = s.version;
     const rejected = s.reject(id, { outcome: 'rolled-back' });
     expect(rejected.outcome).toBe('rolled-back');
-    expect(s.version).toBe(versionBefore + 1); // stale plans must not survive a rollback
+    expect(s.version).toBe(versionBefore + 1); // a rollback is a change of the world
     expect(s.commitLog()).toHaveLength(bundlesBefore); // no bundle for a rolled-back effect
     expect(s.state()['authenticated']).toBe(false);
     const u = okUpdate(s.updateState({ authenticated: true }));
@@ -256,7 +247,7 @@ describe('one ledger, and it always says who acted', () => {
     wire(s, 'add-to-cart'); // the agent needs a real binding to act through
     s.fire('login', { source: 'user' });
     s.updateState({ authenticated: true, user: { name: 'ada' } });
-    s.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
+    agentPress(s, 'add-to-cart', { payload: { productId: 'p1' } });
     s.updateState({ cart: [{ id: 'p1' }], cartCount: 1 });
     const causes = s.transitions().map((t) => `${t.cause.kind}:${t.cause.principal}:${t.cause.affordanceId}`);
     expect(causes).toEqual(['fired:user:login', 'fired:agent:add-to-cart']);

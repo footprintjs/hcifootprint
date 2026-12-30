@@ -27,6 +27,7 @@ import {
   settle,
   shop,
 } from './contextful-fixture.js';
+import { agentPress } from './agent-press.js';
 
 function rowFor(rows: readonly TransitionRecord[], actionId: string): TransitionRecord | undefined {
   return [...rows].reverse().find((row) => row.cause.affordanceId === actionId);
@@ -278,7 +279,7 @@ describe('the budgets — honest degradation, never silence', () => {
   it('refuses a trail it cannot answer for, in words that name what survived', () => {
     const { session } = shop();
     session.registerActions('catalog', { handlers: { note: contextful(() => undefined) } });
-    session.fire('note', { source: 'agent' });
+    agentPress(session, 'note');
 
     const row = rowFor(session.transitions(), 'note')!;
     expect(() => session.sensedTrail(row.id)).toThrow(/no event trail for/);

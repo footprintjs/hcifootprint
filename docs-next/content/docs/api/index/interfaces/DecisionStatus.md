@@ -4,19 +4,16 @@ title: DecisionStatus
 
 # Interface: DecisionStatus
 
-Defined in: [src/atom/types.ts:3014](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3014)
+Defined in: [src/atom/types.ts:2072](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2072)
 
 ONE DECISION THAT BELONGS TO A PERSON, and whether it has been made — the rows
 [Session.decisions](/api/index/classes/Session#decisions) serves, read at the moment you ask.
 
-The sibling of [AskStatus](/api/index/interfaces/AskStatus): that one answers "is anything waiting on a
-person?", this one answers "is anything a person's to decide?". They are
-different questions with different next moves, so they keep separate rows and
-share no vocabulary — no `askId` appears here, because a decision mints no
-card and there is nothing for `did_it_work` to be asked about.
+It answers "is anything a person's to decide?", and not "does a press wait for
+a yes?": that question is asked by an action list, and no row of it is here.
 
-Graph-wide, like the ask book: a decision on another page still holds a
-journey, so a row exists for every declaring control wherever it lives.
+Graph-wide: a decision on another page still holds a journey, so a row exists
+for every declaring control wherever it lives.
 
 ## Properties
 
@@ -24,7 +21,7 @@ journey, so a row exists for every declaring control wherever it lives.
 
 > `optional` **about?**: `string`
 
-Defined in: [src/atom/types.ts:3017](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3017)
+Defined in: [src/atom/types.ts:2075](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2075)
 
 The app's own words for what is being decided — DATA (see [HumanDecides.about](/api/index/interfaces/HumanDecides#about)).
 
@@ -34,7 +31,7 @@ The app's own words for what is being decided — DATA (see [HumanDecides.about]
 
 > **affordanceId**: `string`
 
-Defined in: [src/atom/types.ts:3015](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3015)
+Defined in: [src/atom/types.ts:2073](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2073)
 
 ***
 
@@ -42,7 +39,7 @@ Defined in: [src/atom/types.ts:3015](https://github.com/footprintjs/hcifootprint
 
 > **made**: `boolean` \| `"unknown"`
 
-Defined in: [src/atom/types.ts:3033](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3033)
+Defined in: [src/atom/types.ts:2091](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2091)
 
 Whether the app's own `doneWhen` holds RIGHT NOW, evaluated fresh on every
 call:
@@ -64,7 +61,7 @@ rather than treated as failed.
 
 > `optional` **madeBy?**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:3051](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3051)
+Defined in: [src/atom/types.ts:2109](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2109)
 
 WHO MADE IT — served beside `made: true` only, and minted from exactly the
 identity-bearing rungs of `updateState`'s attribution ladder: a delta naming

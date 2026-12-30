@@ -7,7 +7,7 @@ import { NAMED_TICKET_ID } from '../app/tickets.js';
 import { bootDesk, flush } from '../desk/fixture.js';
 import { backlogOf } from './backlog.js';
 import { rackOf } from './rack.js';
-import { confirmLinesOf, receiptsOf } from './receipts.js';
+import { receiptOf } from './receipts.js';
 
 describe('the tool rack renders what came back, and only that', () => {
   it('omits a marker whose field the session did not return', async () => {
@@ -47,7 +47,7 @@ describe('the tool rack renders what came back, and only that', () => {
     expect(archive?.markers).toContainEqual({ label: 'materialized', value: 'false', wanting: true });
     expect(archive?.markers.some((marker) => marker.label === 'enabled')).toBe(false);
     const perRow = desk.session.fire('desk.inbox.tickets.archive-ticket', {
-      source: 'agent',
+      source: 'user',
       instance: NAMED_TICKET_ID,
     });
     expect(perRow.ok).toBe(false);
@@ -65,83 +65,89 @@ describe('the tool rack renders what came back, and only that', () => {
 });
 
 describe('the backlog says WHICH wiring is missing', () => {
-  it('clusters refusals by gesture and reason, biggest first', async () => {
+  it('puts what was asked for in vain into groups, the biggest first', async () => {
     const desk = await bootDesk();
-    desk.session.fire('desk.switch-to-archive', { source: 'agent' });
-    desk.session.fire('desk.switch-to-archive', { source: 'agent' });
-    desk.session.fire('desk.switch-to-inbox', { source: 'agent' });
-    desk.session.fire('desk.inbox.tickets.archive-ticket', { source: 'agent', instance: NAMED_TICKET_ID });
-
-    const backlog = backlogOf(desk.session.gaps());
-    expect(backlog.from).toBe('gaps()');
-    expect(backlog.total).toBe(4);
-
-    const missingTabHandler = backlog.clusters[0];
-    expect(missingTabHandler?.gesture).toBe('tab');
-    expect(missingTabHandler?.reason).toBe('NOT_MATERIALIZED');
-    expect(missingTabHandler?.count).toBe(3);
-    expect(missingTabHandler?.actions).toEqual(['desk.switch-to-archive', 'desk.switch-to-inbox']);
-
-    // The greyed row is a different cluster, and it carries NO gesture: the
-    // library stamps gestureKind on the wiring-shaped refusals only, so
-    // 'none' reads as "this refusal is not about missing wiring" — which is
-    // exactly right, the desk simply said not yet.
-    expect(backlog.clusters).toContainEqual(
-      expect.objectContaining({ gesture: 'none', reason: 'TOOL_DISABLED', count: 1 }),
-    );
+    const agent = desk.list.agent();
+    agent.look();
+    for (const action of ['desk.switch-to-archive', 'desk.switch-to-archive', 'desk.switch-to-inbox']) await agent.ask(action);
+    await agent.ask('desk.inbox.tickets.archive-ticket', { instance: NAMED_TICKET_ID });
+    await agent.ask('desk.fly');
+    await flush();
+    expect(backlogOf(desk.refusals, desk.session.gaps())).toEqual([
+      { gesture: 'tab', reason: 'NOT_MATERIALIZED', count: 3, actions: ['desk.switch-to-archive', 'desk.switch-to-inbox'] },
+      { gesture: 'none', reason: 'no such action', count: 1, actions: ['desk.fly'] },
+      // A button that is off has a gesture too. But it is wired, so nobody has to do anything about that.
+      { gesture: 'none', reason: 'TOOL_DISABLED', count: 1, actions: ['desk.inbox.tickets.archive-ticket'] },
+    ]);
   });
 
-  it('is empty when nothing has been refused', async () => {
+  it('has what a person did not get too, and counts nothing twice', async () => {
     const desk = await bootDesk();
-    expect(backlogOf(desk.session.gaps())).toEqual({ from: 'gaps()', total: 0, clusters: [] });
+    const parse = () => {
+      throw new Error('There is no such stamp.');
+    };
+    desk.session.registerActions('desk', { actions: { stamp: { does: 'Stamp it', input: { parse }, handler: () => undefined } } });
+    await flush();
+    const agent = desk.list.agent();
+    agent.look();
+    await agent.ask('desk.inbox.tickets.reply-to-ticket', { instance: 't-3' }); // no message
+    await agent.ask('desk.stamp', { payload: 'blue' }); // its own checker says no: this stands in both records
+    desk.store.commands.openCompose();
+    desk.store.mountControl('compose-modal');
+    await flush();
+    desk.session.fire('desk.compose.send-message', { source: 'user', invoke: false }); // with an empty draft
+    expect(backlogOf(desk.refusals, desk.session.gaps())).toEqual([
+      { gesture: 'none', reason: 'does not fit', count: 1, actions: ['desk.inbox.tickets.reply-to-ticket'] },
+      { gesture: 'none', reason: 'GUARD_FAILED', count: 1, actions: ['desk.compose.send-message'] },
+      { gesture: 'none', reason: 'PAYLOAD_INVALID', count: 1, actions: ['desk.stamp'] },
+    ]);
+  });
+
+  it('is empty when everybody got what they asked for', async () => {
+    const desk = await bootDesk();
+    expect(backlogOf(desk.refusals, desk.session.gaps())).toEqual([]);
   });
 });
 
-describe('receipts quote the log', () => {
-  it('flags the verified effect and carries what the handler produced', async () => {
+describe('receipts quote the trail', () => {
+  it('say who did what to which row, how it ended, and what it has changed', async () => {
     const desk = await bootDesk();
-    const fired = desk.session.fire('desk.inbox.tickets.reply-to-ticket', {
-      source: 'agent',
-      instance: NAMED_TICKET_ID,
-      payload: { message: 'Refund is on the way.' },
+    const agent = desk.list.agent();
+    agent.look();
+    await agent.ask('desk.inbox.tickets.reply-to-ticket', { instance: NAMED_TICKET_ID, payload: { message: 'On it.' } });
+    expect(desk.trail.steps().map(receiptOf).at(-1)).toMatchObject({
+      who: 'agent',
+      what: `desk.inbox.tickets.reply-to-ticket[${NAMED_TICKET_ID}]`,
+      ended: 'done',
+      notes: ['changed: repliedCount, lastRepliedTo'],
     });
-    expect(fired.ok).toBe(true);
-    if (!fired.ok) return;
-    await fired.whenSettled;
-    await flush();
-
-    const receipt = receiptsOf(desk.session.transitions()).find((row) => row.id === fired.transition.id);
-    expect(receipt?.kind).toBe('fired');
-    expect(receipt?.who).toBe('agent');
-    expect(receipt?.what).toBe('desk.inbox.tickets.reply-to-ticket');
-    expect(receipt?.outcome).toBe('committed');
-    expect(receipt?.flags).toContain('effectVerified');
-    expect(receipt?.produced).toMatchObject({ ticketId: NAMED_TICKET_ID, to: 'Priya Raman' });
   });
 
-  it('names a world-motion row as the stimulus it was, never as an action', async () => {
+  it('say whose yes it was', async () => {
     const desk = await bootDesk();
-    const structural = receiptsOf(desk.session.transitions()).find((row) => row.kind === 'stimulus');
-    expect(structural?.what).toBe('stimulus:structure-swap');
-    expect(structural?.who).toBe('system');
-  });
-
-  it('quotes a high-effect ask instead of paraphrasing it', async () => {
-    const desk = await bootDesk();
-    desk.store.mountControl('archive-panel');
-    desk.store.commands.setTabSwitcherWired(true);
-    await flush();
+    desk.store.commands.archive('t-1');
     desk.store.commands.switchTab('archive');
+    desk.store.mountControl('archive-panel');
     await flush();
+    const agent = desk.list.agent();
+    agent.look();
+    await (await agent.ask('desk.archive.clear-archive')).yes?.();
+    expect(desk.trail.steps().map(receiptOf).at(-1)).toMatchObject({
+      what: 'desk.archive.clear-archive',
+      notes: ['yes: user', 'changed: archivedCount'],
+    });
+  });
 
-    desk.session.confirmAsk('desk.archive.clear-archive', { source: 'agent' });
-    const lines = confirmLinesOf(desk.session.confirms());
-    expect(lines).toHaveLength(1);
-    expect(lines[0]?.kind).toBe('ask');
-    expect(lines[0]?.affordanceId).toBe('desk.archive.clear-archive');
-    expect(lines[0]?.willDo).toEqual([
-      'Permanently delete every archived ticket',
-      'claims to write: archivedCount',
-    ]);
+  it('are there for a click of a person too', async () => {
+    const desk = await bootDesk();
+    desk.session.fire('desk.open-compose', { source: 'user', invoke: false }); // what the sensor of the page does with a click
+    desk.store.commands.openCompose();
+    await flush();
+    expect(desk.trail.steps().map(receiptOf).at(-1)).toMatchObject({ who: 'user', what: 'desk.open-compose', ended: 'done', notes: ['changed: composeOpen'] });
+  });
+
+  it('say why when something went wrong, and when nobody knows all of it', () => {
+    const step = { id: 'a#1', action: 'a', at: 0, by: { kind: 'agent' as const, saidBy: 'app' as const }, reads: [], entries: [], changed: [] };
+    expect(receiptOf({ ...step, ended: 'failed', why: 'No line', incomplete: ['changed'] }).notes).toEqual(['not all that changed is known', 'why: No line']);
   });
 });

@@ -24,12 +24,9 @@
  * - Let a later observation re-settle → 2 red (`settled: false` after rest).
  * - Write the declared keys from an observation → 2 red (the library would be
  *   inventing the app's own state, and the app's verify would then pass).
- * - Drop `externalReportData` from `settledFacts` → 2 red (a served 'performed'
- *   that cannot be told from a handler this library watched run).
- * - Serve the `evidenceRef`'s own text → 1 red (a pointer dressed as a check).
  */
 import { describe, expect, it } from 'vitest';
-import { GraphValidationError, buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { GraphValidationError, buildNavigationGraph } from '../src/index.js';
 import type { InteractionSession, NavigationGraph } from '../src/index.js';
 import {
   OBSERVATION_TEXT_MAX,
@@ -37,6 +34,7 @@ import {
   checkEffectPolicy,
   observationFault,
 } from '../src/traverse/effect-policy.js';
+import { agentPress } from './agent-press.js';
 
 const PAY = 'shop.pay';
 
@@ -138,15 +136,15 @@ describe('the declaration: one word, judged for coherence at the keyboard', () =
 
 describe('with the policy off, a declaration refuses nothing', () => {
   it('fires a high-effect action that declared no observability at all', () => {
-    expect(session('none').fire(PAY, { source: 'agent' }).ok).toBe(true);
+    expect(session('none').fire(PAY, { source: 'user' }).ok).toBe(true);
   });
 
   it('fires one whose only answer is key presence', () => {
-    expect(session('state-delta').fire(PAY, { source: 'agent' }).ok).toBe(true);
+    expect(session('state-delta').fire(PAY, { source: 'user' }).ok).toBe(true);
   });
 
   it('fires one the app itself calls unobservable', () => {
-    expect(session('unobservable').fire(PAY, { source: 'agent' }).ok).toBe(true);
+    expect(session('unobservable').fire(PAY, { source: 'user' }).ok).toBe(true);
   });
 });
 
@@ -156,7 +154,7 @@ describe('with the policy off, a declaration refuses nothing', () => {
 
 describe('with the policy on, a high-effect action must be checkable', () => {
   it('refuses one that says nothing, and asks for the declaration', () => {
-    const fired = session('none', { enforce: true }).fire(PAY, { source: 'agent' });
+    const fired = agentPress(session('none', { enforce: true }), PAY);
 
     expect(fired).toEqual({
       ok: false,
@@ -167,7 +165,7 @@ describe('with the policy on, a high-effect action must be checkable', () => {
   });
 
   it('refuses KEY PRESENCE — it is not value correctness, and never was', () => {
-    const fired = session('state-delta', { enforce: true }).fire(PAY, { source: 'agent' });
+    const fired = agentPress(session('state-delta', { enforce: true }), PAY);
 
     // MUTATION PROOF: add 'state-delta' to VERIFIABLE_OBSERVABILITY and this
     // goes green — the policy would then accept `orderId: null` as proof that an
@@ -182,37 +180,35 @@ describe('with the policy on, a high-effect action must be checkable', () => {
   });
 
   it('refuses the app’s own honest "nobody can tell"', () => {
-    const fired = session('unobservable', { enforce: true }).fire(PAY, { source: 'agent' });
+    const fired = agentPress(session('unobservable', { enforce: true }), PAY);
 
     expect(!fired.ok && fired.reason).toBe('EFFECT_NOT_VERIFIABLE');
   });
 
   it('allows a declared postcondition, a declared navigation, and an external report', () => {
-    expect(session('postcondition', { enforce: true }).fire(PAY, { source: 'agent' }).ok).toBe(true);
-    expect(session('navigation', { enforce: true }).fire(PAY, { source: 'agent' }).ok).toBe(true);
-    expect(session('external', { enforce: true }).fire(PAY, { source: 'agent' }).ok).toBe(true);
+    for (const word of ['postcondition', 'navigation', 'external'] as const) {
+      const live = session(word, { enforce: true });
+      expect(live.fire(PAY, { source: 'user' }).ok).toBe(true);
+      // An agent is held by nothing but the yes of a person, and that is asked for after this policy.
+      expect(agentPress(session(word, { enforce: true }), PAY)).toMatchObject({ reason: 'APPROVAL_REQUIRED' });
+    }
   });
 
   it('asks nothing of a low-effect action', () => {
-    expect(session('none', { enforce: true }).fire('shop.browse', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session('none', { enforce: true }), 'shop.browse').ok).toBe(true);
   });
 
   it('records what already happened — a report is not a request to act', () => {
     expect(session('none', { enforce: true }).fire(PAY, { source: 'user', invoke: false }).ok).toBe(true);
   });
 
-  it('writes the refusal to the ledger, and tells the model whose problem it is', () => {
+  it('writes the refusal to the ledger', () => {
     const live = session('state-delta', { enforce: true });
-    const port = serveToAgent(live, { source: 'agent' });
-
-    const result = port.call('shop.do_action', { action: PAY, confirm: true });
+    agentPress(live, PAY);
 
     expect(live.gaps()).toMatchObject([
       { kind: 'fire-rejected', affordanceId: PAY, rejectionReason: 'EFFECT_NOT_VERIFIABLE' },
     ]);
-    expect(result['needs']).toBe('postcondition');
-    expect(result['observability']).toBe('state-delta');
-    expect(String(result['why'])).toMatch(/missing declaration in the app itself/);
   });
 
   it('is a pure question, asked the same way with no session in the room', () => {
@@ -230,7 +226,7 @@ describe('with the policy on, a high-effect action must be checkable', () => {
 describe('observeEffect — the app hands in what only it can see', () => {
   it('settles a fire nothing here could have observed, and records the report', async () => {
     const live = session('external');
-    const fired = live.fire(PAY, { source: 'agent' });
+    const fired = live.fire(PAY, { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
 
     const observed = live.observeEffect(fired.transition.id, {
@@ -248,70 +244,9 @@ describe('observeEffect — the app hands in what only it can see', () => {
     expect(typeof fired.transition.observations?.[0].recordedAt).toBe('number');
   });
 
-  // THE SURFACE A MODEL ACTUALLY READS. `effectStatus: 'performed'` is the same
-  // word for a handler this library watched run and for a sentence somebody
-  // handed in about a processor it cannot see, and `effectVerified:
-  // 'unobservable'` only says nobody checked the WRITES. The library holds the
-  // distinguishing fact; withholding it flattens report and fact into one word.
-  it('SAYS WHO ANSWERED — a served settlement tells an external report from a watched one', async () => {
-    const live = session('external');
-    const port = serveToAgent(live, { source: 'agent' });
-    const fired = live.fire(PAY, { source: 'agent' });
-    if (!fired.ok) throw new Error('the fire was refused');
-    live.observeEffect(fired.transition.id, {
-      source: 'ops-desk',
-      status: 'performed',
-      evidenceRef: 'evt_1P2x',
-    });
-    await fired.whenSettled;
-
-    const answer = port.call('shop.did_it_work', { transitionId: fired.transition.id });
-
-    expect(answer).toMatchObject({
-      effectStatus: 'performed',
-      settledBy: 'external-report',
-      reportedBy: 'ops-desk',
-      evidenceOnRecord: true,
-    });
-    expect(String(answer['settledByMeans'])).toMatch(/a report is not proof/);
-    // THE POINTER ITSELF NEVER CROSSES: this library does not follow it, so
-    // quoting it would dress a reference up as a check.
-    expect(JSON.stringify(answer)).not.toContain('evt_1P2x');
-  });
-
-  it('a report with NO reference says so by silence — absence, never a cheerful false', async () => {
-    const live = session('external');
-    const port = serveToAgent(live, { source: 'agent' });
-    const fired = live.fire(PAY, { source: 'agent' });
-    if (!fired.ok) throw new Error('the fire was refused');
-    live.observeEffect(fired.transition.id, { source: 'ops-desk', status: 'performed' });
-    await fired.whenSettled;
-
-    const answer = port.call('shop.did_it_work', { transitionId: fired.transition.id });
-
-    expect(answer).toMatchObject({ settledBy: 'external-report', reportedBy: 'ops-desk' });
-    expect(answer).not.toHaveProperty('evidenceOnRecord');
-  });
-
-  it('and an ordinary settlement says none of it — silence, not a second word for "we watched it"', async () => {
-    const live = session('none');
-    const port = serveToAgent(live, { source: 'agent' });
-    const fired = port.call('shop.do_action', { action: PAY, confirm: true });
-    const id = fired['transitionId'] as string;
-    live.updateState({ paid: true }, { transitionId: id });
-    await live.settlementOf(id);
-
-    const answer = port.call('shop.did_it_work', { transitionId: id });
-
-    expect(answer['effectStatus']).toBe('performed');
-    for (const key of ['settledBy', 'reportedBy', 'evidenceOnRecord', 'settledByMeans']) {
-      expect(answer).not.toHaveProperty(key);
-    }
-  });
-
   it('invents NO state — a report is not a delta', async () => {
     const live = session('external');
-    const fired = live.fire(PAY, { source: 'agent' });
+    const fired = live.fire(PAY, { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
 
     live.observeEffect(fired.transition.id, { source: 'stripe-webhook', status: 'performed' });
@@ -325,7 +260,7 @@ describe('observeEffect — the app hands in what only it can see', () => {
 
   it('carries a refusal into the ordinary failure spine', async () => {
     const live = session('external');
-    const fired = live.fire(PAY, { source: 'agent' });
+    const fired = live.fire(PAY, { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
 
     live.observeEffect(fired.transition.id, { source: 'bank', status: 'refused' });
@@ -340,7 +275,7 @@ describe('observeEffect — the app hands in what only it can see', () => {
 
   it('APPENDS a later report and leaves the receipt alone', async () => {
     const live = session('external');
-    const fired = live.fire(PAY, { source: 'agent' });
+    const fired = live.fire(PAY, { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
     live.observeEffect(fired.transition.id, { source: 'stripe-webhook', status: 'performed' });
     const receipt = await fired.whenSettled;
@@ -364,7 +299,7 @@ describe('observeEffect — the app hands in what only it can see', () => {
     // `browse` declares no writes, so it never joins the pending queue: its
     // question is open because a handler is running, not because a report is
     // owed. The door answers that one too.
-    const fired = live.fire('shop.browse', { source: 'agent' });
+    const fired = agentPress(live, 'shop.browse');
     if (!fired.ok) throw new Error('the fire was refused');
 
     const observed = live.observeEffect(fired.transition.id, { source: 'kiosk', status: 'performed' });
@@ -377,7 +312,7 @@ describe('observeEffect — the app hands in what only it can see', () => {
 
   it('hands out copies — a reader cannot rewrite the trail', () => {
     const live = session('external');
-    const fired = live.fire(PAY, { source: 'agent' });
+    const fired = live.fire(PAY, { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
     live.observeEffect(fired.transition.id, { source: 'stripe-webhook', status: 'performed' });
 
@@ -388,7 +323,7 @@ describe('observeEffect — the app hands in what only it can see', () => {
 
   it('emits the row so a listener sees the corroboration land', () => {
     const live = session('external');
-    const fired = live.fire(PAY, { source: 'agent' });
+    const fired = live.fire(PAY, { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
     live.observeEffect(fired.transition.id, { source: 'first', status: 'performed' });
     const seen: unknown[] = [];
@@ -402,7 +337,7 @@ describe('observeEffect — the app hands in what only it can see', () => {
 
   it('caps the app’s own strings, with a marker rather than a silent drop', () => {
     const live = session('external');
-    const fired = live.fire(PAY, { source: 'agent' });
+    const fired = live.fire(PAY, { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
 
     live.observeEffect(fired.transition.id, {
@@ -435,7 +370,7 @@ describe('observeEffect — the app hands in what only it can see', () => {
     });
     const live = graph.createSession({ node: 'shop', state: { paid: false }, onWarn: () => undefined });
     live.registerHandlers({ group: 'app', handlers: { 'shop.pay': () => undefined } });
-    const fired = live.fire('shop.pay', { source: 'agent' });
+    const fired = live.fire('shop.pay', { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
 
     live.observeEffect(fired.transition.id, { source: 'stripe-webhook', status: 'performed' });
@@ -448,7 +383,7 @@ describe('observeEffect — the app hands in what only it can see', () => {
 
   it('refuses an id it does not know, and names what it can still answer for', () => {
     const live = session('external');
-    const fired = live.fire(PAY, { source: 'agent' });
+    const fired = live.fire(PAY, { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
 
     const answer = live.observeEffect('shop.pay#404', { source: 'x', status: 'performed' });
@@ -472,7 +407,7 @@ describe('observeEffect — the app hands in what only it can see', () => {
 
   it('refuses a report it cannot read, and says which half is wrong', () => {
     const live = session('external');
-    const fired = live.fire(PAY, { source: 'agent' });
+    const fired = live.fire(PAY, { source: 'user' });
     if (!fired.ok) throw new Error('the fire was refused');
     const id = fired.transition.id;
 

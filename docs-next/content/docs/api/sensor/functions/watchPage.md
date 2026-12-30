@@ -6,7 +6,7 @@ title: watchPage
 
 > **watchPage**(`session`, `options`): [`BindingAwarePageWatch`](/api/sensor/interfaces/BindingAwarePageWatch)
 
-Defined in: [src/sensor/watch-page.ts:135](https://github.com/footprintjs/hcifootprint/blob/main/src/sensor/watch-page.ts#L135)
+Defined in: [src/sensor/watch-page.ts:134](https://github.com/footprintjs/hcifootprint/blob/main/src/sensor/watch-page.ts#L134)
 
 Attach the sensor to a page. The session is the single source of truth for what
 to watch; `options.root` is the only thing about the environment the library is

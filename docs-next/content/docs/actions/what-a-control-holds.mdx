@@ -1,6 +1,6 @@
 ---
 title: What a control holds
-description: The draft already in the box, on the action row the model reads — declared by your app, read late, never scraped, and governed by the same redaction list as the payload it is about to become.
+description: The draft already in the box, on the row of the action — declared by your app, read late, never scraped, and governed by the same redaction list as the payload it is about to become.
 ---
 
 ## The failure this prevents
@@ -13,7 +13,8 @@ two turns ago.
 So it did one of the two things it could do. It asked the human to retype what they were looking
 at, or it invented a value and fired.
 
-`holds` is that fact, on the row, one turn before anything fires.
+`holds` is that fact, on the row of [`session.available()`](doc:reading-an-action-row), one turn before
+anything fires. [An agent on the list](#for-an-agent-something-to-look-up) can look it up.
 
 ## The two wires
 
@@ -66,25 +67,43 @@ watch.attach({ edge: 'compose.save', element: field, value: () => ({ body: draft
 One declaration, and the per-element one **wins** when both exist — most specific, the same
 declaration-outranks-recognition rule the sensor's own two evidence levels follow.
 
-## What the model gets
+## What stands on the row
 
 ```jsonc
-{ "action": "compose.save", "does": "Save the draft",
-  "expects": { "type": "object", "properties": { "body": { "type": "string" } } },
+{ "affordanceId": "compose.save", "description": "Save the draft",
+  "expects": { "type": "object", "properties": { "body": { "type": "string" } }, "required": ["body"] },
   "holds": { "body": "ship it before" } }        // ← what the box has RIGHT NOW
 ```
 
-**A reading, never a binding.** Firing still sends the caller's own `input` — `holds` says what
-the control had when the row was served, and a human typing between the two makes the row stale by
+**A reading, never a binding.** Firing still sends the caller's own `payload` — `holds` says what
+the control had when the row was made, and a human typing between the two makes the row stale by
 design. It is a fact about the app one turn early, not a promise about the next fire.
 
-**Read late.** The getter runs when the row is assembled, so two `whats_here` calls a keystroke
+**Read late.** The getter runs when the row is assembled, so two calls of `available()` a keystroke
 apart carry two different values. There is no cached first read anywhere in this path.
 
 It is also **bounded exactly like a handler's return** — depth, breadth and string length capped by
-the same sanitizer — so a control holding a large object cannot blow up a tool result. A reader
+the same sanitizer — so a control holding a large object cannot blow up the row. A reader
 answering something the bounded copy drops entirely (a function, say) lands back in the absence
 column below rather than serving an empty shape.
+
+## For an agent: something to look up
+
+The [list of the page](doc:one-list-for-the-page) says what can be done, and nothing about what a box
+holds. When your agent has to know it, put it there as a lookup. It changes nothing, and is no step:
+
+```ts
+const heldBy = (id: string) => session.available().edges.find((edge) => edge.affordanceId === id)?.holds;
+
+list.add('compose.draft', {
+  does: 'Reads what stands in the box of the draft now',
+  looks: () => heldBy('compose.save') ?? 'not known',
+});
+// agent.ask('compose.draft') → { ended: 'done', say: { body: 'ship it before' }, changes: {} }
+```
+
+Read it from the row, as here, and what is [hidden](#redaction-point-4--the-hidden-field-cannot-ride-the-row-instead)
+there is hidden from the agent too.
 
 ## Absence is the default, and it is honest
 
@@ -115,7 +134,7 @@ throws and **names the unknown tool**. A leaf name and its qualified id are the 
 **Nothing is ever read off the DOM.** That is the sensor's own law and it holds here for the same
 reason: the DOM is a *rendering* of your app's state, not the state — a component library's
 combobox keeps its value in state and its input's `value` empty, and scraping it produces a
-plausible-looking wrong value, which on a row a model reads is indistinguishable from a right one.
+plausible-looking wrong value, which on a row is indistinguishable from a right one.
 
 ### Why a repeats row holds nothing
 
@@ -130,8 +149,7 @@ instance key.
 What a control holds **is** the future fire's payload, one turn early. So
 [`redactedFields.payload`](doc:receipts#redactedfields--hiding-a-field-inside-the-data) governs it
 too — the same list, the same dot paths, the same `'[REDACTED]'` marker — or a field hidden from the
-log and the approval card simply rides out in the clear a turn sooner, on the row a model reads
-before it fires anything.
+log and from the question to a person simply rides out in the clear a turn sooner, on the row.
 
 ```ts twoslash
 import type { NavigationGraph } from 'hcifootprint';
@@ -143,18 +161,17 @@ const session = graph.createSession({
 });
 ```
 
-With a `holds` reader answering `{ password: 's3cret' }`, the model's row reads:
+With a `holds` reader answering `{ password: 's3cret' }`, the row reads:
 
 ```jsonc
-{ "action": "compose.sign-in", "holds": { "password": "[REDACTED]" } }
+{ "affordanceId": "compose.sign-in", "holds": { "password": "[REDACTED]" } }
 ```
 
-…while the real value still does everything it always did: the human's approval binds to it, and
-the fire that spends that approval crosses. The consent gate compares the fire against a faithful
-detached copy, never against a rendering, so a marker can never turn a mismatch into a match.
+…while the real value still does everything it always did. Your function gets it, also when
+[a person has to say yes first](doc:receipts): what runs is the input itself, and never what was shown.
 
-The four points, now stated as four: the record's `payload`, the record's `produced`, the receipts'
-`willUse.input`, and the served row's `holds`.
+The four points, now stated as four: the record's `payload`, the record's `produced`, the question that
+a person is asked, and the served row's `holds`.
 
 ## Lifetimes
 
@@ -178,5 +195,5 @@ The four points, now stated as four: the record's `payload`, the record's `produ
   compute, fetch, or write in it.
 - **A path names a field inside a value.** A control holding a bare string is named the same way it
   is on the record — which is to say it cannot be. Redact by field, or do not put it on the row.
-- **It never changes what a fire sends.** If the model wants to submit what the box holds, it has
-  to pass it as `input`.
+- **It never changes what a fire sends.** An agent that wants to submit what the box holds has to
+  pass it as `payload`.

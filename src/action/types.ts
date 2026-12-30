@@ -118,7 +118,7 @@ export interface ActionProgressDeclaration<
  * "A verified settlement's evidence is a value of this governed kind." The
  * proof of an effect that makes a NEW thing (a dataset, a receipt, a created
  * record) — distinct from the top-level `produces`, which is what the
- * handler RETURNS (the value a walk carries to the next step).
+ * handler RETURNS.
  */
 export interface ActionEvidenceDeclaration {
   readonly kind: string;
@@ -373,15 +373,13 @@ export interface ConnectActionOptions<
   /** Optional sink for observer failures; neither observer can replace app behavior. */
   readonly onInvocationError?: (error: unknown) => void | PromiseLike<void>;
   /**
-   * Who invokes THIS connection through its direct doors (`invoke`,
-   * `invokeContinuation`). Declared, never inferred: `humanReporting` says
-   * which subsystem reports a person's interaction, not who called `invoke()`.
-   * Checked against the definition's `principal.mayInvoke` at connect, so it
-   * can never file an invocation under a principal the definition refuses.
-   * Absent: direct invocations stay `'unknown'`. A caller other than this
-   * one uses the principal port (`runtime.forPrincipal`), which stamps its own.
+   * Who invokes THIS connection through its direct doors (`invoke`, `invokeContinuation`). Declared, never inferred:
+   * `humanReporting` says which subsystem reports a person's interaction, not who called `invoke()`. Checked against the
+   * definition's `principal.mayInvoke` at connect, so it can never file an invocation under a principal the definition
+   * refuses. Absent: direct invocations stay `'unknown'`. An agent has no direct door: it asks through an action list
+   * (`joinLiveControls`). Any other caller uses the principal port (`runtime.forPrincipal`), which stamps its own.
    */
-  readonly invokedBy?: Exclude<Principal, 'unknown'>;
+  readonly invokedBy?: 'user' | 'system';
 }
 
 export interface ActionAttachment {
@@ -796,7 +794,7 @@ export type ActionContractActivation = 'require-active' | 'disclosure';
 export interface ActionInputSchemaContext<Id extends string = string> {
   readonly definition: ActionDefinitionRef<Id>;
   readonly binding: ActionBindingRef<Id>;
-  /** `'evidence'` (2.6.0): the value is a verified settlement's evidence,
+  /** `'evidence'`: the value is a verified settlement's evidence,
    *  checked against its governed kind's catalog schema. */
   readonly source: 'bound' | 'caller' | 'evidence';
 }
@@ -865,7 +863,7 @@ export interface ActionRuntimeOptions {
    */
   readonly kinds?: import('./kinds.js').KindCatalog;
   /** Bound the settled history. Absent: every transition is kept until
-   *  `forgetTransition` releases it (the pre-2.6 behaviour). */
+   *  `forgetTransition` releases it. */
   readonly history?: ActionHistoryPolicy;
 }
 
@@ -885,7 +883,8 @@ export interface PrincipalActionPort<P extends Principal = Principal> {
     offer: OpenActionOffer<Id, F, P>,
     input: Parameters<F>[0],
   ): ActionInvocation<Awaited<ReturnType<F>>, Id, 'mutation'>;
-  /** Enumerate exact retained offers this principal is permitted to invoke. */
+  /** Enumerate exact retained offers this principal is permitted to invoke. For 'agent' and 'unknown' there is none where
+   *  a person has to say yes (`requiresHumanApproval`): nobody is asked here. An action list asks (`joinLiveControls`). */
   offers<
     F extends (...args: any[]) => any,
     Id extends string = string,

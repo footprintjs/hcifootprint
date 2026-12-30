@@ -24,7 +24,7 @@ in the order you need them.
 | 1 | **Return the promise** | `handler: (p) => save.mutateAsync(p)` | the settlement, from your app, on the call path that started it |
 | 2 | **Name the fire** | `updateState(delta, { transitionId })` | attribution that cannot be mismatched |
 | 3 | **Say you are working** | `setBusy(…)` in a `try/finally` | a mid-flight control that does not read as a broken one |
-| 4 | **Ask later** | `did_it_work` / `settleWithinMs` | an answer whenever you want one, and never a guessed one |
+| 4 | **Ask later** | `settlementOf(id)` / `settlementIfKnown(id)` | an answer whenever you want one, and never a guessed one |
 
 Do 1 and 3 and you have the whole story for a single-action-at-a-time app. Add 2 the moment two
 fires can be in the air at once.
@@ -137,28 +137,22 @@ const actions: LiveAction[] = [
 ];
 ```
 
-All three land on the same served key. **`busy` is a label, never a flag** — there is no boolean form
+All three land on the same key of the row. **`busy` is a label, never a flag** — there is no boolean form
 and no `busyWhen`, because a condition can prove a state but cannot write prose. And it gates
 nothing: if you also mean *nobody may press it*, `setEnabled(false)` is the wire that says so.
 [The third state, in full](doc:when-a-control-is-busy).
 
-### 4. Ask later — a poll, not a wait
+### 4. Ask later — wait, or have a look
 
-```jsonc
-// the fire's own result told you the door:
-{ "effectStatus": "pending", "transitionId": "compose.save#0", "howToSettle": "did_it_work" }
+```ts
+await session.settlementOf(id);  // waits, and gives the receipt once there is one
+session.settlementIfKnown(id);   // the receipt now, or undefined while there is none
 ```
 
-[`did_it_work`](doc:modes#did-it-work) answers **immediately**, every time, and never blocks:
-`settled: true` with the receipt, `still-pending` while that is the truth (with
-`stillWorking: true` beside it when your app has opened a piece of work), or a refusal **by name** for
-an id no settlement can exist for. In process the same truths are `settlementOf` (a promise),
-`settlementIfKnown` (now, or nothing) and `port.settledAnswer(id)`.
+Both refuse **by name** an id that no settlement can exist for.
 
-Over MCP, `settleWithinMs` folds a settlement that lands quickly into the same result — **keep the
-ceiling well under your host's own timeout**, because this server sends no progress notifications, so
-a long ceiling only means the client gives up first and reports an error about an action that may
-well have succeeded.
+**An agent has nothing to ask later.** On the [list](doc:one-list-for-the-page) its press waits for the
+end, and [the answer says how it ended](doc:waiting-for-the-app#an-agent-waits-for-the-end).
 
 ## What not to build
 
@@ -166,8 +160,8 @@ Each of these was tried by a real integration, and each has a door already:
 
 | the reflex | why it goes wrong | the door |
 |---|---|---|
-| a stopwatch that calls it failed | *it has been a while* is not evidence of **done** or **failed** | `did_it_work`, for as long as you like |
-| a transition listener that rewrites results | you are re-deriving a settlement the session already holds | `settlementOf` / `settledAnswer` |
+| a stopwatch that calls it failed | *it has been a while* is not evidence of **done** or **failed** | `settlementIfKnown`, as often as you like |
+| a transition listener that rewrites results | you are re-deriving a settlement the session already holds | `settlementOf` |
 | a boolean kept only for the library | a second copy of a fact, and the copy nobody looks at is the one that rots | pass the flag your screen already depends on |
 | attributing a report to the newest fire | right only when handlers finish in order — the case FIFO already handles — and unfalsifiable otherwise | `{ transitionId }` |
 

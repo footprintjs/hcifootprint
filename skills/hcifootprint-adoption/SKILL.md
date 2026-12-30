@@ -1,6 +1,6 @@
 ---
 name: hcifootprint-adoption
-description: Add hcifootprint to an existing web app so agents can discover and execute declared UI actions through direct tools, MCP, or browser WebMCP. Use for app integration rather than changes to the library itself.
+description: Add hcifootprint to an existing web app so agents can discover and execute declared UI actions through two tools, in the app's own loop, over MCP, or in the page (WebMCP). Use for app integration rather than changes to the library itself.
 ---
 
 Use the application's existing routes, controls, handlers and permissions.
@@ -16,12 +16,12 @@ and [adoption ladder](https://footprintjs.github.io/hcifootprint/docs/get-starte
 
 ## Connect the app
 
-Reuse route, journey and live-action sources where available. For Session serving,
+Reuse route, journey and live-action sources where available. For a Session,
 connect existing handlers with `registerActions` or `fromLiveStore`. Report actual
 page and state changes through `sync` and `updateState`.
 
 Callable `defineAction`/`ActionRuntime` bindings are a separate surface: they do
-not automatically become Session affordances or served tools. Read the
+not automatically become Session affordances. Read the
 [action-binding guide](https://footprintjs.github.io/hcifootprint/docs/actions/live-bindings)
 when the task needs those bindings.
 
@@ -33,66 +33,76 @@ the handle behind an indefinite effect wait or infer completion from a timer.
 For a continuing task, choose the existing layer:
 
 - [Session journeys](https://footprintjs.github.io/hcifootprint/docs/map/journeys) describe
-  named flows across pages and model turns. Use the served ready/later steps, human pauses
-  and settlement results to choose the next move; a journey is not an automatic batch executor.
-- [Callable walks](https://footprintjs.github.io/hcifootprint/docs/actions/the-walk) use
-  `beginWalk(runtime, 'agent')` for a known sequential plan. Each step rechecks its live offer;
-  explicit `carry` uses an earlier declared `produces`. Render `onRow` manifests and retain
-  interruption reasons. Replan or ask a person when a new decision is needed.
+  named flows across pages. The app says where one begins (`commitJourney`) and where it is over
+  (`leaveJourney`), as only one is open at a time. `journeyPlan` and `journeyStanding` say where one
+  stands; a journey is not an automatic batch executor.
 - For progress within one callable action, declare `settle.progress`, report actual stages
   with `reportProgress`, and subscribe through `invocation.progress`. Progress is not effect
-  verification. A walk's `completed` means its invocations performed, not that every effect
-  was verified. Callable walks are not automatically served through Session/MCP/WebMCP.
+  verification.
 
-**Parallel actions require 3.2.0 or newer:** use
-`walk.parallel(steps, { concurrency, onRow })` for
-independently available actions/background work, with no `carry` between parallel items.
-Its concurrency limit bounds running invocations; completion does not await every effect.
-Read the [parallel guide](https://footprintjs.github.io/hcifootprint/docs/actions/the-walk#parallel-independent-actions)
-for ordering, failures and interruption.
+Nothing here runs several actions by itself: an agent does one after the other on the list. The app's own plan goes through
+`runtime.forPrincipal('system')`, step by step, and not through `connection.invoke()`, which asks nobody and counts as whoever
+`invokedBy` names.
+Let it go on only after `performed`, as `whenInvoked` does not throw when a function has failed. `node` is a binding
+label, and proves no visibility. The app must disconnect unmounted controls, or report
+enabledness for the active page when hidden controls remain mounted.
 
-Keep navigation-dependent page-1 → page-2 work sequential. `node` is a binding label; neither
-it nor different node names prove visibility or independence. The app must disconnect unmounted
-controls, or report enabledness for the active page when hidden controls remain mounted.
-Separate browser contexts exist only if the host provides them. Browser automation can also
-batch: choose based on declared semantics and actual evidence, not an assumed model turn per click.
+## Give it to the agent
 
-Choose the host boundary the application needs:
+An agent gets two tools that never change, `look` and `ask`, from an action list of `foottrailjs`
+that the app shares with its other libraries. Put the actions of the session there with
+`joinActionList(session, list)` from `hcifootprint/action-list` (experimental), and the live controls
+of an action runtime with `joinLiveControls`. Then choose the host boundary the application needs:
 
-- Direct integration: `serveToAgent(session)`, then `tools()` and `call()`.
-- MCP: `mcpServer` from `hcifootprint/mcp`; the MCP SDK is an optional peer.
-- Browser WebMCP: `registerWebMcpTools` from `hcifootprint/webmcp`, with an
-  explicitly supplied host context and owner `AbortSignal`. Read the
-  [compatibility and lifecycle guidance](https://footprintjs.github.io/hcifootprint/docs/reference/webmcp)
-  before registering tools, especially from a React effect.
+- Own loop: `agentTools(list.agent(), confirm)` from `foottrailjs/tools`. `confirm` asks a person of the app, and gives back
+  `'user'` only when they have agreed. Hand over a signal (`turn(calls, until)`) for when the chat is stopped or closed.
+- MCP: `mcpServer` from `foottrailjs/mcp`; the app installs `@modelcontextprotocol/sdk` itself, 1.32 or newer, as older
+  ones have known security holes. Over HTTP that is not enough: set `maxRequestBodySize` on the transport to what the
+  actions need, and check that a token was made for this server.
+- In the page, for an agent that the browser brings (WebMCP): `putInPage` from `foottrailjs/page`.
 
-For large action lists, [bounded reads](https://footprintjs.github.io/hcifootprint/docs/map/modes#bounded-action-rows)
-use optional `actionProjection.maxBytes`. This caps the serialized actions array
-only, preserving complete rows and disclosing omissions. Follow `nextCursor`;
-restart a read when its cursor is stale. This is not a cap on total response
-bytes, CPU work or model tokens. Default serving remains unchanged.
+Through the last two the calls can come one by one, so a step can run after one that did not work. What must be true before a
+step, its function has to check by itself, as it runs, in the app's store, or in a ref that is written where the state is changed.
+A ref that each redraw brings up to date is one press behind, and what the function had when it was connected is old. A
+`when` is no such check, as it goes by what the app has reported last.
+
+Say what each action `reads` and `writes`, with `writes: []` for one that changes nothing, and report all
+that it writes in one go, before its function is through. For an action with `confirm: true` that matters most: without
+`reads`, any change of the page takes the yes of the person away. `checkGraph` from `hcifootprint/testing/lint` names each one.
+
+**The model reads all that the app reports with `updateState`, and what people send with a press.** Before real people use it, look
+at one `agent.look()` yourself, and keep private names out with `createTrail({ redact: [...] })`. Of an `Error` that a function
+throws, an agent then reads only the kind, so give back what it has to know: `{ ok: false, error: '…' }`. A plain text that is
+thrown goes through whole. The state goes out whole at each look: keep long tables out of it, and give lists in the place of a
+`Set` or a `Map`, which no agent can read.
+
+Read [two tools for any model](https://footprintjs.github.io/hcifootprint/docs/map/two-tools)
+and [one list for the whole page](https://footprintjs.github.io/hcifootprint/docs/actions/one-list-for-the-page)
+before connecting, especially from a React effect.
 
 ## Preserve the application's meaning
 
-Use separate runtime/session and port lifetimes for each user or conversation. For Session
-serving, keep input validation, execution and approval in the existing Session. Callable
+Use a separate runtime or session for each user, and a separate agent of the list
+(`list.agent()`) for each conversation. Keep input validation and execution in the existing Session. Callable
 bindings use their own principal port and validation; strict contract activation refuses
 state or approval clauses that runtime cannot enforce. Do not switch to disclosure mode
-merely to make a blocked flow run. Leave a model's port principal as `agent`; do not stamp it
-`user` to bypass a refusal.
-`confirm: true` alone is not proof of human approval: use `requireHumanApproval`
-when enforcement is required, with the application's recorded decision.
+merely to make a blocked flow run. Let a model act through the list only, so that its presses are
+noted as `agent`; do not fire as `user` to bypass a refusal.
+An action with `confirm: true` needs a person's yes when an agent asks for it on the list. Never give
+that yes because the model says so, and keep a "Yes" button of the application away from agents. Code of
+the application that fires as `agent` past the list is refused (`LIST_REQUIRED`).
 
-A pending result is not completion. For Session serving, read `did_it_work` rather than
-repeating the action. For callable invocations, distinguish `whenInvoked` from
+A pending result is not completion. `ask` answers when a press is over; after `no answer` or a stopped
+turn, read the next `look` rather than repeating the action. For callable invocations, distinguish `whenInvoked` from
 `whenEffectSettled`; a handler return or closed progress stream is not a verified effect.
 For Session results, `alreadyTrue` records declared verify conditions that held before firing.
 It is not completion, proof of no change, or proof that a requested input was applied; the handler
-may still write or fail. Read `effectStatus`, `outcome`, `outcomeNow` when present, and any error.
+may still write or fail. Read `effectStatus`, `outcome` and any error.
 `outcomeUnknown` is neither success nor failure: the app lost the reply. Do not repeat the action.
 In a Session handler, return `{ ok: 'unknown', error }` when the request was sent and no reply came
-back, or only a 5xx or 408. Throwing says that nothing ran, and it lets a `mode: 'once'` action run a second time. Later,
-answer each row of `session.unknownOutcomes()` by its id.
+back, or only a 5xx or 408. Later, answer each row of `session.unknownOutcomes()` by its id. Throwing says that nothing ran, and
+it lets a `mode: 'once'` action run a second time. So once such a handler has done its work, such as a payment, catch what
+breaks after that.
 Keep typed refusals and unknown evidence visible. Browser observations may supply authoritative
 adapter evidence when the app defines that contract; a click or visible change alone is not
 automatically proof of business success.
@@ -102,5 +112,5 @@ automatically proof of business success.
 Type-check actual imports against the installed release. Use
 [`hcifootprint/testing`](https://footprintjs.github.io/hcifootprint/docs/reference/testing)
 to exercise discovery, execution, refusal and settlement through the real
-serving port. Check unmount and disposal for React or WebMCP integrations.
+session and an agent of the list. Check unmount and disposal for React integrations and for tools in the page.
 Import record types and readers from `foottrace`, their owner.

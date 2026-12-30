@@ -4,7 +4,7 @@ title: ActionHandle
 
 # Interface: ActionHandle
 
-Defined in: [src/atom/types.ts:1207](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1207)
+Defined in: [src/atom/types.ts:980](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L980)
 
 The handle returned by registerAction — a single-action ActionGroup.
 
@@ -14,7 +14,7 @@ The handle returned by registerAction — a single-action ActionGroup.
 
 > `readonly` **actionId**: `string`
 
-Defined in: [src/atom/types.ts:1210](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1210)
+Defined in: [src/atom/types.ts:983](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L983)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [src/atom/types.ts:1210](https://github.com/footprintjs/hcifootprint
 
 > `readonly` **id**: `string`
 
-Defined in: [src/atom/types.ts:1208](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1208)
+Defined in: [src/atom/types.ts:981](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L981)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/atom/types.ts:1208](https://github.com/footprintjs/hcifootprint
 
 > `readonly` `optional` **node?**: `string`
 
-Defined in: [src/atom/types.ts:1209](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1209)
+Defined in: [src/atom/types.ts:982](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L982)
 
 ## Methods
 
@@ -38,7 +38,7 @@ Defined in: [src/atom/types.ts:1209](https://github.com/footprintjs/hcifootprint
 
 > **setBusy**(`busy`): `void`
 
-Defined in: [src/atom/types.ts:1214](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1214)
+Defined in: [src/atom/types.ts:987](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L987)
 
 Say this action is working right now, in your own words — `undefined` stops saying it.
 
@@ -58,7 +58,7 @@ Say this action is working right now, in your own words — `undefined` stops sa
 
 > **setEnabled**(`enabled`): `void`
 
-Defined in: [src/atom/types.ts:1212](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1212)
+Defined in: [src/atom/types.ts:985](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L985)
 
 Grey out / re-enable this action.
 
@@ -78,7 +78,7 @@ Grey out / re-enable this action.
 
 > **unregister**(): `void`
 
-Defined in: [src/atom/types.ts:1215](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1215)
+Defined in: [src/atom/types.ts:988](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L988)
 
 #### Returns
 

@@ -25,6 +25,10 @@
  *    is mounted, the row actions while the list is. That is what makes
  *    `available().materialized` follow the real UI: nothing is described here
  *    that the app is not, at that moment, able to perform.
+ *
+ * And each action SAYS what it takes, what it reads and what it changes. An agent
+ * is stopped when one of these names has changed since it looked, and by nothing
+ * else. Without them, every change on the desk would stop it.
  */
 import type { LiveAction } from 'hcifootprint';
 import type { ControlId, DeskCommands, DeskState } from './state.js';
@@ -52,14 +56,17 @@ export function buildActions(
   if (state.page === 'desk') {
     // --- the tab switch: DECLARED always, WIRED only when the app wired it ---
     // The desk has two tabs whether or not a function exists to flip them, so
-    // the gesture is published either way. Without a handler an agent fire is
-    // refused NOT_MATERIALIZED carrying this very binding — "a tab switch to
-    // desk.archive", not "nothing is bound".
+    // the gesture is published either way. Without a handler an agent hears
+    // NOT_MATERIALIZED, and this very binding says what is missing — "a tab
+    // switch to desk.archive", not "nothing is bound".
     actions.push({
       node: 'desk',
       name: 'switch-to-archive',
       does: 'Switch the desk to the Archive tab',
       binding: { kind: 'tab', target: 'desk.archive' },
+      input: 'none',
+      reads: [],
+      writes: ['tab'],
       ...(state.tabSwitcherWired ? { handler: () => commands.switchTab('archive') } : {}),
     });
     actions.push({
@@ -67,6 +74,9 @@ export function buildActions(
       name: 'switch-to-inbox',
       does: 'Switch the desk back to the Inbox tab',
       binding: { kind: 'tab', target: 'desk.inbox' },
+      input: 'none',
+      reads: [],
+      writes: ['tab'],
       ...(state.tabSwitcherWired ? { handler: () => commands.switchTab('inbox') } : {}),
     });
 
@@ -76,6 +86,8 @@ export function buildActions(
         name: 'open-compose',
         does: 'Open the compose window to write a new message',
         binding: { kind: 'element', locator: { role: 'button', name: 'Compose' }, actuation: 'click' },
+        input: 'none',
+        reads: [],
         writes: ['composeOpen'],
         handler: () => commands.openCompose(),
       });
@@ -89,16 +101,22 @@ export function buildActions(
         binding: { kind: 'element', locator: { role: 'button', name: 'Send' }, actuation: 'click' },
         // A guard over PROJECTED state, not per-row state: an empty draft
         // cannot be sent, and the refusal carries the evidence that says so.
-        when: { composeDraftLength: { gt: 0 } },
-        writes: ['sentCount', 'composeOpen'],
-        handler: (payload?: unknown) => commands.sendMessage(payload),
+        when: { composeHasDraft: { eq: true } },
+        // It takes nothing: what goes out is what the person has typed, and no
+        // agent can put other words in its place.
+        input: 'none',
+        reads: ['composeHasDraft'],
+        writes: ['sentCount', 'composeOpen', 'composeHasDraft'],
+        handler: () => commands.sendMessage(),
       });
       actions.push({
         node: 'desk.compose',
         name: 'close-compose',
         does: 'Close the compose window without sending',
         binding: { kind: 'element', locator: { role: 'button', name: 'Close' }, actuation: 'click' },
-        writes: ['composeOpen'],
+        input: 'none',
+        reads: [],
+        writes: ['composeOpen', 'composeHasDraft'],
         handler: () => commands.closeCompose(),
       });
     }
@@ -122,6 +140,8 @@ export function buildActions(
           },
           additionalProperties: false,
         },
+        reads: ['inboxTicketIds', 'repliedCount'],
+        writes: [],
         handler: (payload?: unknown) => commands.listTickets(payload),
       });
       // One action PER OPEN TICKET, not per rendered row: the list virtualizes,
@@ -134,6 +154,13 @@ export function buildActions(
           instance: ticket.id,
           does: 'Send a reply to one open ticket',
           binding: { kind: 'element', locator: { role: 'button', name: 'Reply' }, actuation: 'click' },
+          input: {
+            type: 'object',
+            properties: { message: { type: 'string', description: 'What to write to them.' } },
+            required: ['message'],
+            additionalProperties: false,
+          },
+          reads: ['inboxTicketIds'],
           writes: ['repliedCount', 'lastRepliedTo'],
           handler: (payload?: unknown) => commands.reply(ticket.id, payload),
         });
@@ -143,7 +170,9 @@ export function buildActions(
           instance: ticket.id,
           does: 'Archive one open ticket',
           binding: { kind: 'element', locator: { role: 'button', name: 'Archive' }, actuation: 'click' },
-          writes: ['archivedCount', 'inboxTicketIds'],
+          input: 'none',
+          reads: ['inboxTicketIds', 'repliedCount'],
+          writes: ['archivedCount', 'inboxTicketIds', 'openCount'],
           // The desk's rule, per ROW: you may only archive a ticket you have
           // answered. Per-row truth has no home in projected state, so it rides
           // the channel built for it — `enabled`, which serves the button
@@ -162,7 +191,13 @@ export function buildActions(
         does: 'Permanently delete every archived ticket',
         binding: { kind: 'element', locator: { role: 'button', name: 'Clear archive' }, actuation: 'click' },
         confirm: true,
-        writes: ['archivedCount'],
+        // Its button is off then too. Without this, a person would be asked about nothing.
+        enabledWhen: { archivedCount: { gt: 0 } },
+        blockedBecause: { says: 'The archive is empty.', clearedBy: 'user' },
+        input: 'none',
+        reads: ['archivedCount'],
+        // An answered ticket is one no more when it is gone.
+        writes: ['archivedCount', 'repliedCount'],
         handler: () => commands.clearArchive(),
       });
     }
@@ -174,6 +209,8 @@ export function buildActions(
       name: 'wire-tab-switch',
       does: 'Wire the desk’s tab switch to a real handler',
       binding: { kind: 'element', locator: { role: 'switch', name: 'Tab switch wired' }, actuation: 'click' },
+      input: 'none',
+      reads: [],
       writes: ['tabSwitcherWired'],
       handler: () => commands.setTabSwitcherWired(true),
     });
@@ -182,6 +219,8 @@ export function buildActions(
       name: 'toggle-compose-button',
       does: 'Show or hide the desk’s Compose button',
       binding: { kind: 'element', locator: { role: 'switch', name: 'Compose button' }, actuation: 'click' },
+      input: 'none',
+      reads: ['composeButtonShown'],
       writes: ['composeButtonShown'],
       handler: () => commands.toggleComposeButton(),
     });

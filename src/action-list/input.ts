@@ -1,4 +1,6 @@
 /** What an agent hands over with a press: `payload`, and `instance` for one of several rows. One job: its form. */
+import { detectSchema } from 'footprintjs';
+import { misfitsOf } from 'foottrailjs/takes';
 import type { Affordance } from '../atom/types.js';
 import { NO_INPUT, expectsOf } from '../traverse/expects.js';
 
@@ -15,12 +17,17 @@ const partsOf = (given: unknown) => Object.entries(Object(given) as object).filt
 /** Only the known parts go on, so nobody can hand over who acts, or that somebody has said yes. */
 export const pressInputOf = (given: unknown): PressInput => Object.fromEntries(partsOf(given).filter(([part]) => PARTS.includes(part)));
 
-/** What is wrong with the form. Dropped in silence, a part that nobody knows, or a row where there are none, would look as if it counted. */
-export function flawOf(given: unknown, hasRows: boolean): string | false {
-  if (given === undefined || given === null) return false;
-  const parts = hasRows ? PARTS : ['payload'];
-  const isRight = typeof given === 'object' && partsOf(given).every(([part]) => parts.includes(part));
-  return !isRight && `Send an object with nothing but ${parts.join(' and ')}. What the action itself takes goes under payload.`;
+/**
+ * What does not fit, by the names that the agent has sent. Dropped in silence, a part that nobody knows, or a row where there
+ * are none, would look as if it counted. What only the session can say is left to it: which rows there are, and that an
+ * action takes nothing. A checker of the app's own is asked there too, and its JSON Schema can say less than it lets through.
+ */
+export function misfitsIn(given: unknown, action: Affordance, hasRows: boolean): string[] {
+  const payload = detectSchema(action.schema) === 'json-schema' ? expectsOf(action) : {};
+  const form = { type: 'object', additionalProperties: false, properties: { payload, ...(hasRows ? { instance: {} } : {}) } };
+  const isNoObject = typeof (given ?? {}) !== 'object' || Array.isArray(given);
+  // Without a payload it is as if there were an empty one, so only what the action itself requires can be missing.
+  return misfitsOf(form, isNoObject ? given : { payload: {}, ...Object.fromEntries(partsOf(given)) });
 }
 
 const LEFT_OUT: readonly unknown[] = ['optional', 'default', 'ZodOptional', 'ZodDefault'];

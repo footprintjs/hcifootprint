@@ -1,5 +1,7 @@
 # D21 — Contextful actions: the anchor becomes bidirectional
 
+> **Version 6 has taken out `contextBrief()`, which this names.** An agent uses the app through [one list for the page](../../docs-next/content/docs/actions/one-list-for-the-page.mdx) now.
+
 **Status: BUILT 2026-08-05, as papered.** Shipped as `contextful(fn, opts?)` +
 `contextful.sense(anchor, opts?)` on the root entry, `session.sense()` /
 `session.sensedTrail()`, and `TransitionRecord.captured`. Suite 2303/2303 green,

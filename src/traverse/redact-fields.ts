@@ -4,21 +4,21 @@
  * `redactedKeys` governs STATE KEYS: a key named there is stored as a
  * placeholder in the commit log and rendered `'[REDACTED]'` in guard evidence,
  * while live state keeps the raw bytes. It never governed the DATA a transition
- * carries — a fire's payload, a handler's return value, the input on an approval
- * card — and the library said so in its own voice. This module is the other
+ * carries — a fire's payload, a handler's return value, the input in a question
+ * for a person — and the library said so in its own voice. This module is the other
  * half: named PATHS inside those values, replaced by a marker a reader can see.
  *
  * WHY A MARKER AND NOT A DROP. A dropped field reads as a field that was never
  * sent, and a reader — a person auditing the journal, a model reading a result —
  * cannot tell "hidden" from "empty". They go looking for a bug that is not
- * there, or they trust a card that is quietly missing the thing they were meant
- * to judge. The marker is the honesty of the whole mechanism: it says a value
+ * there, or they say yes to a question that is quietly missing the thing they
+ * were meant to judge. The marker is the honesty of the whole mechanism: it says a value
  * was here and you are not being shown it.
  *
  * WHY ABSENT STAYS ABSENT. A path whose value is missing or `undefined` is NOT
  * marked. This library reads undefined as absent everywhere — `updateState`
  * drops undefined-valued keys, a guard key holding undefined is unevaluable,
- * `sanitizeProduced` and `sameInput` both drop undefined-valued keys — so
+ * `sanitizeProduced` and `renderInput` both drop undefined-valued keys — so
  * stamping a marker there would announce a secret that was never sent. `null` IS
  * marked: the app said "explicitly nothing", which is a value it chose to send.
  *
@@ -61,10 +61,9 @@ export const REDACTED = '[REDACTED]';
  * STRUCTURALLY SHARED ON PURPOSE. Only the spine down to a hidden field is
  * rebuilt; untouched branches keep their references, and a path that matches
  * nothing returns the very same value that came in. That is not a shortcut — it
- * is what keeps the default and near-default paths byte-identical: the record
- * has always held the caller's own payload object and cloned it at the export
- * door (`session.ts` `#copyRecord`), so sharing what nothing hid changes no
- * guarantee that existed before.
+ * is what makes the default path cost nothing: the record holds the caller's
+ * own payload object and clones it at the export door (`session.ts`
+ * `#copyRecord`), so sharing what nothing hid takes no guarantee away.
  *
  * NEVER MUTATES the value handed in. The caller's object is the one the handler
  * is about to be given; rewriting it would make redaction change what the app
@@ -102,10 +101,8 @@ function hide(node: unknown, segments: readonly string[]): unknown {
   // A primitive cannot hold a field, so a path pointing past one names nothing.
   if (node === null || (typeof node !== 'object' && typeof node !== 'function')) return node;
   // Fail closed: something we cannot read faithfully is hidden WHOLE rather than
-  // reached into (see the header). Reachable only on the raw-payload channel —
-  // the receipts and `produced` are sanitized to plain shapes before they get
-  // here — and a payload of this shape is one the approval gate already refuses
-  // as 'cannot-judge', so nothing that can fire under enforcement lands on it.
+  // reached into (see the header). Reachable only on the raw-payload channel:
+  // `produced` is sanitized to a plain shape before it gets here.
   if (!isPlain(node)) return REDACTED;
   const [head, ...rest] = segments;
   const record = node as Record<string, unknown>;
@@ -119,9 +116,9 @@ function hide(node: unknown, segments: readonly string[]): unknown {
 
 /**
  * A plain object — the only object shape whose own properties are the whole of
- * it. The same test `same-input.ts` applies before it will compare a value, and
- * deliberately not `payload-shape.ts`'s looser one (which calls a Date plain,
- * because it is judging a JSON Schema and not guarding a secret).
+ * it. The same test `same-input.ts` applies before it renders a value, and
+ * deliberately not `no-input.ts`'s looser one (which calls a Date plain,
+ * because it names what was sent and does not guard a secret).
  */
 function isPlain(value: object): boolean {
   const proto = Object.getPrototypeOf(value) as unknown;

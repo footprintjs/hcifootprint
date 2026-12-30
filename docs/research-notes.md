@@ -1,5 +1,7 @@
 # HCIFootprint — research notes
 
+> **Version 6 has taken out `contextBrief()`, `toMCPTools()`, `ConfirmReceipts`, `confirms()`, `declineConfirm()` and `STALE_CURSOR`, which this names.** An agent uses the app through [one list for the page](../docs-next/content/docs/actions/one-list-for-the-page.mdx) now.
+
 > Working notes toward a paper submission (candidate venues: **IUI 2027**, **CHI 2027**; fallback: UIST, EICS).
 > Kept current as the library evolves — every design claim here is either code-backed (cite the test) or tagged OPEN.
 > The full running decision/hypothesis ledger (`RESEARCH_STATE`, v13 lineage) lives in the project conversation log;

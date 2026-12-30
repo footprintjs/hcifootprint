@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { joinActionList } from '../../src/action-list/index.js';
 import { createSession } from './shop.js';
 import { standInList } from './stand-in-list.js';
+import { agentPress } from '../agent-press.js';
 
 const later = () => new Promise<void>((resolve) => setImmediate(resolve));
 type Handlers = Record<string, (input?: unknown) => unknown>;
@@ -78,7 +79,7 @@ it('it is sure who has opened a page, also when nobody is sure who has changed t
   await later();
   const { list, lines } = standInList();
   joinActionList(session, list);
-  session.fire('desk.ping', { source: 'agent' });
+  agentPress(session, 'desk.ping');
   session.sync('other', { stimulus: 'navigation' });
   session.registerActions('other', { handlers: { back: () => undefined } });
   session.fire('other.back', { source: 'user' });
@@ -94,7 +95,7 @@ it('a press leads to another page, and a change comes with it that can be of som
   const save = { does: 'Save and go back', goTo: 'desk', writes: ['order'], handler: () => undefined };
   session.registerActions('other', { actions: { save } });
   session.sync('desk', { stimulus: 'navigation' });
-  session.fire('desk.ping', { source: 'agent' });
+  agentPress(session, 'desk.ping');
   session.sync('other', { stimulus: 'navigation' });
   session.fire('other.save' as never, { source: 'user' });
   await later();
@@ -107,7 +108,7 @@ it('a press leads to another page, and a change comes with it that can be of som
 
 it('a change that can be of two presses is told as nobody’s, and neither of them says what it changed', async () => {
   const { session, lines } = await joined({ note: () => undefined });
-  session.fire('desk.note', { source: 'agent' });
+  agentPress(session, 'desk.note');
   session.fire('desk.note', { source: 'user' });
   await later();
   session.updateState({ notes: ['first', 'second'] });
@@ -402,8 +403,8 @@ it('a press from just before that changes nothing says how it ended too', async 
   expect(lines.at(-1)).toMatchObject({ action: 'desk.ping', by: 'user', said: [['done', undefined]] });
 });
 
-it('what is at work when the session leaves ends there, as nobody follows it any more', async () => {
-  const session = createSession();
+it('what is at work when the session leaves ends there, and then all that it held is gone, as nobody follows it any more', async () => {
+  const session = createSession({ state: { order: 'A', card: undefined } });
   session.registerActions('desk', { handlers: { note: () => new Promise(() => {}), help: () => undefined } });
   const { list, lines } = standInList();
   const { leave } = joinActionList(session, list);
@@ -411,7 +412,10 @@ it('what is at work when the session leaves ends there, as nobody follows it any
   session.fire('desk.help', { source: 'user' });
   await later();
   leave();
-  expect(lines.slice(1).map((line) => line.said.at(-1))).toEqual([['noAnswer', expect.stringContaining('has left')], ['done', {}]]);
+  const [note, help, left, ...more] = lines.slice(1);
+  expect([note, help].map((line) => line!.said.at(-1))).toEqual([['noAnswer', expect.stringContaining('has left')], ['done', {}]]);
+  expect([left!.action, left!.by, more]).toEqual(['left', 'unknown', []]);
+  expect(left!.said).toStrictEqual([['done', { order: undefined, youAreOn: undefined }]]);
 });
 
 it('an own method `press` of an app’s session stays its own', async () => {

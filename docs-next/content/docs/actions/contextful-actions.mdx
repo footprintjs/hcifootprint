@@ -1,6 +1,6 @@
 ---
 title: Contextful actions
-description: "One wrapper at registration, and both doors into an action — the agent's fire and your app's own click — land in the same capture envelope. The anchor becomes bidirectional: it actuates for the agent and senses for the record."
+description: "One wrapper at registration, and both doors into an action — the agent's press and your app's own click — land in the same capture envelope. The anchor becomes bidirectional: it actuates for the agent and senses for the record."
 ---
 
 Your app registers a handler so an agent can call it. The same function is called all day by a
@@ -28,7 +28,7 @@ session.registerActions('catalog', { handlers: { 'add-to-cart': addToCart } });
 
 Now both doors are the same door:
 
-- the agent's — `session.fire('add-to-cart', { source: 'agent' })`
+- the agent's — `agent.ask('catalog.add-to-cart', { payload: { qty: 2 } })`, on the [list](doc:one-list-for-the-page)
 - yours — `<button ref={buttonRef} onClick={() => addToCart({ qty: 2 })}>`
 
 ### What gets captured
@@ -64,6 +64,22 @@ your code — a fire that also invoked would run one click twice) and the row st
 function reports. So a person's click on a no-writes action reads `effectStatus: 'performed'`
 instead of `'unobservable'`, and an async handler holds its own row open until it resolves.
 
+### Who has pressed
+
+A call of your own counts as the press of a person, as that is what an `onClick` is. When it is not one, say so, such as
+for a timer: `contextful(shop.add, { principal: 'system' })`.
+
+**Inside the function of another press of the same session, it counts for whoever has made that one.** In two cases the
+session cannot see that, and then the call counts for a person, also when an agent has pressed:
+
+- once that function has waited for something (`await`),
+- when the press came by another door: a [live control](doc:live-controls-in-the-list), another session, or an action that you
+  have put on the list yourself.
+
+**So in your own functions, call the plain one and not the wrapped one:** `shop.add`, and not `addToCart`. The wrapped one is
+for your buttons. Otherwise something that an agent has done can stand there as done by a person, and what may happen only
+[once until a person acts](doc:freshness-and-single-flight) can happen again.
+
 ### In a list: one function for each row
 
 A function that stands for two rows, or for two buttons, cannot tell which of them your app meant
@@ -95,9 +111,8 @@ Absent `include`, a contextful capture carries **no values at all** — that is 
 A redactor that throws fails closed: the value does not travel. And a direct call's **return value**
 is not captured either; it came back to your code, not to an agent that asked for it.
 
-Everything captured is data channel. No captured string is ever composed into agent-facing prose —
-not `contextBrief()`, not `groundTruth()`, not a tool description. That is what makes it safe for
-the record to describe a page whose text you do not control.
+Everything captured is data channel. No captured string is ever composed into a sentence of this
+library. That is what makes it safe for the record to describe a page whose text you do not control.
 
 ### Sensing is evidence, not proof
 
@@ -155,6 +170,9 @@ declare const transitionId: string;
 // { shape: 'by-reference', count: 137 } on the record…
 session.sensedTrail(transitionId); // …and the whole trail here (newest 20 kept)
 ```
+
+`session.sensedTrailsDropped()` counts the trails that this cap has removed. Asking for one of them says
+**EVICTED**, with the number of its events, so nobody takes it for *nothing was ever sensed there*.
 
 ### No handler to wrap? The anchor is enough
 

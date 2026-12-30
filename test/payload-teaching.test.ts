@@ -1,28 +1,32 @@
 /**
- * P0-3 — the input contract, advertised BEFORE the fire and enforced AT it.
+ * The input contract: told BEFORE a press, and an agent's press is held against it.
  *
  * The reported bug: an action declared `{value: string}` in plain JSON Schema,
- * the planner sent `{name: 'add milk'}`, and nothing anywhere said no. The
- * declaration reached Mode A's tool schemas but never the do_action caller, and
- * fire() waved plain JSON Schema through unvalidated — so the handler
- * destructured undefined and the app carried on with a hole in it. Both halves
- * are fixed here: the shape is visible up front (`expects` on every action row)
- * and a wrong shape comes back as PAYLOAD_INVALID carrying what was expected.
+ * the planner sent `{name: 'add milk'}`, and nothing anywhere said no — so the
+ * handler destructured undefined and the app carried on with a hole in it. Two
+ * halves prevent it: the shape is visible up front (`takes` on every action of
+ * the list), and an agent that sends another one hears what was expected, before
+ * anything runs.
  *
- * MUTATION PROOFS (these fail against the pre-change library, not merely on new
- * fields):
- * - 'refuses the planner’s guessed key' — 0.3.0 returned ok:true and ran the
- *   handler with a payload it could not read.
- * - 'records a fire-rejected gap row' — that row was unreachable for a plain
- *   JSON Schema, because the rejection it belongs to could not happen.
- * - 'whats_here carries the input contract' — action rows had no expects at all.
- * - 'the teach loop closes' — the whole POC failure, end to end.
+ * It holds nobody but an agent on the list. A plain description often says less
+ * than the page takes, so `fire()` passes over it: a click of a person that works
+ * is never refused by it. The app's own checker (Zod, or anything with a
+ * `safeParse` or a `parse`) is code that knows, and it is asked for everybody.
+ *
+ * MUTATION PROOFS:
+ * - 'refuses the planner’s guessed key' — hold nobody against the description,
+ *   and the handler runs with a payload that it cannot read.
+ * - 'runs a person’s press as it came' — hold everybody against it, and a click
+ *   that works today is refused.
+ * - 'the teach loop closes' — the whole failure, end to end.
  */
+import { createActions, createTrail } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
-import type { Binding, FireResult, NavigationGraph, TransitionRecord } from '../src/index.js';
-import { describeExpectedShape } from '../src/traverse/payload-shape.js';
+import { joinActionList } from '../src/action-list/index.js';
+import { buildNavigationGraph } from '../src/index.js';
+import type { Binding, NavigationGraph, TransitionRecord } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const binding: Binding = { kind: 'element', locator: { role: 'button', name: 'B' } };
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -34,7 +38,7 @@ const VALUE_SCHEMA = {
   required: ['value'],
 };
 
-const TAUGHT_ISSUES = "missing required 'value' — expected { value: string }, received { name: string }";
+const TAUGHT = { refused: 'does not fit', why: ['`input.payload.value` is missing, and has to be string.'] };
 
 function tasks(): NavigationGraph {
   return buildNavigationGraph('tasks', {
@@ -79,18 +83,15 @@ function tasks(): NavigationGraph {
 }
 
 /** A session with the app's side wired, and the handler's payloads recorded. */
-function wiredSession(options?: { checkPayloadShape?: boolean }) {
-  const session = tasks().createSession({
-    node: 'list',
-    state: { taskCount: 0 },
-    ...(options ?? {}),
-  });
+function wiredSession() {
+  const session = tasks().createSession({ node: 'list', state: { taskCount: 0 } });
   const seen: unknown[] = [];
   session.registerHandlers({
     group: 'app',
     handlers: {
       'add-task': (payload) => {
         seen.push(payload);
+        session.updateState({ taskCount: seen.length });
       },
       'clear-done': () => undefined,
       search: () => undefined,
@@ -100,10 +101,12 @@ function wiredSession(options?: { checkPayloadShape?: boolean }) {
   return { session, seen };
 }
 
-/** Narrow a FireResult to its success arm (throws loudly on a refusal). */
-function fired(result: FireResult): Extract<FireResult, { ok: true }> {
-  if (!result.ok) throw new Error(`fire was refused: ${result.reason}`);
-  return result;
+/** An agent of a list that this session has joined, and it has looked. */
+function agentOf({ session }: Pick<ReturnType<typeof wiredSession>, 'session'>) {
+  const list = createActions(createTrail());
+  joinActionList(session, list);
+  const agent = list.agent();
+  return { agent, look: agent.look() };
 }
 
 /**
@@ -116,222 +119,138 @@ function firedRows(session: ReturnType<typeof wiredSession>['session']): Transit
 }
 
 // ---------------------------------------------------------------------------
-// fire() — the door
+// The list — the contract the planner reads
 // ---------------------------------------------------------------------------
 
-describe('a plain JSON Schema is enforced at fire time', () => {
-  it('refuses the planner’s guessed key, and the refusal teaches the right one', () => {
-    const { session, seen } = wiredSession();
-    const result = session.fire('add-task', { source: 'agent', payload: { name: 'add milk' } });
-    expect(result).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID', issues: TAUGHT_ISSUES });
-    // Refused means REFUSED: the app was never asked to do the wrong thing.
-    expect(seen).toEqual([]);
-    expect(firedRows(session)).toEqual([]);
+describe('a look carries the input contract, before anything is fired', () => {
+  /** What the list says of the payload of an action. */
+  function payloadOf(action: string): unknown {
+    const offer = agentOf(wiredSession()).look.offers.find((row) => row.action === action);
+    return (offer?.takes as { properties: { payload?: unknown } }).properties.payload;
+  }
+
+  it('gives a JSON-Schema declaration as data', () => {
+    expect(payloadOf('add-task')).toEqual(VALUE_SCHEMA);
   });
 
-  it('records a fire-rejected gap row — unmet demand the app team can triage', () => {
-    const { session } = wiredSession();
-    session.fire('add-task', { source: 'agent', payload: { name: 'add milk' } });
-    const gaps = session.gaps();
-    expect(gaps).toHaveLength(1);
-    expect(gaps[0]).toMatchObject({
-      kind: 'fire-rejected',
-      rejectionReason: 'PAYLOAD_INVALID',
-      affordanceId: 'add-task',
-      principal: 'agent',
-      node: 'list',
-    });
+  it('gives a zod declaration through footprint’s converter', () => {
+    expect(payloadOf('search')).toMatchObject({ type: 'object', properties: { query: { type: 'string' } } });
+  });
+
+  it('says plainly that a non-serializable validator is checked at fire time', () => {
+    expect(payloadOf('rename')).toEqual({ description: 'validated at fire time (non-serializable validator)' });
+  });
+
+  it('claims no shape for an action that declares no input (honest absence)', () => {
+    expect(payloadOf('clear-done')).toEqual({});
+  });
+});
+
+describe('an agent’s press is held against a plain JSON Schema', () => {
+  it('refuses the planner’s guessed key, and the refusal teaches the right one', async () => {
+    const wired = wiredSession();
+    const { agent } = agentOf(wired);
+    expect(await agent.ask('add-task', { payload: { name: 'add milk' } })).toEqual(TAUGHT);
+    // Refused means REFUSED: the app was never asked to do the wrong thing.
+    expect(wired.seen).toEqual([]);
+    expect(firedRows(wired.session)).toEqual([]);
   });
 
   it('lets the right payload through untouched', async () => {
-    const { session, seen } = wiredSession();
-    expect(session.fire('add-task', { source: 'agent', payload: { value: 'add milk' } }).ok).toBe(true);
-    await flush();
-    expect(seen).toEqual([{ value: 'add milk' }]);
+    const wired = wiredSession();
+    const { agent } = agentOf(wired);
+    expect(await agent.ask('add-task', { payload: { value: 'add milk' } })).toMatchObject({ ended: 'done' });
+    expect(wired.seen).toEqual([{ value: 'add milk' }]);
   });
 
-  it('judges only the shape — an extra key is the app’s business, not ours', () => {
-    const { session } = wiredSession();
-    const result = session.fire('add-task', { source: 'agent', payload: { value: 'milk', at: 'today' } });
-    expect(result.ok).toBe(true);
+  it('judges only the shape — an extra key is the app’s business, not ours', async () => {
+    const wired = wiredSession();
+    const { agent } = agentOf(wired);
+    expect(await agent.ask('add-task', { payload: { value: 'milk', at: 'today' } })).toMatchObject({ ended: 'done' });
+    expect(wired.seen).toEqual([{ value: 'milk', at: 'today' }]);
   });
 });
 
-/**
- * The gate is SOURCE-BLIND, deliberately — unlike TOOL_DISABLED and
- * NOT_MATERIALIZED below it, which exempt the record-only sensor. A schema is
- * the app's statement about its own door, so a fire that disagrees with it is
- * drift worth a ledger row whoever made it; and this is the position zod's
- * gate already held in 0.3.0, so exempting a source here would quietly change
- * what a published zod consumer gets today.
- */
-describe('every source answers for the payload, not just the agent', () => {
-  it('refuses a record-only sensor fire whose payload contradicts the declaration', () => {
-    const { session } = wiredSession();
-    const result = session.fire('add-task', { source: 'user', payload: { name: 'add milk' }, invoke: false });
-    expect(result).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID', issues: TAUGHT_ISSUES });
-    // Observed motion becomes a ledger row instead of a transition: the app
-    // declared one shape and did another, and that disagreement IS the signal.
-    expect(firedRows(session)).toEqual([]);
-    expect(session.gaps()).toMatchObject([
-      { kind: 'fire-rejected', rejectionReason: 'PAYLOAD_INVALID', principal: 'user' },
-    ]);
+// ---------------------------------------------------------------------------
+// fire() — the door that a person's press goes through
+// ---------------------------------------------------------------------------
+
+describe('fire() holds nobody against a plain JSON Schema', () => {
+  it('runs a person’s press as it came', async () => {
+    const { session, seen } = wiredSession();
+    expect(session.fire('add-task', { source: 'user', payload: { name: 'add milk' } }).ok).toBe(true);
+    await flush();
+    expect(seen).toEqual([{ name: 'add milk' }]);
+    expect(session.gaps()).toEqual([]);
   });
 
-  it('lets the same record-only fire through when it matches, handler untouched', async () => {
+  it('writes down what a person has done as it came, and runs nothing', async () => {
     const { session, seen } = wiredSession();
-    const result = session.fire('add-task', { source: 'user', payload: { value: 'add milk' }, invoke: false });
+    const result = session.fire('add-task', { source: 'user', payload: { name: 'add milk' }, invoke: false });
     expect(result.ok).toBe(true);
     await flush();
     expect(seen).toEqual([]); // invoke:false — the browser already ran the app's own onClick
-    expect(firedRows(session)).toHaveLength(1);
-  });
-
-  it('is where zod already sat: a record-only zod fire is refused with the shape check OFF', () => {
-    const { session } = wiredSession({ checkPayloadShape: false });
-    expect(session.fire('search', { source: 'user', payload: { query: 7 }, invoke: false })).toMatchObject({
-      ok: false,
-      reason: 'PAYLOAD_INVALID',
-    });
-  });
-});
-
-describe('checkPayloadShape: false — the 0.3.0 pass-through, byte for byte', () => {
-  it('accepts the wrong payload and hands it to the handler, exactly as before', async () => {
-    const { session, seen } = wiredSession({ checkPayloadShape: false });
-    const result = session.fire('add-task', { source: 'agent', payload: { name: 'add milk' } });
-    expect(result.ok).toBe(true);
+    expect(firedRows(session)).toMatchObject([{ payload: { name: 'add milk' } }]);
     expect(session.gaps()).toEqual([]);
+  });
+
+  it('runs a press of an agent that comes past the list too: only the list looks at the description', async () => {
+    const { session, seen } = wiredSession();
+    expect(agentPress(session, 'add-task', { payload: { name: 'add milk' } }).ok).toBe(true);
     await flush();
     expect(seen).toEqual([{ name: 'add milk' }]);
   });
-
-  it('still runs a zod validator — the flag governs the JSON-Schema branch alone', () => {
-    const { session } = wiredSession({ checkPayloadShape: false });
-    expect(session.fire('search', { source: 'agent', payload: { query: 7 } })).toMatchObject({
-      ok: false,
-      reason: 'PAYLOAD_INVALID',
-    });
-    expect(session.fire('search', { source: 'agent', payload: { query: 'silk' } }).ok).toBe(true);
-  });
 });
 
-describe('the validators that already worked keep working', () => {
-  it('zod still speaks for itself', () => {
+describe('the app’s own checker is asked for everybody', () => {
+  it('zod speaks for itself', () => {
     const { session } = wiredSession();
-    const refused = session.fire('search', { source: 'agent', payload: { query: 7 } });
-    expect(refused).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
-    // Zod's own message, not ours — we never re-describe what a validator said.
-    expect(refused.ok === false && 'issues' in refused && refused.issues).not.toContain('expected {');
-    expect(session.fire('search', { source: 'agent', payload: { query: 'silk' } }).ok).toBe(true);
+    const refused = agentPress(session, 'search', { payload: { query: 7 } });
+    expect(refused).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID', issues: expect.stringContaining('expected string') });
+    expect(agentPress(session, 'search', { payload: { query: 'silk' } }).ok).toBe(true);
   });
 
-  it('a parseable validator still speaks for itself', () => {
+  it('a parseable validator speaks for itself', () => {
     const { session } = wiredSession();
-    expect(session.fire('rename', { source: 'agent', payload: {} })).toMatchObject({
+    expect(agentPress(session, 'rename', { payload: {} })).toMatchObject({
       ok: false,
       reason: 'PAYLOAD_INVALID',
       issues: expect.stringContaining('id is required'),
     });
-    expect(session.fire('rename', { source: 'agent', payload: { id: 't1' } }).ok).toBe(true);
+    expect(agentPress(session, 'rename', { payload: { id: 't1' } }).ok).toBe(true);
   });
-});
 
-// ---------------------------------------------------------------------------
-// Mode B — the contract the planner reads
-// ---------------------------------------------------------------------------
-
-describe('whats_here carries the input contract, before anything is fired', () => {
-  function actionRows() {
+  it.each([
+    ['a person’s press', {}],
+    ['what is only reported', { invoke: false }],
+  ])('%s that it turns away is refused, and is a gap row — a drift the app team can triage', (_what, how) => {
     const { session } = wiredSession();
-    const here = serveToAgent(session).call('tasks.whats_here');
-    return new Map(
-      (here['actions'] as Array<Record<string, unknown>>).map((row) => [row['action'] as string, row]),
-    );
-  }
-
-  it('renders a JSON-Schema declaration as data', () => {
-    expect(actionRows().get('add-task')?.['expects']).toEqual(VALUE_SCHEMA);
-  });
-
-  it('renders a zod declaration through footprint’s converter', () => {
-    const expects = actionRows().get('search')?.['expects'] as { type: string; properties: Record<string, { type: string }> };
-    expect(expects.type).toBe('object');
-    expect(expects.properties['query']?.type).toBe('string');
-  });
-
-  it('says plainly that a non-serializable validator is checked at fire time', () => {
-    expect(actionRows().get('rename')?.['expects']).toBe('validated at fire time (non-serializable validator)');
-  });
-
-  it('omits expects entirely for an action that declares no input (honest absence)', () => {
-    const row = actionRows().get('clear-done');
-    expect(row?.['does']).toBe('Clear the completed tasks'); // the row is really there…
-    expect(row).not.toHaveProperty('expects'); // …and says nothing it does not know
-  });
-
-  it('points the model at expects from the static tool schema', () => {
-    const { session } = wiredSession();
-    const doAction = serveToAgent(session)
-      .tools()
-      .find((tool) => tool.name === 'tasks.do_action');
-    const input = (doAction?.inputSchema as { properties: Record<string, { description: string }> }).properties[
-      'input'
-    ];
-    expect(input?.description).toContain('expects');
-    expect(input?.description).toContain('PAYLOAD_INVALID');
-  });
-});
-
-describe('do_action teaches the shape it advertised', () => {
-  it('answers a wrong input with issues AND expects — the same shape, said twice', () => {
-    const { session, seen } = wiredSession();
-    const result = serveToAgent(session).call('tasks.do_action', {
-      action: 'add-task',
-      input: { name: 'add milk' },
-    });
-    expect(result).toMatchObject({ ok: false, judgment: 'rejected', reason: 'PAYLOAD_INVALID' });
-    expect(result['issues']).toBe(TAUGHT_ISSUES);
-    expect(result['expects']).toEqual(VALUE_SCHEMA);
-    // The teach loop's hinge: what the rejection says the shape is, rendered
-    // from what the advertisement carries, is the SAME string — a planner
-    // correcting from either one lands in the same place.
-    expect(result['issues']).toContain(`expected ${describeExpectedShape(result['expects'])},`);
-    expect(seen).toEqual([]);
+    expect(session.fire('search', { source: 'user', payload: { query: 7 }, ...how })).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+    expect(firedRows(session)).toEqual([]);
+    expect(session.gaps()).toMatchObject([
+      { kind: 'fire-rejected', rejectionReason: 'PAYLOAD_INVALID', affordanceId: 'search', principal: 'user', node: 'list' },
+    ]);
   });
 });
 
 // ---------------------------------------------------------------------------
-// The reported failure, end to end, on layer 1's settlement machinery
+// The reported failure, end to end
 // ---------------------------------------------------------------------------
 
 describe('the teach loop closes', () => {
   it('guessed key → taught → corrected → performed', async () => {
-    const { session, seen } = wiredSession();
-    const port = serveToAgent(session);
+    const wired = wiredSession();
+    const { agent } = agentOf(wired);
 
     // 1. The agent guesses, the way the reported one did.
-    const guessed = port.call('tasks.do_action', { action: 'add-task', input: { name: 'add milk' } });
-    expect(guessed['ok']).toBe(false);
-    expect(guessed['issues']).toBe(TAUGHT_ISSUES);
+    expect(await agent.ask('add-task', { payload: { name: 'add milk' } })).toEqual(TAUGHT);
 
-    // 2. It corrects from the message alone — no new tool, no schema round trip.
-    const corrected = fired(session.fire('add-task', { source: 'agent', payload: { value: 'add milk' } }));
-    expect(corrected.settlement).toBe('awaiting-state');
-    expect(corrected.effectStatus).toBe('pending'); // queued, not done (layer 1)
+    // 2. It corrects from the message alone — no new look, no schema round trip.
+    //    The app's side receives the shape it declared, and reports the write.
+    expect(await agent.ask('add-task', { payload: { value: 'add milk' } })).toMatchObject({ ended: 'done', changes: { taskCount: 1 } });
+    expect(wired.seen).toEqual([{ value: 'add milk' }]);
 
-    // 3. The app's side really receives the shape it declared.
-    await flush();
-    expect(seen).toEqual([{ value: 'add milk' }]);
-
-    // 4. The app reports the write, and the fire comes to rest as performed.
-    session.updateState({ taskCount: 1 });
-    const settled = await corrected.whenSettled;
-    expect(settled.effectStatus).toBe('performed');
-    expect(settled.outcome).toBe('committed');
-    expect(settled.transition.effectVerified).toBe(true);
-    // One refusal, one fire: the guess never entered the trace, only the ledger.
-    expect(firedRows(session).map((row) => row.id)).toEqual([corrected.transition.id]);
-    expect(session.gaps()).toHaveLength(1);
+    // One refusal, one fire: the guess never entered the trace.
+    expect(firedRows(wired.session)).toMatchObject([{ effectVerified: true, payload: { value: 'add milk' } }]);
   });
 });

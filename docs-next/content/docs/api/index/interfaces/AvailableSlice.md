@@ -4,7 +4,7 @@ title: AvailableSlice
 
 # Interface: AvailableSlice
 
-Defined in: [src/atom/types.ts:1907](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1907)
+Defined in: [src/atom/types.ts:1474](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1474)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:1907](https://github.com/footprintjs/hcifootprint
 
 > **edges**: [`AvailableEdge`](/api/index/interfaces/AvailableEdge)[]
 
-Defined in: [src/atom/types.ts:1910](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1910)
+Defined in: [src/atom/types.ts:1477](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1477)
 
 ***
 
@@ -20,7 +20,7 @@ Defined in: [src/atom/types.ts:1910](https://github.com/footprintjs/hcifootprint
 
 > **node**: `string`
 
-Defined in: [src/atom/types.ts:1909](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1909)
+Defined in: [src/atom/types.ts:1476](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1476)
 
 ***
 
@@ -28,4 +28,4 @@ Defined in: [src/atom/types.ts:1909](https://github.com/footprintjs/hcifootprint
 
 > **version**: `number`
 
-Defined in: [src/atom/types.ts:1908](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1908)
+Defined in: [src/atom/types.ts:1475](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1475)

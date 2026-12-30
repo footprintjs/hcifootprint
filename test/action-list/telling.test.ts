@@ -121,7 +121,8 @@ it('for a press of the list, the list says the end itself, and all that comes la
   const { row, step, door, said, rests, begun } = press();
   const telling = new Telling(row, ['paid'], door, step);
   telling.tell({ paid: 5 });
-  const settled = rests('committed', { ...performed, produced: 'A-17' });
+  const settled = rests('committed');
+  row.produced = 'A-17'; // the function was through only after that
   telling.tell();
   expect(said).toEqual([['landed', { paid: 5 }]]);
   expect(telling.endOf(settled)).toEqual({ changes: {}, say: 'A-17' });

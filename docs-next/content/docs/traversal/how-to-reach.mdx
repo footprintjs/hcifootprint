@@ -60,8 +60,8 @@ With an empty basket, `pay` is not even offered on the row — and `howToReach('
 reports it, because that is what the app claims leads there.
 
 Whether a hop is currently open is answered where it is actually known: on the row for the action you
-are about to reach for ([`enabled`](doc:reading-an-action-row),
-[`unblockedBy`](doc:what-would-free-it), guard evidence). For hops further along, the library
+are about to reach for ([`enabled`](doc:reading-an-action-row), guard evidence), and
+[`whatUnblocks()`](doc:what-would-free-it) says what would free it. For hops further along, the library
 does **not** guess — the state at a page this session has never visited is a thing it cannot see, and
 inventing facts about a screen nobody has looked at is precisely what this library exists not to do.
 
@@ -72,37 +72,18 @@ inventing facts about a screen nobody has looked at is precisely what this libra
   `claimed`.
 - **Fewest hops, not best hops.** "Best" would need to know what you value.
 - **Deterministic.** Ties break by declaration order, so the same graph always answers the same way.
-- **The agent gets the same answer, on a call it already makes.** Ask `whats_here` for a destination
-  and the hops come back with it — see below. It is deliberately *not* a sixth tool: the fixed tool
-  array is a contract whose bytes are identical for every caller on every turn.
 
-## The agent asks for it too
+## For an agent
 
 Traversal is one of the three contexts this library serves, and a model that is only ever told *where
-it is* has half of it. So `whats_here` takes an optional destination:
+it is* has half of it. So on the [list](doc:one-list-for-the-page) every action of another page says how
+to get there, with the button to press now:
 
 ```json
-// shop.whats_here { "routeTo": "checkout" }
-{
-  "youAreOn": "catalog",
-  "actions": [ /* … */ ],
-  "routeTo": {
-    "to": "checkout",
-    "hops": [
-      { "action": "catalog.open", "to": "product" },
-      { "action": "product.add", "to": "cart" },
-      { "action": "cart.pay",    "to": "checkout" }
-    ],
-    "means": "Declared hops, fewest first. …"
-  }
-}
+{ "reason": "NOT_ON_NODE", "node": "catalog", "goBy": "catalog.open" }
 ```
 
-Presence-only, like every other stamp on that result: a model that does not ask is not handed an
-answer it must skip past on every turn. Already there answers `alreadyHere: true`; nobody declaring a
-way answers with the reason instead of hops — and that reason says plainly that the app may navigate
-in ways it never declared.
-
-**It is not a sixth tool, deliberately.** The fixed tool array is a contract: its bytes are the same
-for every caller on every turn, and a new tool would change what every existing consumer sees. A
-pinned test proves naming a destination leaves those bytes untouched.
+One step is enough, as with the next page comes a new look, and that one names the next button. It is
+stricter than `howToReach()`: a button that writes something, or that needs a yes, is
+[never named as a way](doc:one-list-for-the-page#what-goes-in). When your agent needs the whole route, put
+`session.howToReach` on the list as something to look up.

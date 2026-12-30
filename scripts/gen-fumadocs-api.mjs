@@ -14,7 +14,7 @@
  * --exit-code) to enforce freshness — see .github/workflows/ci.yml.
  *
  * Unlike agentfootprint's single-entry setup, typedoc.docs-next.json declares EVERY
- * public entry point (., ./mcp, ./react, ./sensor, ./testing, ./testing/lint, ./action-list) so the
+ * public entry point (., ./react, ./sensor, ./testing, ./testing/lint, ./action-list) so the
  * subpath exports are documented too — the gap that forced af to grow a docs-truth
  * ratchet never opens here.
  *
@@ -46,8 +46,6 @@ const FOLDER_TITLES = {
 /** Entry-point module folders (multi-entry TypeDoc) → the import specifier they document. */
 const MODULE_TITLES = {
   index: 'hcifootprint',
-  mcp: 'hcifootprint/mcp',
-  webmcp: 'hcifootprint/webmcp',
   react: 'hcifootprint/react',
   'react/index': 'hcifootprint/react',
   sensor: 'hcifootprint/sensor',
@@ -90,6 +88,10 @@ export function rewriteLinks(md) {
   return md;
 }
 
+/** TypeDoc makes the links to the source without asking git, as git looks different in a linked folder. So it links also what is not ours. */
+export const onlyOwnSources = (md) =>
+  md.replace(/\[(node\\_modules\/[^\]]+)\]\(https:\/\/github\.com\/[^)]+\)/g, '$1');
+
 function fumadocsify(dir) {
   for (const entry of readdirSync(dir)) {
     const fp = join(dir, entry);
@@ -101,7 +103,7 @@ function fumadocsify(dir) {
     let md = readFileSync(fp, 'utf8');
     const base = entry.replace(/\.md$/, '');
     const title = deriveTitle(md, base);
-    md = rewriteLinks(md);
+    md = onlyOwnSources(rewriteLinks(md));
     const safeTitle = /[:#"'{}[\]]/.test(title) ? JSON.stringify(title) : title;
     md = `---\ntitle: ${safeTitle}\n---\n\n${md}`;
     writeFileSync(fp, md);

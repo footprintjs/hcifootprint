@@ -7,5 +7,7 @@
   "readme": "none",
   "hidePageHeader": true,
   "hideBreadcrumbs": true,
-  "gitRevision": "main"
+  "gitRevision": "main",
+  "disableGit": true,
+  "sourceLinkTemplate": "https://github.com/footprintjs/hcifootprint/blob/{gitRevision}/src/{path}#L{line}"
 }

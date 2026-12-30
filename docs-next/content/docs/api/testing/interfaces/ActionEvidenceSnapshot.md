@@ -4,7 +4,7 @@ title: ActionEvidenceSnapshot
 
 # Interface: ActionEvidenceSnapshot
 
-Defined in: [src/action/contracts.ts:120](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L120)
+Defined in: [src/action/contracts.ts:119](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L119)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/action/contracts.ts:120](https://github.com/footprintjs/hcifoot
 
 > `readonly` **complete**: `boolean`
 
-Defined in: [src/action/contracts.ts:122](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L122)
+Defined in: [src/action/contracts.ts:121](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L121)
 
 False means a producer not listed here may still exist.
 
@@ -22,4 +22,4 @@ False means a producer not listed here may still exist.
 
 > `readonly` **producers**: readonly [`ActionEvidenceProducer`](/api/testing/type-aliases/ActionEvidenceProducer)[]
 
-Defined in: [src/action/contracts.ts:123](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L123)
+Defined in: [src/action/contracts.ts:122](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L122)

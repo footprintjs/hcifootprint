@@ -6,12 +6,13 @@
  * them count together, for as long as their parts are there. A part can add a rule and never take one away: not one of
  * others, and not its own either, because the function it came with stays as well.
  *
- * Only an agent is held to them. A person, and the app itself, go by the declaration alone (`answersForItself`). So
- * nothing here ever throws: a mount that fails would take the button away from the person too.
+ * Only an agent is held to them, and a press that does not say whose it is. A person, and the app itself, go by the
+ * declaration alone (principal-policy.ts · answersForItself). So nothing here ever throws: a mount that fails would take
+ * the button away from the person too.
  */
-import type { ActorKind, Affordance, Principal, PrincipalPolicy } from '../atom/types.js';
+import type { ActorKind, Affordance, PrincipalPolicy } from '../atom/types.js';
 import { validatePrincipalPolicy } from '../graph/guards.js';
-import { errorText } from '../serve/error-text.js';
+import { errorText } from './error-text.js';
 
 /** The two things that a part can say to hold back an agent. */
 export interface SaidRules {
@@ -26,7 +27,7 @@ export type HeldTo = Pick<Affordance, 'highEffect' | 'principalPolicy'>;
 interface Rule {
   /** It asks before it acts (`confirm`). */
   readonly asks: boolean;
-  /** It needs a yes on record (`requiresHumanApproval`). */
+  /** It needs a person's yes (`requiresHumanApproval`). */
   readonly approval: boolean;
   /** Whether its list lets an agent in. None where it gave no list. */
   readonly letsIn?: boolean;
@@ -34,9 +35,6 @@ interface Rule {
   /** Why it could not be read. */
   readonly unreadable?: string;
 }
-
-/** A person, or the app itself. Everybody else is held to the rules, known or not. */
-export const answersForItself = (source: Principal): boolean => source === 'user' || source === 'system';
 
 export class AgentRules {
   /** By action, and there by the registration that said it. */
@@ -61,7 +59,8 @@ export class AgentRules {
     this.#warn(
       `hcifootprint: '${actionId}' came with a confirm or a principalPolicy that cannot be read. Its function is ` +
         `connected, but it counts as closed to agents (a mayInvoke without 'agent') as long as the part that brought ` +
-        `it is mounted. With enforcePrincipalPolicy: true the press of an agent is refused. ${rule.unreadable}`,
+        `it is mounted. With enforcePrincipalPolicy: true the press of an agent is refused, and without it an agent ` +
+        `needs the yes of a person. ${rule.unreadable}`,
     );
   }
 

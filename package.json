@@ -1,6 +1,6 @@
 {
   "name": "hcifootprint",
-  "version": "5.7.0",
+  "version": "6.0.0",
   "description": "TypeScript action and journey graphs for agent-accessible web apps, with live availability and recorded interaction outcomes.",
   "homepage": "https://footprintjs.github.io/hcifootprint/",
   "repository": {
@@ -14,14 +14,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./mcp": {
-      "types": "./dist/mcp.d.ts",
-      "default": "./dist/mcp.js"
-    },
-    "./webmcp": {
-      "types": "./dist/webmcp.d.ts",
-      "default": "./dist/webmcp.js"
     },
     "./react": {
       "types": "./dist/react/index.d.ts",
@@ -82,8 +74,6 @@
     "journey-graph",
     "interaction-graph",
     "affordance",
-    "mcp",
-    "webmcp",
     "human-in-the-loop",
     "execution-provenance",
     "footprintjs"
@@ -96,22 +86,17 @@
     "foottrace": "^2.1.0 || ^3.3.1 || ^4.0.0"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/sdk": ">=1.32.0",
     "react": "*",
     "footprintjs": "^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0",
     "foottrailjs": "^0.3.0"
   },
   "peerDependenciesMeta": {
-    "@modelcontextprotocol/sdk": {
-      "optional": true
-    },
     "react": {
       "optional": true
     }
   },
   "devDependencies": {
     "@anthropic-ai/sdk": ">=0.110.0 <1",
-    "@modelcontextprotocol/sdk": "^1.32.0",
     "@types/node": "^20.0.0",
     "@types/react": "^19.2.17",
     "@types/react-test-renderer": "^19.1.0",
@@ -139,12 +124,6 @@
   },
   "typesVersions": {
     "*": {
-      "mcp": [
-        "dist/mcp.d.ts"
-      ],
-      "webmcp": [
-        "dist/webmcp.d.ts"
-      ],
       "react": [
         "dist/react/index.d.ts"
       ],

@@ -31,6 +31,7 @@ export function shopGraph(): NavigationGraph {
           'place-order': {
             does: 'Place the order',
             when: { cartCount: { gt: 0 } },
+            reads: ['cartCount'],
             writes: ['cartCount'],
             confirm: true,
           },

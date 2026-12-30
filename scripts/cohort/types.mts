@@ -2,10 +2,6 @@ import { buildNavigationGraph, connectAction, createActionRuntime, defineAction 
 import type { ActionRuntime, WhereFilter } from 'hcifootprint';
 import { joinActionList, joinLiveControls } from 'hcifootprint/action-list';
 import type { ActionListPort, JoinedActionList, JoinedLiveControls } from 'hcifootprint/action-list';
-import { mcpServer } from 'hcifootprint/mcp';
-import type { McpServerOptions } from 'hcifootprint/mcp';
-import { registerWebMcpTools } from 'hcifootprint/webmcp';
-import type { WebMcpContext } from 'hcifootprint/webmcp';
 import { ControlSurfaceProvider } from 'hcifootprint/react';
 import type { ControlSurfaceProviderProps } from 'hcifootprint/react';
 import { watchPage } from 'hcifootprint/sensor';
@@ -30,13 +26,10 @@ const connection = connectAction(runtime, action, { node: 'home' });
 const pending = connection.invoke('typed-input');
 const join = (list: ActionListPort): JoinedActionList => joinActionList(session, list);
 const joinLive = (list: ActionListPort): JoinedLiveControls => joinLiveControls(runtime, list);
-const mcpOptions: McpServerOptions = { settleWithinMs: 0 };
 const provider: ControlSurfaceProviderProps = { watch: null };
 const harnessOptions = { session } satisfies TestAppOptions;
 const findings: LintFinding[] = lintGraph(graph);
-const browser: WebMcpContext = { registerTool: (_tool, _options) => undefined };
 const sensor = (options: WatchOptions) => watchPage(session, options);
 
-void [records, pending, join, joinLive, mcpServer(session, mcpOptions), ControlSurfaceProvider, provider,
-  testApp(harnessOptions), findings, registerWebMcpTools, browser, sensor,
+void [records, pending, join, joinLive, ControlSurfaceProvider, provider, testApp(harnessOptions), findings, sensor,
   RecordFrame, EventLog, SharedMemory, evaluateFilter, normalizeSchema];

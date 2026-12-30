@@ -3,8 +3,9 @@
  * session (never a parallel simulation). It is "Playwright for your interaction
  * logic, minus the browser": you write mock handlers (one per action, returning
  * a state change), then drive the graph two ways — `user.*` (like a human
- * clicking) and `agent.*` (like the LLM picking tools, through the real Mode B
- * serving path). Every assertion reads real session output, so a green test
+ * clicking) and `agent` (like a model: it looks, and it asks). The agent is
+ * FootTrail's own, on a list to which the session is joined, so a test reads what
+ * a model would read. Every assertion reads real session output, so a green test
  * exercises the same fire → updateState → commit code your users run.
  *
  * What it catches (the point of the feature): behavioral drift between the
@@ -21,17 +22,17 @@
  * `testApp({ session })` (bring-your-own wired session) for full fidelity;
  * effectVerified catches declaration-vs-delta drift even in mock mode.
  *
- * Layer note: imports the real Session (via graph.createSession) + the Mode B
- * port. Kept OUT of the lint path so a pure CI lint stays engine-free.
+ * Layer note: imports the real Session (via graph.createSession) + FootTrail.
+ * Kept OUT of the lint path so a pure CI lint stays engine-free.
  */
-import { encodeToolName } from '../serve/tool-name.js';
-import { serveToAgent } from '../serve/modes.js';
-import type { DoActionArgs, ServeResult, JourneyCallArgs, JourneyToolsPort } from '../serve/modes.js';
+import { createActions, createTrail } from 'foottrailjs';
+import type { Actions, Agent } from 'foottrailjs';
+import { joinActionList } from '../action-list/join.js';
 import type { NavigationGraph } from '../tree/types.js';
 import type { ActionGroupHandle } from '../traverse/action-group.js';
 import type { InteractionSession, InteractionSessionOptions } from '../traverse/nav-session.js';
 import type { FireResult, GapRecord, StimulusKind, TransitionRecord } from '../atom/types.js';
-import type { MCPToolDescription } from 'footprintjs';
+import { strictAgent } from './strict.js';
 
 // ---------------------------------------------------------------------------
 // Resolvers — the mock boundary (MSW-style: one per action, returns a delta)
@@ -92,7 +93,10 @@ export interface TestAppOptions<State = Record<string, unknown>> {
   resolvers?: Record<string, Resolver<State>>;
   /** Starting page (default: the graph's first page). */
   node?: string;
-  /** Fail the test the instant declared-effect drift appears. Default false (report-by-default). */
+  /**
+   * Fail the test as soon as the app has settled with declared-effect drift, whoever has pressed. Default false
+   * (report-by-default).
+   */
   strict?: boolean;
   /** Keys stored redacted in the commit log. */
   redactedKeys?: string[];
@@ -134,17 +138,13 @@ export interface TestApp<State = Record<string, unknown>> {
     fireRaw(affordanceId: string, opts?: { payload?: unknown; instance?: string }): FireResult;
   };
 
-  /** Drive like the planning LLM, through the real Mode B port. Returns ServeResult (needs-confirm is data, never a throw). */
-  readonly agent: {
-    /** The FIXED tool array the model sees (one per journey + whats_here/do_action). */
-    tools(): MCPToolDescription[];
-    /** Call whats_here. */
-    whatsHere(): Promise<ServeResult>;
-    /** Open/step a journey by its id (maps to the journey's fixed tool). */
-    journey(journeyId: string, args?: JourneyCallArgs): Promise<ServeResult>;
-    /** Perform one action outside a journey flow (do_action). */
-    do(action: string, args?: Omit<DoActionArgs, 'action'>): Promise<ServeResult>;
-  };
+  /** The list that the session is joined to. Add your app's other actions to it. */
+  readonly list: Actions;
+  /**
+   * Drive like a model. It has to `look()` first, and then it can `ask(name, input)`, with
+   * `{ payload, instance }` as the input. What needs a person's yes comes back with a `yes()`: call it to say yes.
+   */
+  readonly agent: Agent;
 
   /** A world-initiated state change (server push, background update) — never blamed on a pending fire. */
   stimulus(patch: Partial<State> & Record<string, unknown>, opts?: { stimulus?: StimulusKind }): void;
@@ -156,7 +156,7 @@ export interface TestApp<State = Record<string, unknown>> {
   /** Unmount a node opened with open(). */
   close(path: string): void;
 
-  /** Drain to quiescence (auto-called by user.fire/agent.*; call it after fireRaw/stimulus). */
+  /** Drain to quiescence (auto-called by user.fire; call it after fireRaw/stimulus). */
   settled(): Promise<void>;
 
   /** The honesty-marker drift report — the release-readiness signal. */
@@ -235,10 +235,6 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
         onWarn: warn,
       } satisfies InteractionSessionOptions);
 
-  const port: JourneyToolsPort = serveToAgent(session, { source: 'agent' });
-  const graphId = session.graphId;
-  const sanitize = (name: string): string => encodeToolName(name);
-
   // --- resolver → handler wrapper -------------------------------------------
 
   function affordanceById(id: string): { id: string; declaresWrites: boolean } | null {
@@ -286,12 +282,12 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
 
   // --- auto-mount (page + area descendants; modals/tabs need open()) ---------
 
-  let mountedPage: string | null = null;
+  let mountedPage: string | undefined;
   const autoHandles: ActionGroupHandle[] = [];
   const openHandles = new Map<string, ActionGroupHandle>();
 
   function autoMountable(path: string): boolean {
-    /* v8 ignore next -- unreachable: the only caller is remountForCurrentPage, which has already returned when `nodes` is absent (bring-your-own mode); this keeps the walk below honest if a second caller ever appears. */
+    /* v8 ignore next -- unreachable: the only caller is mountCurrentPage, which has already returned when `nodes` is absent (bring-your-own mode); this keeps the walk below honest if a second caller ever appears. */
     if (!nodes) return false;
     // A `while` rather than a `for`, so the walk up the tree carries no arm that
     // has to be exempted at all: the old update expression needed an
@@ -318,9 +314,9 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
     return handlers;
   }
 
-  function remountForCurrentPage(): void {
-    /* v8 ignore next -- unreachable: all three call sites already ask `!byo` before calling, and outside bring-your-own mode there is always a compiled node tree; the guard states the precondition at the function that depends on it. */
-    if (byo || !nodes) return;
+  /** What the app's own components do when the page changes: those of the old page leave, those of the new one arrive. */
+  function mountCurrentPage(): void {
+    if (!nodes || mountedPage === session.node) return;
     for (const handle of autoHandles.splice(0)) handle.unregister();
     const page = session.node;
     for (const node of Object.values(nodes)) {
@@ -335,16 +331,7 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
     mountedPage = page;
   }
 
-  /**
-   * Keep the mount current with the cursor BEFORE a drive fires — a prior
-   * back()/stimulus/nav may have moved the page while the old page's tools are
-   * still mounted. settle() re-syncs AFTER; this covers the before.
-   */
-  function syncMount(): void {
-    if (!byo && mountedPage !== session.node) remountForCurrentPage();
-  }
-
-  // --- settle: drain microtasks + keep mounts synced with the cursor ---------
+  // --- settle: drain microtasks until nothing moves ---------------------------
 
   const sig = (): string =>
     `${session.stateVersion}:${session.structureVersion}:${session.pending().length}:${session.node}`;
@@ -355,12 +342,9 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
 
   async function settle(): Promise<void> {
     for (let i = 0; i < SETTLE_CAP; i++) {
-      if (!byo && mountedPage !== session.node) remountForCurrentPage();
       const before = sig();
       await drainMicrotasks();
-      const after = sig();
-      const mounted = byo || mountedPage === session.node;
-      if (before === after && mounted && session.pending().length === 0) {
+      if (before === sig() && session.pending().length === 0) {
         if (opts.strict) assertNoDrift();
         return;
       }
@@ -435,9 +419,14 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
     return ak.every((k) => deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
   }
 
-  // --- initial mount ---------------------------------------------------------
+  // --- the page, and the agent beside it -------------------------------------
 
-  if (!byo) remountForCurrentPage();
+  mountCurrentPage();
+  // Before the list joins, so that the list reads the new page with its functions there.
+  session.on('transition', mountCurrentPage);
+  const list = createActions(createTrail());
+  joinActionList(session, list);
+  const agent = list.agent({ kind: 'agent', run: 'test' });
 
   // --- assembled surface -----------------------------------------------------
 
@@ -456,7 +445,6 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
 
     user: {
       async fire(affordanceId, fireOpts) {
-        syncMount();
         const result = session.fire(resolveId(affordanceId), {
           source: 'user',
           ...(fireOpts?.payload !== undefined ? { payload: fireOpts.payload } : {}),
@@ -472,7 +460,6 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
         return result.transition;
       },
       async tryFire(affordanceId, fireOpts) {
-        syncMount();
         const result = session.fire(resolveId(affordanceId), {
           source: 'user',
           ...(fireOpts?.payload !== undefined ? { payload: fireOpts.payload } : {}),
@@ -482,7 +469,6 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
         return result;
       },
       fireRaw(affordanceId, fireOpts) {
-        syncMount();
         return session.fire(resolveId(affordanceId), {
           source: 'user',
           ...(fireOpts?.payload !== undefined ? { payload: fireOpts.payload } : {}),
@@ -491,27 +477,8 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
       },
     },
 
-    agent: {
-      tools: () => port.tools(),
-      async whatsHere() {
-        syncMount();
-        const result = port.call(sanitize(`${graphId}.whats_here`));
-        await settle();
-        return result;
-      },
-      async journey(journeyId, args) {
-        syncMount();
-        const result = port.call(sanitize(`${graphId}.journey.${journeyId}`), args);
-        await settle();
-        return foldProduced(result);
-      },
-      async do(action, args) {
-        syncMount();
-        const result = port.call(sanitize(`${graphId}.do_action`), { action, ...(args ?? {}) });
-        await settle();
-        return foldProduced(result);
-      },
-    },
+    list,
+    agent: opts.strict ? strictAgent(agent, assertNoDrift) : agent,
 
     stimulus(patch, stimulusOpts) {
       session.updateState(patch as Record<string, unknown>, { stimulus: stimulusOpts?.stimulus ?? 'push' });
@@ -583,12 +550,10 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
       }
     },
     expectJourneyCompleted(journeyId) {
-      const done = session.frames().some((f) => f.journeyId === journeyId && f.status === 'completed');
-      if (!done) {
-        const seen = session
-          .frames()
-          .filter((f) => f.journeyId === journeyId)
-          .map((f) => f.status);
+      const open = session.journeyFrame();
+      const its = [...session.frames(), ...(open ? [open] : [])].filter((f) => f.journeyId === journeyId);
+      if (!its.some((f) => f.status === 'completed')) {
+        const seen = its.map((f) => (f.status === 'open' ? 'open (session.leaveJourney() ends it)' : f.status));
         throw new Error(
           `hcifootprint/testing: expected journey “${journeyId}” to have completed, ` +
             `but its frames were: ${seen.length > 0 ? seen.join(', ') : '(never opened)'}.`,
@@ -612,16 +577,6 @@ export function testApp<State extends Record<string, unknown> = Record<string, u
       }
     },
   };
-
-  /** Fold the handler's produced data into an agent ServeResult (mirrors the MCP server). */
-  function foldProduced(result: ServeResult): ServeResult {
-    const transitionId = result['transitionId'];
-    if (typeof transitionId === 'string') {
-      const produced = session.producedFor(transitionId);
-      if (produced !== undefined) return { ...result, data: produced };
-    }
-    return result;
-  }
 
   return app;
 }

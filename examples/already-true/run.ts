@@ -1,6 +1,6 @@
 /**
- * THE TRANSCRIPT — press a control whose effect is already true, and watch the
- * port answer instead of hang.
+ * THE TRANSCRIPT — an agent presses a control whose effect is already true, and
+ * gets an answer instead of waiting for ever.
  *
  * `npm run example:already-true`. Deterministic by construction: no clock, no
  * network, no model. The only moving part is the app.
@@ -8,69 +8,45 @@
  * The archived run this reproduces: an agent asked to open a domain view while
  * it was already inside that domain, the app's store published nothing because
  * nothing changed, and the fire waited for a state report that was never coming.
- * `did_it_work` could only answer 'still-pending' — so the model waited,
- * re-checked, waited, and spent fifteen of its thirty steps on it.
+ * The model waited, re-checked, waited, and spent fifteen of its thirty steps on
+ * it.
  */
-import { serveToAgent } from '../../src/index.js';
-import type { ServeResult } from '../../src/index.js';
+import { createActions, createTrail } from 'foottrailjs';
+import type { Heard } from 'foottrailjs';
+import { joinActionList } from '../../src/action-list/index.js';
 import { wireDesk } from './app.js';
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-function section(title: string): void {
-  console.log(`\n── ${title} ${'─'.repeat(Math.max(0, 74 - title.length))}`);
-}
-
-function show(result: ServeResult, keys: string[]): void {
-  const picked: Record<string, unknown> = {};
-  for (const key of keys) if (result[key] !== undefined) picked[key] = result[key];
-  console.log(JSON.stringify(picked, null, 2));
+/** What the agent has heard a moment after its press, and what the session has written down about it. */
+export async function pressed(startingDomain: string, action: string) {
+  const session = wireDesk(startingDomain);
+  const list = createActions(createTrail());
+  joinActionList(session, list);
+  const agent = list.agent();
+  agent.look();
+  let heard: Heard | 'nothing yet' = 'nothing yet';
+  void agent.ask(action).then((answer) => (heard = answer));
+  await flush();
+  const { id, alreadyTrue, effectVerified } = session.transitions().find(({ cause }) => cause.kind === 'fired')!;
+  const { effectStatus, verifyHeld } = session.settlementIfKnown(id) ?? {};
+  return { heard, record: { alreadyTrue, effectStatus, effectVerified, verifyHeld, stillWaiting: session.awaitingSettlement() } };
 }
 
 export async function main(): Promise<void> {
-  section('ALREADY TRUE — we are on billing, and the agent asks for billing');
-  const here = serveToAgent(wireDesk('billing'), { source: 'agent' });
-  const pressed = here.call('desk.do_action', { action: 'open-billing' });
-  show(pressed, ['ok', 'did', 'transitionId', 'effectStatus', 'alreadyTrue', 'why']);
-
-  await flush();
-  console.log('\n  …and one poll ENDS, where before it repeated the same word forever:');
-  show(here.call('desk.did_it_work', { transitionId: pressed['transitionId'] as string }), [
-    'settled',
-    'effectStatus',
-    'outcome',
-    'effectVerified',
-    'verifyHeld',
-    'alreadyTrue',
-    'why',
-  ]);
-
-  section('THE ORDINARY CASE — we are on claims, and the agent asks for billing');
-  const away = serveToAgent(wireDesk('claims'), { source: 'agent' });
-  const real = away.call('desk.do_action', { action: 'open-billing' });
-  show(real, ['ok', 'did', 'effectStatus', 'alreadyTrue', 'howToSettle']);
-  await flush();
-  show(away.call('desk.did_it_work', { transitionId: real['transitionId'] as string }), [
-    'settled',
-    'effectStatus',
-    'effectVerified',
-    'alreadyTrue',
-  ]);
-
-  section('THE HONEST LIMIT — the same press, on an action that declares no verify');
-  const bare = serveToAgent(wireDesk('claims'), { source: 'agent' });
-  const unclaimable = bare.call('desk.do_action', { action: 'open-claims' });
-  show(unclaimable, ['ok', 'did', 'effectStatus', 'alreadyTrue', 'howToSettle']);
-  await flush();
+  const print = async (title: string, startingDomain: string, action: string): Promise<void> => {
+    console.log(`\n── ${title} ${'─'.repeat(Math.max(0, 74 - title.length))}`);
+    const { heard, record } = await pressed(startingDomain, action);
+    console.log('the agent hears:', JSON.stringify(heard, null, 2));
+    console.log('the record says:', JSON.stringify(record, null, 2));
+  };
+  await print('ALREADY TRUE — we are on billing, and the agent asks for billing', 'billing', 'workspace.open-billing');
+  await print('THE ORDINARY CASE — we are on claims, and the agent asks for billing', 'claims', 'workspace.open-billing');
+  await print('THE HONEST LIMIT — the same press, on an action that declares no verify', 'claims', 'workspace.open-claims');
   console.log(
     '\n  `writes` is key NAMES only, so nothing here can know the value this handler\n' +
       '  would set. Declaring verify beside it is the whole cure — one line.',
   );
-  show(bare.call('desk.did_it_work', { transitionId: unclaimable['transitionId'] as string }), [
-    'settled',
-    'judgment',
-    'howToAct',
-  ]);
 }
 
 /* v8 ignore next 3 -- the CLI arm: the suite imports main() and calls it directly, so this branch is only taken by `npm run example:already-true`. */

@@ -4,7 +4,7 @@ title: Affordance
 
 # Interface: Affordance
 
-Defined in: [src/atom/types.ts:745](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L745)
+Defined in: [src/atom/types.ts:659](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L659)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:745](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **binding?**: [`Binding`](/api/index/type-aliases/Binding)
 
-Defined in: [src/atom/types.ts:754](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L754)
+Defined in: [src/atom/types.ts:668](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L668)
 
 Optional since D18: a spine tool may exist with only its description
 (plannable/tour-able) and gain a binding or handler at mount time.
@@ -24,7 +24,7 @@ The v1 fluent builder still requires it at authoring.
 
 > `optional` **blockedBecause?**: [`BlockedBecause`](/api/index/interfaces/BlockedBecause) \| (() => [`BlockedBecause`](/api/index/interfaces/BlockedBecause) \| `undefined`)
 
-Defined in: [src/atom/types.ts:789](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L789)
+Defined in: [src/atom/types.ts:702](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L702)
 
 The app's own reason this control is off, compiled from
 `ActionDef.blockedBecause` at either authoring door. The OBJECT form is
@@ -42,11 +42,11 @@ live control.
 
 > `optional` **concurrency?**: [`ConcurrencyPolicy`](/api/index/interfaces/ConcurrencyPolicy)
 
-Defined in: [src/atom/types.ts:823](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L823)
+Defined in: [src/atom/types.ts:729](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L729)
 
 Whether a second fire may overlap an unresolved first, compiled verbatim
-from `ActionDef.concurrency`. Absent means `'parallel'` — what every release
-before this one did. See [ConcurrencyPolicy](/api/index/interfaces/ConcurrencyPolicy).
+from `ActionDef.concurrency`. Absent means `'parallel'`.
+See [ConcurrencyPolicy](/api/index/interfaces/ConcurrencyPolicy).
 
 ***
 
@@ -54,7 +54,7 @@ before this one did. See [ConcurrencyPolicy](/api/index/interfaces/ConcurrencyPo
 
 > **description**: `string`
 
-Defined in: [src/atom/types.ts:748](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L748)
+Defined in: [src/atom/types.ts:662](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L662)
 
 ***
 
@@ -62,7 +62,7 @@ Defined in: [src/atom/types.ts:748](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **descriptionSource?**: `"declared"` \| `"registration"`
 
-Defined in: [src/atom/types.ts:831](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L831)
+Defined in: [src/atom/types.ts:737](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L737)
 
 Where the planner-facing description came from. Both classes are
 developer-AUTHORED source-code literals (the firewall holds either way);
@@ -74,7 +74,7 @@ the marker keeps the origin auditable. Default 'declared'.
 
 > `optional` **effect?**: [`Effect`](/api/index/interfaces/Effect)
 
-Defined in: [src/atom/types.ts:756](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L756)
+Defined in: [src/atom/types.ts:670](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L670)
 
 ***
 
@@ -82,7 +82,7 @@ Defined in: [src/atom/types.ts:756](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **enabledWhen?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/atom/types.ts:777](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L777)
+Defined in: [src/atom/types.ts:690](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L690)
 
 Declarative DISABLEDNESS — distinct from `guard`, which decides whether the
 edge exists here at all. A failed guard HIDES the edge; a false
@@ -94,24 +94,11 @@ the library does not guess a control greyed out.
 
 ***
 
-### freshness?
-
-> `optional` **freshness?**: [`FreshnessPolicy`](/api/index/interfaces/FreshnessPolicy)
-
-Defined in: [src/atom/types.ts:817](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L817)
-
-This control's own freshness answers, compiled verbatim from
-`ActionDef.freshness`. Absent means the session default answers for it, and
-an unanswered axis is `'disclose'` — today's behaviour. See
-[FreshnessPolicy](/api/index/interfaces/FreshnessPolicy).
-
-***
-
 ### guard?
 
 > `optional` **guard?**: [`WhereFilter`](/api/index/type-aliases/WhereFilter)\<`Record`\<`string`, `unknown`\>\>
 
-Defined in: [src/atom/types.ts:755](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L755)
+Defined in: [src/atom/types.ts:669](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L669)
 
 ***
 
@@ -119,7 +106,7 @@ Defined in: [src/atom/types.ts:755](https://github.com/footprintjs/hcifootprint/
 
 > **highEffect**: `boolean`
 
-Defined in: [src/atom/types.ts:824](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L824)
+Defined in: [src/atom/types.ts:730](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L730)
 
 ***
 
@@ -127,7 +114,7 @@ Defined in: [src/atom/types.ts:824](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **humanDecides?**: [`HumanDecides`](/api/index/interfaces/HumanDecides)
 
-Defined in: [src/atom/types.ts:796](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L796)
+Defined in: [src/atom/types.ts:709](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L709)
 
 The app's declaration that this control's DECISION belongs to a person,
 compiled verbatim from `ActionDef.humanDecides` at either authoring door.
@@ -140,7 +127,7 @@ See [HumanDecides](/api/index/interfaces/HumanDecides). Absent means no ownershi
 
 > **id**: `string`
 
-Defined in: [src/atom/types.ts:746](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L746)
+Defined in: [src/atom/types.ts:660](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L660)
 
 ***
 
@@ -148,13 +135,12 @@ Defined in: [src/atom/types.ts:746](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **noInput?**: `true`
 
-Defined in: [src/atom/types.ts:765](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L765)
+Defined in: [src/atom/types.ts:678](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L678)
 
 True when the author declared `'none'`: this action takes NO input, and a
 caller sending one is refused. Compiled as a FLAG with `schema` left
-undefined — deliberately not a synthetic empty schema, so every surface
-that branches on "no schema declared" (MCP's no-params arm, the fire-time
-shape gate) stays byte-identical to what it was.
+undefined — deliberately not a synthetic empty schema: whoever asks this
+action for a schema hears that it has none.
 
 ***
 
@@ -162,7 +148,7 @@ shape gate) stays byte-identical to what it was.
 
 > `optional` **observability?**: [`Observability`](/api/index/type-aliases/Observability)
 
-Defined in: [src/atom/types.ts:810](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L810)
+Defined in: [src/atom/types.ts:723](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L723)
 
 How this action's effect can be SEEN, compiled verbatim from
 `ActionDef.observability` at either authoring door. See
@@ -175,7 +161,7 @@ How this action's effect can be SEEN, compiled verbatim from
 
 > **on**: `string`[]
 
-Defined in: [src/atom/types.ts:747](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L747)
+Defined in: [src/atom/types.ts:661](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L661)
 
 ***
 
@@ -183,7 +169,7 @@ Defined in: [src/atom/types.ts:747](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **principalPolicy?**: [`PrincipalPolicy`](/api/index/interfaces/PrincipalPolicy)
 
-Defined in: [src/atom/types.ts:803](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L803)
+Defined in: [src/atom/types.ts:716](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L716)
 
 The app's declaration about WHO may perform this and whose choice it is,
 compiled verbatim from `ActionDef.principalPolicy` at either authoring door.
@@ -196,7 +182,7 @@ See [PrincipalPolicy](/api/index/interfaces/PrincipalPolicy). Absent means nothi
 
 > **role**: [`CanonicalRole`](/api/index/type-aliases/CanonicalRole)
 
-Defined in: [src/atom/types.ts:825](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L825)
+Defined in: [src/atom/types.ts:731](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L731)
 
 ***
 
@@ -204,7 +190,7 @@ Defined in: [src/atom/types.ts:825](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **schema?**: `unknown`
 
-Defined in: [src/atom/types.ts:757](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L757)
+Defined in: [src/atom/types.ts:671](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L671)
 
 ***
 
@@ -212,6 +198,6 @@ Defined in: [src/atom/types.ts:757](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **verify?**: [`VerifyContract`](/api/index/type-aliases/VerifyContract)
 
-Defined in: [src/atom/types.ts:767](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L767)
+Defined in: [src/atom/types.ts:680](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L680)
 
 The app's own post-settlement check that this action really happened.

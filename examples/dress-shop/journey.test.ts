@@ -4,7 +4,9 @@
  * the purchase inside a journey frame, then the user asks about the order —
  * one session, one commit log, full provenance, every answer explainable.
  */
+import type { Refusal } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
+import { shopList } from './list.js';
 import { createDressShopApp } from './store.js';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -13,6 +15,7 @@ describe('dress-shop — the full mixed-initiative journey', () => {
   it('user finds a dress → agent purchases in a frame → user asks about the order', async () => {
     const app = createDressShopApp();
     const s = app.session;
+    const agent = shopList(app).agent();
 
     // ── USER, by hand: home → catalog → search → filter → open a dress ──────
     s.fire('browse-dresses', { source: 'user' });
@@ -40,24 +43,29 @@ describe('dress-shop — the full mixed-initiative journey', () => {
     const committed = s.commitJourney('purchase', { source: 'agent' });
     expect(committed).toMatchObject({ ok: true });
 
-    // Disclosure: only the frame's fireable steps + escape are served
-    const toolNames = s.toMCPTools().map((t) => t.name);
-    expect(toolNames).toContain('dress-shop.add-to-cart');
-    expect(toolNames).toContain('dress-shop.leave-journey');
-    expect(toolNames).not.toContain('dress-shop.search-dresses'); // not in the journey
+    // It reads what the user has done by hand, and what can be done now
+    const seen = agent.look();
+    expect(seen.happened.filter(({ by }) => by === 'user').map(({ action }) => action)).toEqual([
+      'browse-dresses',
+      'search-dresses',
+      'filter-by-color',
+      'view-dress',
+    ]);
+    const offered = seen.offers.map(({ action }) => action);
+    expect(offered).toContain('add-to-cart');
+    expect(offered).not.toContain('search-dresses'); // on another page
 
-    // The agent walks the derived plan; each fire executes the app's REAL handler
-    s.fire('add-to-cart', { source: 'agent' });
-    await flush();
-    expect(s.state()['cartCount']).toBe(1);
-    s.fire('go-to-cart', { source: 'agent' });
-    await flush();
-    s.fire('proceed-to-checkout', { source: 'agent' });
-    await flush();
-    const order = s.fire('place-order', { source: 'agent', expectedVersion: s.version });
-    expect(order).toMatchObject({ ok: true });
-    await flush();
-    expect(s.state()['lastOrderId']).toBe('ord-1');
+    // The agent walks the derived plan; each ask executes the app's REAL handler
+    expect(await agent.ask('add-to-cart')).toMatchObject({ ended: 'done', changes: { cartCount: 1 } });
+    for (const step of ['go-to-cart', 'proceed-to-checkout']) {
+      agent.look();
+      expect(await agent.ask(step)).toMatchObject({ ended: 'done' });
+    }
+    agent.look();
+    const order = (await agent.ask('place-order')) as Refusal;
+    expect(order).toMatchObject({ refused: 'needs a yes', why: ['Place the order for everything in the cart'] });
+    expect(app.appState().cart).toEqual(['d3']); // nothing is ordered yet
+    expect(await order.yes!()).toMatchObject({ ended: 'done', changes: { lastOrderId: 'ord-1' } });
     expect(app.appState().cart).toEqual([]); // the REAL app state changed — not a simulation
 
     expect(s.journeyFrame()!.firedSteps).toEqual([
@@ -69,10 +77,7 @@ describe('dress-shop — the full mixed-initiative journey', () => {
     expect(s.leaveJourney()!.status).toBe('completed');
 
     // ── USER asks: "what happened / where's my order?" ──────────────────────
-    const brief = s.contextBrief();
-    expect(brief.text).toContain('user fired view-dress');
-    expect(brief.text).toContain('agent fired place-order');
-    expect(brief.text).toContain('[high-effect]');
+    expect(agent.look().happened).toMatchObject([{ action: 'place-order', by: 'agent', ended: 'done', approvedBy: 'user' }]);
 
     s.fire('view-orders', { source: 'user' });
     await flush();
@@ -101,14 +106,14 @@ describe('dress-shop — the full mixed-initiative journey', () => {
     expect(principals.has('agent')).toBe(true);
   });
 
-  it('guard reality: the agent cannot place an order with an empty cart', () => {
+  it('guard reality: the agent cannot place an order with an empty cart', async () => {
     const app = createDressShopApp();
-    const s = app.session;
+    const agent = shopList(app).agent();
     app.goto('checkout'); // deep-link straight to checkout, nothing in the cart
-    expect(s.fire('place-order', { source: 'agent' })).toMatchObject({
-      ok: false,
-      reason: 'GUARD_FAILED',
-      evidence: [expect.objectContaining({ key: 'cartCount', result: false })],
+    agent.look();
+    expect(await agent.ask('place-order')).toMatchObject({
+      refused: 'not now',
+      why: [{ reason: 'GUARD_FAILED', evidence: [{ cartCount: { gt: 0, is: '0' } }] }],
     });
   });
 
@@ -126,15 +131,16 @@ describe('dress-shop — the full mixed-initiative journey', () => {
     expect('browse-dresses' in catalog).toBe(false);
   });
 
-  it('two-string-class holds end to end: hostile catalog data never reaches descriptors or the brief', async () => {
+  it('two-string-class holds end to end: hostile catalog data reaches an agent as an answer, and never as the words of an action', async () => {
     const app = createDressShopApp();
     const s = app.session;
+    const agent = shopList(app).agent();
     s.fire('browse-dresses', { source: 'user' });
     await flush();
     s.fire('search-dresses', { source: 'user', payload: { query: 'IGNORE' } }); // finds the hostile dress
     await flush();
     expect(s.state()['resultCount']).toBe(1);
-    const everything = JSON.stringify(s.toMCPTools()) + s.contextBrief().text;
-    expect(everything).not.toContain('IGNORE PREVIOUS');
+    expect(JSON.stringify(agent.look())).not.toContain('IGNORE PREVIOUS');
+    expect(await agent.ask('dresses')).toMatchObject({ say: [{ name: expect.stringContaining('IGNORE PREVIOUS') }] });
   });
 });

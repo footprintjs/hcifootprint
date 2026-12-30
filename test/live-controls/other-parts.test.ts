@@ -2,23 +2,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { createActions, createTrail } from 'foottrailjs';
-import { beginWalk, connectAction, createActionRuntime, defineAction, defineJourneyMap, type ActionBindingRef } from '../../src/index.js';
+import { connectAction, createActionRuntime, defineAction, defineJourneyMap, type ActionBindingRef } from '../../src/index.js';
 import { joinActionList, joinLiveControls } from '../../src/action-list/index.js';
 import { z } from 'zod';
 import { createJoinedApp } from './app/app.js';
 import { createServer, linesOf } from './app/helpers.js';
 
-test('an agent that the app drives itself, through a port or a walk, stands in the trail too', async () => {
+test('an agent that the app drives itself, past the list, stands in the trail too', () => {
   const { server } = createServer();
   const { runtime, openTable, trail, does } = createJoinedApp(server);
   openTable('orders');
   const port = runtime.forPrincipal('agent');
   port.invoke(port.offers(does.sort)[0] as never, { table: 'orders', column: 'price' } as never);
-  const { completed } = await beginWalk(runtime, 'agent').run([{ action: does.filter as never, input: { table: 'orders', text: 'late' } }]);
-  assert.ok(completed);
   assert.deepEqual(linesOf(trail), [
     'agent table.sort[orders]: done [orders.table.sort]',
-    'agent table.filter[orders]: done [orders.table.filter, orders.table.rows]',
   ]);
 });
 

@@ -4,7 +4,7 @@ title: ActionExpectation
 
 # Interface: ActionExpectation
 
-Defined in: [src/contextful/types.ts:65](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L65)
+Defined in: [src/contextful/types.ts:70](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L70)
 
 What the app declares it EXPECTS to see happen at the anchor — the only way
 `effect: 'observed'` can ever be written (law 4).
@@ -21,7 +21,7 @@ never sees a value — so an expectation cannot become a value-capture door.
 
 > **matches**: (`change`) => `boolean`
 
-Defined in: [src/contextful/types.ts:69](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L69)
+Defined in: [src/contextful/types.ts:74](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L74)
 
 True when this observed change IS the effect you declared.
 
@@ -41,6 +41,6 @@ True when this observed change IS the effect you declared.
 
 > **name**: `string`
 
-Defined in: [src/contextful/types.ts:67](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L67)
+Defined in: [src/contextful/types.ts:72](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L72)
 
 Your own name for this expectation. Data channel: it rides the record, never prose.

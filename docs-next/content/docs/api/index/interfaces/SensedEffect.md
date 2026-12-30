@@ -4,7 +4,7 @@ title: SensedEffect
 
 # Interface: SensedEffect
 
-Defined in: [src/contextful/types.ts:141](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L141)
+Defined in: [src/contextful/types.ts:146](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L146)
 
 The effect claim sensing is allowed to make — and it is the only one (law 4).
 
@@ -14,7 +14,7 @@ The effect claim sensing is allowed to make — and it is the only one (law 4).
 
 > **at**: `number`
 
-Defined in: [src/contextful/types.ts:146](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L146)
+Defined in: [src/contextful/types.ts:151](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L151)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [src/contextful/types.ts:146](https://github.com/footprintjs/hcifoot
 
 > **expectation**: `string`
 
-Defined in: [src/contextful/types.ts:145](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L145)
+Defined in: [src/contextful/types.ts:150](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L150)
 
 [ActionExpectation.name](/api/index/interfaces/ActionExpectation#name), copied.
 
@@ -32,6 +32,6 @@ Defined in: [src/contextful/types.ts:145](https://github.com/footprintjs/hcifoot
 
 > **status**: `"observed"`
 
-Defined in: [src/contextful/types.ts:143](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L143)
+Defined in: [src/contextful/types.ts:148](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L148)
 
 A change the app's own expectation matched actually happened at the anchor.

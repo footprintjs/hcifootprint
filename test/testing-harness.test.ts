@@ -1,9 +1,10 @@
 /**
- * testApp — the headless driver over the real session. Covers both facades
- * (user click / agent Mode B), auto-mount + navigation, the effectVerified drift
- * report (the differentiator), produced data, strict mode, assertions, and the
- * bring-your-own-session mode.
+ * testApp — the headless driver over the real session. Covers both ways to drive
+ * it (a person who clicks, an agent of the list), auto-mount + navigation, the
+ * effectVerified drift report (the differentiator), produced data, strict mode,
+ * assertions, and the bring-your-own-session mode.
  */
+import type { Refusal } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import { testApp } from '../src/testing/index.js';
@@ -74,46 +75,71 @@ describe('a handler that ran but changed nothing it claimed to — caught in a t
     });
     await expect(app.user.fire('add-to-cart')).rejects.toThrow(/drift/);
   });
+
+  describe('strict mode fails a press of the agent too', () => {
+    const drifted = () => testApp<ShopState>(shopGraph(), { initialState: { cartCount: 1 }, node: 'checkout', strict: true, resolvers: {} });
+
+    it('the moment it is answered', async () => {
+      const app = testApp<ShopState>(shopGraph(), { initialState: shopInitial, strict: true, resolvers: {} });
+      app.agent.look();
+      await expect(app.agent.ask('catalog.add-to-cart')).rejects.toThrow(/drift on “catalog.add-to-cart”/);
+    });
+
+    it('and when a person has said yes to it, by either way', async () => {
+      const app = drifted();
+      app.agent.look();
+      const asked = (await app.agent.ask('checkout.place-order')) as Refusal;
+      expect(asked.refused).toBe('needs a yes'); // nothing has run yet, so nothing can have drifted
+      await expect(asked.yes?.()).rejects.toThrow(/drift on “checkout.place-order”/);
+
+      const { agent } = drifted();
+      agent.look();
+      await expect(agent.turn([{ ask: 'checkout.place-order' }], () => 'user')).rejects.toThrow(/drift/);
+      const later = drifted().agent;
+      later.look();
+      const [waits] = (await later.turn([{ ask: 'checkout.place-order' }])) as Refusal[];
+      await expect(waits?.yes?.()).rejects.toThrow(/drift/);
+    });
+
+    it('and leaves alone what is as the map says', async () => {
+      const app = testApp<ShopState>(shopGraph(), { initialState: shopInitial, strict: true, resolvers });
+      app.agent.look();
+      expect(await app.agent.ask('catalog.add-to-cart')).toMatchObject({ ended: 'done', changes: { cartCount: 1 } });
+      const [answer] = await app.agent.turn([{ ask: 'catalog.nothing-of-this-name' }]);
+      expect(answer).toMatchObject({ refused: 'no such action' });
+    });
+  });
 });
 
 describe('driving the app the way the agent does', () => {
-  it('drives a journey to completion through the real serving port', async () => {
+  it('goes through a purchase, looking and asking', async () => {
     const app = testApp<ShopState>(shopGraph(), { initialState: shopInitial, resolvers });
+    app.session.commitJourney('purchase', { source: 'agent' });
+    const ask = (action: string) => (app.agent.look(), app.agent.ask(action));
 
-    const opened = await app.agent.journey('purchase');
-    expect(opened.ok).toBe(true);
-
-    await app.agent.journey('purchase', { step: 'add-to-cart' });
+    expect(await ask('catalog.add-to-cart')).toMatchObject({ ended: 'done' });
     app.expectState({ cartCount: 1 });
-    await app.agent.journey('purchase', { step: 'go-to-cart' });
+    expect(await ask('catalog.go-to-cart')).toMatchObject({ ended: 'done' });
     app.expectOn('cart');
-    await app.agent.journey('purchase', { step: 'checkout' });
+    expect(await ask('cart.checkout')).toMatchObject({ ended: 'done' });
     app.expectOn('checkout');
 
-    const needsConfirm = await app.agent.journey('purchase', { step: 'place-order' });
-    expect(needsConfirm['judgment']).toBe('needs-confirm');
-
-    const done = await app.agent.journey('purchase', { step: 'place-order', confirm: true });
-    expect(done['data']).toEqual({ orderId: 'ord-1' });
-
-    // A final re-entry lets the port observe every step done and close the frame.
-    await app.agent.journey('purchase');
-    app.expectJourneyCompleted('purchase');
-    expect(app.report().ok).toBe(true);
-  });
-
-  it('performs a single action via do_action', async () => {
-    const app = testApp<ShopState>(shopGraph(), { initialState: shopInitial, resolvers });
-    await app.agent.do('add-to-cart');
+    const asked = (await ask('checkout.place-order')) as Refusal;
+    expect(asked.refused).toBe('needs a yes');
     app.expectState({ cartCount: 1 });
+    expect(await asked.yes!()).toMatchObject({ ended: 'done', changes: { cartCount: 0 } });
+
+    app.session.leaveJourney();
+    app.expectJourneyCompleted('purchase');
+    app.expectClean({ includeGaps: true });
   });
 
-  it('exposes a FIXED tool array (one per journey + whats_here/do_action)', () => {
+  it('reads what the app adds to the list beside what the screen offers', () => {
     const app = testApp<ShopState>(shopGraph(), { initialState: shopInitial, resolvers });
-    const names = app.agent.tools().map((t) => t.name);
-    expect(names).toContain('shop.journey.purchase');
-    expect(names).toContain('shop.whats_here');
-    expect(names).toContain('shop.do_action');
+    app.list.add('shop.dresses', { does: 'All the dresses', looks: () => ['red', 'blue'] });
+    const offered = app.agent.look().offers.map((offer) => offer.action);
+    expect(offered).toContain('shop.dresses');
+    expect(offered).toContain('catalog.add-to-cart');
   });
 });
 
@@ -137,11 +163,30 @@ describe('the world moving under a test, with nobody acting', () => {
     const app = testApp<ShopState>(shopGraph(), { initialState: { cartCount: 2 }, resolvers });
     await app.user.fire('go-to-cart'); // catalog -> cart (mount = cart)
     app.expectOn('cart');
-    app.back('catalog'); // cursor moved; catalog actions not yet mounted
-    // Firing a catalog action must re-mount first, not hang on a missing handler.
+    app.back('catalog');
+    // What the catalog's controls do is there again, so firing one does not hang on a missing handler.
     await app.user.fire('add-to-cart');
     app.expectState({ cartCount: 3 });
     expect(app.report().ok).toBe(true);
+  });
+
+  it('has the next page mounted as soon as the app has gone there, so what stands on it can be pressed at once', async () => {
+    const app = testApp<ShopState>(shopGraph(), { initialState: { cartCount: 1 }, resolvers });
+    await app.user.fire('go-to-cart');
+    const checkout = app.session.available().edges.find((edge) => edge.affordanceId === 'cart.checkout')!;
+    expect(checkout.materialized).toBe(true);
+    expect(app.report().gaps).toEqual([]);
+    expect(app.warnings()).toEqual([]);
+  });
+
+  it('mounts a page once, so what a test connects there itself keeps its place', async () => {
+    const app = testApp<ShopState>(shopGraph(), { initialState: shopInitial, resolvers });
+    app.session.registerActions('catalog', {
+      handlers: { 'add-to-cart': () => void app.session.updateState({ cartCount: 10 }) },
+    });
+    app.stimulus({ cartCount: 3 });
+    await app.user.fire('add-to-cart');
+    app.expectState({ cartCount: 10 });
   });
 });
 
@@ -209,16 +254,17 @@ describe('testing the session the app really runs, not a stand-in for it', () =>
     app.expectAvailable('checkout.confirm.place-order');
   });
 
-  it('a BYO session with nothing bound: the agent facade surfaces NOT_MATERIALIZED, the user facade still works', async () => {
+  it('a BYO session with nothing bound: the agent reads NOT_MATERIALIZED, and the user still works', async () => {
     const graph = shopGraph();
     const session = graph.createSession({ node: 'catalog', state: { cartCount: 0 } });
     const app = testApp<ShopState>({ session }); // no registerActions: nothing is wired
 
-    const acted = await app.agent.do('catalog.add-to-cart');
-    expect(acted).toMatchObject({ ok: false, judgment: 'rejected', reason: 'NOT_MATERIALIZED' });
+    app.agent.look();
+    const acted = await app.agent.ask('catalog.add-to-cart');
+    expect(acted).toMatchObject({ refused: 'not now', why: [{ reason: 'NOT_MATERIALIZED' }] });
     app.expectState({ cartCount: 0 }); // the app never moved
 
-    // The user facade reports the app's OWN motion — never gated. (fireRaw: with
+    // `user` reports the app's OWN motion — never gated. (fireRaw: with
     // nothing bound, the app's own tap is what would settle it.)
     const clicked = app.user.fireRaw('catalog.add-to-cart');
     expect(clicked.ok).toBe(true);
@@ -435,11 +481,11 @@ describe('the input a control is fired with, and which card it belongs to', () =
 });
 
 describe('the agent asking where it is before it does anything', () => {
-  it('answers whats_here through the real serving port', async () => {
+  it('is told the page it is on, and what the page offers', () => {
     const app = testApp<ShopState>(shopGraph(), { initialState: shopInitial, resolvers });
-    const here = await app.agent.whatsHere();
-    expect(here.ok).toBe(true);
-    expect(JSON.stringify(here)).toContain('add-to-cart');
+    const seen = app.agent.look();
+    expect(seen.state).toMatchObject({ youAreOn: 'catalog' });
+    expect(seen.offers.map((offer) => offer.action)).toContain('catalog.add-to-cart');
   });
 });
 

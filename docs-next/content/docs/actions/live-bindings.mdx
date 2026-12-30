@@ -5,20 +5,20 @@ description: Declare callable actions, bind exact live controls, broker agent or
 
 ## Two live-binding surfaces, with different jobs
 
-HCIFootprint has two coexisting ways to bind application behavior. The existing
-`session.registerActions(...)` and `fromLiveStore(...)` APIs bind graph affordance paths into a
-`Session`; they feed Session availability, MCP serving, guards, receipts, gaps, and trace behavior.
+HCIFootprint has two ways to bind application behavior. `session.registerActions(...)` and
+`fromLiveStore(...)` bind graph affordance paths into a `Session`; they feed Session availability, the
+[list for an agent](doc:one-list-for-the-page), guards, gaps, and trace behavior.
 The callable Action Binding Protocol binds one action definition to one or more exact live control
 instances. It is framework-neutral and gives each definition, binding, offer, and invocation its own
 structured identity.
 
-The callable runtime does **not** automatically turn a definition into a Session affordance or an
-MCP tool. Keep using the graph and Session APIs when those are the consumers. Use the callable
+The callable runtime does **not** automatically turn a definition into a Session affordance. Keep using
+the graph and Session APIs when those are the consumers. Use the callable
 protocol when a framework adapter, agent surface, test, or developer tool needs to address and invoke
-the exact mounted instance. The rest of this page documents the Session-shaped surface; this section
-introduces the newer one.
+the exact mounted instance. This section is about the callable one. The rest of the page documents the
+Session-shaped surface.
 
-The v2 public additions are deliberately semantic or name an unavoidable public return boundary:
+These are its public names:
 
 - `createActionRuntime` constructs one isolated action generation; `ActionRuntime` is its
   framework-neutral connection, principal-port, binding, and transition-history surface.
@@ -42,12 +42,9 @@ The v2 public additions are deliberately semantic or name an unavoidable public 
 - `BindingRegistration` names the structured snapshot returned by `ActionRegistry`; the registry's
   internal registration/update option shapes remain private implementation plumbing.
 
-The earlier runtime names and registry helper types are not compatibility aliases on this
-callable surface.
-
 ### Callable definitions and exact live instances
 
-`defineAction` takes exactly two arguments. The second record is the complete v2 vocabulary:
+`defineAction` takes exactly two arguments. The second record is the complete vocabulary:
 
 ```ts
 defineAction(id, {
@@ -78,33 +75,33 @@ settled.
 Every definition authors its call shape. `inputless` exposes no payload slot, `scalar` exposes exactly
 one deliberate slot, and `host` records only the application's exact host continuation. The runtime
 never guesses from mutable `Function.length`. `inputSchema` describes the definition-side payload;
-`input` on `connectAction(...)` is a lazy live value reader. The graph/Session API still uses
-`ActionDef.input`; that is a separate legacy declaration surface.
+`input` on `connectAction(...)` is a lazy live value reader. The graph/Session API has a declaration of
+its own, `ActionDef.input`.
 
 `needs` contains named `{ kind, schema?, from? }` inputs and `produces` contains one
 `{ kind, schema? }` output. Their declaration records are validated, detached, and frozen. A
 single invocation does not automatically collect these inputs or render/route the output.
 Their kind names are [governed at connect](doc:kind-governance); explicit
 [surface queries](doc:surfaces-and-gaps) match kinds and count misses, and
-[`requestInput`](doc:requesting-input) records the surfaces that collect its kind. A
-[walk](doc:the-walk) can explicitly carry a declared `produces` value to a later action.
+[`requestInput`](doc:requesting-input) records the surfaces that collect its kind.
 The optional `needs`/`produces` schema slots remain opaque declarations: they do not validate
 or infer a dataflow graph. Payload validation belongs to the action's `inputSchema` and supported
 adapter, not to those channel declarations.
 
 Contract activation is explicit. The framework-neutral runtime can enforce a self-validating or
-adapter-backed `inputSchema`, and it always enforces `principal.mayInvoke`. It has no application-state port
-or approval journal, so `contractActivation: 'require-active'` rejects `guard.when`,
+adapter-backed `inputSchema`, and it always enforces `principal.mayInvoke`. It has no application-state port,
+so `contractActivation: 'require-active'` rejects `guard.when`,
 `guard.enabledWhen`, and `settle.verify` instead of claiming to evaluate them. It also rejects
-`principal.requiresHumanApproval` because this runtime has no approval journal. Disclosure mode
-carries those clauses as metadata only. `guard.blockedBecause`, `principal.decisionOwner`,
+`principal.requiresHumanApproval` because this runtime asks nobody. Disclosure mode
+carries those clauses as metadata only, and offers a control that needs the yes of a person to no
+agent. `guard.blockedBecause`, `principal.decisionOwner`,
 `settle.writes`/`reads`/`goTo`/`observability`, and `needs`/`produces` describe the contract; they
 do not themselves supply state observations or route values. Other settlement declarations have
 active runtime rails: `settle.progress` records reported stages, `settle.evidence` gates declared
 effect evidence and validates its value when a supported catalog schema exists, and
 `settle.onReturn` sends the definition's authored verdict through the normal settlement funnel.
-Use a Session or another integration with the required state and approval ports when those
-clauses must be active. [The list of the page](doc:live-controls-in-the-list) can ask a person for the yes.
+Use a Session, which knows the state of the app, when those clauses must be active.
+[The list of the page](doc:live-controls-in-the-list) asks a person for the yes.
 
 ```ts
 import { connectAction, createActionRuntime, defineAction } from 'hcifootprint';
@@ -161,7 +158,7 @@ const attachment = connection.attach({
 });
 
 const agent = runtime.forPrincipal('agent');
-const [offer] = agent.offers(saveDraft);
+const offer = agent.offers(saveDraft).find(({ ref }) => ref.binding.instance === draftId);
 if (!offer) throw new Error('Save is not currently available');
 if (offer.inputMode !== 'bound')
   throw new Error('The live control should own this input');
@@ -213,8 +210,10 @@ if (offer?.inputMode === 'open') {
 There is no root `runtime.available()` or root `runtime.invoke()`. `principal.mayInvoke` is checked
 before offer enumeration evaluates any live enabled, busy, input, or schema reader, then checked
 again at invocation. A disallowed principal receives no offer and cannot use enumeration to probe
-application readers. `connection.invoke()` remains a direct application/test door; it is not a
-broker capability and never accepts an offer.
+application readers. The same goes for `'agent'` and `'unknown'` at a control that needs the yes of a
+person: nobody is asked here, so they receive no offer. An agent asks for it
+[through the list](doc:live-controls-in-the-list#the-yes-of-a-person). `connection.invoke()` remains a
+direct application/test door; it is not a broker capability and never accepts an offer.
 
 `principalPort.offers(...)` returns only bindings at `executable` or `verifiable` coverage whose
 enabled reader is not `false`. Host-only definitions are never offered. An unbound scalar definition
@@ -338,11 +337,37 @@ Preventing duplicate remote effects requires an app-owner idempotency contract s
 agent entry points; an HCI-only cache cannot enforce it. This observation protocol does not promise
 transport-level exactly-once execution or establish a model success, latency, token or cost benefit.
 
-For several callable actions, use the existing [walk](doc:the-walk) with live offer checks,
-explicit output carry, row manifests and interruption. Its `completed` flag describes performed
-invocations, not verified effects. [Session journeys](doc:journeys) instead describe a named flow
-across model turns; callable bindings and walks do not automatically become Session affordances or
-MCP/WebMCP tools.
+### Several in a row
+
+Nothing here runs several actions by itself. **A plan that an agent has made goes through the list of the page,** as only there a
+person is asked for a yes. [`joinLiveControls`](doc:live-controls-in-the-list) puts what is connected there. `turn(calls)` goes on
+after a step only when you have [said what came of it](doc:live-controls-in-the-list#how-a-press-ends), and when nothing is new that
+the agent has not read. [Over MCP and in the page](doc:two-tools#over-mcp) a step can run after one that did not work.
+
+For a plan of your own, press one after the other as the one who wants it, here the app itself:
+
+```ts
+const port = runtime.forPrincipal('system');
+for (const action of [search, refund]) {
+  const [offer, another] = port.offers(action);
+  if (!offer || another) break; // it is off, or gone, or not for this caller, or there are several
+  const { status } = await port.invoke(offer).whenInvoked;
+  if (status !== 'performed') break; // it does not throw when one has failed
+}
+```
+
+An action that stands on the page more than once gives several offers, and only one when its other rows are switched off. So with
+rows, always take the one you mean, by its `offer.ref.binding.instance`, and never just the first or the only one. What only a
+person may press is not offered. Nobody is asked for a yes: your own code presses, so it answers for that. `whenEffectSettled`
+says when the effect of a step is known, and never comes where nobody says it.
+
+**Do not take `connection.invoke()` for a plan.** It counts as whoever `invokedBy` names, and runs also what only a person may
+press. `await refund()` runs even what is switched off, and nothing stands in the record.
+
+If hidden controls remain mounted, say with `enabled` that they are off while another page is open. Else they are pressed there too.
+
+[Session journeys](doc:journeys) describe a named flow across model turns; callable bindings do not automatically become
+Session affordances.
 
 An unverified effect may become `abandoned` only with explicit authority:
 `{ kind: 'cancelled', reason }`, `{ kind: 'deadline', deadlineAt }`, or
@@ -399,7 +424,7 @@ Each published action is `{ node, name, instance?, enabled?, ...RegisteredAction
 
 - **new** → registered (an action for an already-declared tool BINDS silently — attach last,
   only bind; a genuinely new one mount-declares);
-- **gone** → released;
+- **gone** → released, and what the other rows bring stays;
 - **`enabled` flip** → flows to `TOOL_DISABLED`;
 - **unchanged** → never re-registered — a chatty store causes zero warnings and zero phantom
   structure bumps.
@@ -407,12 +432,19 @@ Each published action is `{ node, name, instance?, enabled?, ...RegisteredAction
 The direct door also works, without graph involvement:
 `const detach = fromLiveStore(store).attach(session)`.
 
+**An action that only your store has is there as long as one of its rows is.** One row speaks for all of them: the first one
+that came, and when that has left, the newest of the others. So it is with what an agent reads of the action, with its `reads`
+and `writes`, and with its conditions. Let your rows say the same there (`Archive one open ticket`), or declare the action in
+the map. A person who is asked for a yes reads the words of the very row.
+
+**Give plain objects.** Do not count on what only the class of an object has, such as `get when()` or `handler() { … }`: most of
+that is not read.
+
 ## A live row declares everything an authored action does
 
 The `...RegisteredActionDef` in that shape is the whole authoring vocabulary, and it is easy to read
-past. **A live row may declare `enabledWhen`**, and it works end to end — this is worth saying in
-plain words, because for a long time it was true and written down nowhere, and integrations wired
-`enabled: false` by hand because nothing said the declarative door was open to them:
+past. **A live row may declare `enabledWhen`**, and it works end to end. So nobody has to wire
+`enabled: false` by hand:
 
 ```ts
 store.actions();
@@ -427,7 +459,7 @@ store.actions();
 An action a store introduces this way gets everything a hand-authored one gets: the row carries
 `enabled: false` while the condition fails, the refusal carries the failing conjuncts as
 [evidence](doc:guards#enabledwhen--the-other-question), and
-[`unblockedBy`](doc:what-would-free-it) names whatever action claims to write those same keys.
+[`session.whatUnblocks`](doc:what-would-free-it) names whatever action claims to write those same keys.
 `writes`, `goTo`, `confirm`, `input`, `verify` and
 [`blockedBecause`](doc:guards#blockedbecause--your-own-reason-and-who-clears-it) travel the same way.
 
@@ -441,7 +473,9 @@ the declaration.
 
 A root-level action's id is one word, and it counts as that action **only on the pages in its `on`**.
 There, a row that brings a `handler` under that word binds it to the root-level action. The row's own
-words are dropped, and of its rules only `confirm` and `principalPolicy` count, for an agent. (If the row's node has an action of its own by that word, the handler
+words are dropped, and its `input` too. Of its rules only `confirm` and `principalPolicy` count, for an agent. A warning names
+the rules that are lost, but not the `input`.
+(If the row's node has an action of its own by that word, the handler
 binds to that one.) On any other page the row's handler is **not connected**, its `enabled` and `busy`
 do nothing, and a warning says so: nothing tells the library whether the row means the root-level
 action or one of the page's own. For one of its own, use another name, or put the action on that page
@@ -499,8 +533,8 @@ Three properties worth knowing:
 - **A re-read that changes nothing is free.** The identity ledger re-registers nothing, so a
   no-change re-read is a diff and no world motion — no version bump, no warnings, no phantom
   structure churn. A repeat report of the same page re-reads nothing at all.
-- **Nothing re-reads at report time.** `whats_here`, the facts block and `available()` read the
-  served structure; a read that re-registered tools would mutate the answer it is in the middle
+- **Nothing re-reads at report time.** `available()` and a look at the [list](doc:one-list-for-the-page)
+  read what is registered; a read that re-registered tools would mutate the answer it is in the middle
   of giving.
 
 The hook is `LiveBindingPort.whenPageChanges`, and it is **optional and severable**: a hand-rolled
@@ -537,75 +571,36 @@ emission is one broken read, not forty unmet demands. The row carries an **autho
 never the store's own error text — that is your runtime string. The dev warning carries the error;
 the row carries the consequence.
 
-**And the model is told.** `actionsMayBeStale` is what carries this row past your triage ledger into
-the [facts block](doc:grounding) a model reads, as a line this library authors:
-
-```text
-  • the app could not re-read its own list of actions here — anything listed after this may be from before that.
-```
-
-The row's own `request` never crosses into that block — it is data, and the facts block admits
-authored sentences only. It is the one `'reported'` row the block prints: every other one is unmet
-demand for your team to triage, while this one is a fact about the surface the model is looking at
-_while it looks_. Without it the disclosure reached a developer's console and the reader about to
-act on the list was served it as current fact with nothing said.
+`actionsMayBeStale: true` on the row tells it from every other `'reported'` row: those are unmet demand
+for your team to triage, while this one is a fact about the actions on offer right now. **An agent does
+not hear it by itself.** A look says nothing about it, so tell your agent in your own words where a stale
+offer would do harm.
 
 **Honest limits.** The library cannot tell you _why_ a read failed, and it will not guess whether
 the stale bindings are still correct — they may well be. It also cannot see a change your store
 never announces: if your action surface moves for a reason that is neither an emission nor a
 reported page change, nothing here will know.
 
-## Dead-end: a page where nothing can act
+## A page where nothing can act
 
-Binding is what stands between a declared action and a real one — so the session watches for
-the room where that gap swallowed everything. When the cursor comes to rest on a page where an
-agent fire of **every** served action would refuse `NOT_MATERIALIZED` — no actions at all, or
-none of them registered, url-materialisable or instance-wired — it records a
-`kind: 'dead-end'` [gap row](doc:sessions#the-gap-ledger) and warns once.
+On a page where nothing is bound, an agent gets none of its actions. Each stands under `notNow`, with the reason
+`NOT_MATERIALIZED`, and asking for one gets the same answer. Bind what is on the screen, or give the page a way out:
 
-Nobody has to fire for the trap to exist, so nobody has to fire for it to be recorded. An
-agent that lands there gets a true-but-useless list of things it cannot do, and loops.
+- `registerActions('<page>', …)` binds your own functions;
+- `navigate: (href) => router.push(href)` in `createSession` opens every address that is written out;
+- [`fromRoutes(routes, { crossLinks: true })`](doc:graph-sources#cross-links-making-pages-reachable) links every page to the
+  others.
 
-**Once per (node, served structure).** The row is an observation, not a verdict, and it is
-deduped on the page plus the **served-structure fingerprint** — what is registered, what is
-visible, what is greyed — deliberately not the structure _version_, which also bumps when a
-journey frame opens or closes. Churn that cannot wire anything must not multiply rows for a page
-whose answer never moved; a page still dead after the next real wiring change is one new fact
-and earns one new row. A mount that fixes the page simply ends them.
-
-The warning always names the same **three** fixes:
-
-1. `registerActions('<page>', …)` — wire what is on screen;
-2. pass `navigate: (href) => router.push(href)` to `createSession` so url gestures materialise;
-3. read the route table with
-   [`fromRoutes(routes, { crossLinks: true })`](doc:graph-sources#cross-links-making-pages-reachable)
-   so every page offers links to the others.
-
-The **sentence in front of them** does not: it names only the refusal that is actually true of
-that room — `NOT_MATERIALIZED` where actions are served but unwired, `GUARD_FAILED` where every
-authored action is hidden behind a closed guard _and_ none of them is wired, and
-`UNKNOWN_AFFORDANCE`/`NOT_ON_NODE` where nothing is authored there at all. A dev warning that
-names the wrong refusal sends someone hunting the wrong bug.
-
-Two things it deliberately does **not** call a dead end. A **guard-closed** action is wired:
-its refusal is `GUARD_FAILED`, the next state report may open it, and calling it missing
-wiring would prescribe a fix already done. And an **off-graph** cursor — a page the graph has
-never heard of — is the _other_ trap and a permanent one: no mount can add a door to a page
-that does not exist (`registerActions` throws on an unknown node), so it gets its own
-sentence, its own `offGraph: true` on the row, and is asked exactly **once** for the session's
-life. Its cures are different too: author the page, or `sync()` the id the graph actually uses
-for that screen.
-
-The gate arms only where materialisation is a live question — something is registered
-somewhere, or the session holds a `navigate` — and never in a
-[tour session](doc:adoption-ladder), where nothing being bound is the entire point.
+**Which pages of your map have no way out, the [map checker](doc:testing) says** (`dead-end-page`), before anybody stands on
+one. And when your app says that it is on a page which the map does not have, the session warns you once and writes it into
+the [gap ledger](doc:sessions#the-gap-ledger).
 
 ## What it does to the trace
 
 `fromLiveStore` rides `registerActions`, so mounts land exactly like hand-written ones —
-structure-axis version bumps, coalescing, dormancy/drift telemetry all apply unchanged. No
-new record shapes. And it is a **zero-value-import leaf**: a static-graph consumer never
-bundles it — see [Tree-shaking](doc:tree-shaking).
+structure-axis version bumps, coalescing, dormancy/drift telemetry all apply. It has no record shapes
+of its own. And it is a **zero-value-import leaf**: a static-graph consumer never bundles it — see
+[Tree-shaking](doc:tree-shaking).
 
 See it live in the [Live Desk demo](doc:demos): a support inbox whose graph declares places
 and not a single tool.

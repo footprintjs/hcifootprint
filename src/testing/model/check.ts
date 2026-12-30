@@ -49,11 +49,8 @@ export interface GraphHealth {
   summary: string;
 }
 
-// KEYED BY THE UNION, NOT BY `string`. The grouping used to carry a `?? 'note'`
-// fallback whose comment claimed it was unreachable "while TYPE_OF names every
-// LintCode" — a claim nothing enforced, so a ninth code would have compiled
-// clean and silently made the sentence false. Typed this way, a new LintCode is
-// a build error at this table, which is where the decision belongs.
+// KEYED BY THE UNION, NOT BY `string`. So a new LintCode is a build error at
+// this table, which is where the decision belongs.
 const TYPE_OF: Record<LintCode, DriftType> = {
   'dangling-guard-key': 'control',
   'unsatisfiable-guard': 'control',
@@ -66,6 +63,7 @@ const TYPE_OF: Record<LintCode, DriftType> = {
   'waypoint-page': 'note',
   'ambiguous-binding': 'control',
   'unevidenceable-tab': 'note',
+  'yes-without-reads': 'control',
 };
 
 const TYPE_LABEL: Record<DriftType, string> = {
@@ -108,7 +106,7 @@ export function checkGraph(graph: NavigationGraph, opts?: LintOptions): GraphHea
     byType,
     journeys,
     unreachablePages,
-    summary: formatHealth(graph.id, findings, byType, errors, warnings),
+    summary: formatHealth(graph.id, byType, errors, warnings, findings.length - errors - warnings),
   };
 }
 
@@ -116,12 +114,11 @@ const DRIFT_ORDER: DriftType[] = ['control', 'page', 'flow'];
 
 function formatHealth(
   graphId: string,
-  findings: LintFinding[],
   byType: Record<DriftType, LintFinding[]>,
   errors: number,
   warnings: number,
+  notes: number,
 ): string {
-  const notes = byType.note.length;
   const lines: string[] = [`Graph health — ${graphId}`];
   if (errors === 0 && warnings === 0) {
     lines.push(`  ✓ healthy — no drift  (${notes} advisory note${notes === 1 ? '' : 's'})`);

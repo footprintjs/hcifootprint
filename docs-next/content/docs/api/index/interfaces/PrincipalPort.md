@@ -4,36 +4,29 @@ title: PrincipalPort
 
 # Interface: PrincipalPort
 
-Defined in: [src/atom/types.ts:2416](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2416)
+Defined in: [src/atom/types.ts:1827](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1827)
 
-A SESSION DOOR WITH THE PRINCIPAL ALREADY ON IT — `session.asAgent()`,
-`asHuman()`, `asSystem()`.
+A SESSION DOOR WITH THE PRINCIPAL ALREADY ON IT — `session.asHuman()` and
+`asSystem()`. An agent has none: it presses through an action list.
 
-Provenance was a per-call argument, repeated at every door, and a repeated
-argument is a forgotten argument: a relay that omits `source` files a machine's
-action under the library's default, and one that copies the wrong line files it
-under a person. The port says it ONCE, at the boundary where the caller's
-identity is actually known.
+A repeated argument is a forgotten argument: a relay that omits `source` files
+a press under nobody, and one that copies the wrong line files it under a
+person. The port says it ONCE, at the boundary where the caller's identity is
+actually known.
 
 IT IS THE SAME ASSERTION, NOT A STRONGER ONE. A port stamps
 `attribution.basis: 'caller-asserted'` exactly as `fire({ source })` does,
 because it is the same caller making the same claim with less repetition —
 recording ergonomics as evidence would be this library laundering convenience
-into proof. `fire({ source })` stays fully supported; nothing here replaces it.
-
-NO AUTHORITY DOOR IS ON IT, EVER. `approveAsk`, `alwaysApprove`, `revokeAsk`
-and `declineConfirm` are the human-side doors the approval gate's whole design
-rests on — a port carrying them is a capability whose safety depends on nobody
-handing the wrong port to the wrong caller, which is the trap this library
-refuses on principle. The port binds ACT doors only.
+into proof.
 
 ## Properties
 
 ### as
 
-> `readonly` **as**: [`ActorKind`](/api/index/type-aliases/ActorKind)
+> `readonly` **as**: `"human"` \| `"system"`
 
-Defined in: [src/atom/types.ts:2418](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2418)
+Defined in: [src/atom/types.ts:1829](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1829)
 
 The actor kind this port speaks as. Read-only — a port never changes principals.
 
@@ -43,7 +36,7 @@ The actor kind this port speaks as. Read-only — a port never changes principal
 
 > `readonly` **principal**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:2420](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2420)
+Defined in: [src/atom/types.ts:1831](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1831)
 
 The principal its acts are FILED under ('human' files as 'user').
 
@@ -53,7 +46,7 @@ The principal its acts are FILED under ('human' files as 'user').
 
 > `optional` **updateState?**: `undefined`
 
-Defined in: [src/atom/types.ts:2439](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2439)
+Defined in: [src/atom/types.ts:1850](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1850)
 
 NO `updateState` HERE, and the absence is the design.
 
@@ -72,9 +65,9 @@ meanings stay apart.
 
 > **fire**(`affordanceId`, `opts?`): [`FireResult`](/api/index/type-aliases/FireResult)
 
-Defined in: [src/atom/types.ts:2422](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2422)
+Defined in: [src/atom/types.ts:1833](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1833)
 
-Fire, as this principal. Every other [FireOptions](/api/index/interfaces/FireOptions) field still applies.
+Fire, as this principal. Every other [FireOptions](/api/index/type-aliases/FireOptions) field still applies.
 
 #### Parameters
 
@@ -84,7 +77,7 @@ Fire, as this principal. Every other [FireOptions](/api/index/interfaces/FireOpt
 
 ##### opts?
 
-`Omit`\<[`FireOptions`](/api/index/interfaces/FireOptions), `"source"`\>
+`Omit`\<[`FireOptions`](/api/index/type-aliases/FireOptions), `"source"`\>
 
 #### Returns
 
@@ -96,7 +89,7 @@ Fire, as this principal. Every other [FireOptions](/api/index/interfaces/FireOpt
 
 > **reportGap**(`opts`): [`GapRecord`](/api/index/interfaces/GapRecord)
 
-Defined in: [src/atom/types.ts:2426](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2426)
+Defined in: [src/atom/types.ts:1837](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1837)
 
 Record unmet demand, as this principal.
 
@@ -116,7 +109,7 @@ Record unmet demand, as this principal.
 
 > **sync**(`observedNode`, `opts?`): [`SyncResult`](/api/index/type-aliases/SyncResult)
 
-Defined in: [src/atom/types.ts:2424](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2424)
+Defined in: [src/atom/types.ts:1835](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1835)
 
 Report where the app now is, as this principal.
 

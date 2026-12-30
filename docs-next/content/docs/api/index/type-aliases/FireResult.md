@@ -4,15 +4,13 @@ title: FireResult
 
 # Type Alias: FireResult
 
-> **FireResult** = \{ `alreadyTrue?`: `FilterCondition`[]; `effectStatus`: [`EffectStatus`](/api/index/type-aliases/EffectStatus); `executed?`: `false`; `materialized?`: `false`; `ok`: `true`; `repeated?`: \{ `personActedSince`: \{ `basis`: [`AttributionBasis`](/api/index/type-aliases/AttributionBasis); `transitionId`: `string`; \}; `priorTransitionId`: `string`; \}; `settlement`: `"settled"` \| `"awaiting-state"`; `transition`: [`TransitionRecord`](/api/index/interfaces/TransitionRecord); `version`: `number`; `whenSettled`: `Promise`\<[`FireSettlement`](/api/index/interfaces/FireSettlement)\>; \} \| \{ `available`: `string`[]; `ok`: `false`; `reason`: `"UNKNOWN_AFFORDANCE"`; \} \| \{ `ok`: `false`; `reason`: `"STALE_CURSOR"`; `version`: `number`; \} \| \{ `node`: `string`; `ok`: `false`; `reason`: `"NOT_ON_NODE"`; \} \| \{ `evidence`: `FilterCondition`[]; `ok`: `false`; `reason`: `"GUARD_FAILED"`; \} \| \{ `issues`: `string`; `ok`: `false`; `reason`: `"PAYLOAD_INVALID"`; \} \| \{ `ok`: `false`; `overlay`: `string`; `reason`: `"BLOCKED_BY_OVERLAY"`; \} \| \{ `node`: `string`; `ok`: `false`; `reason`: `"NODE_NOT_VISIBLE"`; \} \| \{ `node`: `string`; `ok`: `false`; `reason`: `"STILL_MOUNTING"`; \} \| \{ `instances`: `string`[]; `instancesTotal`: `number`; `ok`: `false`; `reason`: `"INSTANCE_REQUIRED"`; \} \| \{ `instances`: `string`[]; `instancesTotal`: `number`; `ok`: `false`; `reason`: `"INSTANCE_UNKNOWN"`; `verdict`: `"never-existed"` \| `"unsupported"`; \} \| \{ `affordanceId`: `string`; `evidence?`: `FilterCondition`[]; `ok`: `false`; `reason`: `"TOOL_DISABLED"`; \} \| \{ `affordanceId`: `string`; `gesture?`: [`Binding`](/api/index/type-aliases/Binding); `ok`: `false`; `reason`: `"NOT_MATERIALIZED"`; \} \| \{ `affordanceId`: `string`; `askId?`: `string`; `ok`: `false`; `reason`: `"APPROVAL_REQUIRED"`; \} \| \{ `affordanceId`: `string`; `askId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_SPENT"`; \} \| \{ `affordanceId`: `string`; `askId`: `string`; `differs`: `"action"` \| `"input"` \| `"instance"` \| `"both"` \| `"cannot-judge"`; `ok`: `false`; `reason`: `"APPROVAL_MISMATCH"`; \} \| \{ `affordanceId`: `string`; `askId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_STALE"`; \} \| \{ `affordanceId`: `string`; `askId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_DECLINED"`; \} \| \{ `affordanceId`: `string`; `askId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_REVOKED"`; \} \| \{ `affordanceId`: `string`; `ok`: `false`; `reason`: `"OFFER_REQUIRED"`; \} \| \{ `affordanceId`: `string`; `offeredFor?`: `string`; `offerId`: `string`; `ok`: `false`; `reason`: `"OFFER_NOT_ON_RECORD"`; `why`: `"unknown"` \| `"evicted"` \| `"other-action"`; \} \| \{ `affordanceId`: `string`; `moved`: [`FreshnessMovement`](/api/index/interfaces/FreshnessMovement)[]; `offerId`: `string`; `ok`: `false`; `reason`: `"WORLD_MOVED"`; \} \| \{ `acknowledgementId?`: `string`; `affordanceId`: `string`; `moved`: [`FreshnessMovement`](/api/index/interfaces/FreshnessMovement)[]; `offerId`: `string`; `ok`: `false`; `reason`: `"ACKNOWLEDGEMENT_REQUIRED"`; `why?`: `"evicted"`; \} \| \{ `acknowledgementId`: `string`; `affordanceId`: `string`; `moved`: [`FreshnessMovement`](/api/index/interfaces/FreshnessMovement)[]; `offerId`: `string`; `ok`: `false`; `reason`: `"ACKNOWLEDGEMENT_STALE"`; \} \| \{ `affordanceId`: `string`; `howToSettle`: `string`; `ok`: `false`; `pendingTransitionId`: `string`; `reason`: `"PRIOR_FIRE_PENDING"`; `scope`: `"action"` \| `"instance"` \| `"payload"`; \} \| \{ `affordanceId`: `string`; `howToRepeat`: `string`; `ok`: `false`; `priorTransitionId`: `string`; `reason`: `"DUPLICATE_EXECUTION"`; `scope`: `"action"` \| `"instance"` \| `"payload"`; \} \| \{ `affordanceId`: `string`; `attempted`: [`Principal`](/api/index/type-aliases/Principal); `ok`: `false`; `reason`: `"PRINCIPAL_NOT_ALLOWED"`; `required`: [`ActorKind`](/api/index/type-aliases/ActorKind)[]; \} \| \{ `affordanceId`: `string`; `needs`: `"observability"` \| `"postcondition"`; `observability?`: [`Observability`](/api/index/type-aliases/Observability); `ok`: `false`; `reason`: `"EFFECT_NOT_VERIFIABLE"`; \}
+> **FireResult** = \{ `alreadyTrue?`: `FilterCondition`[]; `effectStatus`: [`EffectStatus`](/api/index/type-aliases/EffectStatus); `executed?`: `false`; `materialized?`: `false`; `ok`: `true`; `repeated?`: \{ `personActedSince`: \{ `basis`: [`AttributionBasis`](/api/index/type-aliases/AttributionBasis); `transitionId`: `string`; \}; `priorTransitionId`: `string`; \}; `settlement`: `"settled"` \| `"awaiting-state"`; `transition`: [`TransitionRecord`](/api/index/interfaces/TransitionRecord); `version`: `number`; `whenSettled`: `Promise`\<[`FireSettlement`](/api/index/interfaces/FireSettlement)\>; \} \| \{ `affordanceId`: `string`; `ok`: `false`; `reason`: `"LIST_REQUIRED"`; \} \| \{ `available`: `string`[]; `ok`: `false`; `reason`: `"UNKNOWN_AFFORDANCE"`; \} \| \{ `node`: `string`; `ok`: `false`; `reason`: `"NOT_ON_NODE"`; \} \| \{ `evidence`: `FilterCondition`[]; `ok`: `false`; `reason`: `"GUARD_FAILED"`; \} \| \{ `issues`: `string`; `ok`: `false`; `reason`: `"PAYLOAD_INVALID"`; \} \| \{ `ok`: `false`; `overlay`: `string`; `reason`: `"BLOCKED_BY_OVERLAY"`; \} \| \{ `node`: `string`; `ok`: `false`; `reason`: `"NODE_NOT_VISIBLE"`; \} \| \{ `node`: `string`; `ok`: `false`; `reason`: `"STILL_MOUNTING"`; \} \| \{ `instances`: `string`[]; `instancesTotal`: `number`; `ok`: `false`; `reason`: `"INSTANCE_REQUIRED"`; \} \| \{ `instances`: `string`[]; `instancesTotal`: `number`; `ok`: `false`; `reason`: `"INSTANCE_UNKNOWN"`; `verdict`: `"never-existed"` \| `"unsupported"`; \} \| \{ `affordanceId`: `string`; `evidence?`: `FilterCondition`[]; `ok`: `false`; `reason`: `"TOOL_DISABLED"`; \} \| \{ `affordanceId`: `string`; `gesture?`: [`Binding`](/api/index/type-aliases/Binding); `ok`: `false`; `reason`: `"NOT_MATERIALIZED"`; \} \| \{ `affordanceId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_REQUIRED"`; \} \| \{ `affordanceId`: `string`; `howToSettle`: `string`; `ok`: `false`; `pendingTransitionId`: `string`; `reason`: `"PRIOR_FIRE_PENDING"`; `scope`: `"action"` \| `"instance"` \| `"payload"`; \} \| \{ `affordanceId`: `string`; `howToRepeat`: `string`; `ok`: `false`; `priorTransitionId`: `string`; `reason`: `"DUPLICATE_EXECUTION"`; `scope`: `"action"` \| `"instance"` \| `"payload"`; \} \| \{ `affordanceId`: `string`; `attempted`: [`Principal`](/api/index/type-aliases/Principal); `ok`: `false`; `reason`: `"PRINCIPAL_NOT_ALLOWED"`; `required`: [`ActorKind`](/api/index/type-aliases/ActorKind)[]; \} \| \{ `affordanceId`: `string`; `needs`: `"observability"` \| `"postcondition"`; `observability?`: [`Observability`](/api/index/type-aliases/Observability); `ok`: `false`; `reason`: `"EFFECT_NOT_VERIFIABLE"`; \}
 
-Defined in: [src/atom/types.ts:2091](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2091)
+Defined in: [src/atom/types.ts:1605](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1605)
 
 What became of one fire — the success arm, or one typed refusal.
 
-The REFUSAL SET GROWS, and a consumer should be written for that. 0.6.0 added
-`NOT_MATERIALIZED`; this release adds the five `APPROVAL_*` words, because the
-library can now refuse a high-effect fire no human approved. What never
+The REFUSAL SET GROWS, and a consumer should be written for that. What never
 happens is a reason CHANGING meaning: every value keeps exactly what it had,
 and a new one is always a new fact, never an old one relabelled. So read the
 reasons you know (`if (!fired.ok && fired.reason === 'GUARD_FAILED') …`) and
@@ -53,19 +51,19 @@ Whether the app's side has run — the truth AT RETURN TIME. The handler
 is always deferred, so this can never be 'performed' here: a fire with
 something bound to run returns 'pending', and `whenSettled` carries the
 answer. `settlement` answers a different question (does a commit bundle
-exist yet?) — reading it as "the app did it" was the reported bug.
+exist yet?) — it does not say "the app did it".
 
 #### executed?
 
 > `optional` **executed?**: `false`
 
-Present (false) only on an allowed unmaterialized agent fire: nothing ran.
+Present (false) only where `allowUnmaterializedFires` let a press of an unbound action through: nothing ran.
 
 #### materialized?
 
 > `optional` **materialized?**: `false`
 
-Present (false) only on an allowed unmaterialized agent fire: nothing is bound.
+Present (false) only there too: nothing is bound.
 
 #### ok
 
@@ -124,13 +122,16 @@ they never opted into.
 
 ### Type Literal
 
-\{ `available`: `string`[]; `ok`: `false`; `reason`: `"UNKNOWN_AFFORDANCE"`; \}
+\{ `affordanceId`: `string`; `ok`: `false`; `reason`: `"LIST_REQUIRED"`; \}
+
+An agent presses through an action list (`joinActionList`), and no list brought this one. So nothing ran, whatever
+ the action. What an agent has already done is reported with `invoke: false`.
 
 ***
 
 ### Type Literal
 
-\{ `ok`: `false`; `reason`: `"STALE_CURSOR"`; `version`: `number`; \}
+\{ `available`: `string`[]; `ok`: `false`; `reason`: `"UNKNOWN_AFFORDANCE"`; \}
 
 ***
 
@@ -287,8 +288,7 @@ Declared but nothing is bound: an agent fire would execute NOTHING (register
 
 The DECLARED gesture nothing is wired to perform — so the refusal says
 "this is a click on the checkout button", not "nothing is bound".
-Absent when the edge declared no binding (there the old words were
-already the whole truth).
+Absent when the edge declared no binding.
 
 #### ok
 
@@ -302,170 +302,11 @@ already the whole truth).
 
 ### Type Literal
 
-\{ `affordanceId`: `string`; `askId?`: `string`; `ok`: `false`; `reason`: `"APPROVAL_REQUIRED"`; \}
-
-No recorded human approval authorizes this high-effect fire. `askId` echoes
- the pointer that was presented, when one was and it named nothing usable.
-
-***
-
-### Type Literal
-
-\{ `affordanceId`: `string`; `askId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_SPENT"`; \}
-
-That approval was already spent by an earlier fire. One yes, one action.
-
-***
-
-### Type Literal
-
-\{ `affordanceId`: `string`; `askId`: `string`; `differs`: `"action"` \| `"input"` \| `"instance"` \| `"both"` \| `"cannot-judge"`; `ok`: `false`; `reason`: `"APPROVAL_MISMATCH"`; \}
-
-The human approved something else — `differs` names which join failed.
-
-***
-
-### Type Literal
-
-\{ `affordanceId`: `string`; `askId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_STALE"`; \}
-
-The yes is older than this session's rules allow, or predates a state change.
-
-***
-
-### Type Literal
-
-\{ `affordanceId`: `string`; `askId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_DECLINED"`; \}
-
-The human said no to this ask. Terminal for that askId, for the session's life.
-
-***
-
-### Type Literal
-
-\{ `affordanceId`: `string`; `askId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_REVOKED"`; \}
-
-The human gave a yes and took it back before it was spent ([Session.revokeAsk](/api/index/classes/Session#revokeask)).
- The withdrawn pointer authorizes nothing; a fresh ask mints a new card.
-
-***
-
-### Type Literal
-
-\{ `affordanceId`: `string`; `ok`: `false`; `reason`: `"OFFER_REQUIRED"`; \}
-
-A freshness axis enforces, and this fire cited no offer. Look again
- (`available()` / `whats_here`) and cite the row you plan against — there is
- nothing to compare a fire to otherwise.
-
-***
-
-### Type Literal
-
-\{ `affordanceId`: `string`; `offeredFor?`: `string`; `offerId`: `string`; `ok`: `false`; `reason`: `"OFFER_NOT_ON_RECORD"`; `why`: `"unknown"` \| `"evicted"` \| `"other-action"`; \}
-
-The cited offer is not one this session can answer THIS fire with, and
- `why` says which of the three things happened. `'unknown'` — no such id was
- ever minted here; `'evicted'` — it was, and the bounded ledger has since
- dropped it; `'other-action'` — the id IS on this session's record and it
- names a DIFFERENT control, so it answers that row and not this one. Three
- words rather than one because the fixes differ and because collapsing them
- would let the library report its own bound, or its own row, as a caller's
- forged citation.
-
-#### affordanceId
-
-> **affordanceId**: `string`
-
-#### offeredFor?
-
-> `optional` **offeredFor?**: `string`
-
-The control that offer WAS minted for — present only under
- `'other-action'`, where this session really does hold the row. An
- authored action id, never app data.
-
-#### offerId
-
-> **offerId**: `string`
-
-#### ok
-
-> **ok**: `false`
-
-#### reason
-
-> **reason**: `"OFFER_NOT_ON_RECORD"`
-
-#### why
-
-> **why**: `"unknown"` \| `"evicted"` \| `"other-action"`
-
-***
-
-### Type Literal
-
-\{ `affordanceId`: `string`; `moved`: [`FreshnessMovement`](/api/index/interfaces/FreshnessMovement)[]; `offerId`: `string`; `ok`: `false`; `reason`: `"WORLD_MOVED"`; \}
-
-Something the row was offered under has moved, and this control's policy
- says refuse. `moved` names the axes and the KEYS — never a value, never a
- conclusion. Fix by looking again and citing the fresh offer.
-
-***
-
-### Type Literal
-
-\{ `acknowledgementId?`: `string`; `affordanceId`: `string`; `moved`: [`FreshnessMovement`](/api/index/interfaces/FreshnessMovement)[]; `offerId`: `string`; `ok`: `false`; `reason`: `"ACKNOWLEDGEMENT_REQUIRED"`; `why?`: `"evicted"`; \}
-
-Something moved and this control's policy says the caller must acknowledge
- it first. `acknowledgementId` echoes the pointer that was presented, when
- one was and it named nothing usable — exactly as `APPROVAL_REQUIRED` echoes
- `askId`. Acknowledge with `session.acknowledgeStale(actionId, keys, { offerId })`
- and cite what it hands back.
-
-#### acknowledgementId?
-
-> `optional` **acknowledgementId?**: `string`
-
-#### affordanceId
-
-> **affordanceId**: `string`
-
-#### moved
-
-> **moved**: [`FreshnessMovement`](/api/index/interfaces/FreshnessMovement)[]
-
-#### offerId
-
-> **offerId**: `string`
-
-#### ok
-
-> **ok**: `false`
-
-#### reason
-
-> **reason**: `"ACKNOWLEDGEMENT_REQUIRED"`
-
-#### why?
-
-> `optional` **why?**: `"evicted"`
-
-`'evicted'` — and only ever that. The receipt cited here IS one this
-session wrote, and this session's own cap
-([SessionOptions.maxAcknowledgements](/api/index/interfaces/SessionOptions#maxacknowledgements)) dropped it. Present only on
-that one case, because it is the only one that is not the caller's
-mistake: the fix is a bigger cap, or acknowledge again. Absent covers
-every other unusable pointer, deliberately without a taxonomy of how.
-
-***
-
-### Type Literal
-
-\{ `acknowledgementId`: `string`; `affordanceId`: `string`; `moved`: [`FreshnessMovement`](/api/index/interfaces/FreshnessMovement)[]; `offerId`: `string`; `ok`: `false`; `reason`: `"ACKNOWLEDGEMENT_STALE"`; \}
-
-That acknowledgement was made in a world that has since moved on. A step
- performed against different facts is not a step performed against these.
+\{ `affordanceId`: `string`; `ok`: `false`; `reason`: `"APPROVAL_REQUIRED"`; \}
+
+The app wants a person's yes for this, and none came with the press. Only an
+ action list can bring one: it asks the person first. Never asked of a press
+ that a person makes themself (`source: 'user'`).
 
 ***
 

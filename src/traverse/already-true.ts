@@ -10,8 +10,8 @@
  * on the strength of "this action declares writes and this session has a state
  * tap" — that it was waiting for a state report, and nothing in this library
  * holds a clock over that decision. The settlement stayed open for the life of
- * the session, `did_it_work` could only ever answer 'still-pending', and the
- * model read "still pending" as "the app is still working". It waited,
+ * the session, every question about it could only be answered 'still pending', and
+ * the model read "still pending" as "the app is still working". It waited,
  * re-checked, waited, and spent fifteen of its thirty steps on an outcome that
  * could never arrive.
  *

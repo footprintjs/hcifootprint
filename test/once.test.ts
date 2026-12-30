@@ -31,9 +31,10 @@
  *    never send a human to approve a fire that is about to be turned away.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph } from '../src/index.js';
+import { buildNavigationGraph, contextful } from '../src/index.js';
 import type { ConcurrencyPolicy, FireResult } from '../src/index.js';
 import { validateConcurrency } from '../src/traverse/single-flight.js';
+import { agentPress } from './agent-press.js';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -59,6 +60,7 @@ function till(opts: { concurrency?: ConcurrencyPolicy } = {}) {
           look: { does: 'Look at the invoice' },
         },
       },
+      receipt: {},
     },
   });
   const session = map.createSession({
@@ -80,7 +82,7 @@ async function performedOnce(
   session: ReturnType<typeof till>['session'],
   fireOpts: Record<string, unknown> = {},
 ): Promise<string> {
-  const first = ok(session.fire('counter.pay', { source: 'agent', ...fireOpts }));
+  const first = ok(agentPress(session, 'counter.pay', { ...fireOpts }));
   session.updateState({ 'invoice.paid': true }, { transitionId: first.transition.id });
   await tick();
   return first.transition.id;
@@ -100,7 +102,7 @@ describe("'once' is a mode at the same door as single-flight", () => {
   it('a graph carrying it builds, and an undeclared action still repeats freely', async () => {
     const { session } = till(); // no declaration at all
     await performedOnce(session);
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
   });
 });
 
@@ -112,7 +114,7 @@ describe('once — the settled occurrence refuses the repeat', () => {
   it('the refusal names the receipt, the scope, and the one door that reopens it', async () => {
     const { session } = till({ concurrency: { mode: 'once' } });
     const firstId = await performedOnce(session);
-    const second = refused(session.fire('counter.pay', { source: 'agent' }));
+    const second = refused(agentPress(session, 'counter.pay'));
     expect(second).toEqual({
       ok: false,
       reason: 'DUPLICATE_EXECUTION',
@@ -129,8 +131,8 @@ describe('once — the settled occurrence refuses the repeat', () => {
 
   it('while the first is UNSETTLED it is PRIOR_FIRE_PENDING — the stronger fact first', () => {
     const { session } = till({ concurrency: { mode: 'once' } });
-    ok(session.fire('counter.pay', { source: 'agent' }));
-    expect(refused(session.fire('counter.pay', { source: 'agent' })).reason).toBe(
+    ok(agentPress(session, 'counter.pay'));
+    expect(refused(agentPress(session, 'counter.pay')).reason).toBe(
       'PRIOR_FIRE_PENDING',
     );
   });
@@ -140,19 +142,71 @@ describe('once — the settled occurrence refuses the repeat', () => {
     const firstId = await performedOnce(session);
     session.available();
     session.settlementIfKnown(firstId);
-    session.fire('counter.look', { source: 'agent' });
+    agentPress(session, 'counter.look');
     await tick();
-    expect(refused(session.fire('counter.pay', { source: 'agent' })).reason).toBe(
+    expect(refused(agentPress(session, 'counter.pay')).reason).toBe(
       'DUPLICATE_EXECUTION',
     );
   });
 
+  it('a press that its own function makes reopens nothing as the app, and reopens it as a person (the guide says which word to write)', async () => {
+    for (const [source, second] of [['system', 'DUPLICATE_EXECUTION'], ['user', 'ran']] as const) {
+      const { session } = till({ concurrency: { mode: 'once' } });
+      session.registerActions('counter', { handlers: { pay: () => void session.fire('counter.look', { source }) } });
+      await performedOnce(session);
+      const again = agentPress(session, 'counter.pay');
+      expect(again.ok ? 'ran' : again.reason).toBe(second);
+    }
+  });
+
+  it.each<[whose: string, opts: { principal?: 'user' }, second: string]>([
+    ['as a step of nobody, and it reopens nothing', {}, 'DUPLICATE_EXECUTION'],
+    ['as a step of a person, and it reopens it', { principal: 'user' }, 'ran'],
+  ])('a page or a change that comes from its own function is told %s (the guide says how to tell it)', async (_whose, opts, second) => {
+    const tells: ((session: ReturnType<typeof till>['session']) => unknown)[] = [
+      (session) => (session.sync('receipt', opts), session.sync('counter')),
+      (session) => session.updateState({ total: 0 }, { stimulus: 'push', ...opts }),
+    ];
+    for (const tell of tells) {
+      const { session } = till({ concurrency: { mode: 'once' } });
+      session.registerActions('counter', { handlers: { pay: () => void tell(session) } });
+      await performedOnce(session);
+      const again = agentPress(session, 'counter.pay');
+      expect(again.ok ? 'ran' : again.reason).toBe(second);
+    }
+  });
+
   it('a REFUSED first occurrence minted no receipt — the retry is clean', async () => {
     const { session } = till({ concurrency: { mode: 'once' } });
-    const first = ok(session.fire('counter.pay', { source: 'agent' }));
+    const first = ok(agentPress(session, 'counter.pay'));
     session.reject(first.transition.id);
     await tick();
-    expect(session.fire('counter.pay', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay').ok).toBe(true);
+  });
+
+  it.each<[how: string, after: (mail: Promise<never>) => Promise<unknown>, times: object]>([
+    ['is caught: each of them is paid once', (mail) => mail.catch(() => undefined), { A: 1, B: 1 }],
+    ['is thrown: the report of B counts as the one of A, and B is paid again', (mail) => mail, { A: 1, B: 2 }],
+  ])('two invoices are paid at one time, and what breaks after that %s (the guide says so)', async (_how, after, times) => {
+    const paid = { A: 0, B: 0 };
+    const concurrency: ConcurrencyPolicy = { mode: 'once', scope: 'instance' };
+    const pay = { does: 'Pay it', writes: ['paid'], concurrency };
+    const session = buildNavigationGraph('till', { pages: { till: { areas: { invoice: { does: 'One invoice', repeats: true, actions: { pay } } } } } })
+      .createSession({ node: 'till', state: {}, onWarn: () => undefined });
+    const ticks = async (count: number) => { for (let i = 0; i < count; i++) await tick(); };
+    for (const [instance, slow] of [['A', 3], ['B', 1]] as const) {
+      session.registerActions('till.invoice', { instance, handlers: { pay: async () => {
+        await ticks(slow);
+        paid[instance]++;
+        session.updateState({ paid: `${paid.A} and ${paid.B}` });
+        await after(tick().then(() => { throw new Error('no mail today'); }));
+      } } });
+    }
+    for (const _round of [1, 2]) {
+      for (const instance of ['A', 'B']) session.fire('till.invoice.pay', { source: 'system', instance });
+      await ticks(8);
+    }
+    expect(paid).toEqual(times);
   });
 
   it('an UNOBSERVABLE occurrence counts — unprovable non-execution is not non-execution', async () => {
@@ -169,9 +223,9 @@ describe('once — the settled occurrence refuses the repeat', () => {
       // 'unobservable' at once — the exact settlement this test is about.
       allowUnmaterializedFires: true,
     });
-    expect(session.fire('counter.ping', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.ping').ok).toBe(true);
     await tick();
-    expect(refused(session.fire('counter.ping', { source: 'agent' })).reason).toBe(
+    expect(refused(agentPress(session, 'counter.ping')).reason).toBe(
       'DUPLICATE_EXECUTION',
     );
   });
@@ -186,7 +240,7 @@ describe('once — a person acting on the screen makes the repeat legitimate', (
     const { session } = till({ concurrency: { mode: 'once' } });
     const firstId = await performedOnce(session);
     const moved = ok(session.fire('counter.look', { source: 'user' }));
-    const second = ok(session.fire('counter.pay', { source: 'agent' }));
+    const second = ok(agentPress(session, 'counter.pay'));
     expect(second.repeated).toEqual({
       priorTransitionId: firstId,
       personActedSince: {
@@ -195,13 +249,29 @@ describe('once — a person acting on the screen makes the repeat legitimate', (
       },
     });
     // An ordinary first fire never carries the field.
-    expect(ok(session.fire('counter.look', { source: 'agent' })).repeated).toBeUndefined();
+    expect(ok(agentPress(session, 'counter.look')).repeated).toBeUndefined();
+  });
+
+  it("a function of the app that an AGENT's press calls is no person acting", async () => {
+    const { session } = till({ concurrency: { mode: 'once' } });
+    const note = contextful(() => undefined); // what the app calls directly counts for a person
+    session.registerActions('counter', { actions: { note: { does: 'Write a note' }, tidy: { does: 'Tidy up' } } as never, handlers: { note, tidy: () => note() } });
+    await performedOnce(session);
+
+    ok(agentPress(session, 'counter.tidy'));
+    await tick();
+    expect(session.transitions().map(({ cause }) => cause.affordanceId)).toContain('counter.note');
+    expect(refused(agentPress(session, 'counter.pay')).reason).toBe('DUPLICATE_EXECUTION');
+
+    note(); // nobody presses anything here: so it is a click of the person
+    await tick();
+    expect(ok(agentPress(session, 'counter.pay')).repeated).toBeDefined();
   });
 
   it("the person's own press IS the occurrence, never its own reopening evidence", async () => {
     const { session } = till({ concurrency: { mode: 'once' } });
     await performedOnce(session, { source: 'user' });
-    expect(refused(session.fire('counter.pay', { source: 'agent' })).reason).toBe(
+    expect(refused(agentPress(session, 'counter.pay')).reason).toBe(
       'DUPLICATE_EXECUTION',
     );
   });
@@ -210,10 +280,10 @@ describe('once — a person acting on the screen makes the repeat legitimate', (
     const { session } = till({ concurrency: { mode: 'once' } });
     await performedOnce(session);
     session.fire('counter.look', { source: 'user' });
-    const second = ok(session.fire('counter.pay', { source: 'agent' }));
+    const second = ok(agentPress(session, 'counter.pay'));
     session.updateState({ 'invoice.paid': true }, { transitionId: second.transition.id });
     await tick();
-    expect(refused(session.fire('counter.pay', { source: 'agent' })).reason).toBe(
+    expect(refused(agentPress(session, 'counter.pay')).reason).toBe(
       'DUPLICATE_EXECUTION',
     );
   });
@@ -226,13 +296,13 @@ describe('once — a person acting on the screen makes the repeat legitimate', (
 describe('once — the scopes are the same words as single-flight', () => {
   it("under 'instance', another card is another occurrence — and the record now says which card", async () => {
     const { session } = till({ concurrency: { mode: 'once', scope: 'instance' } });
-    const first = ok(session.fire('counter.pay', { source: 'agent', instance: 'inv-1' }));
+    const first = ok(agentPress(session, 'counter.pay', { instance: 'inv-1' }));
     expect(first.transition.instance).toBe('inv-1');
     session.updateState({ 'invoice.paid': true }, { transitionId: first.transition.id });
     await tick();
-    expect(session.fire('counter.pay', { source: 'agent', instance: 'inv-2' }).ok).toBe(true);
+    expect(agentPress(session, 'counter.pay', { instance: 'inv-2' }).ok).toBe(true);
     expect(
-      refused(session.fire('counter.pay', { source: 'agent', instance: 'inv-1' })).reason,
+      refused(agentPress(session, 'counter.pay', { instance: 'inv-1' })).reason,
     ).toBe('DUPLICATE_EXECUTION');
   });
 
@@ -240,26 +310,28 @@ describe('once — the scopes are the same words as single-flight', () => {
     const { session } = till({ concurrency: { mode: 'once', scope: 'payload' } });
     await performedOnce(session, { payload: { amount: 10 } });
     const different = ok(
-      session.fire('counter.pay', { source: 'agent', payload: { amount: 20 } }),
+      agentPress(session, 'counter.pay', { payload: { amount: 20 } }),
     );
     // Settle it: an OPEN flight would (correctly) answer PRIOR_FIRE_PENDING
     // for the unrenderable probe below — pending is the stronger fact.
     session.updateState({ 'invoice.paid': true }, { transitionId: different.transition.id });
     await tick();
     expect(
-      refused(session.fire('counter.pay', { source: 'agent', payload: { amount: 10 } })).reason,
+      refused(agentPress(session, 'counter.pay', { payload: { amount: 10 } })).reason,
     ).toBe('DUPLICATE_EXECUTION');
     // Unrenderable on either side: no provable difference, so no claimed one.
     expect(
       refused(
-        session.fire('counter.pay', { source: 'agent', payload: new Map([['amount', 10]]) }),
+        agentPress(session, 'counter.pay', { payload: new Map([['amount', 10]]) }),
       ).reason,
     ).toBe('DUPLICATE_EXECUTION');
   });
 
   it.each([[undefined, 'x'], ['x', undefined], ['x', 'y']])("under 'payload', no agent makes another occurrence of it with a row where there are none (%s, then %s)", async (first, second) => {
     const press = (session: ReturnType<typeof till>['session'], source: 'agent' | 'user', instance?: string) =>
-      session.fire('counter.pay', { source, instance, payload: { amount: 10 } });
+      source === 'agent'
+        ? agentPress(session, 'counter.pay', { instance, payload: { amount: 10 } })
+        : session.fire('counter.pay', { source, instance, payload: { amount: 10 } });
     const { session } = till({ concurrency: { mode: 'once', scope: 'payload' } });
     const { transition } = ok(press(session, 'agent', first));
     expect(refused(press(session, 'agent', second)).reason).toBe('PRIOR_FIRE_PENDING');

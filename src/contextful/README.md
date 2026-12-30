@@ -7,12 +7,12 @@ record.**
 const addToCart = contextful(shop.add, { watch: true, anchor: () => buttonRef.current });
 
 session.registerActions('catalog', { handlers: { 'add-to-cart': addToCart } });
-// the agent's door:  session.fire('catalog.add-to-cart', { source: 'agent' })
+// the agent's door:  agent.ask('catalog.add-to-cart', { payload: { qty: 2 } })   (through an action list)
 // the human's door:  <button onClick={() => addToCart({ qty: 2 })}>
 ```
 
-The agent's call already went through `fire()`, so the session captures around
-it. The human's call never did — the app called its own function — so the
+The list presses with `fire()`, so the session captures around the agent's
+call. The human's call never did — the app called its own function — so the
 wrapper reports it record-only and then runs the function exactly as before.
 **The anchor is bidirectional: it actuates for the agent and senses for the
 record.**

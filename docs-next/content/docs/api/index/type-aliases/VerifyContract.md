@@ -6,7 +6,7 @@ title: VerifyContract
 
 > **VerifyContract** = [`WhereFilter`](/api/index/type-aliases/WhereFilter) \| ((`state`) => `boolean`)
 
-Defined in: [src/atom/types.ts:499](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L499)
+Defined in: [src/atom/types.ts:419](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L419)
 
 The app's OWN check that an action actually happened — declared once, next to
 the action, and evaluated at settlement.
@@ -24,7 +24,6 @@ Two forms, one meaning ("this must hold once the action has settled"):
   read whatever the app itself can see, the DOM included.
 
 A contract that does not hold turns the settlement's `effectStatus` into
-'refused' (an existing word — nothing was renamed). A contract that cannot be
-evaluated — an unknown state key, a predicate that threw — never refuses:
-a wrong rejection blocks an action the app would have accepted, and the
-caller has no appeal.
+'refused'. A contract that cannot be evaluated — an unknown state key, a
+predicate that threw — never refuses: a wrong rejection blocks an action the
+app would have accepted, and the caller has no appeal.

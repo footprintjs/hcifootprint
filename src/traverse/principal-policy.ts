@@ -20,10 +20,9 @@
  *    `mayInvoke: ['human']`. Collapsing the two would make "this is the
  *    customer's choice" silently mean "the agent is forbidden", which is a
  *    refusal nobody wrote.
- * 3. CONSENT STATUS — whether a recorded human yes exists for THIS attempt.
- *    That is the confirm journal's question and the approval gate's answer
- *    (approval-gate.ts); `requiresHumanApproval` only says the question must be
- *    asked for this action, and mints no new refusal word.
+ * 3. CONSENT — whether a person has said yes to THIS press. An action list asks
+ *    for that, and `fire()` holds an agent to it ({@link wantsYes});
+ *    `requiresHumanApproval` only says that this action wants a yes.
  *
  * TWO VOCABULARIES, ON PURPOSE. A record files an act under a
  * {@link Principal} — `'user'` is how a person's action is FILED. A policy
@@ -33,7 +32,7 @@
  * `mayInvoke: ['user']` is refused loudly at the authoring door rather than
  * silently locking a person out of their own control.
  */
-import type { ActorKind, Principal, PrincipalPolicy } from '../atom/types.js';
+import type { ActorKind, Affordance, Principal, PrincipalPolicy } from '../atom/types.js';
 
 /**
  * The actor kind a recorded principal belongs to — or NOTHING for `'unknown'`.
@@ -53,10 +52,12 @@ export function actorKindOf(principal: Principal): ActorKind | undefined {
   return undefined;
 }
 
-/** The principal an actor kind's acts are FILED under — the other direction of the bridge. */
-export function principalOfActor(kind: ActorKind): Principal {
-  return kind === 'human' ? 'user' : kind;
-}
+/** A person, or the app itself. Everybody else is held to the rules, known or not. */
+export const answersForItself = (source: Principal): boolean => source === 'user' || source === 'system';
+
+/** Whether the app wants the yes of a person for it, before an agent does it. */
+export const wantsYes = ({ highEffect, principalPolicy }: Pick<Affordance, 'highEffect' | 'principalPolicy'>): boolean =>
+  highEffect || principalPolicy?.requiresHumanApproval === true;
 
 export type PrincipalVerdict =
   | { ok: true }
@@ -103,19 +104,4 @@ export function checkPrincipalPolicy(question: PrincipalQuestion): PrincipalVerd
   // A COPY: the declaration is frozen spec data, and a refusal a consumer can
   // sort in place must not reach the graph.
   return { ok: false, reason: 'PRINCIPAL_NOT_ALLOWED', required: [...required], attempted: principal };
-}
-
-/**
- * Does this action need a RECORDED human approval of its own?
- *
- * The per-action half of {@link SessionOptions.requireHumanApproval}, which asks
- * the same question of every high-effect action. Read only while enforcing, so
- * an app that declares it and never turns enforcement on sees byte-identical
- * behaviour — the law every policy in this release lives under.
- */
-export function needsRecordedApproval(
-  policy: PrincipalPolicy | undefined,
-  enforcing: boolean,
-): boolean {
-  return enforcing && policy?.requiresHumanApproval === true;
 }

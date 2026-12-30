@@ -4,7 +4,7 @@ title: JourneyFrame
 
 # Interface: JourneyFrame
 
-Defined in: [src/atom/types.ts:3208](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3208)
+Defined in: [src/atom/types.ts:2209](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2209)
 
 One committed pass at a journey. 'demoted' = the journey's precondition broke mid-flow.
 
@@ -14,7 +14,7 @@ One committed pass at a journey. 'demoted' = the journey's precondition broke mi
 
 > `optional` **closedAtVersion?**: `number`
 
-Defined in: [src/atom/types.ts:3223](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3223)
+Defined in: [src/atom/types.ts:2224](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2224)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [src/atom/types.ts:3223](https://github.com/footprintjs/hcifootprint
 
 > **firedSteps**: `string`[]
 
-Defined in: [src/atom/types.ts:3216](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3216)
+Defined in: [src/atom/types.ts:2217](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2217)
 
 Steps committed while this frame was open (observed fires).
 
@@ -32,7 +32,7 @@ Steps committed while this frame was open (observed fires).
 
 > **inferredSteps**: `string`[]
 
-Defined in: [src/atom/types.ts:3222](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3222)
+Defined in: [src/atom/types.ts:2223](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2223)
 
 Steps attributed by effect-signature INFERENCE while this frame was open
 — guesses, kept separate from observed fires. journeyPlan shows them as
@@ -44,7 +44,7 @@ Steps attributed by effect-signature INFERENCE while this frame was open
 
 > **journeyId**: `string`
 
-Defined in: [src/atom/types.ts:3210](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3210)
+Defined in: [src/atom/types.ts:2211](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2211)
 
 The journey this frame is open on.
 
@@ -54,7 +54,7 @@ The journey this frame is open on.
 
 > **openedAt**: `number`
 
-Defined in: [src/atom/types.ts:3213](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3213)
+Defined in: [src/atom/types.ts:2214](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2214)
 
 ***
 
@@ -62,7 +62,7 @@ Defined in: [src/atom/types.ts:3213](https://github.com/footprintjs/hcifootprint
 
 > **openedAtVersion**: `number`
 
-Defined in: [src/atom/types.ts:3214](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3214)
+Defined in: [src/atom/types.ts:2215](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2215)
 
 ***
 
@@ -70,7 +70,7 @@ Defined in: [src/atom/types.ts:3214](https://github.com/footprintjs/hcifootprint
 
 > **principal**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:3212](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3212)
+Defined in: [src/atom/types.ts:2213](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2213)
 
 ***
 
@@ -78,4 +78,4 @@ Defined in: [src/atom/types.ts:3212](https://github.com/footprintjs/hcifootprint
 
 > **status**: [`FrameStatus`](/api/index/type-aliases/FrameStatus)
 
-Defined in: [src/atom/types.ts:3211](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3211)
+Defined in: [src/atom/types.ts:2212](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2212)

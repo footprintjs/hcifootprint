@@ -1,8 +1,8 @@
 /**
  * The VERIFY CONTRACT — the app's own answer to "did that actually happen?".
  *
- * Until now a fire that ran to completion settled as 'performed', because
- * running to completion is genuinely all the library could observe. The field
+ * A fire that runs to completion settles as 'performed', because
+ * running to completion is genuinely all the library can observe. The field
  * found the gap the hard way: a radio fire returned 'performed' while nothing
  * got selected, and a wizard's next-button returned 'performed' while the
  * button it clicked was disabled. The agent looped five times — correctly, on
@@ -15,8 +15,7 @@
  *   verify: () => document.querySelector('[aria-checked=true]') !== null
  *
  * It is evaluated at SETTLEMENT — the moment a fire would otherwise come to
- * rest as a success — and it can only ever move that word to 'refused'. An
- * existing word, not a new one: 0.4/0.5 consumers already branch on it.
+ * rest as a success — and it can only ever move that word to 'refused'.
  *
  * THE HONESTY CALCULUS is asymmetric on purpose, and this module is where it
  * lives. A REFUSAL needs proof: one false conjunct proves a conjunction false,
@@ -47,9 +46,9 @@ export type VerifyCheck =
  * answered — the app did, about its own state — so a reader is never left
  * guessing whether the library invented the refusal.
  *
- * Kept inside the wire's 200-character cap on purpose: it crosses to a model
- * through `errorText`, and a teaching sentence chopped mid-clause teaches
- * nothing. Bounded here, where an author can see the budget.
+ * Kept under 200 characters on purpose: a model reads it, and a teaching sentence
+ * chopped mid-clause teaches nothing. Bounded here, where an author can see the
+ * budget.
  */
 export const VERIFY_FAILED_EXPLANATION =
   'This action declares a verify contract — a condition the app itself said must hold once the ' +

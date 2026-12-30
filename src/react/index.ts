@@ -31,7 +31,7 @@
  *
  * THE FOURTH HOOK IS THE SAME SHAPE FOR THE ASYNC HALF. `useWorking` takes the
  * busy flag a component already renders its own spinner from and turns its two
- * edges into the two calls the core has always had:
+ * edges into two calls of the core:
  *
  * ```ts
  * useWorking({ busy: save.isPending, label: 'Saving your draft…', error: save.error, actions: saveAction, session });
@@ -58,8 +58,8 @@
  *   compile error. That is the point of `WatchOptions.root` being required, and a
  *   wrapper that only renamed `watchPage` would be a second name for one thing.
  * - Implicit handler registration in `useControl`. Its declared sensor surface
- *   remains compatible and record-only. Applications wanting an executable live
- *   binding opt into `useActionBinding` with an explicit runtime and definition.
+ *   is record-only. Applications wanting an executable live binding opt into
+ *   `useActionBinding` with an explicit runtime and definition.
  *
  * REDACTION, SAID OUT LOUD BECAUSE IT CROSSES A BOUNDARY: `redactedKeys` governs
  * STATE keys, never payloads. A value declared here rides into `payload`, which is

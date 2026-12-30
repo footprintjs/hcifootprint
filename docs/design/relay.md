@@ -1,5 +1,7 @@
 # Relay — serving a session's port across a process boundary
 
+> **Version 6 has taken out `serveToAgent()` and `MCPToolDescription`, which this names.** An agent uses the app through [one list for the page](../../docs-next/content/docs/actions/one-list-for-the-page.mdx) now.
+
 Status: DESIGN (Round A). Nothing here is built; Round B builds exactly this and
 nothing beyond it. Names below are working names — they are NOT frozen until a
 release ships them.

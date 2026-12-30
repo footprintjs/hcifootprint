@@ -25,7 +25,7 @@
  * matching), runtimeStageId uniqueness via a monotonic counter.
  */
 import type { FilterCondition } from "footprintjs/advanced";
-import type { MCPToolDescription, WhereFilter } from "footprintjs";
+import type { WhereFilter } from "footprintjs";
 import {
   buildRuntimeStageId,
   createExecutionCounter,
@@ -43,11 +43,7 @@ import {
 import type { RecordEncoding, WriteScrub } from "foottrace/write";
 import { matchRoute } from "../graph/route-match.js";
 import type {
-  ActorKind,
   Affordance,
-  ApprovalResult,
-  AskStatus,
-  Attribution,
   AttributionBasis,
   AvailableEdge,
   AvailableJourney,
@@ -57,29 +53,14 @@ import type {
   BlockedBecause,
   Cause,
   CommitJourneyResult,
-  ConfirmReceipts,
-  ConfirmRecord,
-  ConfirmTrailStep,
-  ConfirmWillDo,
-  ConcurrencyPolicy,
-  ConfirmWillUse,
-  ContextBrief,
-  ContextBriefOptions,
   DecisionStatus,
   Explanation,
   ExternalObservation,
+  EffectStatus,
   FireOptions,
   FireResult,
   FireSettlement,
-  FreshnessMovement,
-  FreshnessPolicy,
   GapRecord,
-  GroundTruth,
-  GroundTruthOptions,
-  HumanApprovalPolicy,
-  OfferRecord,
-  OfferRef,
-  StaleAcknowledgement,
   ObserveEffectOptions,
   ObserveEffectResult,
   PendingInfo,
@@ -106,11 +87,10 @@ import type {
   WorkHandle,
   WorkRow,
 } from "../atom/types.js";
-import { edgesToMCPTools, leaveJourneyTool } from "../serve/mcp.js";
-import { errorText } from "../serve/error-text.js";
 import { describeThrown } from "../action/describe-thrown.js";
+import { errorText } from "./error-text.js";
 import { safeSink, tellListeners } from "./app-listeners.js";
-import { sanitizeProduced } from "./data-channel.js";
+import { copyProduced, sanitizeProduced } from "./data-channel.js";
 import { failureOf, guardReads, projectInput } from "../contextful/capture.js";
 import { readContextful } from "../contextful/contextful.js";
 import type { ContextfulSite } from "../contextful/contextful.js";
@@ -126,34 +106,17 @@ import type {
 } from "../contextful/types.js";
 import { createSettlementLatch, settledNow } from "./settlement.js";
 import type { SettlementLatch } from "./settlement.js";
-import { checkApproval, pastTheNo, stale } from "./approval-gate.js";
-import type { ApprovalQuestion, ApprovalVerdict, OpenAsk } from "./approval-gate.js";
-import { normalizeInput, sameInput } from "./same-input.js";
-import { UNCOPYABLE_INPUT, boundInput } from "./bound-input.js";
-import {
-  OfferLedger,
-  type LedgerRetention,
-  type OfferStanding,
-} from "./offers.js";
-import { AcknowledgementLedger } from "./ack-ledger.js";
-import {
-  DISCLOSE_EVERYTHING,
-  demandOf,
-  enforcesAnything,
-  judgeAcknowledgement,
-  keysOf,
-  resolveFreshness,
-  whatMoved,
-} from "./freshness.js";
 import { priorFlight, repeatOf, scopeOf } from "./single-flight.js";
 import type { Flight, FlightQuestion } from "./single-flight.js";
 import { OnceLedger, personActedSince } from "./once.js";
 import { repeatFor, type Repeat } from "./repeats.js";
-import { attemptVerdict } from "./attempt-verdict.js";
 import {
   failureReason,
+  isAnothersFailure,
   isReturnedFailure,
   isUnknownOutcome,
+  ownAnswer,
+  saidByApp,
 } from "./handler-result.js";
 import {
   UnknownOutcomes,
@@ -163,23 +126,14 @@ import {
   wasAnswered,
 } from "./unknown-outcomes.js";
 import type { UnknownOutcome } from "./unknown-outcomes.js";
-import { AgentRules, answersForItself, type HeldTo, type SaidRules } from "./agent-rules.js";
-import { INSIDE, viaList, type Inside } from "./inside.js";
-import { actionLabel, briefLine, nodeLabel } from "./brief-line.js";
+import { AgentRules, type HeldTo, type SaidRules } from "./agent-rules.js";
+import { INSIDE, viaList, type Inside, type Press } from "./inside.js";
 import { evaluateGuard } from "./guard-eval.js";
 import type { GuardEvaluation } from "./guard-eval.js";
-import { cloneSafe, copyRecord } from "./record-copy.js";
-import {
-  DECISION_WITH_THE_HUMAN,
-  FACTS_HEADER,
-  HOW_TO_OPEN_A_CARD,
-  NOTHING_ATTEMPTED,
-  NO_DECLARED_CAUSE,
-  READ_FAILED_LINE,
-  WORK_NOT_TIED_TO_AN_ACTION,
-} from "./authored-lines.js";
+import { copyRecord } from "./record-copy.js";
+import { NO_DECLARED_CAUSE } from "./authored-lines.js";
 import { redactFields } from "./redact-fields.js";
-import { checkNoInput } from "./payload-shape.js";
+import { checkNoInput } from "./no-input.js";
 import { tidied, validatePayload } from "./validate-payload.js";
 import { gestureHref } from "./gesture-href.js";
 import { NO_INPUT, expectsOf } from "./expects.js";
@@ -194,12 +148,7 @@ import {
   soleSignatureMatch,
   writesObserved,
 } from "./attribution.js";
-import {
-  actorKindOf,
-  checkPrincipalPolicy,
-  needsRecordedApproval,
-  principalOfActor,
-} from "./principal-policy.js";
+import { answersForItself, checkPrincipalPolicy, wantsYes } from "./principal-policy.js";
 import {
   EXTERNAL_REFUSAL_EXPLANATION,
   capObservationText,
@@ -225,23 +174,14 @@ interface ResolvedInvocation {
 }
 
 /**
- * Who an UNATTRIBUTED action is charged to.
+ * Whose a press is that does not say it. `FireOptions.source` is required in the
+ * types, so that is a caller in plain JS, or options that were built at runtime.
  *
- * `FireOptions.source` is required in the types, so this only ever answers for
- * a caller the types never reached — plain JS, or an options object built at
- * runtime. It is not a new policy: `commitJourney()`, `confirmAsk()` and
- * `serveToAgent()` already publish exactly this assumption, and the session is
- * documented as an agent's actuator — the app self-reporting its OWN motion is
- * the side that says so ('user' / 'system').
- *
- * 'user' would be the unsafe direction and is deliberately NOT the default: it
- * would write a human principal into the gap ledger and the commit log for a
- * fire nobody attributed, AND it would disarm the never-trap gate in fire(),
- * which refuses agent fires that could execute nothing. Guessing 'agent' can
- * only over-apply that gate — a loud, typed, retriable refusal — never launder
- * a machine action as a human one.
+ * Nobody has said that it was an agent, and it can be the click of a person, so
+ * it runs. And nobody has said that it was a person, so it is held to all that
+ * an agent is held to (`answersForItself`).
  */
-const DEFAULT_PRINCIPAL: Principal = "agent";
+const DEFAULT_PRINCIPAL: Principal = "unknown";
 
 /** What `fire(id)` with no options at all is read as — shared, frozen, read-only. */
 export const UNATTRIBUTED_FIRE: FireOptions = Object.freeze({
@@ -258,7 +198,7 @@ const MAX_PAGE_CHANGE_ROUNDS = 5;
 /**
  * CARRY A CAPTURED NAME ONTO A DERIVED ROW — the one door for copying an
  * already-frozen `does` ({@link Cause.does}) from the row that captured it onto
- * a row built out of it (a pending entry, a work row, an ask's public status).
+ * a row built out of it (a pending entry, a work row).
  *
  * It is a copy and never a fresh lookup, which is the whole law: the moment a
  * derived row re-asks the CURRENT spec what an id means, it can get a different
@@ -266,8 +206,7 @@ const MAX_PAGE_CHANGE_ROUNDS = 5;
  * disagreeing about the same action is worse than either being silent.
  *
  * Absence stays absence. A row derived from something that captured nothing
- * (work bound to nothing, a card about an id the graph never had) gets NO KEY,
- * because "was not declared at that moment" is a fact worth being able to read.
+ * (work bound to nothing) gets NO KEY, because "was not declared at that moment" is a fact worth being able to read.
  */
 function carriedDoes(does: string | undefined): { does?: string } {
   return does === undefined ? {} : { does };
@@ -289,10 +228,10 @@ function fireBasis(assist: ContextAssist | null): AttributionBasis {
 }
 
 /** The principal of a fire, tolerating a caller who omitted `source` entirely. */
-export function principalOf(opts: FireOptions): Principal {
+export function principalOf(opts: Press): Principal {
   // The cast is the honest part: JS callers are not held to FireOptions, so
   // `source` really can be missing here even though the type says otherwise.
-  return (opts as Partial<FireOptions>).source ?? DEFAULT_PRINCIPAL;
+  return (opts as Partial<Press>).source ?? DEFAULT_PRINCIPAL;
 }
 
 /**
@@ -304,29 +243,6 @@ interface SettlementExtra {
   error?: unknown;
   verifyHeld?: boolean | "unevaluable";
 }
-
-/**
- * One attempt, as a REFERENCE into whichever ledger holds it — a refused fire
- * or a recorded one. Kept unrendered so the facts block can order and slice
- * before it spends a single string.
- */
-type AttemptRow =
-  | { at: number; rank: 0; gap: GapRecord }
-  | { at: number; rank: 1; fired: TransitionRecord };
-
-/**
- * WHICH KIND of rest this is, and the distinction is the whole design: did
- * anything REPORT where the cursor now is? Only sync() does. A fire's declared
- * navigation moves the cursor on a CLAIM — at a moment when the app's own
- * handler has not even run yet — and a structure flush does not move it at all.
- * Named rather than flagged, because a boolean at three call sites is how this
- * gets quietly mismatched.
- */
-type CursorRest =
-  /** sync() reported where the cursor now is. Carries the observation. */
-  | { kind: "observed"; node: string }
-  /** Nobody reported anything: a claimed navigation, or the coalesced structure flush. */
-  | { kind: "unreported" };
 
 /**
  * One row of the work ledger, as it is HELD (what {@link Session.openWork}
@@ -432,7 +348,7 @@ export interface RegisteredHandlers {
   triggers: Record<string, (payload?: unknown) => FireResult>;
   /**
    * Grey out (or restore) one of the actions THIS group registered — the same
-   * control the tree API's group handle has always offered, scoped the same way.
+   * control that the tree API's group handle offers, scoped the same way.
    * Reaching for an action the group did not register is refused by name.
    */
   setEnabled: (actionId: string, enabled: boolean) => void;
@@ -466,32 +382,23 @@ export class Session {
   /** Whether handler return values are captured onto records (act → data back). */
   readonly #captureProduced: boolean;
   /**
-   * Whether an AGENT may fire a declared-but-unbound tool as an honest no-op
+   * Whether an agent may press a declared-but-unbound tool as an honest no-op
    * (guide/tour flows) instead of being refused NOT_MATERIALIZED. Default false
    * — fail closed, so a success-shaped no-op can never read as "it worked".
    */
   readonly #allowUnmaterialized: boolean;
-  /** Whether a plain JSON-Schema declaration is shape-checked at fire time. */
-  readonly #checkPayloadShape: boolean;
   /**
    * The caller's OWN router navigation, when provided (the opt-in that lets a
    * url gesture materialise without a fake handler — see SessionOptions).
    */
   readonly #navigate?: (href: string) => void | Promise<void>;
   /**
-   * The enforcement rules, when the session opted in — PRESENCE is the switch
-   * (SessionOptions.requireHumanApproval). Undefined means every gate below is
-   * skipped and the 0.6 path runs byte-identically.
-   */
-  readonly #humanApproval?: HumanApprovalPolicy;
-  /** The confirm chain's clock (injectable, so an expiring approval is testable). */
-  /**
-   * THE THREE POLICIES OF THIS RELEASE, read once at construction like every
-   * other dial — and every one of them defaults to what earlier releases did.
+   * THE THREE POLICIES, read once at construction like every other dial, and
+   * each of them off by default.
    *
    * `#attributionStrict` governs how hard {@link Session.updateState} may guess;
-   * `#enforcePrincipals` turns each action's {@link PrincipalPolicy} from
-   * disclosure into refusals; `#requireVerifiableEffects` holds a high-effect
+   * `#enforcePrincipals` turns each action's {@link PrincipalPolicy.mayInvoke}
+   * from disclosure into refusals; `#requireVerifiableEffects` holds a high-effect
    * fire to a declared, checkable {@link Observability}.
    */
   readonly #attributionStrict: boolean;
@@ -531,18 +438,14 @@ export class Session {
    * redactedFields) — the sibling of #redacted, which governs state keys only.
    *
    * Applied at the FOUR points where a value is written onto something a caller
-   * can reach: the record's `payload`, the record's `produced`, the receipts'
-   * `willUse.input`, and the served row's `holds` — what a control is holding IS
-   * the future fire's payload one turn early, so the payload list governs it too
-   * or the secret simply rides out a turn sooner. At the capture site and never
-   * at the export door, because there are nine doors (transitions(), the
-   * 'transition' event, three settlement readers, producedFor(), confirmAsk's
-   * return, confirms(), the 'confirm' listener) and a filter on each is a leak
-   * waiting for the tenth. The raw value simply never lands on the artifact.
-   *
-   * NOT applied to the approval gate's own copies (#openAsks holds
-   * bound-input.ts's faithful clone) — that is what keeps the enforced-consent
-   * gate comparing real values while the rendered copies carry markers.
+   * can reach: the record's `payload`, the record's `produced`, the input as an
+   * action list shows it, and the served row's `holds` — what a control is
+   * holding IS the future fire's payload one turn early, so the payload list
+   * governs it too or the secret simply rides out a turn sooner. At the capture
+   * site and never at the export door, because there are six doors (transitions(),
+   * the 'transition' event, three settlement readers, producedFor()) and a filter
+   * on each is a leak waiting for the seventh. The raw value simply never lands on
+   * the artifact.
    */
   readonly #redactedFields: RedactedFields;
   readonly #transitions: TransitionRecord[] = [];
@@ -575,67 +478,6 @@ export class Session {
   /** runtimeStageId → the guard keys its transition read, noted by `#commitDelta`. */
   readonly #readsByStep = new Map<string, string[]>();
   /**
-   * WHAT THIS SESSION HAS TOLD A CALLER IS STALE AND NOBODY HAS ACKNOWLEDGED —
-   * affordance id → the key names, in the order they were first served.
-   *
-   * A staleness used to be a DELTA: declared keys ∩ committed since the
-   * caller's `sinceVersion`, and the caller's `sinceVersion` advances every
-   * time it looks. So the stamp lived for exactly one turn and went silent
-   * while the condition it describes was still true — measured, off a real
-   * campaign: present on the turn the key moved, absent on the two turns after
-   * it with the same version and the same world, and the fire landed on the
-   * third.
-   *
-   * IT ONLY EVER HOLDS WHAT WAS SERVED. Nothing enters this ledger from a
-   * computation: `carryStale` is called by the layer that put the key on a row
-   * it handed out, so what is carried is what was SAID. A stamp nobody was ever
-   * shown is not something anybody can be asked to acknowledge.
-   *
-   * AND LOOKING IS NOT KNOWING. The one thing that never clears an entry here
-   * is another look — that is the defect, not the fix. It clears when the
-   * caller does something this session can WITNESS: acknowledges it by name
-   * (`acknowledgeStale`), or fires the control itself as the agent. Neither is
-   * evidence that anybody understood anything, and this library does not claim
-   * it: they are acts, recorded.
-   */
-  readonly #staleCarried = new Map<string, string[]>();
-  /**
-   * The rows this session has served, by name — see {@link OfferLedger}. Bounded
-   * on purpose (it is written from a read path) and honest about the bound.
-   */
-  readonly #offers: OfferLedger;
-  /**
-   * HAS THIS SESSION EVER SERVED A ROW WHOSE CITATION IS REQUIRED?
-   *
-   * The offer ledger's audience test, and nothing else — it gates one developer
-   * warning and no refusal, no served byte and no verdict. Latched ON (never
-   * off) by `#offerFor`, because a control that demanded a citation once means a
-   * dropped citation can cost somebody something in this session from then on.
-   */
-  #citationsRequired = false;
-  /**
-   * The session's default answer on each freshness axis. `undefined` is the
-   * whole of the opt-in: the gate in `fire()` reads it before anything else and
-   * leaves immediately, so a session that declared nothing does exactly what it
-   * did before this option existed.
-   */
-  readonly #freshness: FreshnessPolicy | undefined;
-  /**
-   * WHAT THE CALLER SAID IT HAS DEALT WITH — see {@link AcknowledgementLedger}.
-   *
-   * A row is never edited and never rewritten: one the world has moved past
-   * stops AUTHORIZING (`judgeAcknowledgement`) and stays on the ledger as what
-   * it always was. It is also BOUNDED, because the refused → acknowledge →
-   * refire loop writes one row per turn, and honest about the bound: evictions
-   * are counted, the integrator is warned once, and a dropped receipt is
-   * answered as `'evicted'` rather than as an id nobody minted.
-   *
-   * One structure answers both questions the rows are asked — the TRAIL
-   * (`acknowledgements()`, oldest first) and the gate's LOOKUP by id on the hot
-   * path of that loop — because an insertion-ordered map is already both.
-   */
-  readonly #acks: AcknowledgementLedger;
-  /**
    * The fires this session is still holding a settlement question open for, with
    * the two facts a repeat check needs and the record cannot give it: the card
    * that was named, and a canonical rendering of the payload (never the caller's
@@ -656,8 +498,8 @@ export class Session {
   /** The one open journey frame (v0: one at a time). */
   #frame: JourneyFrame | null = null;
   /**
-   * Record id whose handler is executing its SYNCHRONOUS portion right now.
-   * updateState() called from inside that portion attributes directly to this
+   * The fire whose handler is executing its SYNCHRONOUS portion right now.
+   * updateState() called from inside that portion attributes directly to its
    * record (like transitionId targeting) — the fix for the burst-fire race
    * where another handler's report would FIFO-steal an earlier record.
    *
@@ -669,20 +511,14 @@ export class Session {
    * observation and answers "which navigation claim could this observation
    * corroborate?". They must stay two — collapsing them would let a late
    * observation attribute a call, or a call close a claim.
-   */
-  #invokingRecordId: string | null = null;
-  /**
-   * The ACTION whose handler is executing right now — the same window as
-   * {@link #invokingRecordId}, one field over.
    *
-   * It exists for exactly one question, asked by a contextful wrapper the
+   * `actionId` answers one question more, asked by a contextful wrapper the
    * instant it is entered: "is this call the one the session is already
-   * recording?" (contextful/contextful.ts). Keyed on the action rather than on
-   * the record because a wrapped handler invoked from INSIDE another action's
-   * handler must answer no — otherwise a nested call would attach itself to the
-   * neighbour's fire and the ledger would name the wrong action.
+   * recording?" (contextful/contextful.ts). A wrapped handler invoked from
+   * INSIDE another action's handler must answer no — otherwise it would attach
+   * itself to the neighbour's fire and the ledger would name the wrong action.
    */
-  #invokingActionId: string | null = null;
+  #invoking: { readonly record: TransitionRecord; readonly actionId: string } | null = null;
   /** The fires whose function is still at work, by record. It has first claim on its own record, also when a guess has closed it. */
   readonly #running = new Set<string>();
   /**
@@ -721,7 +557,7 @@ export class Session {
    * there were.
    */
   readonly #trails = new Map<string, SensedEvent[]>();
-  /** Oversized trails evicted by the {@link TRAILS_RETAINED} cap (1.13.0). */
+  /** Oversized trails evicted by the {@link TRAILS_RETAINED} cap. */
   #trailsDropped = 0;
   /** Contextful teardowns owned by a mount group — released with its handlers. */
   readonly #contextReleases = new Map<string, Array<() => void>>();
@@ -735,8 +571,8 @@ export class Session {
    *
    * A fire can come to rest while the app is still working (an upload that
    * reports its delta and keeps uploading, a handler that hands off to a job),
-   * and until this ledger every list here answered "nothing is live" about it:
-   * `#pending` had settled, the latch had been dropped. This is the app's own
+   * and every other list here answers "nothing is live" about it:
+   * `#pending` has settled, the latch has been dropped. This is the app's own
    * imperative statement of what it is doing, held where the readers can see it.
    *
    * ONE MAP, TWO STATES. A row STAYS after `done()` closes it, carrying
@@ -791,57 +627,14 @@ export class Session {
   readonly #blockedWarned = new Set<string>();
   /** Actions already told that they were switched off with no cause declared (same discipline). */
   readonly #noCauseWarned = new Set<string>();
+  /** Actions of which it was said that an agent needs a person's yes, and how to get one (same discipline). */
+  readonly #noYesWarned = new Set<string>();
+  #hasToldOfList = false;
   readonly #warn: (message: string) => void;
   /** Unmet demand: rejected fires + explicitly reported unserved asks. */
   readonly #gaps: GapRecord[] = [];
-  /**
-   * Dead-end rows already written, keyed `node@structureFingerprint` — the row
-   * is an observation of one position at one served structure, so re-observing
-   * the same pair says nothing new. New WIRING re-arms it: a mount may have
-   * fixed the page, and a page still dead afterwards is a new fact. The
-   * fingerprint, not `structureVersion`, is the axis: that counter also bumps
-   * for journey-frame open/close/demote, which cannot wire anything. Off-graph
-   * nodes are keyed `off-graph:<node>` and never re-arm — nothing on screen can
-   * author a page. Grows one entry per emitted row, the ledger's own class.
-   */
-  readonly #deadEndSeen = new Set<string>();
-  /** Nodes already warned about (the #warnedOnce discipline): one per node, for the session's life. */
-  readonly #deadEndWarned = new Set<string>();
-  /** The confirm journal: high-effect ask → decision → fire rows, oldest first. */
-  readonly #confirms: ConfirmRecord[] = [];
-  /**
-   * Every ask this session has minted, by askId — open, approved or declined.
-   *
-   * ONE STRUCTURE, TWO POLICIES. In the default mode entries are deleted the
-   * moment they are answered (so at most one lives per affordance, exactly as
-   * before); under enforcement they STAY, because an approval must be spendable
-   * once and a decline must stay refusable for the session's life. A second map
-   * for the enforced mode would be a second path through the gate, and a second
-   * path is an escape.
-   *
-   * So under enforcement it GROWS — one entry per distinct ask, for the session's
-   * life, like every other ledger here. Deleting a decision to save memory is the
-   * one economy this file will not make. What is bounded instead is the RENDERING:
-   * groundTruth() caps the "awaiting" lines an agent can mint, because that block
-   * is read by a model, while this map is read only by the gate. Each entry holds
-   * a detached copy of its input (bound-input.ts), never the caller's object.
-   */
-  readonly #openAsks = new Map<string, OpenAsk>();
-  /**
-   * The row that RECORDED each decision, by askId (and by grant id for a standing
-   * ALWAYS ALLOW). The gate reads the row rather than trusting the entry above:
-   * the entry is our bookkeeping, the row is what an auditor exports, and the
-   * principal that has to be 'user' lives on the row.
-   */
-  readonly #approvalRows = new Map<string, ConfirmRecord>();
-  /** Standing ALWAYS ALLOW grants that have not been revoked, oldest first. */
-  readonly #standingGrants: ConfirmRecord[] = [];
-  /** Refusals already warned about, keyed `affordanceId@reason` (the #warnedOnce discipline). */
-  readonly #approvalWarned = new Set<string>();
-  /** Whether the "no gate is declared" complaint has been made (once per session). */
-  #warnedUngatedFire = false;
-  /** Whether `requireHumanApproval` was PASSED at all — `false` is a statement, absence is not. */
-  readonly #approvalPolicyDeclared: boolean;
+  /** Names of pages that the app has said and the map does not know. Each was told once. */
+  readonly #offGraphTold = new Set<string>();
   /**
    * THE DECISIONS BOOK — per `humanDecides` action, who the LATEST committed
    * delta touching any of its `doneWhen` keys was attributed to.
@@ -862,8 +655,6 @@ export class Session {
    * who never chose it.
    */
   readonly #decisionsBook = new Map<string, Principal>();
-  /** Monotonic counter behind every generated confirm id (never caller-supplied). */
-  #askSeq = 0;
   /** Passive observer listeners, by event name (the recorder category, session grain). */
   readonly #listeners = new Map<
     SessionEventName,
@@ -918,26 +709,10 @@ export class Session {
     this.#stateTap = opts.stateTap ?? opts.state !== undefined;
     this.#captureProduced = opts.captureProduced ?? true;
     this.#allowUnmaterialized = opts.allowUnmaterializedFires ?? false;
-    this.#checkPayloadShape = opts.checkPayloadShape ?? true;
     this.#navigate = opts.navigate;
-    // `true` is the plain policy (no staleness rules); an object is the policy
-    // itself. Absent stays absent — the presence of the field is the opt-in.
-    this.#humanApproval =
-      opts.requireHumanApproval === undefined ||
-      opts.requireHumanApproval === false
-        ? undefined
-        : opts.requireHumanApproval === true
-          ? {}
-          : opts.requireHumanApproval;
-    // SAID vs NEVER SAID — the one difference `#humanApproval` cannot carry,
-    // because `false` and absence both mean "do not enforce". Only the complaint
-    // below reads it: an app that wrote `requireHumanApproval: false` has stated
-    // its policy and is not told about it again; an app that never mentioned the
-    // option is the one that does not know where its gate is.
-    this.#approvalPolicyDeclared = opts.requireHumanApproval !== undefined;
     // ABSENCE IS THE DEFAULT, THREE TIMES. `attributionPolicy` absent (or
-    // 'default') is the ladder every earlier release ran; `enforcePrincipalPolicy`
-    // absent leaves every declaration disclosure; `effectPolicy` absent refuses
+    // 'default') is the whole ladder, guesses too; `enforcePrincipalPolicy`
+    // absent leaves every `mayInvoke` disclosure; `effectPolicy` absent refuses
     // nothing. Read with `=== ` rather than truthiness so a caller who writes the
     // word gets the policy and everything else gets the default — a typo must not
     // silently arm an enforcement.
@@ -973,85 +748,20 @@ export class Session {
     };
     this.#warn = safeSink(opts.onWarn ?? ((message) => console.warn(message)));
     this.#registry = new ActionRegistry(this.#warn);
-    // Detached at construction, exactly as `redactedFields` above is and for the
-    // same reason: an enforcement rule is read ONCE, so a consumer mutating the
-    // object they passed cannot switch a session's refusals off after the fact.
-    this.#freshness =
-      opts.freshness === undefined ? undefined : { ...opts.freshness };
-    this.#offers = new OfferLedger({
-      max: opts.maxOffers,
-      now: this.#now,
-      warn: (message) => this.warn(message),
-      // The ledger's warning is about a REFUSAL, so it is said only to a session
-      // that can produce one. Read live, not captured: a mount-declared action
-      // can bring a freshness policy in long after this constructor ran.
-      citationsRequired: () => this.#citationsRequired,
-    });
-    // Its warning is NOT addressed the way the offer ledger's is, and the
-    // asymmetry is argued in ack-ledger.ts: nothing enters this one except
-    // through an explicit `acknowledgeStale` call, so it can never reach a
-    // session that opted into nothing.
-    this.#acks = new AcknowledgementLedger({
-      max: opts.maxAcknowledgements,
-      warn: (message) => this.warn(message),
-    });
   }
 
   get node(): string {
     return this.#node;
   }
 
-  /** The compiled graph's id (namespaces MCP tool names). */
+  /** The compiled graph's id. */
   get graphId(): string {
     return this.spec.id;
   }
 
-  /** The one CAS/sinceVersion cursor: total order over ALL world motion. */
+  /** The one cursor: total order over ALL world motion. */
   get version(): number {
     return this.#version;
-  }
-
-  /**
-   * Whether this session ENFORCES human approval on high-effect agent fires
-   * (SessionOptions.requireHumanApproval). Read by the serving layer so the
-   * instruction text it hands a model says what is actually true of this session
-   * — a tool description promising a gate that is off would be the same class of
-   * lie this option exists to remove.
-   */
-  get requiresHumanApproval(): boolean {
-    return this.#humanApproval !== undefined;
-  }
-
-  /**
-   * Whether a high-effect fire STAMPED WITH THIS PRINCIPAL has to present a
-   * recorded human approval — the question a serving layer must actually ask
-   * before it promises a model that this app enforces one.
-   *
-   * The gate keys on the principal, not the door (fire(), THE APPROVAL GATE): the
-   * app-self-report tier — `'user'`, `'system'`, and the record-only sensor —
-   * passes, because that motion really happened. So `requiresHumanApproval` alone
-   * is the wrong question for a PORT: a port that stamps `'user'` serves a model
-   * whose fires this session never gates, and a tool description promising the
-   * gate would be a lie told in the library's own voice.
-   *
-   * Here rather than re-derived at the port, so the rule lives in one place: the
-   * thing that answers "is this fire gated?" is the thing that gates it.
-   */
-  requiresHumanApprovalFrom(principal: Principal): boolean {
-    return this.#holdsFiresFrom(principal);
-  }
-
-  /**
-   * THE PRINCIPAL RULE, and the gate reads it from HERE rather than from the
-   * public method above.
-   *
-   * Both answer the same question, and they must never be able to disagree — a
-   * port that is told "gated" while `fire` lets the call through is the lie this
-   * whole option removes. Private, so a subclass overriding the public method
-   * changes what the app is TOLD and can never change what the gate DOES.
-   */
-  #holdsFiresFrom(principal: Principal): boolean {
-    return this.#humanApproval !== undefined && principal === "agent";
   }
 
   /** @internal For the library's own folders, see inside.ts. */
@@ -1080,9 +790,12 @@ export class Session {
       },
       broke: (what, error) =>
         this.#warn(`hcifootprint: ${what}: ${errorText(error)}`),
+      // REDACTION POINT 3 of 4 (SessionOptions.redactedFields.payload): the same list as the record's, for the same value
+      // in the question that a person reads.
       covered: (payload) => redactFields(payload, this.#redactedFields.payload),
-      tidied: (id, payload) =>
-        tidied(this.spec.affordances[id]?.schema, payload, this.#checkPayloadShape),
+      tidied: (id, payload) => tidied(this.spec.affordances[id]?.schema, payload),
+      wordsOf: (id, instance) => this.wordsOf(id, instance),
+      labels: () => this.#registry.labels(),
       hasRows: (id) => this.hasRows(id),
       popUps: () => [],
       heldByTree: () => undefined,
@@ -1121,10 +834,9 @@ export class Session {
   }
 
   /**
-   * D18 version split — `version` stays the single total-order cursor; these
-   * two say WHAT moved. A scrolling list must never staleness-fail a plan the
-   * way a closing modal must; consumers watching for re-render/replan can
-   * subscribe to the axis they care about.
+   * D18 version split — `version` is the single total-order cursor; these two
+   * say WHAT moved, so whoever renders again on a change can go by the axis they
+   * care about.
    */
   get stateVersion(): number {
     return this.#stateVersion;
@@ -1153,10 +865,10 @@ export class Session {
    * The session's dev-warning sink (SessionOptions.onWarn, console.warn by
    * default) — the seam subclass layers already warn through.
    *
-   * PUBLIC because the serving layer is a separate module by design: it consumes
-   * only this surface, and a warning it could not route through the host's own
-   * sink is a warning a host that captures `onWarn` would never see. It says
-   * nothing about state, so nothing can be forged with it.
+   * PUBLIC because the React hooks are a separate module and consume only this
+   * surface: a warning they could not route through the host's own sink is a
+   * warning a host that captures `onWarn` would never see. It says nothing about
+   * state, so nothing can be forged with it.
    */
   warn(message: string): void {
     this.#warn(message);
@@ -1256,7 +968,7 @@ export class Session {
   /**
    * Flip a registered action between clickable and greyed-out (used by the
    * ActionGroup handle). A real change is world motion — it bumps the structure
-   * axis so a stale plan is caught and the surface re-serves.
+   * axis, so whoever goes by that looks again.
    */
   protected setActionEnabled(affordanceId: string, enabled: boolean, group: string): void {
     if (!this.#parts.has(group) || !this.#registry.setEnabled(affordanceId, enabled, group)) return;
@@ -1270,8 +982,8 @@ export class Session {
    *
    * A disable with no declared cause serves a refusal with no evidence: the
    * agent is told no and taught nothing, and a hole in an answer is where a
-   * guess goes (the same failure `enabled: false` on the row and `unblockedBy`
-   * beside it were each built to close, one layer up). Both cures already
+   * guess goes (the same failure that `enabled: false` on an edge and
+   * `whatUnblocks()` were each built to close, one layer up). Both cures already
    * exist and neither is discoverable from the imperative call, so the call is
    * where they get named — a production integration carried a hand-rolled
    * workaround for months because nothing pointed at either door.
@@ -1332,8 +1044,8 @@ export class Session {
    *
    * A STRING IS THE ONLY THING THAT IS A LABEL. `true` is the shape this field
    * deliberately does not have: a flag says "something is happening" and leaves
-   * the meaning to whoever renders it, which puts the serving layer in the
-   * business of authoring sentences about a state only the app can describe.
+   * the meaning to whoever renders it, who would then have to author sentences
+   * about a state only the app can describe.
    * So a boolean, a number, an object — anything but a string — is REFUSED, with
    * one warning that teaches the shape, and the row keeps saying nothing rather
    * than saying a guess. An all-whitespace label goes the same way: presence
@@ -1382,7 +1094,7 @@ export class Session {
    */
   protected isActionDisabled(
     affordanceId: string,
-    _opts: FireOptions,
+    _opts: Press,
   ): boolean {
     return (
       this.declaredDisabled(affordanceId) ||
@@ -1498,14 +1210,6 @@ export class Session {
       const switchedOff =
         this.#registry.isEnabled(aff.id) === false ||
         this.#disabledByDeclaration(aff);
-      // WOULD A FIRE OF THIS ROW HAVE TO CITE IT — answered ONCE, by the layer
-      // that can resolve an action's policy against the session default, so no
-      // projection has to re-derive library law and none of them can disagree.
-      // Read twice below: the stamp on the row, and (through `#offerFor`) the
-      // ledger's own test for whether its bound can cost this session anything.
-      const mustCiteOffer = enforcesAnything(
-        resolveFreshness(this.#freshness, aff.freshness),
-      );
       edges.push({
         affordanceId: aff.id,
         description: aff.description,
@@ -1525,7 +1229,7 @@ export class Session {
         ...(switchedOff ? { enabled: false } : {}),
         // WHY THE APP SAYS IT IS OFF — read HERE, and only on a control that is
         // actually off. A live control carries no blocked sentence however the
-        // app declared one (the presence law `unblockedBy` keeps, for the same
+        // app declared one (the presence law `whatUnblocks()` keeps, for the same
         // reason: a reason for an open door is a reason to wait for nothing),
         // so an app that declares nothing serves the same bytes it always did.
         ...(switchedOff ? this.#blockedBecauseFor(aff) : {}),
@@ -1546,8 +1250,7 @@ export class Session {
         schema: aff.schema,
         ...(expects !== undefined ? { expects } : {}),
         highEffect: held.highEffect,
-        // The declared destination, served BEFORE the fire — the same claim the
-        // human's confirm receipt has always carried (ConfirmWillDo.navigatesTo).
+        // The declared destination, served BEFORE the fire: a claim of the app.
         ...(aff.effect?.navigatesTo !== undefined
           ? { navigatesTo: aff.effect.navigatesTo }
           : {}),
@@ -1559,11 +1262,7 @@ export class Session {
         ...(aff.effect?.reads !== undefined
           ? { reads: [...aff.effect.reads] }
           : {}),
-        // AND WHAT IT CLAIMS IT WILL CHANGE, copied under the same law. The
-        // write side has always been on the spec and on the human's confirm
-        // receipt; the agent's row is where it was missing, and it is the only
-        // place the serving layer can reach it to say "someone has already
-        // written what you are about to write".
+        // AND WHAT IT CLAIMS IT WILL CHANGE, copied under the same law.
         ...(aff.effect?.writes !== undefined
           ? { writes: [...aff.effect.writes] }
           : {}),
@@ -1594,16 +1293,9 @@ export class Session {
         ...(aff.descriptionSource === "registration"
           ? { descriptionSource: "registration" as const }
           : {}),
-        // THE NAME OF THIS ROW, minted from the very facts assembled above, so a
-        // fire can cite what it was planned against. Last, because it is about
-        // the row rather than about the control.
-        offerRef: this.#offerFor(aff, conditions, unevaluable, mustCiteOffer),
-        // AND WHETHER CITING IT IS REQUIRED — the verdict derived above, stamped
-        // presence-only, so a row under no policy serves exactly what it always did.
-        ...(mustCiteOffer ? { mustCiteOffer: true as const } : {}),
         // AND WHETHER THIS ROW IS HELD BY A FIRE THAT HAS NOT COME TO REST —
-        // the verdict, so a serving layer never sends a person to approve an
-        // action this session is about to refuse. Only for the scope a ROW can
+        // the verdict, so nobody sends a person to approve an action this
+        // session is about to refuse. Only for the scope a ROW can
         // answer for (see AvailableEdge.heldByPriorFire).
         ...(this.#heldByPriorFire(aff)
           ? { heldByPriorFire: true as const }
@@ -1619,60 +1311,11 @@ export class Session {
   }
 
   /**
-   * THE OFFER FOR THIS ROW — what was true, right here, given a name.
-   *
-   * Minted from the facts, so a second look at an unchanged world hands back the
-   * same id and the same record (see {@link OfferLedger}). That is what keeps a
-   * read path from growing a ledger, and it is also why a record can be
-   * append-only in practice: the id IS the facts, so nothing can ever have to be
-   * rewritten.
-   *
-   * WHY THE STALE HALVES ARE THE CARRIED LEDGER AND NOT A WINDOW. `staleReads` /
-   * `staleWrites` on a served row are computed against the CALLER's
-   * `sinceVersion`, which the session does not know and must not guess. What it
-   * does know is what it is still carrying unanswered for this control — the
-   * union that survives a second look — and that is the honest session-side
-   * answer to "what was already outstanding when this row went out".
-   */
-  #offerFor(
-    aff: Affordance,
-    conditions: FilterCondition[],
-    unevaluable: string[],
-    mustCite: boolean,
-  ): OfferRef {
-    // LATCHED BEFORE THE MINT THAT COULD EVICT, so the ledger's bound is judged
-    // against a session that has already served this row's demand. See
-    // {@link Session.#citationsRequired} — one warning's audience, nothing else.
-    if (mustCite) this.#citationsRequired = true;
-    const carried = this.#staleCarried.get(aff.id) ?? [];
-    const outstanding = (key: string): boolean => carried.includes(key);
-    return this.#offers.mint({
-      actionId: aff.id,
-      node: this.#node,
-      version: this.#version,
-      stateVersion: this.#stateVersion,
-      structureVersion: this.#structureVersion,
-      // The guard keys this session could judge, from the evidence it just
-      // produced — never a fresh read of the filter, which could name a key the
-      // row was not actually judged on.
-      guardEvaluated: conditions.map((condition) => condition.key),
-      guardUnevaluated: [...unevaluable],
-      staleReads: (aff.effect?.reads ?? []).filter(outstanding),
-      staleWrites: (aff.effect?.writes ?? []).filter(outstanding),
-    });
-  }
-
-  /**
    * The app's "working right now" for one action, or NO KEY. Whatever the app
    * stored is what is served — there is no arithmetic here, and deliberately no
    * per-instance dimension: one served row stands for every mounted card of a
    * repeats container, so picking a card's label would name a card nobody asked
    * about (the reason {@link servesHolds} exists, and the same answer).
-   *
-   * That answer covers the ROW and stops there. A fire names its card, and
-   * `enabled` has a per-instance door that a fire really does consult — `busy`
-   * has none, so a label the app set on one card is absent from that card's
-   * refusal. Stated as a limit on the busy page rather than argued away here.
    */
   #busyFor(affordanceId: string): { busy: string } | Record<string, never> {
     const busy = this.#registry.busyOf(affordanceId);
@@ -1999,10 +1642,9 @@ export class Session {
     const registered = new Set(Object.keys(opts.handlers));
     return {
       triggers,
-      // A door that registers an action should be able to grey it out — the
-      // group handle on the tree API has always offered this, and its absence
-      // here was an asymmetry rather than a decision: a flat session could mount
-      // a control and then had no way to say it is currently unclickable.
+      // A door that registers an action should be able to grey it out, as the
+      // group handle on the tree API does. Else a flat session could mount a
+      // control and had no way to say it is currently unclickable.
       //
       // SCOPED TO WHAT THIS GROUP REGISTERED, which is why the capability is not
       // simply public on the session: enablement belongs to whoever mounted the
@@ -2127,13 +1769,12 @@ export class Session {
   }
 
   // -------------------------------------------------------------------------
-  // Journey frames — on-demand disclosure: serve journeys, expand tools on commit
+  // Journey frames — which journey is on the way, and which of its steps are done
   // -------------------------------------------------------------------------
 
   /**
-   * Commit to a journey: opens a frame so toMCPTools()/contextBrief() serve ONLY
-   * that journey's currently-fireable steps plus escape tools — the token win
-   * (journeys for planning, tools on commit). One frame at a time in v0.
+   * Commit to a journey: opens its frame, the record of who set out on it, when,
+   * and which of its steps have been done since. One frame at a time.
    *
    * Never-trap invariant: an agent commit whose entry step cannot materialise
    * right now is refused ENTRY_NOT_MATERIALIZED instead of opening a frame
@@ -2141,7 +1782,7 @@ export class Session {
    */
   commitJourney(
     journeyId: string,
-    opts?: { source?: Principal; expectedVersion?: number },
+    opts?: { source?: Principal },
   ): CommitJourneyResult {
     const journey = this.spec.journeys[journeyId];
     if (!journey) {
@@ -2150,12 +1791,6 @@ export class Session {
         reason: "UNKNOWN_JOURNEY",
         known: Object.keys(this.spec.journeys),
       };
-    }
-    if (
-      opts?.expectedVersion !== undefined &&
-      opts.expectedVersion !== this.#version
-    ) {
-      return { ok: false, reason: "STALE_CURSOR", version: this.#version };
     }
     if (this.#frame) {
       return {
@@ -2172,20 +1807,20 @@ export class Session {
         evidence: pre.conditions,
       };
     }
-    const principal = opts?.source ?? "agent";
-    // THE NEVER-TRAP COMMIT GATE (fifth refusal, after the existing four): a
-    // journey whose ENTRY step could not act right now must never open its frame
-    // — the agent would stand in a narrowed room where the first thing it was
-    // promised cannot act. The question is couldMaterialise: handlerFor's
+    const principal = opts?.source ?? DEFAULT_PRINCIPAL;
+    // THE NEVER-TRAP COMMIT GATE (the last refusal): a journey whose ENTRY step
+    // could not act right now must never open its frame — the agent would be on
+    // the way where the first thing it was promised cannot act. The question is
+    // couldMaterialise: handlerFor's
     // widened resolution (registered, else navigate-derived) PLUS any
     // instance-keyed wiring, because the gate refuses only frames that could
     // NEVER act — a repeats entry bound per card CAN act (the fire that
-    // follows carries the instance key). Only agent commits outside a tour
-    // gate here: a user drives the app itself, and a tour's fires are already
-    // honest no-ops. Registered-but-disabled entries pass (TOOL_DISABLED is
+    // follows carries the instance key). Commits of an agent, and of nobody in
+    // particular, gate here: a person drives the app itself, and a tour's fires
+    // are already honest no-ops. Registered-but-disabled entries pass (TOOL_DISABLED is
     // retriable, not missing wiring). The refusal lands ONE gap row and
     // touches no state — no transition, no commit bundle.
-    if (principal === "agent" && !this.#allowUnmaterialized) {
+    if (!answersForItself(principal) && !this.#allowUnmaterialized) {
       const entryId = journey.steps[0];
       const entry = this.spec.affordances[entryId];
       if (!this.couldMaterialise(entryId)) {
@@ -2217,14 +1852,9 @@ export class Session {
       firedSteps: [],
       inferredSteps: [],
     };
-    this.#version++; // the served action space just changed
+    this.#version++;
     this.#bumpStructure();
-    return {
-      ok: true,
-      frame: this.#frameCopy()!,
-      plan: this.journeyPlan(journeyId),
-      version: this.#version,
-    };
+    return ownAnswer({ ok: true, frame: this.#frameCopy()!, plan: this.journeyPlan(journeyId), version: this.#version });
   }
 
   /**
@@ -2249,7 +1879,7 @@ export class Session {
     this.#frames.push(this.#frame);
     const closed = this.#frameCopy(this.#frame);
     this.#frame = null;
-    this.#version++; // back to journey-level disclosure
+    this.#version++;
     this.#bumpStructure();
     return closed;
   }
@@ -2441,9 +2071,8 @@ export class Session {
           : {}),
         ...(unevaluable.length > 0 ? { guardUnevaluated: unevaluable } : {}),
         // The per-step conditional facts already ride this row; ownership is
-        // one more, so the serving layer reads it off the plan instead of
-        // re-deriving it per rendering and risking two lists that disagree
-        // about one control's owner.
+        // one more, so nobody has to derive it a second time and risk two lists
+        // that disagree about one control's owner.
         ...(aff.humanDecides !== undefined
           ? { humanDecides: true as const }
           : {}),
@@ -2485,15 +2114,14 @@ export class Session {
    * facts behind it.
    *
    * The question a reader actually has between turns is not "what may I fire
-   * next" (that is the plan's, and `whats_here`'s) but "whose turn is it, and is
+   * next" (that is the plan's) but "whose turn is it, and is
    * this thing moving". Answering it from the plan alone means re-implementing
-   * library law outside the library — which rows close which card, what a
-   * relayed decline does NOT close, when a refusal is a failure and when it is
-   * nothing of the kind — and two surfaces that re-derive it can disagree about
-   * one chain, which reads to a model as "the human already answered".
+   * library law outside the library — whose decision a step is, when a refusal is
+   * a failure and when it is nothing of the kind — and two surfaces that
+   * re-derive it can disagree about one chain.
    *
-   * A PURE FOLD over the plan, the ask book, the decisions book, retained
-   * settlements and frame history. No state of its own, no cache, no timer, and
+   * A PURE FOLD over the plan, the decisions book, retained settlements and frame
+   * history. No state of its own, no cache, no timer, and
    * it never fires: computed fresh on every call, so the word is true about NOW
    * rather than about the last time somebody asked. Two calls in a row change
    * nothing and agree with each other.
@@ -2505,26 +2133,24 @@ export class Session {
    *    contributes history and never a verdict — abandonment is not completion
    *    and not failure — so the live plan is walked instead.
    * 2. Walk the steps in chain order. The FIRST step that is not done is the
-   *    GOVERNING step, and its hold names the standing: an open card
-   *    (`'awaiting-human'`), the human's own no (`'declined'`), a decision that
-   *    belongs to a person (`'with-the-human'`), a last attempt that came to
-   *    rest badly (`'failed'`), an evaluated failing guard (`'blocked'`), else
+   *    GOVERNING step, and its hold names the standing: a decision that belongs
+   *    to a person (`'with-the-human'`), a last attempt that came to rest badly
+   *    (`'failed'`), an evaluated failing guard (`'blocked'`), else
    *    `'in-progress'`.
    * 3. Every step done → `'done'`. A journey nobody has started walks arm 2 like
    *    any other, and `'in-progress'` with `stepsDone: 0` is the honest reading
    *    of "open, and nothing holds it" — the counts say plainly that nothing has
    *    fired.
    *
-   * `'failed'` IS NEVER MINTED FROM A PAUSE. Not from needs-confirm, not from a
-   * relayed decline, not from any approval refusal, not from a guard, disabled
-   * or materialization refusal. A refusal is not an execution: nothing ran, so
+   * `'failed'` IS NEVER MINTED FROM A PAUSE. Not from a press that wants a
+   * person's yes, not from a guard, disabled or materialization refusal. A refusal is not an execution: nothing ran, so
    * nothing failed. `'failed'` requires a fire that actually came to rest badly,
    * and the evidence carries a POINTER to it — the receipt itself stays
-   * `did_it_work`'s to serve, once.
+   * {@link Session.settlementOf}'s to give.
    *
    * Throws on an id this graph does not have, exactly as
    * {@link Session.journeyPlan} does and through that method's own refusal —
-   * serving layers resolve names first.
+   * ask {@link Session.tryJourneyPlan} first where the id is not your own.
    */
   journeyStanding(journeyId: string): JourneyStanding {
     // journeyPlan's throw IS this method's throw: one refusal, so an unknown id
@@ -2564,27 +2190,6 @@ export class Session {
     }
     const step = governing.affordanceId;
     const counts = { step, stepsDone, stepsTotal };
-
-    // A CARD IS THE SHARPER REFERENT, so an open one outranks everything below
-    // it: while a person is looking at a question, that is where the chain is.
-    const card = this.#latestAskFor(step);
-    if (card !== undefined && card.answer === undefined) {
-      return {
-        journeyId,
-        standing: "awaiting-human",
-        evidence: { ...counts, askId: card.askId },
-      };
-    }
-    // …and their NO closes it. Only the human's own door writes this answer: a
-    // relayed decline records a report and closes nothing, so the card above is
-    // still open and the standing is still 'awaiting-human'.
-    if (card?.answer === "declined") {
-      return {
-        journeyId,
-        standing: "declined",
-        evidence: { ...counts, askId: card.askId },
-      };
-    }
 
     // THE DECISION IS THEIRS. `made: true` stays here rather than moving the
     // chain on by itself — that is the resumption cue, said in data, and acting
@@ -2637,14 +2242,6 @@ export class Session {
     };
   }
 
-  /** The NEWEST card this session minted for one action, whatever became of it. */
-  #latestAskFor(affordanceId: string): OpenAsk | undefined {
-    let latest: OpenAsk | undefined;
-    for (const ask of this.#openAsks.values())
-      if (ask.affordanceId === affordanceId) latest = ask;
-    return latest;
-  }
-
   /** The decision row for one action, or nothing where the app declared none. */
   #decisionFor(affordanceId: string): DecisionStatus | undefined {
     return this.decisions().find((row) => row.affordanceId === affordanceId);
@@ -2681,37 +2278,26 @@ export class Session {
   // -------------------------------------------------------------------------
 
   /**
-   * THIS SESSION'S DOORS, WITH THE PRINCIPAL ALREADY ON THEM.
+   * THIS SESSION'S DOORS, WITH THE PRINCIPAL ALREADY ON THEM. This one speaks as
+   * a person, and files its acts under `'user'`.
    *
    * ```ts
-   * const agent = session.asAgent();
-   * agent.fire('checkout.place-order');   // no `source` to forget, or to get wrong
+   * const person = session.asHuman();
+   * person.fire('checkout.place-order');   // no `source` to forget, or to get wrong
    * ```
    *
-   * The problem it removes is small and constant: provenance was an argument on
-   * every call, and an argument on every call is an argument that gets omitted
-   * (a JS caller's `fire(id)` files a machine's action under this library's
-   * default) or copied (one relay's `source: 'user'` pasted into the line that
-   * fires for the model). Said once, at the boundary where the caller's identity
-   * is actually known, it cannot drift call by call.
+   * An argument on every call is an argument that gets omitted, or copied from the
+   * wrong line. Said once, at the boundary where the caller's identity is actually
+   * known, it cannot drift call by call.
    *
    * IT IS THE SAME ASSERTION, NOT A STRONGER ONE. A port fire stamps
    * `attribution.basis: 'caller-asserted'`, exactly as `fire({ source })` does —
    * the same caller making the same claim with less repetition. Recording
-   * ergonomics as evidence would be laundering convenience into proof, which is
-   * the one thing this release exists to stop.
+   * ergonomics as evidence would be laundering convenience into proof.
    *
-   * WHAT IS DELIBERATELY NOT ON IT: every human-side authority door
-   * (`approveAsk`, `alwaysApprove`, `revokeAsk`, `declineConfirm`) and
-   * `updateState` (see {@link PrincipalPort}). `fire({ source })` stays fully
-   * supported and is not deprecated; this is a second door onto the same law,
-   * not a replacement for it.
+   * WHAT IS DELIBERATELY NOT ON IT: `updateState` (see {@link PrincipalPort}).
+   * And an agent has no such door: it presses through an action list (`joinActionList`).
    */
-  asAgent(): PrincipalPort {
-    return this.#portFor("agent");
-  }
-
-  /** The same door, speaking as a person. Files its acts under `'user'`. */
   asHuman(): PrincipalPort {
     return this.#portFor("human");
   }
@@ -2727,8 +2313,8 @@ export class Session {
    * direct call — a port that reached past them would be a way around the
    * library rather than a way into it.
    */
-  #portFor(as: ActorKind): PrincipalPort {
-    const principal = principalOfActor(as);
+  #portFor(as: PrincipalPort["as"]): PrincipalPort {
+    const principal = as === "human" ? "user" : as;
     return {
       as,
       principal,
@@ -2757,29 +2343,23 @@ export class Session {
    * `opts` is optional at RUNTIME and required in TypeScript: a JS caller's
    * `fire('page.tool')` is answered instead of crashing on `opts.source`,
    * while a typed caller is still made to name the principal. An omitted
-   * source reads as 'agent' — never 'user', which would file a machine's
-   * action in the ledger under a human and disarm the never-trap gate below.
+   * source reads as 'unknown'.
    *
-   * THE CONFIRM BOUNDARY, stated here because this is the signature an
-   * integrator reads. There is no `confirm` field on {@link FireOptions} and
-   * there never will be: a boolean the caller controls is not evidence, so the
-   * door has no slot for one. `confirm` is a MODE B TOOL ARGUMENT
-   * (serve/modes.ts), which means a fire arriving here directly is not gated by
-   * `confirm` at any layer — the app's own code owns its session, and 'user' /
-   * 'system' / `invoke: false` are the app reporting motion that really
-   * happened.
+   * AN AGENT PRESSES THROUGH AN ACTION LIST (`joinActionList`): it has looked
+   * there first, the list judges what it hands over, and asks a person where the
+   * app wants a yes. So a press that says 'agent' and that no list brings is
+   * refused LIST_REQUIRED, whatever the action. `invoke: false` reports motion
+   * that really happened, and is written down for everybody.
    *
-   * What {@link SessionOptions.requireHumanApproval} adds is keyed on the
-   * PRINCIPAL rather than the door, so an AGENT-sourced high-effect fire is held
-   * wherever it comes from — the Mode B port, the MCP server, the testing
-   * harness, or this method called directly — and the proof it must present is
-   * {@link FireOptions.askId}, a pointer to a row a human-side door recorded.
-   * See THE APPROVAL GATE below.
+   * A PERSON'S YES. Where the app wants one (`confirm: true`, or a policy with
+   * `requiresHumanApproval`), only an action list can bring it. There is no field
+   * for one on {@link FireOptions} and there never will be: a word the caller
+   * controls is not evidence. 'user' and 'system' answer for themselves. So the
+   * press of a list without a yes is refused APPROVAL_REQUIRED, and so is a press
+   * that does not say whose it is.
    */
-  fire(
-    affordanceId: string,
-    opts: FireOptions = UNATTRIBUTED_FIRE,
-  ): FireResult {
+  fire(affordanceId: string, opts: FireOptions): FireResult {
+    opts ??= UNATTRIBUTED_FIRE;
     // READ AND CLEARED ON THE FIRST LINE. The contextful channel is one-shot by
     // construction (see #contextFire): a fire that never reached this line —
     // refused by a tree gate in the InteractionSession override — cannot leave
@@ -2792,6 +2372,11 @@ export class Session {
     // though the default above covered the no-arguments call.
     const source = principalOf(opts);
     const via = viaList(opts);
+    if (source === "agent" && opts.invoke !== false && via === undefined) {
+      this.recordRejection(affordanceId, "LIST_REQUIRED", source);
+      this.#warnNoList(affordanceId);
+      return { ok: false, reason: "LIST_REQUIRED", affordanceId };
+    }
     const aff = this.spec.affordances[affordanceId];
     if (!aff) {
       const available = this.available().edges.map((e) => e.affordanceId);
@@ -2803,13 +2388,6 @@ export class Session {
         available,
       );
       return { ok: false, reason: "UNKNOWN_AFFORDANCE", available };
-    }
-    if (
-      opts.expectedVersion !== undefined &&
-      opts.expectedVersion !== this.#version
-    ) {
-      this.recordRejection(affordanceId, "STALE_CURSOR", source);
-      return { ok: false, reason: "STALE_CURSOR", version: this.#version };
     }
     if (!aff.on.includes(this.#node)) {
       this.recordRejection(affordanceId, "NOT_ON_NODE", source);
@@ -2824,15 +2402,14 @@ export class Session {
     const frame = this.#frameReading(Object.keys(aff.guard ?? {}));
     // The input-less action's door, and the ONE place its law applies. An
     // action the author declared `'none'` on takes nothing: a real payload is
-    // refused with the shape it sent (PAYLOAD_INVALID — an existing arm every
-    // 0.4/0.5 consumer already handles), and a BLANK one normalizes to nothing
-    // at all.
+    // refused with the shape it sent (PAYLOAD_INVALID), and a BLANK one
+    // normalizes to nothing at all.
     //
-    // Normalizing is the fix for the reported bug, not a convenience: a uniform
-    // { value: string, required } relay contract forces a model to send
-    // `value: ''` to a click-only control, and that empty string reached the
-    // handler and OVERRODE the app's own authored default — selecting nothing.
-    // Erasing it here means the payload can never reach the handler again.
+    // Normalizing is no convenience: a uniform { value: string, required }
+    // relay contract forces a model to send `value: ''` to a click-only
+    // control, and in the handler that empty string would OVERRIDE the app's
+    // own authored default — selecting nothing. Erased here, it can never reach
+    // the handler.
     //
     // Exactly this door: a schema-bearing action is untouched ('' is a real
     // value there — clearing a field), and an action that declared no input at
@@ -2847,20 +2424,13 @@ export class Session {
       // truth, because there is one object to read it from.
       opts = { ...opts, payload: undefined };
     }
-    // EVERY source answers for the payload, deliberately — including the
-    // record-only sensor and the app's own 'user'/'system' fires, which the
-    // rules below DO exempt. A schema is the app's statement about its own
-    // door, so a fire that disagrees with it is drift worth a ledger row
-    // wherever it came from, and this gate has always been source-blind: it is
-    // where zod ran in 0.3.0, unchanged. Exempting a source here would quietly
-    // change what a published zod consumer already gets.
+    // The app's own checker is asked for EVERY source, deliberately — including
+    // the record-only sensor and the app's own 'user'/'system' fires, which the
+    // rules below DO exempt. It is the app's code at its own door, so a fire it
+    // turns away is drift worth a ledger row wherever it came from.
     // What a person has said yes to in a list was checked there, and a checker can write: it does not get it again.
     if (aff.schema !== undefined && !via?.isApproved) {
-      const validation = validatePayload(
-        aff.schema,
-        opts.payload,
-        this.#checkPayloadShape,
-      );
+      const validation = validatePayload(aff.schema, opts.payload);
       if (!validation.ok) {
         this.recordRejection(affordanceId, "PAYLOAD_INVALID", source);
         return {
@@ -2881,7 +2451,7 @@ export class Session {
     // Read at the same moment: the app's own code ran above, and it can have mounted the part whose function was picked.
     const held = answersForItself(source) ? aff : this.#agentRules.strictest(aff);
     const unmaterialized = opts.invoke !== false && invocation === undefined;
-    const honestNoOp = unmaterialized && source === "agent";
+    const honestNoOp = unmaterialized && !answersForItself(source);
     // The one question every settlement arm below asks: will OUR side actually
     // execute anything? (`unmaterialized` already answered "invoke wanted but
     // nothing bound" — this is the same lookup, not a second one.)
@@ -2895,8 +2465,8 @@ export class Session {
     // settles 'unobservable' before the app's own function has even started.
     const handlerWillRun =
       (opts.invoke !== false && !unmaterialized) || assist?.direct === true;
-    // Last of the CAPABILITY refusals, and still ahead of the approval gate
-    // below, which is the AUTHORITY question: never send a human to approve an
+    // Last of the CAPABILITY refusals, and still ahead of the two gates below,
+    // which are the AUTHORITY question: never send a human to approve an
     // action that is guard-closed, mis-shaped, greyed out, wired to nothing or
     // about to be turned away as a repeat.
     const { refusal, ...repeatMark } = this.#buttonSays(aff, opts, invocation);
@@ -2906,32 +2476,17 @@ export class Session {
       this.recordRejection(affordanceId, refusal.reason, source, evidence, undefined, { gestureKind });
       return refusal;
     }
-    // FRESHNESS (SessionOptions.freshness / ActionDef.freshness — opt-in, and
-    // every axis unanswered means 'disclose', which is what this door always did).
-    //
-    // The refusal it can raise is about the PLAN rather than the control, so it
-    // sits after everything that is about the control and before the authority
-    // question — same reasoning as the gate above, and the same one line of law:
-    // nobody is asked to approve a fire that is already being turned away.
-    //
-    // A list judges by itself whether something has changed that matters, by the same names.
-    const worldMoved =
-      via === undefined
-        ? this.#freshnessRefusal(aff, opts, source)
-        : undefined;
-    if (worldMoved !== undefined) return worldMoved;
     // THE PRINCIPAL GATE (enforcePrincipalPolicy — opt-in, absent by default).
     //
-    // AHEAD OF THE APPROVAL GATE, and the order is the law it encodes: "may this
+    // AHEAD OF THE YES BELOW, and the order is the law it encodes: "may this
     // actor perform this at all?" outranks "did a person approve this one?".
-    // No recorded yes can authorize an act the app says this principal may never
-    // make, so asking a human to approve it would spend their attention on the
-    // wrong question — and a card raised for a fire that can never cross is the
-    // never-trap in its politest form.
+    // No yes can authorize an act the app says this principal may never make, so
+    // asking a human to approve it would spend their attention on the wrong
+    // question — the never-trap in its politest form.
     //
-    // BEHIND every capability refusal above, exactly as the approval gate is:
-    // never refuse on AUTHORITY an action that is guard-closed, mis-shaped,
-    // greyed out or wired to nothing.
+    // BEHIND every capability refusal above, exactly as the yes is: never refuse
+    // on AUTHORITY an action that is guard-closed, mis-shaped, greyed out or
+    // wired to nothing.
     //
     // A REQUEST TO ACT IS GATED; A REPORT OF AN ACT IS RECORDED. That is the one
     // line, and `invoke: false` is which side of it a call is on — the DOM
@@ -2946,7 +2501,7 @@ export class Session {
     // reason. It refuses on a fact about the APP's declaration rather than about
     // the caller, so it comes after the principal question: "you may not do this"
     // is a better first answer to a caller than "the app has a declaration to
-    // write", and both are better than sending a human a card.
+    // write", and both are better than asking a human for nothing.
     const closed =
       opts.invoke === false ? undefined : this.#closedTo(aff, held, source);
     if (closed !== undefined) {
@@ -2956,113 +2511,23 @@ export class Session {
       this.recordRejection(affordanceId, closed.reason, source);
       return closed;
     }
-    // THE APPROVAL GATE (requireHumanApproval — opt-in, absent by default).
+    // THE YES OF A PERSON. Where the app wants one, and whoever presses does not
+    // answer for themself, only an action list can bring it: it has asked the
+    // person. What is only reported (`invoke: false`) is written down and never
+    // refused, by the same line about requests and reports as above.
     //
     // Here, in base fire(), because this is the ONE chokepoint: #invokeHandler is
     // the only thing that executes, and its four call sites are all below this
-    // line. InteractionSession gates the tree then delegates to super.fire, Mode
-    // B and the MCP server call fire(), the testing harness routes through the
-    // port — so every door inherits this one gate, and a DIRECT session.fire()
-    // is gated too. A gate in the serving layer alone could not bind that call,
-    // which is exactly the boundary an expert integrator tripped over.
+    // line. InteractionSession gates the tree then delegates to super.fire.
     //
-    // Keyed on the PRINCIPAL, not the door: an agent fire is gated wherever it
-    // comes from, while the app-self-report tier (source 'user'/'system', and the
-    // record-only sensor's invoke:false) passes — that motion really happened,
-    // and refusing it would be the library denying reality.
-    //
-    // BEFORE the tour arm below, and that is the non-obvious half. A gate placed
-    // after it would answer an unapproved high-effect fire with ok:true,
-    // executed:false and an 'unmaterialized-fire' row — so an agent could
-    // enumerate the high-effect doors by firing them and read success-shaped
-    // results back. It also keeps a refused fire from writing a demand row it
-    // never earned.
-    // Holds the ALLOWED verdict only — a refusal returns above, so nothing below
-    // has to re-ask whether the gate said yes.
-    let approval: Extract<ApprovalVerdict, { ok: true }> | undefined;
-    // WHAT `requiresHumanApproval` DOES, in one line: it makes an action behave
-    // at this gate exactly as `confirm: true` does. It does not turn the gate ON
-    // — `#holdsFiresFrom` still asks whether this session requires approvals at
-    // all — and that is deliberate, not an oversight. A per-action switch that
-    // armed the gate by itself would refuse fires through a serving port whose
-    // OWN reading of "is this session gated?" is false, so the port would never
-    // attach a pointer and the refusal could never be answered: a never-trap
-    // built out of two true statements. One switch owns the gate; a declaration
-    // widens what it covers.
-    const needsApproval =
-      held.highEffect ||
-      needsRecordedApproval(held.principalPolicy, this.#enforcePrincipals);
-    // A LIST ASKS FOR THE YES ITSELF, and in every session: it offers the action beside those of other libraries. What it
-    // brings is the word of a person, as good as one on a card here. The rules are those of the function that was picked.
-    if (via?.isApproved === false && !answersForItself(source) && wantsYes(held)) {
+    // BEFORE the tour arm below, and that is the non-obvious half. After it,
+    // somebody could enumerate the doors that want a yes by firing them, and read
+    // success-shaped results back.
+    const isAsked = opts.invoke !== false && !answersForItself(source) && wantsYes(held);
+    if (isAsked && via?.isApproved !== true) {
       this.recordRejection(affordanceId, "APPROVAL_REQUIRED", source);
+      if (via === undefined) this.#warnNoYes(affordanceId);
       return { ok: false, reason: "APPROVAL_REQUIRED", affordanceId };
-    }
-    const isJudged = via?.isApproved !== true && this.#holdsFiresFrom(source) && opts.invoke !== false;
-    // Nobody asks for a yes here. A person's no to exactly this holds all the same, and what was compared is what runs.
-    if (isJudged && !needsApproval) {
-      const past = pastTheNo(this.#approvalQuestion(affordanceId, aff, opts));
-      if (past.no !== undefined)
-        return this.#refuseApproval(affordanceId, { ok: false, reason: "APPROVAL_DECLINED", askId: past.no.askId }, source);
-      opts = { ...opts, payload: past.input };
-    }
-    if (isJudged && via === undefined && needsApproval) {
-      // THE PAYLOAD THE GATE PROVED IS THE PAYLOAD THAT EXECUTES.
-      //
-      // `confirmAsk` detaches the ask's input (bound-input.ts) so the human's yes
-      // binds to a copy the caller cannot reach. That closed one half of the
-      // comparison and left the other half live: the gate judged `opts.payload`
-      // here, and `#invokeHandler` then called `handler(opts.payload)` on the
-      // NEXT MICROTASK, from the same object. A caller that keeps its reference —
-      // an app holding its form state, a relay reusing one args object for the
-      // ask and then the fire — could change it in between. No exotic construct
-      // needed: `fire()` returns synchronously, so a plain `payload.total =
-      // 999999` on the very next line was enough. The gate proved {total:10}, the
-      // handler was handed {total:999999}, and the journal read ask → approved →
-      // used with nothing wrong in it. A getter or a Proxy does the same inside
-      // one statement.
-      //
-      // So the gate reads the caller's object ONCE and everything downstream
-      // reads that copy: the comparison, the record's `payload`, and the handler.
-      // Exactly the rule this function already applies to a `noInput` payload
-      // above ("one normalized truth, because there is one object to read it
-      // from") — the gate is where it was missing.
-      //
-      // AND A VALUE WE CANNOT COPY IS REFUSED, which is the half bound-input.ts
-      // reasoned about on the ask side only. A Proxy over a plain object renders
-      // faithfully through `sameInput` (its prototype IS Object.prototype) and
-      // throws DataCloneError on structuredClone — so keeping the reference for
-      // "the ones we cannot clone" would leave the swap open for the one input
-      // shape built to lie about itself. We cannot prove what such a value will
-      // be when the handler reads it, and an approval we cannot prove is not an
-      // approval. The verdict is asked FIRST so every existing refusal keeps its
-      // own more specific reason (a human's no still reports APPROVAL_DECLINED);
-      // this can only turn an allow into a refusal, never the other way.
-      //
-      // MUTATION PROOF: drop the `opts = proven` line and 'the payload is
-      // swapped after the gate proved it' goes green as a placed order for
-      // 999999. Drop the UNCOPYABLE arm and the Proxy test goes green the same
-      // way.
-      const bound = boundInput(opts.payload);
-      const proven =
-        bound === UNCOPYABLE_INPUT ? opts : { ...opts, payload: bound };
-      const verdict = checkApproval(this.#approvalQuestion(affordanceId, aff, proven));
-      if (!verdict.ok)
-        return this.#refuseApproval(affordanceId, verdict, source);
-      if (bound === UNCOPYABLE_INPUT) {
-        return this.#refuseApproval(
-          affordanceId,
-          {
-            ok: false,
-            reason: "APPROVAL_MISMATCH",
-            askId: verdict.askId,
-            differs: "cannot-judge",
-          },
-          source,
-        );
-      }
-      approval = verdict;
-      opts = proven;
     }
     if (honestNoOp) {
       // Allowed tour fire: the binding the app team still has to build.
@@ -3096,7 +2561,7 @@ export class Session {
         kind: "fired",
         affordanceId,
         principal: source,
-        ...this.#captureDoes(affordanceId),
+        ...this.#captureDoes(affordanceId, opts.instance),
         // LAW 3, stamped at the source. A sense-only anchor saw a trusted click
         // and nothing else: that is evidence a person acted, never proof this
         // action is what they performed, and the marker says so in the field
@@ -3114,16 +2579,16 @@ export class Session {
       attribution: attributionOf(fireBasis(assist), source),
       timestamp: Date.now(),
       // REDACTION POINT 1 of 4 (SessionOptions.redactedFields.payload). The
-      // RECORD's copy only: the handler is still handed `opts.payload` below, and
-      // the gate above already compared the real values. Written redacted here
-      // rather than filtered at each export door, so transitions(), the
-      // 'transition' event, every settlement's `transition`, and any journal
-      // export are covered by one line and a tenth door cannot forget.
+      // RECORD's copy only: the handler is still handed `opts.payload` below.
+      // Written redacted here rather than filtered at each export door, so
+      // transitions(), the 'transition' event and every settlement's `transition`
+      // are covered by one line and a new door cannot forget.
       //
-      // MUTATION PROOF: drop the redactFields() call and four tests in
+      // MUTATION PROOF: drop the redactFields() call and five tests in
       // redacted-fields.test.ts go red with the card number in hand — all three
-      // under "a fire's payload" (the record, every export, the live listener)
-      // plus the one proving a passed array cannot be widened after the fact.
+      // under "a fire's payload" (the record, every export, the live listener),
+      // the one list for every home of a value, and the one proving a passed
+      // array cannot be widened after the fact.
       //
       // AND A DIRECT CONTEXTFUL CALL RECORDS ITS ALLOWLIST, NOT ITS ARGUMENT
       // (law 1). Every gate above judged the REAL value — a schema must see what
@@ -3147,12 +2612,6 @@ export class Session {
       ...(unevaluable.length > 0 ? { guardUnevaluated: unevaluable } : {}),
       fromNode: this.#node,
       cursorVersion: this.#version,
-      // THE ROW THIS FIRE WAS PLANNED AGAINST, when the caller named one —
-      // recorded whether or not any policy enforces, because it is a fact about
-      // the fire and not a product of a rule. Verbatim: an id this session cannot
-      // resolve still rides, since what the caller CITED is the thing that
-      // happened, and a record that quietly dropped it would hide the mistake.
-      ...(opts.offerId !== undefined ? { offerId: opts.offerId } : {}),
       // Nothing executed: every effect on this record — including any
       // navigation — is a claim (the tour's honesty marker).
       ...(honestNoOp ? { materialized: false as const } : {}),
@@ -3167,35 +2626,16 @@ export class Session {
       ...repeatMark,
     };
     this.#firedFrames.set(record, frame);
-    // Link the fire to the decision that authorized it, BEFORE the first emit, so
-    // every observer sees the record already joined to its receipts.
-    //
-    // Two modes, and deliberately no overlap. Under enforcement the gate above
-    // already produced the verdict, so it SPENDS it: one yes, one fire. In the
-    // default mode the fire itself closes the ask as 'approved' — the 0.6
-    // behaviour, untouched. Under enforcement nothing else may write an approving
-    // row: `#resolveOpenAsk` would stamp the FIRING principal on a row named
-    // 'approved', which is the forgery this option exists to refuse.
-    if (approval !== undefined)
-      this.#spendApproval(record, affordanceId, approval, source);
-    else if (this.#humanApproval === undefined)
-      this.#resolveOpenAsk(record, affordanceId, source);
-    // AND IF NOBODY APPROVED IT, SAY SO — once, to the integrator, never to the
-    // model. Read AFTER the two lines above because they are what decides
-    // whether this fire has an approval on record at all.
-    if (via === undefined)
-      this.#warnUngatedFireOnce(affordanceId, held, record, source, opts);
     // A new fire closes any older navigation claim's window, and — when this one
     // declares a destination — opens its own.
     //
     // OPENED HERE, AT FIRE TIME, and this is the whole of the window's ordering
     // law: its closers (the next fire, the next observation) run in FIRE order,
-    // so an opener that ran at SETTLE re-opened a window that an intervening fire
-    // or a contradicting observation had already closed — and a settle that lands
-    // late (two rapid fires, the second handler resolving first) handed the
-    // window to the OLDER fire. Both produced 'observed' about a navigation
-    // nothing corroborated. The stamp still lands at settle; only the window
-    // lives here.
+    // so an opener that ran at SETTLE would re-open a window that an intervening
+    // fire or a contradicting observation has already closed — and a settle that
+    // lands late (two rapid fires, the second handler resolving first) would hand
+    // the window to the OLDER fire. Both would say 'observed' about a navigation
+    // nothing corroborated. The stamp lands at settle; only the window lives here.
     //
     // NOT FOR AN ALLOWED NO-OP: nothing executed it, so there is nothing for an
     // observation to corroborate. It still stamps 'claimed' at settle — the app
@@ -3220,26 +2660,6 @@ export class Session {
     this.#emitTransition(record);
     this.#version++; // firing changes the world the next plan must see
 
-    /**
-     * USING THE CONTROL ANSWERS WHAT THIS SESSION SAID ABOUT IT — the second
-     * acknowledgement, and the one nobody has to know exists.
-     *
-     * The agent reached for the very control the stamp was on, with the stamp
-     * on its row. What that proves is an ACT, not an understanding, and the
-     * distinction is the whole point: this clears the ledger, it does not
-     * record that anybody agreed, approved or comprehended. A warning no
-     * ordinary caller can ever clear is a warning that stops being read.
-     *
-     * THE AGENT'S FIRE ONLY. A person using the control is the world moving —
-     * it is what CREATES staleness, not what settles it — and treating it as
-     * the machine reader's acknowledgement would delete the fact at the exact
-     * moment it became truest.
-     *
-     * A REFUSED FIRE CLEARS NOTHING: it is returned long before this line, and
-     * an act the app turned away is not an act the caller got to make.
-     */
-    if (source === "agent") this.#staleCarried.delete(affordanceId);
-
     // WHAT A LATER REPEAT WOULD BE COMPARED AGAINST, built ONCE and handed to
     // whichever arm below opens a latch. The card is the one this fire NAMED: a
     // click that could be in any row holds the newest one, though its record names none.
@@ -3258,6 +2678,15 @@ export class Session {
         asOfIndex: this.#transitions.length,
       });
     }
+    // Read when it goes out: a function of the app can have moved the session on by then.
+    const pressed = (
+      settlement: "settled" | "awaiting-state",
+      effectStatus: EffectStatus,
+      whenSettled: Promise<FireSettlement>,
+    ) => {
+      const about = { transition: record, version: this.#version, settlement, effectStatus, whenSettled };
+      return ownAnswer({ ok: true as const, ...about, ...noOpMarks, ...alreadyTrueMark, ...repeatMark });
+    };
     const declaredWrites = aff.effect?.writes ?? [];
     // An allowed no-op never pends on the state tap: nothing ran, so no report
     // is coming for it. Pending here would (a) hang 'awaiting-state' forever and
@@ -3278,18 +2707,8 @@ export class Session {
       this.#pending.push({ record, affordance: aff });
       const latch = this.#openEffectLatch(record, flight);
       this.#invokeHandler(record, aff, opts, invocation);
-      return {
-        ok: true,
-        transition: record,
-        version: this.#version,
-        settlement: "awaiting-state",
-        // A report and/or the handler will decide; neither has happened yet.
-        effectStatus: "pending",
-        whenSettled: latch.promise,
-        ...noOpMarks,
-        ...alreadyTrueMark,
-        ...repeatMark,
-      };
+      // A report and/or the handler will decide; neither has happened yet.
+      return pressed("awaiting-state", "pending", latch.promise);
     }
     if (declaredWrites.length > 0) {
       // Nothing will ever report a delta for this record — either the session
@@ -3304,33 +2723,13 @@ export class Session {
         });
         const latch = this.#openEffectLatch(record, flight);
         this.#invokeHandler(record, aff, opts, invocation);
-        return {
-          ok: true,
-          transition: record,
-          version: this.#version,
-          settlement: "awaiting-state",
-          effectStatus: "pending",
-          whenSettled: latch.promise,
-          ...noOpMarks,
-          ...alreadyTrueMark,
-          ...repeatMark,
-        };
+        return pressed("awaiting-state", "pending", latch.promise);
       }
       this.#settle(record, aff, {}, { forceUnobservable: true });
       this.#invokeHandler(record, aff, opts, invocation); // structurally a no-op: nothing is bound
-      return {
-        ok: true,
-        transition: record,
-        version: this.#version,
-        settlement: "settled",
-        // Nothing ran and nothing ever will: this fire is already at rest, and
-        // 'unobservable' is the whole truth about an effect no one performed.
-        effectStatus: "unobservable",
-        whenSettled: this.#settledEffect(record, "unobservable").promise,
-        ...noOpMarks,
-        ...alreadyTrueMark,
-        ...repeatMark,
-      };
+      // Nothing ran and nothing ever will: this fire is already at rest, and
+      // 'unobservable' is the whole truth about an effect no one performed.
+      return pressed("settled", "unobservable", this.#settledEffect(record, "unobservable").promise);
     }
     this.#settle(record, aff, {});
     // THE P0-1 SEAM. The record is committed — but #invokeHandler defers, so
@@ -3341,21 +2740,11 @@ export class Session {
       ? this.#openEffectLatch(record, flight)
       : this.#settledEffect(record, "unobservable");
     this.#invokeHandler(record, aff, opts, invocation);
-    return {
-      ok: true,
-      transition: record,
-      version: this.#version,
-      settlement: "settled",
-      effectStatus: handlerWillRun ? "pending" : "unobservable",
-      whenSettled: latch.promise,
-      ...noOpMarks,
-      ...alreadyTrueMark,
-      ...repeatMark,
-    };
+    return pressed("settled", handlerWillRun ? "pending" : "unobservable", latch.promise);
   }
 
   // -------------------------------------------------------------------------
-  // Single flight + freshness — the two opt-in gates fire() consults
+  // What fire() asks before it presses
   // -------------------------------------------------------------------------
 
   /**
@@ -3366,13 +2755,13 @@ export class Session {
    * has happened), it can be on again a moment later, and with rows it is the button of that row. The conditions of
    * `enabledWhen` that do not hold ride along, so a reader can NAME the field; see #disabledEvidence.
    *
-   * NOTHING BOUND: the session is an AGENT's only actuator, so a press would run nothing and look like a success. Fail
-   * closed. What the app says of its own motion is real and passes. The declared gesture rides the refusal: "this is a click
+   * NOTHING BOUND: a press would run nothing and look like a success, so an agent is refused, and so is one that nobody
+   * knows. What the app says of its own motion is real and passes. The declared gesture rides the refusal: "this is a click
    * on the checkout button", not "nothing is bound". The binding is deep-frozen spec data, so it is safe to share.
    *
    * PRESSED BEFORE: see repeats.ts.
    */
-  #buttonSays(aff: Affordance, opts: FireOptions, invocation: ResolvedInvocation | undefined) {
+  #buttonSays(aff: Affordance, opts: Press, invocation: ResolvedInvocation | undefined) {
     if (opts.invoke === false) return {};
     const affordanceId = aff.id;
     if (this.isActionDisabled(affordanceId, opts)) {
@@ -3380,7 +2769,7 @@ export class Session {
       const isOff = { ok: false, reason: "TOOL_DISABLED", affordanceId, ...(evidence ? { evidence } : {}) } as const;
       return { refusal: isOff };
     }
-    if (invocation === undefined && principalOf(opts) === "agent" && !this.#allowUnmaterialized) {
+    if (invocation === undefined && !answersForItself(principalOf(opts)) && !this.#allowUnmaterialized) {
       const gesture = aff.binding ? { gesture: aff.binding } : {};
       return { refusal: { ok: false, reason: "NOT_MATERIALIZED", affordanceId, ...gesture } as const };
     }
@@ -3396,8 +2785,28 @@ export class Session {
     return seen.ok ? undefined : { ...seen, affordanceId };
   }
 
+  /** Tells the app, once, how an agent presses here. */
+  #warnNoList(affordanceId: string): void {
+    if (this.#hasToldOfList) return;
+    this.#hasToldOfList = true;
+    this.#warn(
+      `hcifootprint: fire('${affordanceId}') was refused, because an agent presses through an action list (joinActionList). ` +
+        `What an agent has already done is reported with invoke: false.`,
+    );
+  }
+
+  /** Tells the app, once for each action, what to do instead of a press that wants a person's yes and brings none. */
+  #warnNoYes(affordanceId: string): void {
+    if (this.#noYesWarned.has(affordanceId)) return;
+    this.#noYesWarned.add(affordanceId);
+    this.#warn(
+      `hcifootprint: fire('${affordanceId}') was refused, because the app wants a person's yes to it: a press by a ` +
+        `person says source: 'user', and an agent asks through an action list (joinActionList), which asks the person first.`,
+    );
+  }
+
   /** What a repeat is told. The app reporting motion it already performed is none, and is not asked about here. */
-  #repeatFor(aff: Affordance, opts: FireOptions): Repeat {
+  #repeatFor(aff: Affordance, opts: Press): Repeat {
     return repeatFor(aff, () => this.#repeatOf(aff, opts), {
       flights: this.#flights,
       receipts: this.#onceReceipts,
@@ -3407,147 +2816,8 @@ export class Session {
   }
 
   /** What this fire would be a repeat of. A person's word for a row is taken as it is. */
-  #repeatOf(aff: Affordance, opts: FireOptions): FlightQuestion {
+  #repeatOf(aff: Affordance, opts: Press): FlightQuestion {
     return repeatOf(aff, opts, !answersForItself(principalOf(opts)) && !this.hasRows(aff.id));
-  }
-
-  /**
-   * THE FRESHNESS GATE — the refusal, or nothing at all.
-   *
-   * THE FIRST LINE IS THE OPT-IN. With every axis at `'disclose'` this returns
-   * before it has read an offer, computed a window or demanded a citation: a
-   * session that declared nothing does what it always did, byte for byte, and a
-   * fire that carries an `offerId` anyway is changed in exactly one way — the id
-   * lands on its transition record.
-   *
-   * THE CITATION IS REQUIRED, and it is not a hidden second policy. There is
-   * nothing to compare a fire against without one: the whole point of an offer is
-   * that "what was true when you were offered this" is a fact about a ROW, and a
-   * fire naming no row leaves the comparison undefined. Refusing is the only
-   * honest answer — judging against "now" would grade every uncited fire as fresh
-   * and make the policy something a caller opts out of by saying less.
-   */
-  #freshnessRefusal(
-    aff: Affordance,
-    opts: FireOptions,
-    source: Principal,
-  ): Extract<FireResult, { ok: false }> | undefined {
-    const policy = resolveFreshness(this.#freshness, aff.freshness);
-    if (!enforcesAnything(policy)) return undefined;
-    if (opts.offerId === undefined) {
-      this.recordRejection(aff.id, "OFFER_REQUIRED", source);
-      return { ok: false, reason: "OFFER_REQUIRED", affordanceId: aff.id };
-    }
-    const offer = this.#offers.get(opts.offerId);
-    if (offer === undefined) {
-      this.recordRejection(aff.id, "OFFER_NOT_ON_RECORD", source);
-      return {
-        ok: false,
-        reason: "OFFER_NOT_ON_RECORD",
-        affordanceId: aff.id,
-        offerId: opts.offerId,
-        // 'evicted' and 'unknown' are kept apart because the fixes differ: raise
-        // the cap, versus stop citing something this session never said.
-        why:
-          this.#offers.standing(opts.offerId) === "evicted"
-            ? "evicted"
-            : "unknown",
-      };
-    }
-    // AN OFFER IS ABOUT ONE CONTROL. Citing another control's row is not a
-    // freshness question at all — it is a citation that does not name this fire,
-    // and answering it as if it did would let one fresh row wave through every
-    // stale one beside it.
-    //
-    // AND IT GETS ITS OWN WORD. This session MINTED that id and is still holding
-    // it; calling it `'unknown'` would tell the caller their citation was made
-    // up, which is the library blaming a caller for a row of its own — the same
-    // lie the `'evicted'`/`'unknown'` split exists to prevent one file over
-    // (offers.ts). So the answer says what is actually true: real id, wrong row.
-    if (offer.actionId !== aff.id) {
-      this.recordRejection(aff.id, "OFFER_NOT_ON_RECORD", source);
-      return {
-        ok: false,
-        reason: "OFFER_NOT_ON_RECORD",
-        affordanceId: aff.id,
-        offerId: opts.offerId,
-        why: "other-action",
-        offeredFor: offer.actionId,
-      };
-    }
-    const moved = whatMoved({
-      policy,
-      offer,
-      now: { node: this.#node, structureVersion: this.#structureVersion },
-      // The session's ONE derivation of what has been committed — the same
-      // answer `staleReads` is built from, and asked FOR THE SAME CALLER, so the
-      // row and the refusal can never name different keys about the same motion.
-      // Without the caller, an agent whose own fire wrote a declared key would
-      // be walled off from its own control by a policy that was declared to
-      // catch somebody else moving it.
-      changedSinceOffer: this.keysChangedSince(offer.version, { for: source }),
-      declaredReads: aff.effect?.reads ?? [],
-      declaredWrites: aff.effect?.writes ?? [],
-    });
-    const demand = demandOf(moved);
-    if (demand === undefined) return undefined;
-    if (demand === "refuse") {
-      this.recordRejection(aff.id, "WORLD_MOVED", source);
-      return {
-        ok: false,
-        reason: "WORLD_MOVED",
-        affordanceId: aff.id,
-        offerId: opts.offerId,
-        moved,
-      };
-    }
-    const cited = this.#acknowledgementFor(opts.acknowledgementId);
-    const verdict = judgeAcknowledgement(cited, {
-      actionId: aff.id,
-      offerId: opts.offerId,
-      keys: keysOf(moved),
-      stateVersion: this.#stateVersion,
-    });
-    if (verdict === "covers") return undefined;
-    if (verdict === "stale") {
-      this.recordRejection(aff.id, "ACKNOWLEDGEMENT_STALE", source);
-      return {
-        ok: false,
-        reason: "ACKNOWLEDGEMENT_STALE",
-        affordanceId: aff.id,
-        offerId: opts.offerId,
-        // Present by construction: 'stale' is only ever returned for a row that
-        // was found, and a row is only looked up when an id was presented.
-        acknowledgementId: opts.acknowledgementId as string,
-        moved,
-      };
-    }
-    this.recordRejection(aff.id, "ACKNOWLEDGEMENT_REQUIRED", source);
-    return {
-      ok: false,
-      reason: "ACKNOWLEDGEMENT_REQUIRED",
-      affordanceId: aff.id,
-      offerId: opts.offerId,
-      moved,
-      // Echoed only when one was presented and named nothing usable — the shape
-      // APPROVAL_REQUIRED already takes, so a caller holding a wrong pointer is
-      // told the pointer was wrong rather than that it forgot to send one.
-      ...(opts.acknowledgementId !== undefined
-        ? { acknowledgementId: opts.acknowledgementId }
-        : {}),
-      // …AND WHOSE FAULT IT IS, on the ONE case that is not the caller's. A row
-      // this session wrote and its own cap dropped is not a made-up pointer, and
-      // saying nothing here would send somebody who did perform the step looking
-      // for a mistake they did not make (offers.ts keeps the same split for the
-      // same reason). Deliberately not a taxonomy of the other unusable cases —
-      // freshness.ts argues that one: a caller holding a wrong pointer needs to
-      // be told the pointer was wrong, not graded on how.
-      ...(cited === undefined &&
-      opts.acknowledgementId !== undefined &&
-      this.#acks.standing(opts.acknowledgementId) === "evicted"
-        ? { why: "evicted" as const }
-        : {}),
-    };
   }
 
   /**
@@ -3588,14 +2858,6 @@ export class Session {
     });
     if (receipt === undefined) return false;
     return personActedSince(this.#transitions, receipt.asOfIndex) === undefined;
-  }
-
-  /** One acknowledgement row by id, or nothing — a lookup, never a verdict. */
-  #acknowledgementFor(
-    acknowledgementId: string | undefined,
-  ): StaleAcknowledgement | undefined {
-    if (acknowledgementId === undefined) return undefined;
-    return this.#acks.get(acknowledgementId);
   }
 
   /**
@@ -3648,13 +2910,11 @@ export class Session {
     this.#running.add(record.id);
     void Promise.resolve()
       .then(() => {
-        this.#invokingRecordId = record.id;
-        this.#invokingActionId = declared.id;
+        this.#invoking = { record, actionId: declared.id };
         try {
           return handler(opts.payload);
         } finally {
-          this.#invokingRecordId = null;
-          this.#invokingActionId = null;
+          this.#invoking = null;
         }
       })
       .then((returnValue) =>
@@ -3697,9 +2957,11 @@ export class Session {
     // COMMITTED transition as `produced`: the failure read as a success.
     if (isReturnedFailure(returnValue)) {
       const reason = failureReason(returnValue);
+      const answered = wasAnswered(this.#settlements.get(record.id), record);
       this.#handleHandlerFailure(record, reason);
-      // Distinct wording from "threw:" so a log reader can tell a protocol
-      // refusal from an exception.
+      // Another press failed, and this function has run: `once` stays closed, unless the app has said that nothing was done.
+      if (isAnothersFailure(returnValue) && !answered) this.#onceReceipts.restore(record.id);
+      // Not "threw:", so that a reader of the log can tell a refusal from an exception.
       this.#warn(
         `hcifootprint: handler for '${affordanceId}' returned failure: ${describeThrown(reason)}`,
       );
@@ -3712,12 +2974,8 @@ export class Session {
     // Act → get data back: whatever the handler returned (search results, a
     // looked-up record) rides the DATA channel on the record — sanitized +
     // capped so untrusted content can never become planner instructions.
-    if (
-      !returnedToTheApp &&
-      this.#captureProduced &&
-      returnValue !== undefined &&
-      returnValue !== null
-    ) {
+    const said = saidByApp(returnValue);
+    if (said !== undefined && said !== null && !returnedToTheApp && this.#captureProduced) {
       // REDACTION POINT 2 of 4 (SessionOptions.redactedFields.produced).
       // AFTER the sanitizer, deliberately: sanitizeProduced has already
       // flattened Maps and class instances into plain objects and dropped
@@ -3727,11 +2985,11 @@ export class Session {
       // and the marker survives its later re-sanitizing (it is an 11-char
       // string, far inside the 200-char cap).
       //
-      // MUTATION PROOF: drop the redactFields() call and the three tests under
+      // MUTATION PROOF: drop the redactFields() call and two tests under
       // "a handler's return value" (redacted-fields.test.ts) go red — the
-      // model's door, the settlement, and the wire, one each.
+      // reader's door and the settlement, one each.
       record.produced = redactFields(
-        sanitizeProduced(returnValue),
+        sanitizeProduced(said),
         this.#redactedFields.produced,
       );
     }
@@ -3743,7 +3001,7 @@ export class Session {
       // state report already answered it, resolve-once keeps that answer.
       //
       // The verify contract matters MOST here: a click with no declared
-      // writes is precisely the fire that used to say 'performed' on the
+      // writes is precisely the fire that would say 'performed' on the
       // strength of a handler returning, while nothing on screen moved.
       this.#comeToRest(record, aff);
       return;
@@ -3804,7 +3062,7 @@ export class Session {
     error: unknown,
   ): void {
     const guess = this.#settlements.get(record.id);
-    const answered = guess !== undefined && wasAnswered(guess, record);
+    const answered = wasAnswered(guess, record);
     if (error !== undefined) this.#captureFailure(record, error);
     if (!answered) {
       this.#takePending(record.id);
@@ -3887,7 +3145,7 @@ export class Session {
 
   /**
    * The app now knows what became of a fire it had lost contact with. The receipt
-   * stands and only the record moves, which `did_it_work` serves as `outcomeNow`.
+   * stands and only the record moves.
    */
   #answerUnknown(
     record: TransitionRecord,
@@ -4075,7 +3333,7 @@ export class Session {
       ?.sensed?.trail;
     if (trail?.shape === "inline")
       return trail.events.map((event) => ({ ...event }));
-    // EVICTED IS NOT NEVER-SENSED (1.13.0). The transition record is the
+    // EVICTED IS NOT NEVER-SENSED. The transition record is the
     // standing oracle: a by-reference trail whose events are gone from the cap
     // was real — say so, with the surviving count — instead of an answer a
     // reader cannot tell from "this fire never sensed anything".
@@ -4095,10 +3353,9 @@ export class Session {
   }
 
   /**
-   * HOW MANY OVERSIZED TRAILS the {@link TRAILS_RETAINED} cap has evicted
-   * (1.13.0) — the bound made visible, exactly as {@link Session.offersDropped}
-   * and {@link Session.acknowledgementsDropped} are. Nonzero here is why
-   * {@link Session.sensedTrail} said 'evicted' about a fire that really sensed.
+   * HOW MANY OVERSIZED TRAILS the {@link TRAILS_RETAINED} cap has evicted — the
+   * bound made visible. Nonzero here is why {@link Session.sensedTrail} said
+   * 'evicted' about a fire that really sensed.
    */
   sensedTrailsDropped(): number {
     return this.#trailsDropped;
@@ -4266,11 +3523,9 @@ export class Session {
     for (const oldest of this.#trails.keys()) {
       if (this.#trails.size <= TRAILS_RETAINED) break;
       this.#trails.delete(oldest);
-      // COUNTED (1.13.0) — this was the one bounded store in the session that
-      // evicted silently, below the standard its own offer and acknowledgement
-      // ledgers set. The record's `count` always survived; now the eviction
-      // itself is a number too, and sensedTrail() can say 'evicted' instead of
-      // an answer indistinguishable from 'never sensed'.
+      // COUNTED, so that sensedTrail() can say 'evicted' instead of an
+      // answer indistinguishable from 'never sensed'. The record's `count`
+      // survives either way.
       this.#trailsDropped += 1;
     }
   }
@@ -4356,7 +3611,7 @@ export class Session {
       // Keyed on the ACTION: a wrapped handler called from inside ANOTHER
       // action's handler must answer no, or its call would attach itself to the
       // neighbour's fire and the ledger would name the wrong action.
-      invoking: () => [...broughtFor].some((key) => baseActionId(key) === this.#invokingActionId),
+      invoking: () => [...broughtFor].some((key) => baseActionId(key) === this.#invoking?.actionId),
       direct: (payload, run) => {
         // A group can have put another function in its place, and an old button still calls this one.
         const now = [...broughtFor].filter((key) => this.#registry.brings(key, handler));
@@ -4405,7 +3660,8 @@ export class Session {
     const result = this.#fireAssisted(
       actionId,
       {
-        source: options.principal ?? "user",
+        // Inside the function of another press it counts for whoever has made that one.
+        source: options.principal ?? this.#invoking?.record.attribution.principal ?? "user",
         // The one canonical door: RECORD, never perform (sensor/types.ts).
         invoke: false,
         payload,
@@ -4424,8 +3680,8 @@ export class Session {
     // The same attribution window #invokeHandler opens: an updateState() the
     // app's function makes inline lands on THIS record rather than being
     // FIFO-matched to a neighbour.
-    this.#invokingRecordId = record.id;
-    this.#invokingActionId = actionId;
+    const outer = this.#invoking; // it can have been called by the function of another press
+    this.#invoking = { record, actionId };
     let returned: unknown;
     let thrown: unknown;
     let failed = false;
@@ -4435,8 +3691,7 @@ export class Session {
       failed = true;
       thrown = error;
     }
-    this.#invokingRecordId = null;
-    this.#invokingActionId = null;
+    this.#invoking = outer;
     if (failed) {
       this.#invocationFailed(record, actionId, thrown);
       throw thrown; // the app's own error reaches the app, exactly as it did before
@@ -4535,7 +3790,7 @@ export class Session {
     // lands a turn later rides the live record alone (the `arrival: 'observed'`
     // precedent — a receipt taken at rest is never rewritten).
     this.#closeCapture(record, effectStatus);
-    return {
+    return ownAnswer({
       effectStatus,
       outcome: record.outcome,
       transition: copyRecord(record),
@@ -4548,11 +3803,11 @@ export class Session {
       ...(extra?.verifyHeld !== undefined
         ? { verifyHeld: extra.verifyHeld }
         : {}),
-      // Parity with producedFor(): a fresh sanitized copy, never the record's own.
+      // Parity with producedFor(): a fresh copy, never the record's own.
       ...(record.produced !== undefined
-        ? { produced: sanitizeProduced(record.produced) }
+        ? { produced: copyProduced(record.produced) }
         : {}),
-    };
+    });
   }
 
   /**
@@ -4602,8 +3857,8 @@ export class Session {
    *   arm on purpose: {@link FireSettlement} excludes 'pending' by
    *   construction, so a timed-out answer could only be a guessed
    *   'unobservable'. When you need an answer that cannot wait, ask the
-   *   non-blocking doors — {@link Session.pending}, {@link
-   *   Session.settlementIfKnown}, or Mode B's `did_it_work` tool.
+   *   non-blocking doors — {@link Session.pending} or {@link
+   *   Session.settlementIfKnown}.
    * - Unknown id, or a stimulus/sync/structure-swap row → THROWS
    *   synchronously. A promise that could never resolve is precisely the
    *   failure this method exists to prevent: a mistyped id that waits under
@@ -4628,10 +3883,9 @@ export class Session {
    * unknown id exactly as {@link Session.settlementOf} does — one law, two
    * doors.
    *
-   * This is the door a SYNCHRONOUS caller needs (Mode B's `did_it_work` tool
-   * answers a model inside one tool call and must never block it). `undefined`
-   * means "no settlement yet", never a guessed outcome — the caller reports
-   * still-pending, which is the truth at that instant.
+   * This is the door a SYNCHRONOUS caller needs. `undefined` means "no settlement
+   * yet", never a guessed outcome — the caller reports still-pending, which is
+   * the truth at that instant.
    */
   settlementIfKnown(transitionId: string): FireSettlement | undefined {
     if (this.#effectLatches.has(transitionId)) return undefined;
@@ -4663,9 +3917,9 @@ export class Session {
    * door, and the other half of `observability: 'external'`.
    *
    * A payment clears at a processor, a job finishes on a queue, a letter is
-   * posted. The browser sees none of it, so before this door the honest answer
-   * for such a fire was 'unobservable' forever — the library declining to guess,
-   * and an app holding the answer with nowhere to put it. Now it can hand it in.
+   * posted. The browser sees none of it, so without this door the honest answer
+   * for such a fire would be 'unobservable' forever. The app holds the answer,
+   * and hands it in here.
    *
    * WHAT IS RECORDED IS THE REPORT, NEVER THE FACT. The row says a source the
    * app named said this happened, with a REFERENCE to evidence this library
@@ -4673,7 +3927,7 @@ export class Session {
    * occurred, and no sentence anywhere in this library will say it is.
    *
    * ```ts
-   * const fired = session.fire('checkout.pay', { source: 'agent' });
+   * const fired = session.fire('checkout.pay', { source: 'user' });
    * // …the webhook arrives, minutes later…
    * session.observeEffect(fired.transition.id, {
    *   source: 'stripe-webhook',
@@ -4833,13 +4087,13 @@ export class Session {
    * and cloning an Error would quietly drop its stack.
    */
   #detachSettlement(settlement: FireSettlement): FireSettlement {
-    return {
+    return ownAnswer({
       ...settlement,
       transition: copyRecord(settlement.transition),
       ...(settlement.produced !== undefined
-        ? { produced: sanitizeProduced(settlement.produced) }
+        ? { produced: copyProduced(settlement.produced) }
         : {}),
-    };
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -4866,20 +4120,19 @@ export class Session {
    * a declared write reported as undefined counts as missing
    * (`effectVerified: false`).
    */
-  updateState(
-    delta: Record<string, unknown>,
-    opts?: UpdateOptions,
-  ): UpdateResult {
-    // Uniform undefined semantics: entries whose value is undefined are
-    // DROPPED from the report — new and existing keys alike, on every
-    // attribution path. Before this rule, a NEW key with undefined was
-    // dropped while an EXISTING key STORED undefined — and a stored
-    // undefined slips through value guards (`ne ''` matches undefined),
-    // which let a wrong-payload handler put a null item in a cart while
-    // the "item selected" guard passed. A JSON tap cannot even express
+  updateState(delta: Record<string, unknown>, opts?: UpdateOptions): UpdateResult {
+    return ownAnswer(this.#takeReport(delta, opts));
+  }
+
+  #takeReport(delta: Record<string, unknown>, opts?: UpdateOptions): UpdateResult {
+    // Uniform undefined semantics: entries whose value is undefined are DROPPED
+    // from the report — new and existing keys alike, on every attribution path.
+    // A stored undefined would slip through value guards (`ne ''` matches
+    // undefined), and let a wrong-payload handler put a null item in a cart
+    // while the "item selected" guard passes. A JSON tap cannot even express
     // undefined; from in-process handlers it is always an accident.
-    // Consequence: a declared write reported as undefined is a MISSING
-    // write — effectVerified flips false, the designed drift detector.
+    // Consequence: a declared write reported as undefined is a MISSING write —
+    // effectVerified flips false, the designed drift detector.
     delta = Object.fromEntries(
       Object.entries(delta).filter(([, value]) => value !== undefined),
     );
@@ -4915,10 +4168,9 @@ export class Session {
 
     // A handler reporting synchronously from inside its own invocation settles
     // its OWN record — precise attribution, immune to the burst-fire race.
-    if (!explicitStimulus && this.#invokingRecordId !== null) {
-      const index = this.#pending.findIndex(
-        (p) => p.record.id === this.#invokingRecordId,
-      );
+    const own = explicitStimulus ? undefined : this.#invoking?.record;
+    if (own !== undefined) {
+      const index = this.#pending.findIndex(({ record }) => record.id === own.id);
       // RUNG 2 — the report IS that fire's, by construction: nothing is
       // matched, so nothing can be mismatched.
       if (index >= 0) return this.#credit(this.#pending[index], delta, "handler-window");
@@ -4950,7 +4202,7 @@ export class Session {
       // every pending is handler-in-flight (the arm above returned otherwise),
       // and it settles the ONE record whose declared writes the delta covers —
       // that handler's own report, arriving from its async portion past the
-      // #invokingRecordId window, instead of stranding it forever.
+      // #invoking window, instead of stranding it forever.
       //
       // Under STRICT it is the first rung a bare report meets, and the rule it
       // is judged by tightens: nothing else pending may even partly explain the
@@ -5080,14 +4332,13 @@ export class Session {
         stimulus,
         principal: opts?.principal ?? "system",
       },
-      // THE TWO ARMS THIS ONE BLOCK SERVES, told apart at last. A caller that
+      // THE TWO ARMS THIS ONE BLOCK SERVES, told apart. A caller that
       // named a stimulus or a principal DECLARED this motion — the app is the
       // only one who can know a server pushed, and it said so. A caller that
       // named neither has told us nothing, and the row says `'unknown'` on both
       // axes rather than inheriting `cause.principal`'s `'system'`, which is
-      // this library's honest default FOR A RECORD and was never somebody's
-      // claim to have acted. The old bytes are untouched one line up; the new
-      // field is where the true thing goes.
+      // this library's honest default FOR A RECORD and never somebody's
+      // claim to have acted. This field is where the true thing goes.
       attribution: attributionOf(
         explicitStimulus ? "declared-stimulus" : "unknown",
         opts?.principal ?? "unknown",
@@ -5209,14 +4460,12 @@ export class Session {
    * EVERY DECISION IN THIS GRAPH THAT BELONGS TO A PERSON, and whether it has
    * been made — read at the moment you ask.
    *
-   * The sibling of {@link Session.asks}: that one answers "is anything waiting
-   * on a person?", this one answers "is anything a person's to DECIDE?". Two
-   * different questions with two different next moves — wait for a card to be
-   * answered, or present options and stop — so they are two lists and they share
-   * no vocabulary. Nothing here mints an ask, an askId, a card or a receipt, and
-   * nothing here ever will.
+   * It answers "is anything a person's to DECIDE?", and not "does a press wait
+   * for a yes?". Two different questions with two different next moves — present
+   * options and stop, or wait until the person has answered — so nothing here
+   * asks for a yes, and nothing here ever will.
    *
-   * GRAPH-WIDE, like the ask book. A decision on another page still holds a
+   * GRAPH-WIDE. A decision on another page still holds a
    * journey, so every declaring control has a row wherever it lives — the row is
    * about a declaration, not about where the cursor happens to be.
    *
@@ -5303,8 +4552,8 @@ export class Session {
    * This is a fact about a PIECE OF WORK: it opens where the work starts, closes
    * where the work ends, and while it is open the readers can say so about the
    * FIRE it belongs to. A fire can come to rest while the app is still working
-   * (the delta is reported, the upload continues), and before this ledger every
-   * list answered "nothing is live" about exactly that.
+   * (the delta is reported, the upload continues), and every other
+   * list answers "nothing is live" about exactly that.
    *
    * ```ts
    * const work = session.beginWork('Uploading the photo');
@@ -5368,8 +4617,7 @@ export class Session {
    * Work the app has open RIGHT NOW, oldest first — the third "what is still
    * live?" door, beside {@link Session.pending} (fires awaiting the app's state
    * report) and {@link Session.awaitingSettlement} (fires that can still be
-   * asked about), and the cousin of {@link Session.asks} (cards awaiting a
-   * person).
+   * asked about).
    *
    * OPEN ONLY, which is what the name promises: a closed row leaves this list
    * the moment `done()` runs and never comes back. Copies, so a caller holding
@@ -5404,17 +4652,15 @@ export class Session {
    * returns, so a handle passed around cannot resurrect or re-stamp anything.
    *
    * WHAT IT DELIBERATELY DOES NOT DO is the whole design. It settles no
-   * transition, resolves no latch, flips no outcome and touches no ask — not
-   * even when an error is handed in. The failure spine stays the doors that have
-   * always been it: a handler throw, a returned `{ ok: false }`, and
-   * {@link Session.reject}. A `done(error)` that resolved a settlement would
-   * fork first-settlement-wins (two independent things racing to write one
-   * receipt) and turn an app's note about its own bookkeeping into the library's
-   * verdict on an action.
+   * transition, resolves no latch and flips no outcome — not even when an error
+   * is handed in. The failure spine is a handler throw, a returned
+   * `{ ok: false }`, and {@link Session.reject}. A `done(error)` that resolved
+   * a settlement would fork first-settlement-wins (two independent things
+   * racing to write one receipt) and turn an app's note about its own
+   * bookkeeping into the library's verdict on an action.
    *
    * The version is not bumped either, for the reason given on
-   * {@link Session.beginWork}: nothing an agent plans against changed, and a
-   * bumped version is what refuses a fire as STALE_CURSOR.
+   * {@link Session.beginWork}: nothing an agent can act on changed.
    */
   #closeWork(workId: string, error: unknown): void {
     const entry = this.#openWork.get(workId);
@@ -5465,8 +4711,8 @@ export class Session {
     if (transitionId !== undefined) {
       const record = this.#transitions.find((t) => t.id === transitionId);
       // A FIRE, specifically. A stimulus row is the world moving with nobody
-      // firing anything, so there is no work "for" it and no did_it_work answer
-      // it could ride — the same line #noSettlementMessage draws, drawn once.
+      // firing anything, so there is no work "for" it and no settlement it could
+      // ride — the same line #noSettlementMessage draws, drawn once.
       if (record !== undefined && record.cause.kind === "fired") {
         return {
           transitionId,
@@ -5499,21 +4745,9 @@ export class Session {
       );
       return { principal: "system" };
     }
-    if (this.#invokingRecordId !== null) {
-      const record = this.#transitions.find(
-        (t) => t.id === this.#invokingRecordId,
-      );
-      /* v8 ignore next 10 -- the else arm is unreachable: #invokingRecordId is set only while a FIRE's handler is running, and that fire's record is in the log under the action that made it. The `{}` inside is unreachable for the same reason the one above is — a fired record always names its action. */
-      if (record !== undefined && record.cause.kind === "fired") {
-        return {
-          transitionId: record.id,
-          ...(record.cause.affordanceId !== undefined
-            ? { affordanceId: record.cause.affordanceId }
-            : {}),
-          ...carriedDoes(record.cause.does),
-          principal: record.cause.principal,
-        };
-      }
+    if (this.#invoking !== null) {
+      const { record: { id, cause }, actionId } = this.#invoking;
+      return { transitionId: id, affordanceId: actionId, ...carriedDoes(cause.does), principal: cause.principal };
     }
     this.#warnWorkOnce(
       `nothing-to-bind:${label ?? ""}`,
@@ -5521,8 +4755,7 @@ export class Session {
         "app is working, and does not say which action it belongs to. Bind it by calling beginWork() " +
         "inside a handler BEFORE its first await, or by passing { transitionId } from the fire result " +
         "you are working on (app code around fire() is outside that window — the handler has not run " +
-        "yet). Nothing was dropped: the row is open, openWork() serves it, and the facts block says " +
-        "the app is working on something it did not tie to an action.",
+        "yet). Nothing was dropped: the row is open, and openWork() serves it.",
     );
     return { principal: "system" };
   }
@@ -5601,10 +4834,11 @@ export class Session {
    * is NOT an error: the cursor follows reality (off-graph), available()
    * honestly serves zero edges there, and the hop is still recorded.
    */
-  sync(
-    observedNode: string,
-    opts?: { stimulus?: StimulusKind; principal?: Principal },
-  ): SyncResult {
+  sync(observedNode: string, opts?: { stimulus?: StimulusKind; principal?: Principal }): SyncResult {
+    return ownAnswer(this.#moveTo(observedNode, opts));
+  }
+
+  #moveTo(observedNode: string, opts?: { stimulus?: StimulusKind; principal?: Principal }): SyncResult {
     if (observedNode === this.#node) {
       // An OBSERVATION, not a hop — and the one that matters most to a
       // navigation claim: a claimed nav moves the cursor optimistically, so the
@@ -5620,7 +4854,7 @@ export class Session {
       if (this.#positionReported) this.#joinArrival(observedNode);
       else {
         this.#positionReported = true;
-        this.#cursorCameToRest({ kind: "observed", node: observedNode });
+        this.#cursorCameToRest(observedNode);
       }
       return { changed: false, node: this.#node, version: this.#version };
     }
@@ -5659,11 +4893,7 @@ export class Session {
     this.#emitTransition(record);
     this.#version++;
     this.#checkFrameAfterWorldChange();
-    // The cursor came to rest somewhere new and something REPORTED it — the one
-    // rest that can corroborate a navigation claim, and the one that must re-read
-    // the live action surface (an app's store has no reason to emit on a route
-    // change). Both phases run here, in that order.
-    this.#cursorCameToRest({ kind: "observed", node: observedNode });
+    this.#cursorCameToRest(observedNode);
     return offGraph
       ? {
           changed: true,
@@ -5720,7 +4950,7 @@ export class Session {
   /**
    * runtimeStageId → the guard keys each committed transition read, in guard
    * order (feed to causalChain's keysRead lookup). An empty key name is left out
-   * here, as 2.6.1 left it out; the bundle's `readKeys` still names it.
+   * here; the bundle's `readKeys` names it.
    */
   readsByStep(): ReadonlyMap<string, string[]> {
     return this.#readsByStep;
@@ -5735,7 +4965,7 @@ export class Session {
   producedFor(transitionId: string): unknown {
     const record = this.#transitions.find((t) => t.id === transitionId);
     if (record?.produced === undefined) return undefined;
-    return sanitizeProduced(record.produced); // fresh copy — consumer mutation must not touch the record
+    return copyProduced(record.produced); // consumer mutation must not touch the record
   }
 
   // -------------------------------------------------------------------------
@@ -5743,8 +4973,8 @@ export class Session {
   // -------------------------------------------------------------------------
 
   /**
-   * Report an ask that no available action or journey could serve (typically
-   * called by the agent's report_gap tool before it apologizes). The row is
+   * Report an ask that no available action or journey could serve (typically by
+   * a chat, when the agent has to say that it cannot help). The row is
    * token-lean by design: the ask plus NAME lists, never descriptions.
    */
   reportGap(opts: ReportGapOptions): GapRecord {
@@ -5758,8 +4988,6 @@ export class Session {
       reason: opts.reason ?? "other",
       ...(opts.note !== undefined ? { note: opts.note.slice(0, 500) } : {}),
       ...(opts.principal !== undefined ? { principal: opts.principal } : {}),
-      // The one mark that puts a 'reported' row in front of the model, as an
-      // authored line — see ReportGapOptions.actionsMayBeStale.
       ...(opts.actionsMayBeStale === true ? { actionsMayBeStale: true } : {}),
     };
     this.#pushGap(row);
@@ -5826,18 +5054,15 @@ export class Session {
   }
 
   /**
-   * THE CURSOR CAME TO REST — the three write points, and the ONE order they
-   * all take. Two phases and a closing question, and the order is the contract:
+   * THE APP HAS SAID WHERE IT IS. Two phases, and the order is the contract:
    *
    *   1. SESSION-INTERNAL. The join the session owes itself: a claim meeting the
    *      observation that corroborates it. Nothing outside has run yet, so it
    *      reads a settled, self-consistent session.
-   *   2. EXTERNAL. Reactions that may drive the session back — a live source
-   *      re-reading its action store and mounting or releasing bindings.
-   *   3. THE NEVER-TRAP, last, because it is a question about the room AS IT
-   *      FINALLY STANDS. Asked before phase 2 it would file a dead-end row
-   *      against a page whose door the library had not got around to asking for
-   *      — a true observation of a world that existed for one statement.
+   *   2. EXTERNAL. Whoever hears of a page that the map does not know, and
+   *      reactions that may drive the session back — a live source re-reading its
+   *      action store and mounting or releasing bindings. (An app's store has no
+   *      reason to emit on a route change.)
    *
    * WHY EXTERNAL IS HERE rather than on the 'transition' event: `#emitTransition`
    * fires BEFORE `#version++`, so a reaction riding it would register tools
@@ -5846,19 +5071,32 @@ export class Session {
    * record is pushed, the version is bumped and observers have seen it, which is
    * the only point where "the cursor is HERE now" is true for everyone.
    *
-   * ONLY A REPORTED REST RUNS PHASES 1 AND 2. A claimed navigation moves the
-   * cursor optimistically at a moment when the app's handler has not run: asking
-   * the app's own store what is available there would read the page it has not
-   * left yet and bind those answers to the new position — worse than not asking.
-   * A structure flush moves the cursor not at all, and is usually a phase-2
-   * listener's own mount coming back around.
+   * A CLAIMED NAVIGATION DOES NOT COME HERE. It moves the cursor at a moment when
+   * the app's handler has not run: asking the app's own store what is available
+   * there would read the page it has not left yet and bind those answers to the
+   * new position — worse than not asking.
    */
-  #cursorCameToRest(rest: CursorRest): void {
-    if (rest.kind === "observed") {
-      this.#joinArrival(rest.node);
-      this.#notifyPageChanged();
-    }
-    this.#checkDeadEnd();
+  #cursorCameToRest(node: string): void {
+    this.#joinArrival(node);
+    if (this.spec.pages[node] === undefined) this.#tellOffGraph(node);
+    this.#notifyPageChanged();
+  }
+
+  /** The app says that it is on a page which the map does not know: one row and one warning for each such name. */
+  #tellOffGraph(node: string): void {
+    if (this.#offGraphTold.has(node)) return;
+    this.#offGraphTold.add(node); // before the row: whoever hears of it can bring the session here again
+    this.#pushGap({
+      kind: "off-graph",
+      timestamp: Date.now(),
+      node,
+      version: this.#version,
+      ...this.#gapContext(),
+    });
+    this.#warn(
+      `hcifootprint: the app says that it is on '${node}', and the map has no such page. So nothing is offered there. ` +
+        `Add the page to the map, or give sync() the name that the map has for it.`,
+    );
   }
 
   /**
@@ -5969,1908 +5207,11 @@ export class Session {
     this.#navClaim = null;
   }
 
-  /**
-   * THE PAGE-LEVEL NEVER-TRAP. The commit gate refuses a journey FRAME that
-   * opens onto an entry nothing can perform; this is the same law one level
-   * up, about the room itself. A page where NOTHING the graph puts there could
-   * act is a room with no doors: the agent is told the truth ("here is what is
-   * available"), fires, is refused, re-reads the same true list, and loops —
-   * correctly, on the information it was given. Nobody has to fire for the trap
-   * to exist, so nobody has to fire for it to be recorded.
-   *
-   * ARMED only when materialisation is a live question — `(registry.hasAny()
-   * || navigate) && !allowUnmaterializedFires` — the same condition available()
-   * uses to stamp `materialized` and commitJourney's entry gate uses to run at
-   * all. A session nothing has ever registered on is not "trapped"; it is a
-   * graph being read. A tour's fires are honest no-ops by contract.
-   *
-   * THE QUESTION is couldMaterialise, per edge — the same widened resolution
-   * every other never-trap surface asks (registered, else navigate-derived,
-   * else instance-wired), so a registered-but-DISABLED action still counts as a
-   * door (TOOL_DISABLED is retriable, not missing wiring). It is asked over
-   * FULL capability — every affordance the graph places on this page, NOT the
-   * available() slice, which two filters have already narrowed. The journey frame
-   * is one (so an open frame can never manufacture a dead end); the GUARD is
-   * the other, and it matters more: an empty-cart checkout serves zero edges
-   * while `pay` sits registered behind `cartCount > 0`. That page is wired. Its
-   * refusal is GUARD_FAILED, exactly as retriable as the TOOL_DISABLED this
-   * gate already forgives, and the next state report may open it — so calling
-   * it missing wiring would be a guessed status prescribing a fix already done.
-   *
-   * OFF-GRAPH is the OTHER trap and a permanent one: the graph has no page by
-   * this name, so nothing on screen can be wired to it and the first fix below
-   * would throw ('unknown node'). It gets its own sentence and is asked ONCE.
-   *
-   * CALLED FROM WRITE PATHS ONLY — never from available(). recordRejection's
-   * own #gapContext calls available(), so a read-path emission would recurse
-   * through every refusal. It runs inside {@link Session.#cursorCameToRest},
-   * which owns the three writes where the cursor rests.
-   */
-  #checkDeadEnd(): void {
-    if (this.#allowUnmaterialized) return;
-    if (!this.#registry.hasAny() && this.#navigate === undefined) return;
-    const offGraph = this.spec.pages[this.#node] === undefined;
-    // Keyed on the served-structure FINGERPRINT, not the structure VERSION:
-    // that axis also bumps for journey-frame open/close/demote — churn that
-    // cannot wire anything, so re-arming on it multiplies rows for a page whose
-    // answer never moved. Re-ask when the WIRING changed, never when the
-    // disclosure filter did. Off-graph is keyed on the node alone: no structure
-    // change can author a page, so a second row would only ever be spam.
-    const seenKey = offGraph
-      ? `off-graph:${this.#node}`
-      : `${this.#node}@${this.structureFingerprint()}`;
-    if (this.#deadEndSeen.has(seenKey)) return;
-    // Full capability, guards included — see THE QUESTION above. (An off-graph
-    // node holds no affordances at all, so this loop honestly finds no door.)
-    // The count is kept because it decides which refusal the warning may name:
-    // served-none-authored refuses UNKNOWN_AFFORDANCE, served-none-but-authored
-    // refuses GUARD_FAILED, and only served-and-unwired refuses NOT_MATERIALIZED.
-    let authored = 0;
-    for (const aff of Object.values(this.spec.affordances)) {
-      if (!aff.on.includes(this.#node)) continue;
-      if (this.couldMaterialise(aff.id)) return;
-      authored++;
-    }
-    // Marked BEFORE the push: a gap listener that drives the session back into
-    // this same position must find the question already answered.
-    this.#deadEndSeen.add(seenKey);
-    const context = this.#gapContext();
-    this.#pushGap({
-      kind: "dead-end",
-      timestamp: Date.now(),
-      node: this.#node,
-      version: this.#version,
-      ...context,
-      ...(offGraph ? { offGraph: true as const } : {}),
-    });
-    if (this.#deadEndWarned.has(this.#node)) return;
-    this.#deadEndWarned.add(this.#node);
-    this.#warn(
-      this.#deadEndWarning(offGraph, context.availableActions.length, authored),
-    );
-  }
-
-  /**
-   * ONE sentence per KIND of dead end, because a dev warning that names the
-   * wrong refusal sends someone hunting the wrong bug. Every refusal teaches —
-   * but only what is TRUE of this room: 'every fire would be refused
-   * NOT_MATERIALIZED' holds ONLY where actions are served-but-unwired, and
-   * prescribing registerActions for a page the graph never heard of hands the
-   * developer a call that throws.
-   */
-  #deadEndWarning(offGraph: boolean, served: number, authored: number): string {
-    if (offGraph) {
-      return (
-        `hcifootprint: the cursor is on '${this.#node}', which is NOT a page in this graph — an agent ` +
-        `standing here is served nothing, and no mount can change that (registerActions('${this.#node}', …) ` +
-        `throws: the node is unknown). Two ways out: author the page — or add it to the route table you pass ` +
-        `to fromRoutes — so it has a name and actions; or sync() the id the graph uses for this screen (a raw ` +
-        `URL is not a node id unless a route table mapped it). Recorded as a dead-end gap row ONCE: no ` +
-        `structure change can change this answer.`
-      );
-    }
-    if (served > 0) {
-      return (
-        `hcifootprint: page '${this.#node}' offers ${served} action(s) and an agent could perform NONE of ` +
-        `them — every fire here would be refused NOT_MATERIALIZED, so an agent that lands on this page can ` +
-        `only loop. ${this.#deadEndFixes()}`
-      );
-    }
-    if (authored > 0) {
-      return (
-        `hcifootprint: page '${this.#node}' serves no actions — every one of the ${authored} authored here ` +
-        `is hidden by a closed guard AND none of them is wired, so a fire is refused GUARD_FAILED and ` +
-        `opening the guard would only reveal an action nothing can perform. ${this.#deadEndFixes()}`
-      );
-    }
-    return (
-      `hcifootprint: page '${this.#node}' has NO actions authored on it at all — an agent that lands here ` +
-      `has nothing it can even attempt (a fire is refused UNKNOWN_AFFORDANCE or NOT_ON_NODE, never ` +
-      `NOT_MATERIALIZED). ${this.#deadEndFixes()}`
-    );
-  }
-
-  /** The three cures, shared by every on-graph sentence (off-graph has its own). */
-  #deadEndFixes(): string {
-    return (
-      `Three ways out: registerActions('${this.#node}', …) to wire what is on screen; pass ` +
-      `navigate: (href) => router.push(href) to createSession so url gestures materialise; or read the ` +
-      `route table with fromRoutes(routes, { crossLinks: true }) so every page offers links to the others. ` +
-      `Recorded as a dead-end gap row.`
-    );
-  }
-
   #pushGap(row: GapRecord): void {
     this.#gaps.push(row);
     // Per-listener deep copy: exporter mutation must never touch the ledger,
     // nor another listener's view. Routes through the 'gap' observer channel.
     tellListeners(this.#listeners.get("gap"), () => structuredClone(row), "gap", this.#warn);
-  }
-
-  // -------------------------------------------------------------------------
-  // Confirm journal — receipts on high-effect asks + the ask→decision→fire chain
-  // -------------------------------------------------------------------------
-
-  /**
-   * Record a high-effect confirm ask and assemble its RECEIPTS from what the
-   * session already knows — the guard evidence that made the edge fireable, the
-   * declared (honesty-tagged) effect, the current position, and a compact tail
-   * of the fire journal. No new capture: this is a pure read over live state.
-   *
-   * A serving layer calls this the moment it decides to gate a high-effect edge
-   * on human consent, then relays the returned receipts to the person. The
-   * returned `askId` is the chain key: the confirmed fire closes it as
-   * 'approved' automatically (linked by transitionId), or {@link declineConfirm}
-   * closes it as 'declined'. Asking twice for the same edge while an ask is
-   * still open SUPERSEDES it (the human is still deciding) — one open ask per
-   * affordance. Never throws: an unknown affordance yields a minimal receipt
-   * (a serving layer relies on this mid-turn).
-   */
-  confirmAsk(
-    affordanceId: string,
-    opts?: {
-      source?: Principal;
-      /**
-       * What the confirmed fire will SEND — recorded on the receipts as
-       * `willUse.input`, so the human approves an object and not just a verb.
-       * Optional: an ask told nothing shows nothing, and under enforcement a fire
-       * carrying an input the card never showed is refused.
-       *
-       * DETACHED THE MOMENT IT ARRIVES (bound-input.ts): keep your reference and
-       * change it after the yes, and the fire is refused APPROVAL_MISMATCH rather
-       * than compared against itself.
-       */
-      input?: unknown;
-      /** Which row/instance the card is about (an order id). */
-      instance?: string;
-    },
-  ): { askId: string; receipts: ConfirmReceipts } {
-    const principal: Principal = opts?.source ?? "agent";
-    const aff = this.spec.affordances[affordanceId];
-    // ONE normalization for both sides of the later comparison — the reason a
-    // click-only control asked with input '' and fired with nothing still matches.
-    const input = normalizeInput(opts?.input, aff?.noInput === true);
-    // The card is assembled from what the caller handed us; the BINDING is a copy
-    // the caller cannot reach (bound-input.ts). Same value, two jobs, and they
-    // must not be the same object: a caller holding its own reference could
-    // otherwise change the payload after the yes and still compare 'same'.
-    const bound = boundInput(input);
-    const receipts = this.#assembleReceipts(
-      affordanceId,
-      this.#willUse(input, opts?.instance),
-    );
-    const askId = this.#reuseOrMintAsk(affordanceId, bound, opts?.instance);
-    this.#openAsks.set(askId, {
-      askId,
-      affordanceId,
-      // A card waits on a PERSON, so it outlives renders by design — the one row
-      // here most likely to be read after the control that raised it is gone.
-      ...this.#captureDoes(affordanceId),
-      input: bound,
-      ...(opts?.instance !== undefined ? { instance: opts.instance } : {}),
-      askedAtVersion: this.#version,
-      askedAtStateVersion: this.#stateVersion,
-      askedAt: this.#now(),
-    });
-    this.#pushConfirm({
-      kind: "ask",
-      askId,
-      affordanceId,
-      timestamp: this.#now(),
-      node: this.#node,
-      version: this.#version,
-      principal,
-      receipts,
-    });
-    // Return a detached copy so a serving layer can serialize/annotate freely.
-    return { askId, receipts: structuredClone(receipts) };
-  }
-
-  /**
-   * Reuse the open ask for this action, or mint a new id.
-   *
-   * DEFAULT MODE: one open ask per affordance — asking twice SUPERSEDES, exactly
-   * as 0.6 did. UNDER ENFORCEMENT only an IDENTICAL re-ask reuses, and that is a
-   * closed attack rather than a nicety: with supersede, the card on screen for
-   * ask#1 says input A, the agent re-asks the same id with input B, the human
-   * clicks Approve on the card they are looking at — and B fires. A differing
-   * input mints a NEW id, so the shown card can only ever authorize what it shows.
-   */
-  #reuseOrMintAsk(
-    affordanceId: string,
-    input: unknown,
-    instance: string | undefined,
-  ): string {
-    for (const ask of this.#openAsks.values()) {
-      if (ask.affordanceId !== affordanceId) continue;
-      // An answered ask is never re-opened: a decision is not a draft.
-      if (ask.answer !== undefined) continue;
-      if (this.#humanApproval === undefined) return ask.askId;
-      if (
-        sameInput(input, ask.input) === "same" &&
-        (instance ?? undefined) === (ask.instance ?? undefined)
-      ) {
-        return ask.askId; // an idempotent re-render of the same card
-      }
-    }
-    return this.#mintAskId();
-  }
-
-  /** The open (unanswered) asks for one action, oldest first. */
-  #openAsksFor(affordanceId: string): OpenAsk[] {
-    return [...this.#openAsks.values()].filter(
-      (ask) => ask.affordanceId === affordanceId && ask.answer === undefined,
-    );
-  }
-
-  /**
-   * The id of the ask this session is holding for exactly this action and input —
-   * the pointer a caller passes as {@link FireOptions.askId}, or hands to
-   * {@link Session.approveAsk}.
-   *
-   * It exists so the serving layer never has to re-derive the library's own
-   * identity rules (which values compare, which decline): normalization happens
-   * once, here, and the port and the gate can therefore never disagree about
-   * which card a fire belongs to. Under enforcement it matches on the input and
-   * instance; in the default mode it answers with the open ask for the action. A
-   * pure read — nothing is minted, nothing is recorded.
-   *
-   * PREFERENCE ORDER, and it exists so a refusal can still teach: a usable
-   * approval first, then a card the human has not answered, then an ALREADY
-   * ANSWERED one. Presenting a spent or declined pointer looks odd until you see
-   * what it buys — the gate answers APPROVAL_SPENT or APPROVAL_DECLINED instead
-   * of the blank "nobody approved this", so the caller learns that the yes was
-   * used, or that the person said no, rather than being sent to ask again.
-   */
-  openAskFor(
-    affordanceId: string,
-    opts?: { input?: unknown; instance?: string },
-  ): string | undefined {
-    const aff = this.spec.affordances[affordanceId];
-    const input = normalizeInput(opts?.input, aff?.noInput === true);
-    let unanswered: string | undefined;
-    let answered: string | undefined;
-    for (const ask of this.#openAsks.values()) {
-      if (ask.affordanceId !== affordanceId) continue;
-      if (this.#humanApproval !== undefined) {
-        if (sameInput(input, ask.input) !== "same") continue;
-        if ((opts?.instance ?? undefined) !== (ask.instance ?? undefined))
-          continue;
-      }
-      // A revoked yes is never presented as USABLE: the person withdrew it, and
-      // handing it out as live would send the caller into the gate's refusal
-      // believing it had an approval. It still lands on the answered fallback
-      // below, so the refusal teaches APPROVAL_REVOKED instead of the blank
-      // "nobody approved this".
-      if (
-        ask.answer === "approved" &&
-        ask.spent !== true &&
-        ask.revoked !== true
-      )
-        return ask.askId;
-      if (ask.answer === undefined) unanswered ??= ask.askId;
-      else answered = ask.askId; // the LATEST answered one — the freshest news
-    }
-    return unanswered ?? answered;
-  }
-
-  /**
-   * Close a high-effect ask as DECLINED — the human said no. Records the
-   * decision so the chain closes honestly instead of the ask dangling forever
-   * (the v1 reality: a declined action was simply never re-called, an invisible
-   * event). Closes the open ask for `affordanceId` when one exists; with none
-   * open (a pre-emptive decline) it mints a standalone decline row — a refusal
-   * is worth recording either way. Returns the row (a deep copy).
-   *
-   * UNDER `requireHumanApproval` IT CLOSES NOTHING, whatever `principal` says.
-   * The row is marked `relayed`, the card stays open, and the person still gets
-   * asked. `principal` is an argument, and an argument is a claim: a caller that
-   * could close a card by saying `'user'` could bury the question before the
-   * human ever saw it. A human's no goes through
-   * {@link Session.declineAsk}(askId, { by }) — keyed to the card they answered,
-   * with no principal argument to lie with.
-   */
-  declineConfirm(
-    affordanceId: string,
-    opts?: { by?: string; note?: string; principal?: Principal },
-  ): ConfirmRecord {
-    const principal: Principal = opts?.principal ?? "user";
-    const open = this.#openAsksFor(affordanceId);
-    if (this.#humanApproval === undefined) {
-      const askId = open[0]?.askId ?? this.#mintAskId();
-      this.#openAsks.delete(askId);
-      return this.#pushDecline(askId, affordanceId, principal, opts);
-    }
-    // UNDER ENFORCEMENT a decline must be as unforgeable as an approval, or the
-    // gate is asymmetric in the attacker's favour twice over: a caller could
-    // manufacture "the human said no" to excuse inaction, and — worse — BURY a
-    // pending ask by declining it, so the card disappears and the person never
-    // sees the question.
-    //
-    // So this door RECORDS a refusal and closes nothing, whatever principal it is
-    // handed. `principal` is an ARGUMENT, and an argument is a claim: honouring
-    // 'user' here would have made the burial a one-word request, while
-    // `approveAsk` deliberately has no such argument at all. The asymmetry that
-    // looked like a design was the hole. A human's no arrives through
-    // `declineAsk(askId, { by })` — keyed to the card they answered, `by`
-    // required, principal stamped 'user' with nothing to override it.
-    //
-    // So: the ask stays open, groundTruth keeps saying "Awaiting the human's
-    // decision", the row is marked `relayed` so an auditor never has to infer it
-    // from a principal the caller chose, and the card stays live.
-    const askId = open[0]?.askId ?? this.#mintAskId();
-    if (principal === "user") {
-      // The caller believed it was closing a card — an app's own Decline button,
-      // or a port constructed with source:'user'. Silence would leave a button
-      // that no longer does what its owner thinks it does.
-      this.#warnOnceAboutApproval(
-        affordanceId,
-        "RELAYED_DECLINE",
-        `hcifootprint: declineConfirm('${affordanceId}') recorded a REPORT, not the human's decision — the card is still open. Under requireHumanApproval a no that CLOSES a card comes from declineAsk(askId, { by }), the door with no principal argument to lie with.`,
-      );
-    }
-    return this.#pushDecline(askId, affordanceId, principal, opts, true);
-  }
-
-  /**
-   * One 'declined' row, whoever it came from.
-   *
-   * Under enforcement this door writes REPORTS only (the human's own no goes
-   * through #answerAsk), so the two facts arrive together: `enforced` says the
-   * gate was live when it landed, `relayed` says the ask it names is still open.
-   */
-  #pushDecline(
-    askId: string,
-    affordanceId: string,
-    principal: Principal,
-    opts?: { by?: string; note?: string },
-    relayed?: true,
-  ): ConfirmRecord {
-    const row: ConfirmRecord = {
-      kind: "declined",
-      askId,
-      affordanceId,
-      timestamp: this.#now(),
-      node: this.#node,
-      version: this.#version,
-      principal,
-      ...(opts?.by !== undefined ? { by: opts.by } : {}),
-      ...(opts?.note !== undefined ? { note: opts.note.slice(0, 500) } : {}),
-      ...(relayed
-        ? { enforced: true as const, relayed, stateVersion: this.#stateVersion }
-        : {}),
-    };
-    this.#pushConfirm(row);
-    return structuredClone(row);
-  }
-
-  // -------------------------------------------------------------------------
-  // The human-side doors — the ONLY writers of an approval the gate honours
-  // -------------------------------------------------------------------------
-
-  /**
-   * RECORD THE HUMAN'S ALLOW — wire your Approve button to this.
-   *
-   * Writes an `'approved'` row with `principal: 'user'` BEFORE any fire, and the
-   * fire that spends it must present its `askId`. That ordering is the whole
-   * change: the row named 'approved' used to be minted by the very fire it
-   * claimed to authorize, stamped with that fire's own principal.
-   *
-   * SINGLE-USE, on purpose: one yes authorizes one action. A second fire under the
-   * same askId refuses APPROVAL_SPENT, and the spend lands its own `'used'` row —
-   * so an auditor can count approvals against executions.
-   *
-   * NO `principal` PARAMETER, and that is the unforgeable shape rather than an
-   * omission: this door stamps `'user'` unconditionally, so there is no argument
-   * to lie with. Its twin {@link Session.declineAsk} has the same shape for the
-   * same reason — a fabricated NO is a forgery too. It authorizes nothing, but it
-   * puts a human decision in the auditable journal and takes the question off the
-   * person's screen, and neither of those may be reachable by asking politely.
-   * ({@link Session.declineConfirm} does take a `principal`, and under
-   * enforcement it therefore closes nothing at all.)
-   *
-   * `by` is REQUIRED: an approval whose decider is unknown is exactly the
-   * claim-as-fact this closes. It is a string YOUR host supplies — the library
-   * proves a human-principal row exists, never that a particular person
-   * authenticated.
-   */
-  approveAsk(
-    askId: string,
-    opts: { by: string; note?: string },
-  ): ApprovalResult {
-    const guard = this.#approvalDoorGuard(opts);
-    if (guard) return guard;
-    const ask = this.#openAsks.get(askId);
-    if (!ask) {
-      return this.#doorRefusal(
-        "UNKNOWN_ASK",
-        `hcifootprint: no ask '${askId}' in this session. Ask ids are per-session — pass the id that came back from confirmAsk (or rode the needs-confirm result) in THIS session.`,
-      );
-    }
-    if (ask.answer !== undefined) {
-      return this.#doorRefusal(
-        "ASK_ALREADY_ANSWERED",
-        `hcifootprint: ask '${askId}' was already ${ask.answer}. A decision is never overwritten — ask again for a fresh one.`,
-      );
-    }
-    return { ok: true, record: this.#answerAsk(ask, "approved", opts) };
-  }
-
-  /**
-   * RECORD THE HUMAN'S NO for one ask — the unambiguous twin of
-   * {@link Session.approveAsk}, keyed by askId because several asks for the same
-   * action can be open at once under enforcement.
-   *
-   * Terminal and permanent: a fire naming this askId refuses APPROVAL_DECLINED for
-   * the session's life, and `approveAsk` on it returns ASK_ALREADY_ANSWERED.
-   * Nothing here ever deletes a row — a re-ask after a no mints a NEW askId, so
-   * an agent grinding a person toward yes leaves a countable trail.
-   */
-  declineAsk(
-    askId: string,
-    opts: { by: string; note?: string },
-  ): ApprovalResult {
-    const guard = this.#approvalDoorGuard(opts);
-    if (guard) return guard;
-    const ask = this.#openAsks.get(askId);
-    if (!ask) {
-      return this.#doorRefusal(
-        "UNKNOWN_ASK",
-        `hcifootprint: no ask '${askId}' in this session.`,
-      );
-    }
-    if (ask.answer !== undefined) {
-      return this.#doorRefusal(
-        "ASK_ALREADY_ANSWERED",
-        `hcifootprint: ask '${askId}' was already ${ask.answer}. A decision is never overwritten.`,
-      );
-    }
-    return { ok: true, record: this.#answerAsk(ask, "declined", opts) };
-  }
-
-  /**
-   * WITHDRAW A YES THE PERSON ALREADY GAVE, before anything spends it — the ask
-   * book's third word. The ordinary human act of changing one's mind had no
-   * door: `declineAsk` refuses an answered card (a decision is never
-   * overwritten), so a withdrawal was caught only by the app's own rules and
-   * was INVISIBLE on the served surface, which kept holding a yes the person
-   * had taken back.
-   *
-   * APPEND-ONLY, like everything in this journal: the `'approved'` row is
-   * NEVER rewritten. The withdrawal is a NEW `'revoked'` row referencing the
-   * askId — principal, timestamp, `by` — and the ask book carries the fact as
-   * data ({@link AskStatus.revoked}) beside the answer it does not touch. A
-   * fire that then presents the pointer refuses `APPROVAL_REVOKED`, through
-   * every door the gate guards; the cure is a fresh ask.
-   *
-   * THE BOUNDARIES, each a typed refusal rather than a throw:
-   * - an UNANSWERED card refuses `REVOKE_UNANSWERED` — there is no yes to
-   *   withdraw, and the right verb for answering no is {@link Session.declineAsk};
-   * - a DECLINED card refuses `ASK_ALREADY_ANSWERED` — the no already refuses
-   *   every fire, and needs no withdrawal;
-   * - a SPENT yes refuses `ASK_ALREADY_SPENT` — revoking cannot un-fire the
-   *   past, and the honest record of what happened is the `'used'` row;
-   * - a card already revoked refuses `ASK_ALREADY_ANSWERED` — the withdrawal
-   *   is recorded once, never doubled.
-   *
-   * ONLY THE HUMAN SIDE REVOKES, in either direction. Like its siblings this
-   * door stamps `principal: 'user'`; unlike them it accepts an optional
-   * `principal` CLAIM so an honest relay (a port built with `source: 'agent'`,
-   * a scripted driver) can state what it is — and any claim other than
-   * `'user'` is refused `WRONG_PRINCIPAL`. An agent must never be able to
-   * withdraw a human's decision: honouring an agent's revoke would let it
-   * cancel a yes it dislikes as surely as forging one it wants.
-   */
-  revokeAsk(
-    askId: string,
-    opts: { by: string; note?: string; principal?: Principal },
-  ): ApprovalResult {
-    const guard = this.#approvalDoorGuard(opts);
-    if (guard) return guard;
-    if ((opts.principal ?? "user") !== "user") {
-      return this.#doorRefusal(
-        "WRONG_PRINCIPAL",
-        `hcifootprint: revokeAsk is the human side's door — a '${opts.principal}' principal cannot withdraw a human's decision, in either direction. Relay the person's change of mind to the app, whose own control calls this without a principal to claim.`,
-      );
-    }
-    const ask = this.#openAsks.get(askId);
-    if (!ask) {
-      return this.#doorRefusal(
-        "UNKNOWN_ASK",
-        `hcifootprint: no ask '${askId}' in this session.`,
-      );
-    }
-    if (ask.answer === undefined) {
-      return this.#doorRefusal(
-        "REVOKE_UNANSWERED",
-        `hcifootprint: ask '${askId}' has no answer to withdraw — the person has not decided. To answer no, declineAsk(askId, { by }) is the right verb; revoke exists for taking back a yes already given.`,
-      );
-    }
-    if (ask.answer === "declined" || ask.revoked === true) {
-      return this.#doorRefusal(
-        "ASK_ALREADY_ANSWERED",
-        ask.answer === "declined"
-          ? `hcifootprint: ask '${askId}' was declined — there is no yes to withdraw, and the no already refuses every fire. A decision is never overwritten.`
-          : `hcifootprint: the yes on ask '${askId}' was already withdrawn. The revocation is recorded once — ask again for a fresh decision.`,
-      );
-    }
-    if (ask.spent === true) {
-      return this.#doorRefusal(
-        "ASK_ALREADY_SPENT",
-        `hcifootprint: the yes on ask '${askId}' was already spent by a fire — revoking cannot un-fire the past. The 'used' row keeps that honest; what remains withdrawable is the next yes, on a fresh card.`,
-      );
-    }
-    // The withdrawal lands: a marker on the BOOK entry (bookkeeping, the same
-    // pen that writes `spent`), and a NEW row in the JOURNAL (the receipt). The
-    // 'approved' row stays in #approvalRows untouched, so the gate still walks
-    // its full law and refuses with the specific word rather than a blank
-    // APPROVAL_REQUIRED.
-    ask.revoked = true;
-    const row: ConfirmRecord = {
-      kind: "revoked",
-      askId,
-      affordanceId: ask.affordanceId,
-      timestamp: this.#now(),
-      node: this.#node,
-      version: this.#version,
-      stateVersion: this.#stateVersion,
-      principal: "user",
-      by: opts.by,
-      ...(opts.note !== undefined ? { note: opts.note.slice(0, 500) } : {}),
-      enforced: true,
-    };
-    this.#pushConfirm(row);
-    return { ok: true, record: structuredClone(row) };
-  }
-
-  /**
-   * RECORD A DURABLE ALWAYS ALLOW — a scoped standing policy, not an approval of
-   * one action. Every fire it authorizes lands its own `'used'` row, so the
-   * journal shows how many times the standing yes was exercised. That visible
-   * count is the auditable price of a durable grant, and it is not optional.
-   *
-   * SCOPED TO THE ACTION (plus an optional instance) and deliberately NOT to the
-   * input — a grant that required identical inputs would be indistinguishable
-   * from a single ALLOW and therefore useless. Tell the human the truth in those
-   * words: "always allow Add to cart — any item, for the next hour." A reader who
-   * assumes ALWAYS ALLOW inherits ALLOW's input binding has been misled by us.
-   *
-   * A durable grant with no off switch is a permanent hole, so
-   * {@link Session.revokeAlwaysApprove} ships with it rather than after it.
-   */
-  alwaysApprove(
-    affordanceId: string,
-    opts: {
-      by: string;
-      note?: string;
-      instance?: string;
-      expiresInMs?: number;
-    },
-  ): ApprovalResult {
-    const guard = this.#approvalDoorGuard(opts);
-    if (guard) return guard;
-    const row: ConfirmRecord = {
-      kind: "always-approved",
-      // Its own id family, so an auditor reading a 'used' row can see at a glance
-      // whether a standing policy or a single yes authorized the fire.
-      askId: this.#mintGrantId(),
-      affordanceId,
-      timestamp: this.#now(),
-      node: this.#node,
-      version: this.#version,
-      stateVersion: this.#stateVersion,
-      principal: "user",
-      by: opts.by,
-      ...(opts.note !== undefined ? { note: opts.note.slice(0, 500) } : {}),
-      ...(opts.instance !== undefined ? { scopeInstance: opts.instance } : {}),
-      ...(opts.expiresInMs !== undefined
-        ? { expiresAt: this.#now() + opts.expiresInMs }
-        : {}),
-      enforced: true,
-    };
-    this.#standingGrants.push(row);
-    this.#approvalRows.set(row.askId, row);
-    this.#pushConfirm(row);
-    return { ok: true, record: structuredClone(row) };
-  }
-
-  /**
-   * WITHDRAW a standing grant. It stops authorizing immediately, and each grant
-   * withdrawn lands its own `'revoked'` row carrying that grant's id.
-   *
-   * Omitting `instance` revokes EVERY grant for the action, instance-scoped ones
-   * included. Revocation over-reaches on purpose: the failure mode of a too-broad
-   * revoke is one extra trip past the human, and the failure mode of a too-narrow
-   * one is a hole the person believed they had closed.
-   */
-  revokeAlwaysApprove(
-    affordanceId: string,
-    opts: { by: string; note?: string; instance?: string },
-  ): ApprovalResult {
-    const guard = this.#approvalDoorGuard(opts);
-    if (guard) return guard;
-    const matching = this.#standingGrants.filter(
-      (grant) =>
-        grant.affordanceId === affordanceId &&
-        (opts.instance === undefined || grant.scopeInstance === opts.instance),
-    );
-    if (matching.length === 0) {
-      return this.#doorRefusal(
-        "UNKNOWN_ASK",
-        `hcifootprint: no standing approval for '${affordanceId}' in this session, so there is nothing to withdraw.`,
-      );
-    }
-    let last: ConfirmRecord | undefined;
-    for (const grant of matching) {
-      this.#standingGrants.splice(this.#standingGrants.indexOf(grant), 1);
-      this.#approvalRows.delete(grant.askId);
-      last = {
-        kind: "revoked",
-        askId: grant.askId,
-        affordanceId,
-        timestamp: this.#now(),
-        node: this.#node,
-        version: this.#version,
-        stateVersion: this.#stateVersion,
-        principal: "user",
-        by: opts.by,
-        ...(opts.note !== undefined ? { note: opts.note.slice(0, 500) } : {}),
-        ...(grant.scopeInstance !== undefined
-          ? { scopeInstance: grant.scopeInstance }
-          : {}),
-        enforced: true,
-      };
-      this.#pushConfirm(last);
-    }
-    return { ok: true, record: structuredClone(last!) };
-  }
-
-  /**
-   * The two things every human-side door refuses before it looks at anything else.
-   *
-   * NOT_ENFORCED is not pedantry: a method that records a row nothing reads is
-   * exactly the "recorded decision plus a convenience message" this change exists
-   * to stop shipping. The door exists only where it is load-bearing, which is also
-   * why the default path stays byte-identical.
-   */
-  #approvalDoorGuard(opts: { by?: string }): ApprovalResult | undefined {
-    if (this.#humanApproval === undefined) {
-      return this.#doorRefusal(
-        "NOT_ENFORCED",
-        "hcifootprint: create the session with requireHumanApproval to make an approval enforceable. Without it fire() does not consult the confirm journal, so this row would authorize nothing.",
-      );
-    }
-    if (typeof opts.by !== "string" || opts.by.trim() === "") {
-      return this.#doorRefusal(
-        "NEEDS_DECIDER",
-        "hcifootprint: pass by — who decided (an operator id, an email, your own label). An approval whose decider is unknown is the claim-as-fact this option refuses.",
-      );
-    }
-    return undefined;
-  }
-
-  #doorRefusal(
-    reason:
-      | "UNKNOWN_ASK"
-      | "ASK_ALREADY_ANSWERED"
-      | "ASK_ALREADY_SPENT"
-      | "REVOKE_UNANSWERED"
-      | "WRONG_PRINCIPAL"
-      | "NEEDS_DECIDER"
-      | "NOT_ENFORCED",
-    explanation: string,
-  ): ApprovalResult {
-    return { ok: false, reason, explanation };
-  }
-
-  /** Answer one ask and record the decision. The entry KEEPS the answer, forever. */
-  #answerAsk(
-    ask: OpenAsk,
-    answer: "approved" | "declined",
-    opts?: { by?: string; note?: string },
-  ): ConfirmRecord {
-    ask.answer = answer;
-    ask.answeredAt = this.#now();
-    /* v8 ignore next -- the else arm is unreachable: both doors that answer a card (approveAsk, declineAsk) REQUIRE `by`, which is what makes a recorded decision attributable to a person. */
-    if (opts?.by !== undefined) ask.answeredBy = opts.by;
-    const row: ConfirmRecord = {
-      kind: answer,
-      askId: ask.askId,
-      affordanceId: ask.affordanceId,
-      timestamp: this.#now(),
-      node: this.#node,
-      version: this.#version,
-      // Stamped ALWAYS, enforced only when asked — the honest question a strict
-      // host can implement any rule it likes from ("did the app's state change
-      // since the human looked?").
-      stateVersion: this.#stateVersion,
-      // The door has no principal argument, so this cannot be anything else. And
-      // NO transitionId: nothing has fired yet, which is the whole point.
-      principal: "user",
-      /* v8 ignore next -- the `{}` arm is unreachable for the same reason: `by` is required at both doors, so an answered row always carries the person it came from. */
-      ...(opts?.by !== undefined ? { by: opts.by } : {}),
-      ...(opts?.note !== undefined ? { note: opts.note.slice(0, 500) } : {}),
-      enforced: true,
-    };
-    this.#approvalRows.set(ask.askId, row);
-    this.#pushConfirm(row);
-    return structuredClone(row);
-  }
-
-  /**
-   * The confirm journal (DEEP copies): every high-effect ask and how it was
-   * answered — an auditable ask → decision → fire chain (join `transitionId`
-   * back to the commit log, `askId` across the three rows). Export it to your
-   * audit sink like gaps(); it grows for the session's life.
-   */
-  confirms(): ConfirmRecord[] {
-    return this.#confirms.map((c) => structuredClone(c));
-  }
-
-  /** Live export hook: fires once per new confirm row. Sugar for `on('confirm', …)`. */
-  onConfirm(listener: (record: ConfirmRecord) => void): () => void {
-    return this.on("confirm", listener);
-  }
-
-  /**
-   * THE ASK BOOK — every high-effect ask this session is holding, and what
-   * became of each (copies, oldest first).
-   *
-   * The read that answers "is anything waiting on a person?". A paused ask is
-   * not a transition and never joins {@link Session.pending} or
-   * {@link Session.awaitingSettlement}, so before this door a caller asking
-   * about a paused action was answered by the two lists that structurally could
-   * not contain it — and an empty list reads as *nothing is happening*, which
-   * is the confident emptiness this library keeps closing.
-   *
-   * NOT named `openAsks`: under {@link SessionOptions.requireHumanApproval}
-   * answered cards STAY in the book (an approval must be spendable once, a
-   * decline refusable for the session's life), so a name promising only open
-   * ones would be wrong on its own rows. Read `answer` for the fate — absent
-   * means the person has not decided.
-   *
-   * A LIVE READ, and callers must keep it that way: ask it at answer time, never
-   * once at construction. The whole value of the arm it feeds is that the fate
-   * it reports is the fate right now.
-   *
-   * Structural facts only ({@link AskStatus}) — the receipts stay on the ask.
-   * {@link Session.confirms} remains the auditable journal; this is the
-   * derivation the library owes its own serving layer, because deriving these
-   * fates from journal rows means re-implementing the gate's law beside the gate.
-   */
-  asks(): AskStatus[] {
-    return [...this.#openAsks.values()].map((ask) => ({
-      askId: ask.askId,
-      affordanceId: ask.affordanceId,
-      ...carriedDoes(ask.does),
-      ...(ask.instance !== undefined ? { instance: ask.instance } : {}),
-      ...(ask.answer !== undefined ? { answer: ask.answer } : {}),
-      ...(ask.spent !== undefined ? { spent: ask.spent } : {}),
-      ...(ask.revoked === true ? { revoked: true as const } : {}),
-      ...(this.#approvalWentStale(ask) ? { stale: true as const } : {}),
-    }));
-  }
-
-  /**
-   * Would the gate refuse a fire on this recorded yes RIGHT NOW, because the
-   * app's own policy says it is too old? Asked through the gate's own function,
-   * never re-derived: the read that tells a caller "go and do it" and the check
-   * that refuses the doing must be the same law, or the library hands out an
-   * instruction it will then reject forever.
-   *
-   * Only ever true about an unspent approval under a declared policy — a spent
-   * one is finished, and a session with no policy has no way for a yes to age.
-   */
-  #approvalWentStale(ask: OpenAsk): boolean {
-    if (this.#humanApproval === undefined) return false;
-    // A withdrawn yes is finished the way a spent one is: the decision-fact is
-    // the whole story, and reporting it stale would bury the person's own act
-    // under a policy's.
-    if (ask.answer !== "approved" || ask.spent === true || ask.revoked === true)
-      return false;
-    const row = this.#approvalRows.get(ask.askId);
-    /* v8 ignore next -- unreachable: the two lines above have already proven a policy is in force and this ask is APPROVED, and under a policy the only thing that approves an ask (#answerAsk) files its row in the same breath. */
-    if (row === undefined) return false;
-    return stale(row, ask, {
-      rules: this.#humanApproval,
-      now: this.#now(),
-      stateVersion: this.#stateVersion,
-    });
-  }
-
-  /**
-   * AN AGENT DID SOMETHING HIGH-EFFECT AND NOBODY APPROVED IT — said once, to
-   * the developer, through the session's own warn sink.
-   *
-   * The gap this closes is DISCOVERABILITY, not enforcement. An expert
-   * integrator put the human in the loop where it was easiest to see — a
-   * `confirmHighEffect` on one serving port, or an approvals Set inside one
-   * chatbot — and both are properties of a DOOR. Any other caller holding the
-   * same session (a second port, a flat tool surface a baseline drives, a
-   * script) walks straight past them, performs the action, and leaves no record
-   * that an approval was skipped. Nothing in the library said so, because from
-   * `fire()`'s side the configuration is simply the default.
-   *
-   * WHAT IT IS NOT, deliberately: not a refusal, not a new result field, not a
-   * changed default. The audit trail already exists — a high-effect fire with
-   * principal 'agent' and no `askId` on its record is exactly "an agent did this
-   * and nobody approved it", derivable from the journal today. What was missing
-   * is anyone telling the integrator they are in that state.
-   *
-   * THE FOUR CONDITIONS, and each one is why it stays quiet the rest of the time:
-   * - no policy is in force (under `requireHumanApproval` the gate answered this
-   *   fire already, and it answered it in the record);
-   * - the option was never PASSED (`requireHumanApproval: false` is an app
-   *   stating its policy — it gets told once and is then left alone);
-   * - principal 'agent' on a high-effect action that actually ran
-   *   (`invoke: false` is the app reporting its OWN motion — the gate itself
-   *   skips it, and so does this);
-   * - no `askId` landed on the record, so nothing minted a card for this fire.
-   *   A port that asked first and fired on the human's answer is the
-   *   configuration this warning is asking for, and it never hears from it.
-   */
-  #warnUngatedFireOnce(
-    affordanceId: string,
-    { highEffect }: HeldTo,
-    record: TransitionRecord,
-    source: Principal,
-    opts: FireOptions,
-  ): void {
-    if (this.#warnedUngatedFire || this.#approvalPolicyDeclared) return;
-    if (source !== "agent" || highEffect !== true || opts.invoke === false)
-      return;
-    if (record.askId !== undefined) return;
-    this.#warnedUngatedFire = true;
-    this.#warn(
-      `hcifootprint: '${affordanceId}' is high-effect and an agent just fired it with NO human approval on record. ` +
-        `This session was created without requireHumanApproval, so fire() held nothing — a confirm on a serving port, ` +
-        `or a boolean in the model's own tool arguments, protects that one door and travels with nothing: any other ` +
-        `caller holding this session performs the same action unheld. Pass requireHumanApproval to createSession to ` +
-        `gate high-effect agent fires at the session itself, or pass requireHumanApproval: false to state that this ` +
-        `app means it. Said once per session.`,
-    );
-  }
-
-  /**
-   * Close an open ask as APPROVED when a matching fire lands (called from fire()).
-   * THE DEFAULT PATH ONLY: under enforcement the gate owns the outcome, because
-   * this stamps the FIRING principal on a row named 'approved' — an audit trail,
-   * never an authorization.
-   */
-  #resolveOpenAsk(
-    record: TransitionRecord,
-    affordanceId: string,
-    source: Principal,
-  ): void {
-    const askId = this.#openAsksFor(affordanceId)[0]?.askId;
-    if (askId === undefined) return;
-    this.#openAsks.delete(askId);
-    record.askId = askId;
-    this.#pushConfirm({
-      kind: "approved",
-      askId,
-      affordanceId,
-      timestamp: this.#now(),
-      node: this.#node,
-      version: this.#version,
-      principal: source,
-      transitionId: record.id,
-    });
-  }
-
-  /** What the gate has to know of this fire to say whether a person has allowed it, or said no to it. */
-  #approvalQuestion(
-    affordanceId: string,
-    aff: Affordance,
-    opts: FireOptions,
-  ): ApprovalQuestion {
-    return {
-      ...(opts.askId !== undefined ? { askId: opts.askId } : {}),
-      affordanceId,
-      ...(opts.instance !== undefined ? { instance: opts.instance } : {}),
-      hasRows: this.hasRows(affordanceId),
-      // The same helper the ask used — parity is what keeps a click-only control
-      // from refusing its own legitimate approval.
-      input: normalizeInput(opts.payload, aff.noInput === true),
-      openAsks: this.#openAsks,
-      rowFor: (askId) => this.#approvalRows.get(askId),
-      standingGrants: this.#standingGrants,
-      stateVersion: this.#stateVersion,
-      now: this.#now(),
-      /* v8 ignore next -- the `?? {}` arm is unreachable: the gate is only consulted for a fire this session HOLDS, which is exactly the case where a policy exists. */
-      rules: this.#humanApproval ?? {},
-    };
-  }
-
-  /**
-   * A crossing attempt with no valid yes: BOTH ledgers, always, never deduped.
-   *
-   * The gap row is not optional. groundTruth()'s FACTS block reads only
-   * 'fire-rejected' rows, so a refusal that skipped it would be INVISIBLE in the
-   * block a model is told to trust over its own account — which is the structural
-   * hole groundTruth shipped to close. The confirm row is not optional either:
-   * the journal is the stream the docs point an auditor at, and a gate whose
-   * failed crossings are recorded somewhere else is a gate you can only audit if
-   * you already know to look elsewhere.
-   *
-   * The WARNING is deduped once per (action, reason); the ROWS never are. A
-   * repeated forgery is new information.
-   */
-  #refuseApproval(
-    affordanceId: string,
-    verdict: Extract<ApprovalVerdict, { ok: false }>,
-    source: Principal,
-  ): FireResult {
-    this.recordRejection(affordanceId, verdict.reason, source);
-    this.#pushConfirm({
-      kind: "refused",
-      // The pointer the caller PRESENTED, so the row joins what it was trying to
-      // use. With none presented the row gets its own id from the same counter —
-      // never a recycled ask id, which would join a refusal to an innocent ask.
-      askId: verdict.askId ?? this.#mintRefusalId(),
-      affordanceId,
-      timestamp: this.#now(),
-      node: this.#node,
-      version: this.#version,
-      stateVersion: this.#stateVersion,
-      principal: source,
-      rejectionReason: verdict.reason,
-      enforced: true,
-    });
-    this.#warnOnceAboutApproval(
-      affordanceId,
-      verdict.reason,
-      `hcifootprint: refused a fire of '${affordanceId}' — ${verdict.reason}. ` +
-        (verdict.reason === "APPROVAL_DECLINED"
-          ? "A person has said no to this, and that holds an agent back until a person says yes to it."
-          : "This session runs with requireHumanApproval, so only an approval it recorded from a person can cross that gate.") +
-        HOW_TO_OPEN_A_CARD,
-    );
-    switch (verdict.reason) {
-      case "APPROVAL_MISMATCH":
-        return {
-          ok: false,
-          reason: verdict.reason,
-          affordanceId,
-          askId: verdict.askId,
-          differs: verdict.differs,
-        };
-      case "APPROVAL_REQUIRED":
-        return {
-          ok: false,
-          reason: verdict.reason,
-          affordanceId,
-          ...(verdict.askId !== undefined ? { askId: verdict.askId } : {}),
-        };
-      default:
-        return {
-          ok: false,
-          reason: verdict.reason,
-          affordanceId,
-          askId: verdict.askId,
-        };
-    }
-  }
-
-  /** One dev warning per (action, reason) for the session's life. */
-  #warnOnceAboutApproval(
-    affordanceId: string,
-    reason: string,
-    message: string,
-  ): void {
-    const key = `${affordanceId}@${reason}`;
-    if (this.#approvalWarned.has(key)) return;
-    this.#approvalWarned.add(key);
-    this.#warn(message);
-  }
-
-  /**
-   * SPEND the verdict the gate produced: link the fire to its decision and record
-   * the exercise.
-   *
-   * The 'used' row is its own row, never a mutation of the 'approved' one. The
-   * journal is append-only and rows are handed to listeners as deep copies at push
-   * time, so rewriting a pushed row would rewrite history nobody re-reads — and an
-   * auditor holding only confirms() must be able to count approvals against
-   * executions. Two rows, one yes, one spend, and a double-spend attempt shows up
-   * as a 'refused' row rather than as an absence.
-   */
-  #spendApproval(
-    record: TransitionRecord,
-    affordanceId: string,
-    verdict: Extract<ApprovalVerdict, { ok: true }>,
-    source: Principal,
-  ): void {
-    record.askId = verdict.askId;
-    // A standing grant is never consumed — that is what durable means. Only a
-    // single ALLOW is spent, and the next fire under it refuses APPROVAL_SPENT.
-    if (verdict.via === "approved") {
-      const ask = this.#openAsks.get(verdict.askId);
-      /* v8 ignore next -- the else arm is unreachable: a verdict of via 'approved' was reached by reading that very ask out of this map, so it is still there to spend. */
-      if (ask) ask.spent = true;
-    }
-    this.#pushConfirm({
-      kind: "used",
-      askId: verdict.askId,
-      affordanceId,
-      timestamp: this.#now(),
-      node: this.#node,
-      version: this.#version,
-      stateVersion: this.#stateVersion,
-      // The principal that ACTED, not the one that approved — the approving row
-      // holds that, and folding them together would lose which is which.
-      principal: source,
-      transitionId: record.id,
-      enforced: true,
-    });
-  }
-
-  /**
-   * What the card will SEND — bounded exactly like every other captured value.
-   *
-   * REDACTION POINT 3 of 4 (SessionOptions.redactedFields.payload — the SAME list
-   * as the record's, because this is the same value with a second home, and a
-   * field hidden from the log that still rides the card is not hidden).
-   *
-   * THE CARD IS A RENDERING, NEVER THE BINDING. `confirmAsk` binds the approval to
-   * `boundInput(input)` (bound-input.ts) and the gate compares the fire against
-   * THAT, so a marker here cannot turn a mismatch into a match, and the 0.7.0
-   * gate keeps proving the real values. What it does cost is stated in
-   * RedactedFields: the person reading this card no longer sees the hidden field,
-   * because this library has exactly one channel to hand the pack down.
-   *
-   * MUTATION PROOF: drop the redactFields() call and four tests in
-   * redacted-fields.test.ts go red — both under "the approval card" (the receipts
-   * pack, the exported row, the served ask) and the two under "the gate still
-   * proves the real values" that assert the marker rode the card while the
-   * approval still crossed.
-   */
-  #willUse(input: unknown, instance?: string): ConfirmWillUse | undefined {
-    const shown: ConfirmWillUse = {
-      ...(input !== undefined
-        ? {
-            input: redactFields(
-              sanitizeProduced(input),
-              this.#redactedFields.payload,
-            ),
-          }
-        : {}),
-      ...(instance !== undefined ? { instance } : {}),
-    };
-    // Absent stays absent: an ask told nothing shows nothing, rather than an empty
-    // object a reader would take for "this action sends nothing".
-    return Object.keys(shown).length > 0 ? shown : undefined;
-  }
-
-  /** Assemble the receipts pack from live state — no new capture, all reads. */
-  #assembleReceipts(
-    affordanceId: string,
-    willUse?: ConfirmWillUse,
-  ): ConfirmReceipts {
-    const aff = this.spec.affordances[affordanceId];
-    const { conditions, unevaluable } = aff
-      ? this.#evalGuard(aff.guard)
-      : { conditions: [] as FilterCondition[], unevaluable: [] as string[] };
-    const writes = aff?.effect?.writes;
-    const declaresWrites = (writes?.length ?? 0) > 0;
-    const reads = aff?.effect?.reads;
-    const willDo: ConfirmWillDo = {
-      does: aff?.description ?? affordanceId,
-      ...(declaresWrites ? { writes: [...writes!] } : {}),
-      // The read side, on the card the PERSON reads. Approving "settle for the
-      // amount on the claim" is approving a number that will be looked up, and
-      // the receipt that names only what will change tells half of that.
-      ...((reads?.length ?? 0) > 0 ? { reads: [...reads!] } : {}),
-      ...(aff?.effect?.navigatesTo
-        ? { navigatesTo: aff.effect.navigatesTo }
-        : {}),
-      // A declared write with no state tap can never be verified (settlement is
-      // effectVerified:'unobservable') — say so up front, don't show a claim we
-      // cannot check.
-      ...(declaresWrites && !this.#stateTap
-        ? { effectUnverifiable: true }
-        : {}),
-    };
-    return {
-      willDo,
-      // Copy the condition objects — the same objects ride available().evidence;
-      // a consumer annotating a receipt must never rewrite the trace.
-      because: conditions.map((c) => ({ ...c })),
-      ...(unevaluable.length > 0
-        ? { becauseUnevaluated: [...unevaluable] }
-        : {}),
-      // The one runtime value in the pack, and the reason the approval can bind to
-      // an object rather than only to a verb.
-      ...(willUse !== undefined ? { willUse } : {}),
-      youAreOn: this.#node,
-      version: this.#version,
-      recentSteps: this.#recentTrail(),
-    };
-  }
-
-  /** A compact, injection-safe tail of the fire journal (names + principal + outcome). */
-  #recentTrail(max = 5): ConfirmTrailStep[] {
-    return this.#transitions.slice(-max).map((t) => ({
-      /* v8 ignore next 4 -- neither `?? 'unknown'` is reachable, and v8 can only exempt the property they live in: a 'fired' row always names its action, and a stimulus row's name is defaulted where the row is recorded. They keep this trail printable rather than spelling 'undefined' at a human if either invariant is relaxed. */
-      what:
-        t.cause.kind === "fired"
-          ? (t.cause.affordanceId ?? "unknown")
-          : `stimulus:${t.cause.stimulus ?? "unknown"}`,
-      principal: t.cause.principal,
-      outcome: t.outcome,
-      ...(t.outcomeUnknown ? { outcomeUnknown: true as const } : {}),
-    }));
-  }
-
-  /**
-   * Three id families, ONE counter — so every id is unique across all of them and
-   * an auditor can read what a row is from its prefix alone: `ask#N` is a question
-   * put to a human, `grant#N` a standing policy, `refusal#N` a crossing attempt
-   * that presented no pointer at all. Never caller-supplied.
-   *
-   * THE ONE COLLISION, said out loud where it can be fixed. A transition id is
-   * `<affordanceId>#<n>` from a different counter, so a graph with an action
-   * literally named 'ask' can mint a transition and a card with the same string.
-   * The serving layer refuses to answer about either one when that happens
-   * (AMBIGUOUS_ID) — this warning is the half that reaches the person who can
-   * rename the action. Once per prefix; the ids themselves are never changed to
-   * dodge it, because an id that quietly differs from what the counter says is a
-   * second thing to reason about.
-   */
-  #mintAskId(): string {
-    return this.#mintedConfirmId("ask");
-  }
-
-  #mintGrantId(): string {
-    return this.#mintedConfirmId("grant");
-  }
-
-  #mintRefusalId(): string {
-    return this.#mintedConfirmId("refusal");
-  }
-
-  #mintedConfirmId(prefix: "ask" | "grant" | "refusal"): string {
-    if (
-      this.spec.affordances[prefix] !== undefined &&
-      !this.#approvalWarned.has(`id:${prefix}`)
-    ) {
-      this.#approvalWarned.add(`id:${prefix}`);
-      this.#warn(
-        `hcifootprint: this graph has an action named '${prefix}', and approval cards are numbered ` +
-          `'${prefix}#1', '${prefix}#2', … — the same shape as that action's transition ids. One string ` +
-          `can end up naming both, and did_it_work refuses to answer about either when it does. Rename ` +
-          `the action to keep the two apart.`,
-      );
-    }
-    return `${prefix}#${(this.#askSeq += 1)}`;
-  }
-
-  #pushConfirm(row: ConfirmRecord): void {
-    this.#confirms.push(row);
-    // Per-listener deep copy (the gap-ledger discipline): exporter mutation must
-    // never touch the journal, nor another listener's view.
-    tellListeners(this.#listeners.get("confirm"), () => structuredClone(row), "confirm", this.#warn);
-  }
-
-  /**
-   * Per-edge MCP tool descriptors for the CURRENT slice. Regenerated per call
-   * — never cached. With a journey frame open, serves ONLY the frame's
-   * currently-fireable steps + escape tools (authored cancel/back roles and a
-   * synthetic leave-journey) — the on-demand disclosure contract.
-   */
-  toMCPTools(opts?: { lossySchemas?: boolean }): MCPToolDescription[] {
-    const served = this.#servedEdges();
-    const tools = edgesToMCPTools(this.spec, served.edges, opts);
-    if (served.escape)
-      tools.push(leaveJourneyTool(this.spec, this.#frame!.journeyId));
-    return tools;
-  }
-
-  /**
-   * WHICH STATE KEYS EACH COMMITTED TRANSITION CHANGED — the one derivation,
-   * read from the commit log, keyed by the transition's own id.
-   *
-   * Lifted out of `contextBrief` when a second reader appeared (`staleReads` on
-   * the served row). Two doors deriving this separately could disagree about one
-   * key, and the serving layer's own standing rule forbids exactly that: a
-   * reader would be told in prose that `claim.total` moved and shown a row that
-   * did not think so, on the same screen, from the same session.
-   */
-  #changedKeysById(): Map<string, string[]> {
-    /* v8 ignore next 5 -- both `?? {}` arms are unreachable and v8 can only exempt the statement they live in: foottrace declares `overwrite` and `updates` as REQUIRED fields of a CommitBundle, so every bundle carries both halves, empty or not. They are the guard for reading a log written by a version that did not. */
-    return new Map(
-      this.#log
-        .list()
-        .map((b) => [
-          b.runtimeStageId,
-          Object.keys({ ...(b.overwrite ?? {}), ...(b.updates ?? {}) }),
-        ]),
-    );
-  }
-
-  /**
-   * THE STATE KEYS THIS SESSION HAS COMMITTED SINCE `sinceVersion` — names, in
-   * first-changed order, each named once.
-   *
-   * The same fact `contextBrief` narrates per transition ("user push changed:
-   * claim.total"), answered as data so a caller can JOIN it to something. The
-   * serving layer does exactly one thing with it: intersect it with an edge's
-   * declared {@link Effect.reads} and stamp the overlap as `staleReads`. Before
-   * that join existed a reader was handed a changed key and a list of controls
-   * and left to connect them by eye.
-   *
-   * `sinceVersion` omitted means the whole session. The version filter is the
-   * transition's own `cursorVersion`, the same comparison the brief makes, so
-   * the two can never disagree about what "since" means.
-   *
-   * NAMES ONLY, and no claim beyond presence: a key here was written, which is
-   * not a statement that its value is different from the one you saw, that any
-   * control is now wrong, or that anything should be re-read.
-   *
-   * ---
-   *
-   * `opts.for` — ANSWER IT FOR ONE CALLER, AND YOUR OWN WRITE IS NOT NEWS.
-   *
-   * Omit it and this is the session's own answer: every key this session
-   * committed in that window, whoever moved it, byte for byte what it has always
-   * been. It is the honest answer to "what has this session committed", and a
-   * caller joining the log to something else still wants exactly that.
-   *
-   * Name a principal and the question changes to the one a SERVED ROW is asking:
-   * *has this key moved under you?* A key is stale to a caller when it moved
-   * since that caller last acted on it. A caller's own committed write is the
-   * caller acting, so it is not a disturbance to itself — and anybody else's
-   * write to that same key, afterwards, is.
-   *
-   * WHY THIS IS NOT A COSMETIC FILTER. Before 1.7.0 the stamp built on this
-   * lived for one turn, so a self-write was one line of noise and then gone.
-   * Carried until answered, it became a loop with no exit: the agent's fire
-   * clears the control's ledger, the fire's own commit re-arms it on the next
-   * look, and the only act that clears it re-arms it again. Measured, off a real
-   * campaign: a control served with `staleWrites` naming keys its own last fire
-   * had written, every turn, and fired four times against a change it had made
-   * itself.
-   *
-   * WHAT IT IS BOUNDED BY, so it can never quietly grow into "trust the agent":
-   * an ACT, at a VERSION. Only a committed motion this session filed under that
-   * principal un-marks a key, and only until the next motion filed under anybody
-   * else. There is no identity here that outlives one commit.
-   *
-   * AND WHAT IT STILL DOES NOT SAY: no principal is served, on this list or on
-   * any row built from it. WHO moved a key stays where it always was — on the
-   * transition record, beside the {@link Attribution} that grades how the
-   * library came to believe it.
-   */
-  keysChangedSince(
-    sinceVersion?: number,
-    opts?: { for?: Principal },
-  ): string[] {
-    const byId = this.#changedKeysById();
-    const caller = opts?.for;
-    const keys = new Set<string>();
-    for (const t of this.#transitions) {
-      // WALKED IN ORDER, and the caller's own act un-marks rather than skips: a
-      // key somebody else moved BEFORE this caller wrote it has, by the time
-      // the caller wrote it, not moved since the caller last acted on it.
-      const mine = caller !== undefined && t.cause.principal === caller;
-      const inWindow =
-        sinceVersion === undefined || t.cursorVersion >= sinceVersion;
-      for (const key of byId.get(t.id) ?? []) {
-        if (mine) keys.delete(key);
-        else if (inWindow) keys.add(key);
-      }
-    }
-    return [...keys];
-  }
-
-  /**
-   * CARRY THESE UNTIL SOMEBODY ACKNOWLEDGES THEM — the record that a staleness
-   * was SERVED on this control's row.
-   *
-   * Called by the layer that actually hands the row over, with exactly the keys
-   * that went onto it. Saying it is what creates the obligation to keep saying
-   * it: a stamp computed and not served is carried by nobody, because nobody
-   * can be asked to acknowledge a fact they were never told.
-   *
-   * Idempotent, and order is FIRST-SERVED: telling a caller the same thing
-   * twice does not make it two facts, and a key that has been outstanding for
-   * four turns stays where it was rather than jumping to the end of the list
-   * whenever it is re-served.
-   *
-   * An app may call it too — a surface that showed the fact in its own words
-   * has told the caller as much as this library's row would have.
-   */
-  carryStale(actionId: string, keys: readonly string[]): void {
-    if (keys.length === 0) return;
-    const carried = this.#staleCarried.get(actionId) ?? [];
-    for (const key of keys) if (!carried.includes(key)) carried.push(key);
-    this.#staleCarried.set(actionId, carried);
-  }
-
-  /**
-   * WHAT THIS SESSION IS STILL CARRYING FOR ONE CONTROL — the key names it has
-   * served as stale and nobody has acknowledged, oldest first.
-   *
-   * A pure question: asking never adds, never clears, and never advances any
-   * clock. The ledger is inspectable on purpose — a caller that is being told
-   * something on every turn is owed a way to ask why, without that asking being
-   * mistaken for an answer.
-   */
-  carriedStale(actionId: string): string[] {
-    return [...(this.#staleCarried.get(actionId) ?? [])];
-  }
-
-  /**
-   * I HAVE SEEN IT — the acknowledgement door, and the only one that takes a
-   * caller's word for anything.
-   *
-   * WHAT IT RECORDS AND WHAT IT DOES NOT CLAIM. It records that this caller
-   * said, of this control, that it has dealt with these keys having moved. It
-   * does not claim the caller read the value, understood the consequence, or
-   * made a good decision — none of which this session can see. It stops the
-   * library repeating a fact to somebody who has answered it, which is the
-   * whole of the promise.
-   *
-   * WHY THERE HAS TO BE A DOOR AT ALL. The alternative is to infer
-   * acknowledgement from a look, and a look is exactly what the caller was
-   * already doing on every turn the stamp was silently disarming itself. This
-   * library never serves a value, so it cannot know a value was read; the only
-   * honest acknowledgement is one somebody performs.
-   *
-   * With no `keys`, everything outstanding for that control is answered. Named
-   * keys clear only themselves, and a key nobody is carrying clears nothing —
-   * `cleared` is what was actually being carried, never an echo of the request.
-   *
-   * AND IT IS NOW A ROW SOMEBODY CAN CITE. Every call appends a
-   * {@link StaleAcknowledgement} to `session.acknowledgements()` and hands back
-   * its `acknowledgementId` — the pointer a `'require-ack'` fire presents
-   * ({@link FireOptions.acknowledgementId}). `cleared` means exactly what it
-   * always meant; the id is new beside it.
-   *
-   * A ROW IS WRITTEN EVEN WHEN NOTHING WAS CARRIED, and that is deliberate. The
-   * carried ledger is about stamps this session SERVED; a freshness policy can
-   * refuse over a key that was never served on a row (a fire made without
-   * looking, an axis the row does not disclose). Writing the row only when
-   * bookkeeping happened to be outstanding would make the protocol step
-   * unperformable exactly where it is required.
-   *
-   * ```ts
-   * const { acknowledgementId } = session.acknowledgeStale('ledger.settle', ['claim.total'], { offerId });
-   * session.fire('ledger.settle', { source: 'agent', offerId, acknowledgementId });
-   * ```
-   *
-   * APPEND-ONLY, AND BOUNDED — {@link SessionOptions.maxAcknowledgements},
-   * default 500, oldest dropped first. The `ACKNOWLEDGEMENT_REQUIRED` →
-   * acknowledge → refire loop writes one row per turn, so an unbounded trail is
-   * a session-lifetime leak on exactly the protocol this feature asks callers to
-   * run. Bounding a RECEIPT ledger owes three things, and all three are paid:
-   * evictions are counted ({@link Session.acknowledgementsDropped}), the
-   * integrator is warned once, and a fire citing a dropped receipt is refused
-   * `ACKNOWLEDGEMENT_REQUIRED` with `why: 'evicted'` — a step this caller really
-   * did perform, dropped by this library's own limit, and never reported as a
-   * pointer they made up. Nothing is ever edited or retracted: the cap drops the
-   * oldest rows whole, and a retained row says exactly what it always said.
-   *
-   * SAY IT AGAIN, BECAUSE THE NAME INVITES THE BIGGER CLAIM: this records that a
-   * protocol step was PERFORMED. It is not evidence that anything was
-   * understood, and no field on the row says otherwise.
-   */
-  acknowledgeStale(
-    actionId: string,
-    keys?: readonly string[],
-    opts?: {
-      /** The offer being answered — a join, and the row a `'require-ack'` fire will cite. */
-      offerId?: string;
-      /**
-       * Who performed it. Defaults to `'agent'`, never `'user'`: filing a
-       * machine's act under a person is the one mistake a ledger must not make
-       * on its own — the same law {@link Session.fire} keeps.
-       */
-      by?: Principal;
-    },
-  ): { cleared: string[]; acknowledgementId: string } {
-    const row = this.#acks.append({
-      actionId,
-      ...(opts?.offerId !== undefined ? { offerId: opts.offerId } : {}),
-      principal: opts?.by ?? "agent",
-      // WHAT THE CALLER SAID, not what happened to be on the ledger. A row that
-      // named three keys answers those three whether or not any of them was
-      // outstanding; a row that named none is the larger statement ("this
-      // control's staleness, dealt with") and covers whatever is refused.
-      keys: keys === undefined ? [] : [...keys],
-      acknowledgedAtStateVersion: this.#stateVersion,
-      timestamp: this.#now(),
-    });
-    const acknowledgementId = row.acknowledgementId;
-    const carried = this.#staleCarried.get(actionId);
-    if (carried === undefined) return { cleared: [], acknowledgementId };
-    if (keys === undefined) {
-      this.#staleCarried.delete(actionId);
-      return { cleared: carried, acknowledgementId };
-    }
-    const cleared = carried.filter((key) => keys.includes(key));
-    const left = carried.filter((key) => !keys.includes(key));
-    if (left.length > 0) this.#staleCarried.set(actionId, left);
-    else this.#staleCarried.delete(actionId);
-    return { cleared, acknowledgementId };
-  }
-
-  /**
-   * EVERY PROTOCOL STEP THIS SESSION HAS RECORDED, oldest first — append-only,
-   * as copies.
-   *
-   * Rows are never edited and never rewritten. One the world has moved past
-   * stops AUTHORIZING a fire and stays here as what it always was: a thing
-   * somebody did at a moment, at a state version this list still names.
-   *
-   * BOUNDED, and the bound is answerable. The list holds the most recent
-   * `maxAcknowledgements` (default 500); older receipts are dropped, counted
-   * ({@link Session.acknowledgementsDropped}) and warned about once. A fire that
-   * cites a dropped one is told `why: 'evicted'` — this library's own limit,
-   * never the caller's mistake.
-   */
-  acknowledgements(): StaleAcknowledgement[] {
-    return this.#acks.all();
-  }
-
-  /**
-   * HOW MANY RECEIPTS THIS SESSION HAS DROPPED to stay inside
-   * `maxAcknowledgements`.
-   *
-   * The bound made visible, exactly as {@link Session.offersDropped} is: nonzero
-   * here is the reason an `ACKNOWLEDGEMENT_REQUIRED` refusal said `'evicted'`
-   * about a step the caller really did perform, and the reason
-   * {@link Session.acknowledgements} is shorter than the history it looks like.
-   * The fix is a bigger cap, not anything the caller did.
-   */
-  acknowledgementsDropped(): number {
-    return this.#acks.dropped;
-  }
-
-  /**
-   * THE ACKNOWLEDGEMENT LEDGER'S RETENTION WINDOW, counted (1.13.0) — what is
-   * still answerable, not only how much is gone: `firstRetained`..`lastRetained`
-   * of `minted`, with everything earlier evicted-but-countable. The window is
-   * what lets a reader align a citation against the bound instead of guessing.
-   */
-  acknowledgementsRetention(): LedgerRetention {
-    return this.#acks.retention();
-  }
-
-  /**
-   * WHAT WAS TRUE WHEN THAT ROW WENT OUT — one {@link OfferRecord} by id, or
-   * nothing where this session is not holding it (see
-   * {@link Session.offersDropped}).
-   *
-   * A copy: a caller sorting a key list in place must not reach the ledger.
-   */
-  /**
-   * WHAT BECAME OF AN OFFER ID (1.13.0): `'retained'` (answerable now),
-   * `'evicted'` (this session really minted it; the cap dropped it — see
-   * {@link Session.offersRetention}), or `'unknown'` (never minted here).
-   * The three-way answer the OFFER_NOT_ON_RECORD refusal has always used,
-   * now askable without firing anything.
-   */
-  offerStanding(offerId: string): OfferStanding {
-    return this.#offers.standing(offerId);
-  }
-
-  offerFor(offerId: string): OfferRecord | undefined {
-    return this.#offers.get(offerId);
-  }
-
-  /** Every offer this session still holds, oldest first, as copies. */
-  offers(): OfferRecord[] {
-    return this.#offers.all();
-  }
-
-  /**
-   * HOW MANY OFFERS THIS SESSION HAS DROPPED to stay inside `maxOffers`.
-   *
-   * The bound made visible. A citation can expire, so the number that says how
-   * often that has happened is a fact a caller is owed rather than an internal
-   * detail: nonzero here is the reason a `OFFER_NOT_ON_RECORD` refusal said
-   * `'evicted'`, and the fix is a bigger `maxOffers` rather than anything the
-   * caller did wrong.
-   */
-  offersDropped(): number {
-    return this.#offers.dropped;
-  }
-
-  /**
-   * THE OFFER LEDGER'S RETENTION WINDOW, counted (1.13.0) — the same window
-   * {@link Session.acknowledgementsRetention} states for receipts. Nonzero
-   * `dropped` with a stated `firstRetained` is how a reader knows an
-   * `OFFER_NOT_ON_RECORD why:'evicted'` refusal points BEFORE the window, not
-   * at a citation that never existed.
-   */
-  offersRetention(): LedgerRetention {
-    return this.#offers.retention();
-  }
-
-  /**
-   * Token-lean, prompt-ready session context for the next chat turn: current
-   * position, the open frame, and who did what since `sinceVersion` (the
-   * agent's last look). Built from AUTHORED strings and structural facts only
-   * — state values and payloads never enter the text.
-   */
-  contextBrief(opts?: ContextBriefOptions): ContextBrief {
-    const sinceVersion = opts?.sinceVersion;
-    const max = opts?.maxTransitions ?? 20;
-    const relevant = this.#transitions.filter(
-      (t) => sinceVersion === undefined || t.cursorVersion >= sinceVersion,
-    );
-    const omitted = Math.max(0, relevant.length - max);
-    const shown = relevant.slice(-max);
-    const changedKeysById = this.#changedKeysById();
-
-    const lines: string[] = [`You are on: ${this.#nodeLabel(this.#node)}.`];
-    if (this.#frame) {
-      const journey = this.spec.journeys[this.#frame.journeyId];
-      lines.push(
-        `Open journey: ${this.#frame.journeyId} — ${journey.description} ` +
-          `(${this.#journeyCompletions(this.#frame).size}/${journey.steps.length} steps done).`,
-      );
-    }
-    for (const f of this.#frames) {
-      if (f.status !== "demoted") continue;
-      /* v8 ignore next -- the `?? 0` arm is unreachable (only DEMOTED frames get here, and a demotion stamps closedAtVersion in the same breath), and v8 cannot exempt part of a line — the version comparison itself IS exercised, both ways, in context-brief.test.ts. */
-      if (sinceVersion !== undefined && (f.closedAtVersion ?? 0) < sinceVersion)
-        continue;
-      lines.push(
-        `Note: journey ${f.journeyId} was demoted — its precondition no longer holds.`,
-      );
-    }
-    lines.push(
-      sinceVersion !== undefined
-        ? `Since version ${sinceVersion} (now ${this.#version}):`
-        : `Session so far (version ${this.#version}):`,
-    );
-    if (shown.length === 0) lines.push("  (no actions)");
-    if (omitted > 0) lines.push(`  … ${omitted} earlier action(s) omitted.`);
-    const pend = this.pending();
-    for (const t of shown)
-      lines.push(`  • ${briefLine(this.spec, t, changedKeysById)}`);
-
-    lines.push(
-      pend.length
-        ? // THROUGH THE GUARD, like every other name in this text. It printed the
-          // raw id before, which made it the one line here that could not tell a
-          // real action from a string — and the row's captured name is what lets
-          // it keep saying the real one after the mount that declared it is gone.
-          `Pending (awaiting app state): ${pend.map((p) => this.#actionLabel(p.affordanceId, p.does)).join(", ")}.`
-        : "Pending: none.",
-      ...this.#unknownLine(),
-    );
-    const served = this.#servedEdges();
-    const names = served.edges.map(
-      (e) => e.affordanceId + (e.highEffect ? " [high-effect]" : ""),
-    );
-    if (served.escape) names.push("leave-journey");
-    lines.push(
-      `Available now: ${names.length > 0 ? names.join(", ") : "(nothing on this page)"}.`,
-    );
-
-    return {
-      node: this.#node,
-      version: this.#version,
-      frame: this.#frameCopy(),
-      text: lines.join("\n"),
-    };
-  }
-
-  // -------------------------------------------------------------------------
-  // groundTruth — the authoritative FACTS block (what HAPPENED, nothing else)
-  // -------------------------------------------------------------------------
-
-  /**
-   * What this session ACTUALLY did, in words a model is told outrank the
-   * conversation: where it is, every attempt and how each came to rest, what a
-   * human is still deciding, and what the app has not answered yet.
-   *
-   * The sibling of {@link Session.contextBrief}, and separate from it on
-   * purpose. The brief serves position + options + narrative, and the field
-   * exposed a structural hole in that: a REFUSED fire is a gap-ledger row, not
-   * a transition, so failed attempts never appeared in it. With the failures
-   * invisible and nothing else grounding it, a model narrated an entire flow
-   * — "name set, recipe selected" — having called zero tools. Its own prose had
-   * become its context. This block merges BOTH ledgers so a refusal is as
-   * visible as a success, and states the anti-narration sentence outright when
-   * nothing has happened at all.
-   *
-   * Facts only. Options are whats_here's job, values and payloads belong to the
-   * data channel, and nothing here interprets: one line per occurrence.
-   */
-  groundTruth(opts?: GroundTruthOptions): GroundTruth {
-    const sinceVersion = opts?.sinceVersion;
-    const max = opts?.maxAttempts ?? 20;
-    // Walked ONCE and rendered LAST: the rows are cheap references, the lines
-    // are strings, and a long session must not build five thousand of them to
-    // print twenty.
-    const all = this.#attemptRows();
-    const attempts =
-      sinceVersion === undefined
-        ? all
-        : all.filter((row) => row.at >= sinceVersion);
-    const omitted = Math.max(0, attempts.length - max);
-    const shown = attempts.slice(-max);
-
-    const lines: string[] = [FACTS_HEADER, ...this.positionLines()];
-    if (shown.length === 0) {
-      // THE anti-narration sentence — said plainly, because the failure it
-      // answers was a model filling a silence with its own prose.
-      //
-      // It claims the whole SESSION, so it is only said where that is true. A
-      // cursor that hides real earlier attempts gets the cursor's own sentence
-      // and their count instead: a block a model is told to trust above its own
-      // memory can never be the thing that denies what happened.
-      lines.push(
-        all.length > 0
-          ? `No actions have been performed since version ${sinceVersion} — ${all.length} earlier attempt(s) this session are not listed.`
-          : NOTHING_ATTEMPTED,
-      );
-    } else {
-      lines.push(
-        sinceVersion !== undefined
-          ? `Attempts since version ${sinceVersion} (now ${this.#version}):`
-          : `Attempts so far (version ${this.#version}):`,
-      );
-      if (omitted > 0) lines.push(`  … ${omitted} earlier attempt(s) omitted.`);
-      for (const row of shown) lines.push(`  • ${this.#attemptLine(row)}`);
-    }
-    // Four states, four authored lines, every one routed through #actionLabel so
-    // an id the graph does not have renders as a constant.
-    //
-    // The answered lines exist because marking an ask ANSWERED would otherwise
-    // silence the awaiting line in exactly the window that matters most: a
-    // recorded human approval that nothing has acted on yet, and a no the agent
-    // might quietly re-ask around. `by` and `note` are deliberately NOT rendered —
-    // they are caller-supplied runtime strings, and this block carries structural
-    // facts only. `by` is the AUDIT field; facts gets the fact.
-    //
-    // BOUNDED WHERE IT CAN BE MINTED, and only there. Under enforcement every
-    // distinct input mints a new ask, so a model calling all turn could add a
-    // line per call to the one block it is told to trust ABOVE its own account —
-    // the attempts list caps itself eleven lines above for exactly this reason.
-    // The OLDEST cards are the ones kept: burying the question a person is
-    // actually looking at under forty fresh ones is the move this refuses.
-    // Answered lines are never capped — only a human-side door writes one, so
-    // their number is the person's own doing and hiding a recorded decision is
-    // the one thing this block must never do.
-    let awaitingShown = 0;
-    let awaitingOmitted = 0;
-    for (const ask of this.#openAsks.values()) {
-      const what = this.#actionLabel(ask.affordanceId, ask.does);
-      if (ask.answer === undefined) {
-        if (awaitingShown < max) {
-          lines.push(`Awaiting the human's decision: ${what} (${ask.askId}).`);
-          awaitingShown++;
-        } else awaitingOmitted++;
-      } else if (ask.revoked === true) {
-        // The third word, in the same status plumbing as its two siblings — a
-        // block that kept saying "approved, not yet done" about a withdrawn yes
-        // would be instructing the model to fire into APPROVAL_REVOKED forever.
-        lines.push(
-          `The human withdrew their approval: ${what} (${ask.askId}).`,
-        );
-      } else if (ask.answer === "approved" && ask.spent !== true) {
-        lines.push(
-          `Approved by the human, not yet done: ${what} (${ask.askId}).`,
-        );
-      } else if (ask.answer === "declined") {
-        lines.push(`The human declined: ${what} (${ask.askId}).`);
-      }
-    }
-    if (awaitingOmitted > 0) {
-      lines.push(
-        `  … ${awaitingOmitted} more await the human's decision, not listed.`,
-      );
-    }
-    // A DECISION THAT IS A PERSON'S, for every such control OFFERED HERE and not
-    // known made — one authored line apiece, beside the cards above because both
-    // are about whose turn it is.
-    //
-    // OFFERED-HERE is the scope, and it is the same `available()` view every
-    // serving surface reads: this block describes the room the person is
-    // standing in, and a decision elsewhere is `decisions()`'s to carry and the
-    // journey tool's to speak for.
-    //
-    // The whole walk is skipped where nothing declares one, so an app that
-    // declares nothing pays nothing and prints nothing.
-    //
-    // CAPPED BY THE SAME DIAL as the awaiting lines. These are
-    // declaration-bounded — a model cannot mint them — but the block a model
-    // trusts above its own account stays bounded by one number regardless.
-    const declared = this.decisions();
-    if (declared.length > 0) {
-      const unmade = new Set(
-        declared
-          .filter((row) => row.made !== true)
-          .map((row) => row.affordanceId),
-      );
-      const here = this.available().edges.filter((edge) =>
-        unmade.has(edge.affordanceId),
-      );
-      for (const edge of here.slice(0, max)) {
-        lines.push(
-          DECISION_WITH_THE_HUMAN(this.#actionLabel(edge.affordanceId)),
-        );
-      }
-      const decisionsOmitted = here.length - max;
-      if (decisionsOmitted > 0) {
-        lines.push(
-          `  … ${decisionsOmitted} more decisions here are the human's, not listed.`,
-        );
-      }
-    }
-    const pend = this.pending();
-    if (pend.length > 0) {
-      lines.push(
-        `Awaiting the app's report: ${pend.map((p) => this.#actionLabel(p.affordanceId, p.does)).join(", ")}.`,
-      );
-    }
-    lines.push(...this.#unknownLine());
-    // WORK THE APP SAYS IT IS STILL DOING — the same shape as the line above,
-    // and for a reason the line above cannot cover: a fire settles when the app
-    // reports its delta, and the app may keep working long after that. Before
-    // this, the block said nothing at all about the one thing still happening.
-    //
-    // TWO LINES, TWO FACTS, neither a substitute for the other. A BOUND row
-    // names its action through #actionLabel — registry-derived, the same door
-    // every other line here uses. An UNBOUND row gets the authored constant,
-    // because the only other thing it carries is the app's own label, and a
-    // runtime string never enters this block.
-    //
-    // CAPPED like the awaiting lines and the attempts list: work rows are minted
-    // by app code, a leaked handle mints them in a loop, and this is the one
-    // block a model is told to weigh above its own memory.
-    const work = this.openWork();
-    const workNames = [
-      ...new Set(
-        work
-          .filter((row) => row.transitionId !== undefined)
-          .map((row) => this.#actionLabel(row.affordanceId, row.does)),
-      ),
-    ];
-    if (workNames.length > 0) {
-      lines.push(
-        `The app is still working on: ${workNames.slice(0, max).join(", ")}.`,
-      );
-      const moreWork = workNames.length - max;
-      if (moreWork > 0)
-        lines.push(
-          `  … ${moreWork} more the app says it is working on, not listed.`,
-        );
-    }
-    if (work.some((row) => row.transitionId === undefined))
-      lines.push(WORK_NOT_TIED_TO_AN_ACTION);
-    return { node: this.#node, version: this.#version, text: lines.join("\n") };
-  }
-
-  /**
-   * WHERE the reader is — the cursor section of the facts block. Protected
-   * because the tree layer knows one more true thing about position (focus
-   * below the page level) and says it the same way contextBrief already does.
-   */
-  protected positionLines(): string[] {
-    return [`You are on: ${this.#nodeLabel(this.#node)}.`];
-  }
-
-  /**
-   * WHERE INSIDE the current node the reader is — the served half of the same
-   * fact, and `null` when there is nothing more to say than the node itself.
-   *
-   * Null here, always: a flat graph has no container tree, so there is nothing
-   * below a page for anyone to be in. The tree layer overrides it with the
-   * observed focus, and one getter is what keeps the facts block, the brief and
-   * every served result quoting the same answer rather than three.
-   */
-  get lookingAt(): string | null {
-    return null;
-  }
-
-  /**
-   * Every attempt, both ledgers merged — the transitions somebody fired and the
-   * gap rows for the fires this session refused.
-   *
-   * Ordered by CURSOR VERSION, not by timestamp, and that is a proof rather
-   * than a heuristic: a refusal never bumps the version, and a recorded fire
-   * bumps it immediately, so every row carrying version V happened inside the
-   * window that ONE transition closed — refusals first, the transition last.
-   * Timestamps could only tie at millisecond grain and invent an order.
-   *
-   * 'dead-end' rows are absent (not an attempt to act), and so is nearly every
-   * 'reported' row: those carry runtime free text, and this block admits none.
-   * THE ONE EXCEPTION is a row that marks itself
-   * {@link ReportGapOptions.actionsMayBeStale} — a report that the list of
-   * actions being served could not be refreshed. It is not an attempt either, but
-   * it is the one thing a reader of this block cannot afford to be missing: every
-   * other line here is about what happened, and this one is about whether the
-   * room being described is still the room. It renders as an AUTHORED line; the
-   * row's own `request` never crosses.
-   *
-   * References, not sentences — the caller slices first and renders after.
-   */
-  #attemptRows(): AttemptRow[] {
-    const rows: AttemptRow[] = [];
-    for (const gap of this.#gaps) {
-      if (gap.kind === "fire-rejected")
-        rows.push({ at: gap.version, rank: 0, gap });
-      else if (gap.kind === "reported" && gap.actionsMayBeStale === true) {
-        rows.push({ at: gap.version, rank: 0, gap });
-      }
-    }
-    for (const t of this.#transitions) {
-      if (t.cause.kind === "fired")
-        rows.push({ at: t.cursorVersion, rank: 1, fired: t });
-    }
-    rows.sort((a, b) => a.at - b.at || a.rank - b.rank);
-    return rows;
-  }
-
-  /** One row in plain words — a refused fire, a recorded one, or a failed re-read. */
-  #attemptLine(row: AttemptRow): string {
-    if (row.rank === 1) return this.#firedLine(row.fired);
-    return row.gap.kind === "reported"
-      ? READ_FAILED_LINE
-      : this.#refusedLine(row.gap);
-  }
-
-  /** A fire this session refused: it did not happen, and the reason is the typed one. */
-  #refusedLine(gap: GapRecord): string {
-    /* v8 ignore next -- the `?? 'someone'` arm is unreachable: every refusal row is written by recordRejection, which stamps the principal that reached for the action. It exists so a row from an older release still reads as a sentence. */
-    const who = gap.principal ?? "someone";
-    const what = this.#actionLabel(gap.affordanceId, gap.does);
-    // A commit gate's refusal, not a fire's — the ONE row that carries a journey.
-    // Saying "fired" about it would report an attempt that never happened,
-    // inside the block whose whole job is not doing that.
-    if (gap.journeyId !== undefined) {
-      return `did NOT happen — ${who}'s attempt to start ${gap.journeyId} was refused: ${gap.rejectionReason} (its first step is ${what})`;
-    }
-    return `did NOT happen — ${who}'s fire of ${what} was refused: ${gap.rejectionReason}`;
-  }
-
-  /** The standing line that outlives the turn a fire was lost in, or nothing. */
-  #unknownLine(): string[] {
-    const names = this.unknownOutcomes().map((row) => this.#actionLabel(row.affordanceId, row.does));
-    return names.length === 0
-      ? []
-      : [`Outcome unknown (may have happened, do not repeat): ${[...new Set(names)].join(", ")}.`];
-  }
-
-  /**
-   * One recorded fire, in plain words. The leads are graded and never rounded
-   * up: only a committed fire whose DECLARED effect was observed earns "DID
-   * happen", and a fire nobody could check says so instead of borrowing the
-   * stronger word. That grading is what makes the block worth trusting.
-   */
-  #firedLine(t: TransitionRecord): string {
-    const { lead, note } = attemptVerdict(t, this.#settlements.get(t.id)?.verifyHeld);
-    const notes = [
-      note,
-      ...(t.cause.inferred ? ["attributed by inference, not observed"] : []),
-    ];
-    return `${lead} — ${t.cause.principal} fired ${this.#actionLabel(t.cause.affordanceId, t.cause.does)} (${notes.join("; ")})`;
   }
 
   // -------------------------------------------------------------------------
@@ -7887,21 +5228,21 @@ export class Session {
    * answered in one place. Protected seam: NavSession keys repeats-container
    * handlers by instance ('cancel-order[o-123]'). Resolution order:
    *
-   *   (a) a registry handler wins, byte-identical to before navigate existed;
+   *   (a) a registry handler wins;
    *   (b) else, IF the session holds `navigate` AND the edge's gesture yields
    *       a literal href (an explicit url binding, else the fully-literal
    *       route of the page named by effect.navigatesTo), a SYNTHESIZED
    *       handler `() => navigate(href)` — it rides the existing invocation
    *       machinery, so resolve → 'performed' and throw → 'refused' with the
    *       honest rollback, exactly like a registered handler;
-   *   (c) else undefined → agent fires refuse NOT_MATERIALIZED as always.
+   *   (c) else undefined → NOT_MATERIALIZED (#buttonSays).
    *
    * click/tab/programmatic gestures NEVER synthesize — they are not addresses;
    * for them navigate changes only the WORDS of the refusal (FireResult.gesture).
    */
   protected handlerFor(
     affordanceId: string,
-    _opts: FireOptions,
+    _opts: Press,
   ): ActionHandler | undefined {
     const registered = this.#registry.handlerFor(affordanceId);
     if (registered) return registered;
@@ -7922,7 +5263,7 @@ export class Session {
    */
   protected resolveInvocation(
     affordanceId: string,
-    opts: FireOptions,
+    opts: Press,
   ): ResolvedInvocation | undefined {
     const handler = this.handlerFor(affordanceId, opts);
     if (handler === undefined) return undefined;
@@ -7966,8 +5307,7 @@ export class Session {
    * registry edits apply immediately; the trace row + version bump flush once
    * per microtask, and a leave+enter of the same shape within one window
    * cancels to nothing (StrictMode double-mounts and HMR never pollute the
-   * trace). This also fixes the verified v1 gap: registerHandlers never bumped
-   * the version, so a plan made before a mount/unmount passed CAS after it.
+   * trace).
    */
   protected noteStructureChange(): void {
     if (this.#structureFlushScheduled) return;
@@ -8008,10 +5348,6 @@ export class Session {
       this.#version++;
       this.#bumpStructure();
       this.#checkFrameAfterWorldChange();
-      // The served structure just changed under a stationary cursor — the one
-      // moment a page can become (or stop being) a room with no doors. Nobody
-      // reported a position, so only the never-trap question runs.
-      this.#cursorCameToRest({ kind: "unreported" });
     });
   }
 
@@ -8085,7 +5421,6 @@ export class Session {
     record.effectVerified = settleOpts?.forceUnobservable
       ? "unobservable" // tapless settlement: no report will ever exist to check against
       : writesObserved(aff, delta);
-    let cursorHopped = false;
     if (aff.effect?.navigatesTo) {
       // Declared target = expectation, flagged as a CLAIM; sync() records reality.
       record.toNode = aff.effect.navigatesTo;
@@ -8115,7 +5450,6 @@ export class Session {
         // router's confirmation — a sync that changes no node — still counts as
         // the first report of it.
         this.#positionReported = false;
-        cursorHopped = true;
       }
     } else {
       // A non-navigating affordance never moves the record's cursor — even if
@@ -8135,26 +5469,6 @@ export class Session {
     }
     this.#emitTransition(record); // now committed — observers see the settled record
     this.#checkFrameAfterWorldChange();
-    // A claimed navigation just moved the cursor: the same rest sync() takes,
-    // minus the observation — nothing has confirmed this hop, and the app's own
-    // handler has not even run yet.
-    if (cursorHopped) this.#cursorCameToRest({ kind: "unreported" });
-  }
-
-  /** The disclosure filter: full slice normally; frame steps + escape roles when a frame is open. */
-  #servedEdges(): { edges: AvailableEdge[]; escape: boolean } {
-    const edges = this.available().edges;
-    if (!this.#frame) return { edges, escape: false };
-    const steps = this.spec.journeys[this.#frame.journeyId].steps;
-    return {
-      edges: edges.filter(
-        (e) =>
-          steps.includes(e.affordanceId) ||
-          e.role === "cancel" ||
-          e.role === "back",
-      ),
-      escape: true,
-    };
   }
 
   /**
@@ -8186,14 +5500,6 @@ export class Session {
       : null;
   }
 
-  #nodeLabel(name: string): string {
-    return nodeLabel(this.spec, name);
-  }
-
-  #actionLabel(id: string | undefined, captured?: string): string {
-    return actionLabel(this.spec, id, captured);
-  }
-
   /**
    * FREEZE WHAT THE APP SAYS THIS ACTION DOES, NOW — the one door every history
    * row goes through to capture its {@link Cause.does}, and the only place the
@@ -8210,10 +5516,14 @@ export class Session {
    * `hasOwn`, because 'constructor' is truthy on any plain object and would sail
    * straight through a lookup — the same reason `actionLabel` uses it.
    */
-  #captureDoes(id: string): { does?: string } {
-    return Object.hasOwn(this.spec.affordances, id)
-      ? { does: this.spec.affordances[id].description }
-      : {};
+  #captureDoes(id: string, instance?: string): { does?: string } {
+    const does = Object.hasOwn(this.spec.affordances, id) ? this.wordsOf(id, instance) : undefined;
+    return does === undefined ? {} : { does };
+  }
+
+  /** What the app says that a declared action does. In the tree a row can say it for itself, and for no other. */
+  protected wordsOf(id: string, _instance: string | undefined): string | undefined {
+    return this.spec.affordances[id]!.description;
   }
 
   /**
@@ -8222,7 +5532,7 @@ export class Session {
    * log, under the session's dials. Nothing holds the frame after its commit.
    *
    * - Reads: see `#frameReading`. Filed under the transition's id for `why()`
-   *   (`#readsByStep`); an empty key is not filed, as 2.6.1's read tap skipped it.
+   *   (`#readsByStep`); an empty key is not filed.
    * - Writes: every reported key is staged as a `set`; a key in `#redacted`
    *   with the whole-value scrub, so the log carries footprintjs's 'REDACTED'
    *   and the heap the value.
@@ -8261,10 +5571,6 @@ export class Session {
     return frame;
   }
 }
-
-/** Whether the app wants the yes of a person for it, whatever this session does about that by itself. */
-const wantsYes = ({ highEffect, principalPolicy }: HeldTo): boolean =>
-  highEffect || principalPolicy?.requiresHumanApproval === true;
 
 /** The scrub a `redactedKeys` write carries: the log shows the placeholder for the whole value. */
 const REDACT_WHOLE: WriteScrub = Object.freeze({ whole: true });

@@ -4,7 +4,7 @@ title: DependencyEdge
 
 # Interface: DependencyEdge
 
-Defined in: [src/atom/types.ts:3164](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3164)
+Defined in: [src/atom/types.ts:2167](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2167)
 
 B depends on A when A's declared writes overlap B's guard keys — DERIVED, never authored.
 
@@ -14,7 +14,7 @@ B depends on A when A's declared writes overlap B's guard keys — DERIVED, neve
 
 > **affordanceId**: `string`
 
-Defined in: [src/atom/types.ts:3165](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3165)
+Defined in: [src/atom/types.ts:2168](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2168)
 
 ***
 
@@ -22,4 +22,4 @@ Defined in: [src/atom/types.ts:3165](https://github.com/footprintjs/hcifootprint
 
 > **viaKeys**: `string`[]
 
-Defined in: [src/atom/types.ts:3166](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L3166)
+Defined in: [src/atom/types.ts:2169](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2169)

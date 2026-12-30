@@ -4,9 +4,9 @@
  * `{ ok: false, … }` is the failure vocabulary this library itself speaks —
  * FireResult's own rejection arms, commitJourney's typed UNKNOWN_JOURNEY — so an
  * app author mirroring that convention in their handler is speaking to us on
- * purpose. Until now only a `throw` reached the failure path, so a returned
- * failure was recorded as a SUCCESSFUL transition carrying the failure object
- * as `produced` data. That is the lie this module exists to stop.
+ * purpose. If only a `throw` reached the failure path, a returned failure would
+ * be recorded as a SUCCESSFUL transition carrying the failure object as
+ * `produced` data. That is the lie this module exists to stop.
  *
  * The test is deliberately narrow, because a false positive is worse than a
  * miss: it would flip a legitimate committed transition to rejected.
@@ -19,6 +19,8 @@
  * ordinary domain payloads.
  */
 
+import type { FireSettlement } from '../atom/types.js';
+
 /** A handler return that declares its own failure in the library's vocabulary. */
 export interface ReturnedFailure {
   ok: false;
@@ -26,12 +28,37 @@ export interface ReturnedFailure {
 }
 
 export function isReturnedFailure(value: unknown): value is ReturnedFailure {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    Object.prototype.hasOwnProperty.call(value, 'ok') &&
-    (value as { ok: unknown }).ok === false
-  );
+  return says(value, false) || isAnothersFailure(value);
+}
+
+/** The function hands on how another press has failed. So it has run itself, whatever it has done. */
+export const isAnothersFailure = (value: unknown): boolean => endOfAnother(value)?.effectStatus === 'refused';
+
+const says = (value: unknown, ok: unknown): boolean =>
+  typeof value === 'object' && value !== null && Object.hasOwn(value, 'ok') && (value as { ok: unknown }).ok === ok;
+
+/** What a session has answered itself, and the names that stood in it when it went out. */
+const answers = new WeakMap<object, readonly string[]>();
+
+/** A function can hand on how another press has ended. Then its own has ended in the same way. */
+const endOfAnother = (value: unknown) => (answers.has(value as object) ? (value as Partial<FireSettlement>) : undefined);
+
+/** Marks an answer of the session, so that {@link saidByApp} knows it again. */
+export function ownAnswer<T extends object>(answer: T): T {
+  answers.set(answer, Object.keys(answer));
+  return answer;
+}
+
+/**
+ * What the app says by what its function has given back. A function can hand on what the session answered, as
+ * `() => session.updateState({ … })` does. That says nothing of the app, so only what the app has put into it is left.
+ * Known by the object itself: one of the app that looks the same is data.
+ */
+export function saidByApp(returned: unknown): unknown {
+  const own = answers.get(returned as object);
+  if (own === undefined) return returned;
+  const more = Object.entries(returned as object).filter(([name]) => !own.includes(name));
+  return more.length > 0 ? Object.fromEntries(more) : undefined;
 }
 
 /**
@@ -59,12 +86,7 @@ export interface UnknownOutcomeReturn {
   error?: unknown;
 }
 
-/** As narrow as {@link isReturnedFailure}: an own `ok`, strictly `'unknown'`. */
+/** As narrow as {@link isReturnedFailure}: an own `ok`, strictly `'unknown'`, or another press that has ended so. */
 export function isUnknownOutcome(value: unknown): value is UnknownOutcomeReturn {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    Object.prototype.hasOwnProperty.call(value, 'ok') &&
-    (value as { ok: unknown }).ok === 'unknown'
-  );
+  return says(value, 'unknown') || endOfAnother(value)?.transition?.outcomeUnknown === true;
 }

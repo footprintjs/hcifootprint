@@ -17,9 +17,10 @@
  * 4. It never takes another fire's report.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, contextful, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph, contextful } from '../src/index.js';
 import type { ConcurrencyPolicy, FireResult, SessionOptions, VerifyContract } from '../src/index.js';
 import { isUnknownOutcome } from '../src/traverse/handler-result.js';
+import { agentPress } from './agent-press.js';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 const ok = (fired: FireResult): Extract<FireResult, { ok: true }> => {
@@ -71,8 +72,10 @@ function shop(
       finish: async () => lost(),
     },
   });
-  const press = () => session.fire('checkout.place-order', { source: 'agent' });
-  return { session, server, press, port: serveToAgent(session) };
+  const press = () => agentPress(session, 'checkout.place-order');
+  /** How a fire stands now: its row, whatever was learned after it settled. */
+  const now = (id: string) => session.transitions().find((row) => row.id === id);
+  return { session, server, press, now };
 }
 
 describe('the shape is narrow', () => {
@@ -99,54 +102,20 @@ describe('it is neither a success nor a refusal', () => {
   });
 
   it('a declined card still reads as refused, with no unknown marker', async () => {
-    const { press, port } = shop({ handler: () => ({ ok: false, error: 'Card declined' }) });
-    const fired = ok(press());
-    expect((await fired.whenSettled).effectStatus).toBe('refused');
-    const answer = port.call('shop.did_it_work', { transitionId: fired.transition.id });
-    expect(answer).toMatchObject({ effectStatus: 'refused', outcome: 'rejected' });
-    expect(answer).not.toHaveProperty('outcomeUnknown');
+    const { press } = shop({ handler: () => ({ ok: false, error: 'Card declined' }) });
+    const settled = await ok(press()).whenSettled;
+    expect(settled).toMatchObject({ effectStatus: 'refused', outcome: 'rejected' });
+    expect(settled.transition).not.toHaveProperty('outcomeUnknown');
   });
 
-  it('tells the model not to repeat it and not to call it failed', async () => {
-    const { press, port } = shop();
-    const fired = ok(press());
-    await fired.whenSettled;
-    const answer = port.call('shop.did_it_work', { transitionId: fired.transition.id });
-    expect(answer).toMatchObject({ settled: true, effectStatus: 'unobservable', outcomeUnknown: true });
-    expect(answer.howToAct).toMatch(/may or may not have happened/i);
-    expect(answer.howToAct).toMatch(/do not perform it again/i);
-    expect(answer).not.toHaveProperty('outcomeNow');
-  });
-
-  it('a later turn sees it on the row and in the facts block', async () => {
-    const { session, press, port } = shop();
-    const id = ok(press()).transition.id;
+  it('a journey does not complete the step', async () => {
+    const { session, press } = shop();
+    session.commitJourney('buy');
+    ok(press());
     await tick();
-    const here = port.call('shop.whats_here') as unknown as { actions: Array<Record<string, unknown>> };
-    expect(here.actions.find((row) => row.action === 'checkout.place-order')).toMatchObject({ priorOutcomeUnknown: id });
-    expect(here.actions.find((row) => row.action === 'checkout.save-note')).not.toHaveProperty('priorOutcomeUnknown');
-    expect(session.groundTruth().text).toMatch(/MAY have happened/);
-    expect(session.groundTruth().text).not.toMatch(/DID happen|did NOT happen/);
-    expect(session.contextBrief().text).toMatch(/outcome unknown/);
-    expect(session.contextBrief().text).not.toMatch(/awaiting app state/);
-  });
-
-  it('a journey neither completes the step nor offers it again', async () => {
-    const { session, port } = shop();
-    const id = (port.call('shop.journey.buy', { step: 'place-order' }) as { transitionId: string }).transitionId;
-    await tick();
-    const next = port.call('shop.journey.buy');
     expect(session.journeyPlan('buy').steps[0].status).not.toBe('done');
-    expect(next).toMatchObject({
-      standing: 'in-progress',
-      readySteps: [],
-      laterSteps: [],
-      stepsWithUnknownOutcome: [{ step: 'checkout.place-order', transitionId: id }],
-    });
-    expect(next.howToAct).toMatch(/do not perform them again/i);
-    session.reject(id);
-    expect(port.call('shop.journey.buy')).toMatchObject({ readySteps: [{ step: 'checkout.place-order' }] });
-    expect(port.call('shop.journey.buy')).not.toHaveProperty('stepsWithUnknownOutcome');
+    expect(session.journeyStanding('buy').standing).toBe('in-progress');
+    expect(session.journeyFrame()?.status).toBe('open');
   });
 
   it('lists the fire for the app to reconcile, and drops it once answered', async () => {
@@ -188,18 +157,14 @@ describe('what may be pressed again', () => {
 });
 
 describe('the real answer may arrive later, beside the receipt', () => {
-  const asked = (world: ReturnType<typeof shop>, id: string) =>
-    world.port.call('shop.did_it_work', { transitionId: id });
-
   it('a state report naming the fire: it happened', async () => {
-    const world = shop();
-    const { id } = ok(world.press()).transition;
+    const { session, press, now } = shop();
+    const { id } = ok(press()).transition;
     await tick();
-    expect(world.session.updateState({ 'order.id': 'A1' }, { transitionId: id })).toMatchObject({ ok: true, attributed: true });
-    const answer = asked(world, id);
-    expect(answer).toMatchObject({ effectStatus: 'unobservable', outcome: 'pending', outcomeNow: 'committed' });
-    expect(answer).not.toHaveProperty('outcomeUnknown');
-    expect(world.session.groundTruth().text).toMatch(/DID happen/);
+    expect(session.updateState({ 'order.id': 'A1' }, { transitionId: id })).toMatchObject({ ok: true, attributed: true });
+    expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'unobservable', outcome: 'pending' });
+    expect(now(id)).toMatchObject({ outcome: 'committed' });
+    expect(now(id)).not.toHaveProperty('outcomeUnknown');
   });
 
   it('a report that names no fire is not an answer, even on the same state keys', async () => {
@@ -215,73 +180,74 @@ describe('the real answer may arrive later, beside the receipt', () => {
   });
 
   it('a late yes completes the journey step', async () => {
-    const { session, port } = shop();
-    const { transitionId } = port.call('shop.journey.buy', { step: 'place-order' }) as { transitionId: string };
+    const { session, press } = shop();
+    session.commitJourney('buy');
+    const { id } = ok(press()).transition;
     await tick();
-    session.updateState({ 'order.id': 'A1' }, { transitionId });
+    session.updateState({ 'order.id': 'A1' }, { transitionId: id });
     expect(session.journeyPlan('buy').steps[0].status).toBe('done');
-    expect(port.call('shop.journey.buy')).toMatchObject({ frame: 'completed', judgment: 'done' });
+    expect(session.leaveJourney()?.status).toBe('completed');
   });
 
   it('a fire already in the log takes its answer without a second entry or a page jump', async () => {
-    const { session, port } = shop();
-    const { id } = ok(session.fire('checkout.finish', { source: 'agent' })).transition;
+    const { session, now } = shop();
+    const { id } = ok(agentPress(session, 'checkout.finish')).transition;
     await tick();
     const entries = () => session.commitLog().filter((entry) => entry.runtimeStageId === id).length;
     expect(entries()).toBe(1);
     expect(session.observeEffect(id, { source: 'webhook', status: 'performed' }).ok).toBe(true);
-    expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({ outcome: 'pending', outcomeNow: 'committed' });
+    expect(session.settlementIfKnown(id)).toMatchObject({ outcome: 'pending' });
+    expect(now(id)).toMatchObject({ outcome: 'committed' });
     expect(entries()).toBe(1);
     expect(session.node).toBe('checkout');
   });
 
   it('reject(): it did not happen', async () => {
-    const world = shop();
-    const { id } = ok(world.press()).transition;
+    const { session, press, now } = shop();
+    const { id } = ok(press()).transition;
     await tick();
-    expect(world.session.reject(id).outcome).toBe('rejected');
-    expect(asked(world, id)).toMatchObject({ outcomeNow: 'rejected' });
-    expect(asked(world, id)).not.toHaveProperty('outcomeUnknown');
+    expect(session.reject(id).outcome).toBe('rejected');
+    expect(now(id)).toMatchObject({ outcome: 'rejected' });
+    expect(now(id)).not.toHaveProperty('outcomeUnknown');
   });
 
   it.each([
     ['performed', 'committed'],
     ['refused', 'rejected'],
-  ] as const)('observeEffect(%s) from a webhook', async (status, outcomeNow) => {
-    const world = shop({ concurrency: { mode: 'once' } });
-    const { id } = ok(world.press()).transition;
+  ] as const)('observeEffect(%s) from a webhook', async (status, outcome) => {
+    const { session, press, now } = shop({ concurrency: { mode: 'once' } });
+    const { id } = ok(press()).transition;
     await tick();
-    expect(world.session.observeEffect(id, { source: 'webhook', status })).toMatchObject({ ok: true, settled: false });
-    expect(asked(world, id)).toMatchObject({ outcomeNow });
-    expect(asked(world, id)).not.toHaveProperty('outcomeUnknown');
-    expect(world.press().ok).toBe(status === 'refused');
+    expect(session.observeEffect(id, { source: 'webhook', status })).toMatchObject({ ok: true, settled: false });
+    expect(now(id)).toMatchObject({ outcome });
+    expect(now(id)).not.toHaveProperty('outcomeUnknown');
+    expect(press().ok).toBe(status === 'refused');
   });
 
   it("a late report the app's own check accepts is a yes", async () => {
-    const world = shop({ concurrency: { mode: 'once' }, verify: { 'order.id': { eq: 'A1' } } });
-    const { id } = ok(world.press()).transition;
+    const { session, press, now } = shop({ concurrency: { mode: 'once' }, verify: { 'order.id': { eq: 'A1' } } });
+    const { id } = ok(press()).transition;
     await tick();
-    world.session.updateState({ 'order.id': 'A1' }, { transitionId: id });
-    expect(asked(world, id)).toMatchObject({ outcomeNow: 'committed' });
-    expect(world.session.groundTruth().text).toMatch(/DID happen/);
-    expect(world.press().ok).toBe(false);
+    session.updateState({ 'order.id': 'A1' }, { transitionId: id });
+    expect(now(id)).toMatchObject({ outcome: 'committed' });
+    expect(press().ok).toBe(false);
   });
 
   it('a webhook yes against a check that does not hold settles nothing, and once stays closed', async () => {
     // The reply was lost, so this screen may simply be out of date. Two sources
     // disagree: that is still "nobody knows", never a licence to pay again.
-    const world = shop({ concurrency: { mode: 'once' }, verify: { 'order.id': { eq: 'A1' } } });
-    const { id } = ok(world.press()).transition;
+    const { session, press, now } = shop({ concurrency: { mode: 'once' }, verify: { 'order.id': { eq: 'A1' } } });
+    const { id } = ok(press()).transition;
     await tick();
     const paid = { source: 'webhook', status: 'performed' } as const;
-    expect(world.session.observeEffect(id, paid)).toMatchObject({ ok: true, settled: false });
-    expect(asked(world, id)).toMatchObject({ outcomeUnknown: true });
-    expect(world.session.observationsOf(id)).toMatchObject([paid]);
-    expect(world.press()).toMatchObject({ ok: false, reason: 'DUPLICATE_EXECUTION' });
+    expect(session.observeEffect(id, paid)).toMatchObject({ ok: true, settled: false });
+    expect(now(id)).toMatchObject({ outcomeUnknown: true });
+    expect(session.observationsOf(id)).toMatchObject([paid]);
+    expect(press()).toMatchObject({ ok: false, reason: 'DUPLICATE_EXECUTION' });
     // The state catches up, and the same report now answers it.
-    world.session.updateState({ 'order.id': 'A1' });
-    world.session.observeEffect(id, paid);
-    expect(asked(world, id)).toMatchObject({ outcomeNow: 'committed' });
+    session.updateState({ 'order.id': 'A1' });
+    session.observeEffect(id, paid);
+    expect(now(id)).toMatchObject({ outcome: 'committed' });
   });
 
   it('answers once: a second named report is refused by name', async () => {
@@ -298,7 +264,7 @@ describe('it never takes a neighbour’s report', () => {
     const { session, press } = shop();
     const lost = ok(press()).transition.id;
     await tick();
-    const note = ok(session.fire('checkout.save-note', { source: 'agent' })).transition.id;
+    const note = ok(agentPress(session, 'checkout.save-note')).transition.id;
     await tick();
     session.updateState({ note: 'hello' });
     const outcome = (id: string) => session.transitions().find((row) => row.id === id)?.outcome;
@@ -317,18 +283,18 @@ describe('it never takes a neighbour’s report', () => {
 
 describe('fires that commit before the handler runs', () => {
   it('a claimed navigation is withdrawn: nobody knows the app left the page', async () => {
-    const { session, port } = shop();
-    const fired = ok(session.fire('checkout.finish', { source: 'agent' }));
+    const { session, now } = shop();
+    const fired = ok(agentPress(session, 'checkout.finish'));
     expect(session.node).toBe('thanks');
     const settled = await fired.whenSettled;
     expect(settled).toMatchObject({ effectStatus: 'unobservable', outcome: 'pending' });
     expect(session.node).toBe('checkout');
-    expect(port.call('shop.did_it_work', { transitionId: fired.transition.id })).toMatchObject({ outcomeUnknown: true });
+    expect(now(fired.transition.id)).toMatchObject({ outcomeUnknown: true });
   });
 
   it('a page move the app reported is kept: that part was observed', async () => {
     const { session } = shop();
-    const fired = ok(session.fire('checkout.finish', { source: 'agent' }));
+    const fired = ok(agentPress(session, 'checkout.finish'));
     session.sync('thanks');
     expect(await fired.whenSettled).toMatchObject({ effectStatus: 'unobservable' });
     expect(session.node).toBe('thanks');
@@ -348,7 +314,7 @@ describe('fires that commit before the handler runs', () => {
     ['writes', { writes: ['order.id'] }],
     ['no writes', {}],
   ])('survives its component unmounting before the reply is lost (%s)', async (_, effect) => {
-    const { session, port } = shop();
+    const { session } = shop();
     let lose = (): void => {};
     const group = session.registerActions('checkout', {
       actions: {
@@ -360,13 +326,13 @@ describe('fires that commit before the handler runs', () => {
       },
     });
     await tick();
-    const fired = ok(session.fire('checkout.gift', { source: 'agent' }));
+    const fired = ok(agentPress(session, 'checkout.gift'));
     await tick();
     group.unregister();
     lose();
     expect(await fired.whenSettled).toMatchObject({ effectStatus: 'unobservable' });
     expect(session.unknownOutcomes()).toMatchObject([{ affordanceId: 'checkout.gift', does: 'Send a gift' }]);
-    expect(port.call('shop.whats_here').ok).not.toBe(false);
+    expect(() => session.available()).not.toThrow();
     expect(session.updateState({ 'order.id': 'A9' })).toMatchObject({ ok: true });
     expect(session.reject(fired.transition.id).outcome).toBe('rejected');
   });
@@ -406,14 +372,14 @@ describe("an answer the app gave before contact was lost counts as if it came af
         return { ok: 'unknown', error: 'reply lost' };
       },
     });
-    const { session, press, port } = world;
+    const { session, press } = world;
     const seen: Array<[string, boolean]> = [];
     session.on('transition', (row) => seen.push([row.outcome, row.outcomeUnknown === true]));
     const fired = ok(press());
     await tick();
     const [row] = session.transitions();
-    const told = port.call('shop.did_it_work', { transitionId: fired.transition.id });
-    return { row, told, seen, session, press, again: press().ok };
+    const receipt = session.settlementIfKnown(fired.transition.id);
+    return { row, receipt, seen, session, press, again: press().ok };
   }
 
   // The flag closes the fire first in every one of these, as done or (with a check) as refused.
@@ -421,10 +387,9 @@ describe("an answer the app gave before contact was lost counts as if it came af
     ['no check', undefined],
     ['a check the flag failed', check],
   ])('an outside no: it did not happen, and it may be tried again (%s)', async (_, verify) => {
-    const { row, told, seen, again } = await lostAfter(verify, [flag, outside('refused')]);
+    const { row, seen, again } = await lostAfter(verify, [flag, outside('refused')]);
     expect(row).toMatchObject({ outcome: 'rejected' });
     expect(row.outcomeUnknown).toBeUndefined();
-    expect(told).toMatchObject({ outcomeNow: 'rejected' });
     expect(seen.at(-1)).toEqual(['rejected', false]);
     expect(again).toBe(true);
   });
@@ -446,10 +411,9 @@ describe("an answer the app gave before contact was lost counts as if it came af
   });
 
   it('an outside yes, once the check holds: it happened, and it is not tried again', async () => {
-    const { row, told, seen, again } = await lostAfter(check, [flag, lands, outside('performed')]);
+    const { row, seen, again } = await lostAfter(check, [flag, lands, outside('performed')]);
     expect(row).toMatchObject({ outcome: 'committed' });
     expect(row.outcomeUnknown).toBeUndefined();
-    expect(told).toMatchObject({ outcomeNow: 'committed' });
     expect(seen.at(-1)).toEqual(['committed', false]);
     expect(again).toBe(false);
   });
@@ -501,10 +465,9 @@ describe("an answer the app gave before contact was lost counts as if it came af
   });
 
   it('an outside no that closed the fire itself keeps its receipt', async () => {
-    const { row, told } = await lostAfter(undefined, [outside('refused')]);
+    const { row, receipt } = await lostAfter(undefined, [outside('refused')]);
     expect(row).toMatchObject({ outcome: 'rejected' });
-    expect(told).toMatchObject({ effectStatus: 'refused' });
-    expect(told).not.toHaveProperty('outcomeNow'); // nothing was learned after it
+    expect(receipt).toMatchObject({ effectStatus: 'refused', outcome: 'rejected' }); // nothing was learned after it
   });
 
   it('the row says that the outside source is who answered', async () => {
@@ -631,14 +594,10 @@ describe("nothing the app's own code throws turns a lost reply into a failure", 
     ['that is a revoked proxy', () => ({ ok: 'unknown', error: revoked() })],
     ['that cannot be read at all', () => Object.defineProperty({ ok: 'unknown' }, 'error', { get: broken })],
   ])('an error %s', async (_, handler) => {
-    const { session, press, port } = shop({ concurrency: { mode: 'once' }, handler });
+    const { session, press } = shop({ concurrency: { mode: 'once' }, handler });
     const fired = ok(press());
     expect(await fired.whenSettled).toMatchObject({ effectStatus: 'unobservable', outcome: 'pending' });
     expect(session.unknownOutcomes()).toHaveLength(1);
-    expect(port.call('shop.did_it_work', { transitionId: fired.transition.id })).toMatchObject({
-      outcomeUnknown: true,
-      error: '(an error that cannot be read)',
-    });
     expect(press().ok).toBe(false);
   });
 });

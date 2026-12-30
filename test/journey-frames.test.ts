@@ -1,12 +1,13 @@
 /**
- * D11 — on-demand disclosure: serve journeys for planning, expand a journey's
- * tools only on commit, and demote when the world invalidates the journey.
- * Intra-journey dependencies are DERIVED from guards × effects, never authored.
+ * D11 — a journey is planned, committed to, and demoted when the world
+ * invalidates it. Intra-journey dependencies are DERIVED from guards × effects,
+ * never authored.
  */
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import { shop, initialState, okUpdate, wire } from './fixture.js';
 import type { Session } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 function loggedInAtCatalog(): Session {
   return shop().createSession({
@@ -63,7 +64,7 @@ describe('the order a journey’s steps actually unlock in — derived, never au
 });
 
 describe('committing to a journey, and always being able to walk out of it', () => {
-  it('typed rejections: UNKNOWN_JOURNEY, PRECONDITION_FAILED, STALE_CURSOR, FRAME_ALREADY_OPEN', () => {
+  it('typed rejections: UNKNOWN_JOURNEY, PRECONDITION_FAILED, FRAME_ALREADY_OPEN', () => {
     const s = commitReady(shop().createSession({ node: 'catalog', state: initialState }));
     expect(s.commitJourney('ghost', {})).toMatchObject({ ok: false, reason: 'UNKNOWN_JOURNEY', known: ['purchase'] });
     expect(s.commitJourney('purchase')).toMatchObject({
@@ -72,15 +73,12 @@ describe('committing to a journey, and always being able to walk out of it', () 
       evidence: [expect.objectContaining({ key: 'authenticated', result: false })],
     });
 
-    const v = s.version;
     s.updateState({ authenticated: true }, { stimulus: 'push' });
-    expect(s.commitJourney('purchase', { expectedVersion: v })).toMatchObject({ ok: false, reason: 'STALE_CURSOR' });
-
     expect(s.commitJourney('purchase')).toMatchObject({ ok: true });
     expect(s.commitJourney('purchase')).toMatchObject({ ok: false, reason: 'FRAME_ALREADY_OPEN', journeyId: 'purchase' });
   });
 
-  it('commit and leave both bump the version (the served world changed)', () => {
+  it('commit and leave both bump the version', () => {
     const s = commitReady(loggedInAtCatalog());
     const v0 = s.version;
     const committed = s.commitJourney('purchase');
@@ -117,7 +115,7 @@ describe('committing to a journey, and always being able to walk out of it', () 
     const completed = g.createSession({ node: 'a' });
     completed.registerHandlers({ group: 'app', handlers: { 'step-1': () => undefined } });
     completed.commitJourney('one-step');
-    const fired = completed.fire('step-1', { source: 'agent' });
+    const fired = agentPress(completed, 'step-1');
     if (!fired.ok) throw new Error('the registered step should fire');
     expect(completed.journeyFrame()!.firedSteps).toEqual(['step-1']);
     expect(completed.journeyStanding('one-step').standing).toBe('in-progress');
@@ -128,54 +126,6 @@ describe('committing to a journey, and always being able to walk out of it', () 
 
   it('leaveJourney() with no frame open is a null no-op', () => {
     expect(loggedInAtCatalog().leaveJourney()).toBeNull();
-  });
-});
-
-describe('disclosure — toMCPTools() while a frame is open', () => {
-  it('serves ONLY the frame journey\'s fireable steps + escape tools', () => {
-    const s = shop().createSession({
-      node: 'cart',
-      state: { ...initialState, authenticated: true, cartCount: 2 },
-    });
-    // Full slice at cart: proceed-to-checkout, open-help, go-home
-    const before = s.toMCPTools().map((t) => t.name);
-    expect(before).toContain('shop.open-help');
-
-    expect(commitReady(s).commitJourney('purchase')).toMatchObject({ ok: true });
-    const during = s.toMCPTools().map((t) => t.name);
-    expect(during).toContain('shop.proceed-to-checkout'); // frame step, fireable here
-    expect(during).toContain('shop.go-home'); // role 'back' = always-served escape
-    expect(during).toContain('shop.leave-journey'); // synthetic escape
-    expect(during).not.toContain('shop.open-help'); // not in journey, not an escape role
-    expect(during).not.toContain('shop.add-to-cart'); // frame step but not on this page
-
-    s.leaveJourney();
-    expect(s.toMCPTools().map((t) => t.name)).toContain('shop.open-help'); // full slice restored
-  });
-
-  it('the leave-journey descriptor is authored-class text with a no-parameter schema', () => {
-    const s = shop().createSession({
-      node: 'cart',
-      state: { ...initialState, authenticated: true, cartCount: 1 },
-    });
-    commitReady(s).commitJourney('purchase');
-    const leave = s.toMCPTools().find((t) => t.name === 'shop.leave-journey')!;
-    expect(leave.description).toContain('Leave the current journey (purchase)');
-    expect(leave.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false });
-  });
-
-  it("the affordance id 'leave-journey' is reserved at build time", () => {
-    expect(() =>
-      buildNavigationGraph('g', {
-        pages: {
-          a: {
-            actions: {
-              'leave-journey': { does: 'd', binding: { kind: 'element', locator: { role: 'button', name: 'x' } } },
-            },
-          },
-        },
-      }),
-    ).toThrow(/reserved/);
   });
 });
 
@@ -195,13 +145,12 @@ describe('inferred completions surface in the plan', () => {
 });
 
 describe('demotion — the world invalidates the committed journey', () => {
-  it('a stimulus that breaks the precondition demotes the frame and re-collapses disclosure', () => {
+  it('a stimulus that breaks the precondition demotes the frame', () => {
     const s = shop().createSession({
       node: 'cart',
       state: { ...initialState, authenticated: true, cartCount: 2 },
     });
     commitReady(s).commitJourney('purchase');
-    expect(s.toMCPTools().map((t) => t.name)).not.toContain('shop.open-help');
 
     const v = s.version;
     // session expired server-side — the journey's precondition (authenticated) breaks
@@ -209,7 +158,6 @@ describe('demotion — the world invalidates the committed journey', () => {
     expect(s.journeyFrame()).toBeNull();
     expect(s.frames().map((f) => f.status)).toEqual(['demoted']);
     expect(s.version).toBeGreaterThan(v + 1); // world change + demotion both bumped
-    expect(s.toMCPTools().map((t) => t.name)).toContain('shop.open-help'); // full slice again
   });
 
   it('a step guard failing does NOT demote — that is normal DAG progress', () => {

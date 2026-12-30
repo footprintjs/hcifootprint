@@ -4,7 +4,7 @@ title: ActionBindingContractSnapshot
 
 # Interface: ActionBindingContractSnapshot
 
-Defined in: [src/action/contracts.ts:89](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L89)
+Defined in: [src/action/contracts.ts:88](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L88)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/action/contracts.ts:89](https://github.com/footprintjs/hcifootp
 
 > `readonly` **complete**: `boolean`
 
-Defined in: [src/action/contracts.ts:91](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L91)
+Defined in: [src/action/contracts.ts:90](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L90)
 
 False means absent rows are unknown, never proof that a binding is missing.
 
@@ -22,4 +22,4 @@ False means absent rows are unknown, never proof that a binding is missing.
 
 > `readonly` **rows**: readonly [`ActionBindingContractRow`](/api/testing/interfaces/ActionBindingContractRow)\<`string`\>[]
 
-Defined in: [src/action/contracts.ts:92](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L92)
+Defined in: [src/action/contracts.ts:91](https://github.com/footprintjs/hcifootprint/blob/main/src/action/contracts.ts#L91)

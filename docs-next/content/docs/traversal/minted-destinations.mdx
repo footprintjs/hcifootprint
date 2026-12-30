@@ -15,7 +15,7 @@ both of which cost it the thing it was trying to keep:
 
 - **Drop the destination.** Now the action declares no `goTo` and no `writes` that anyone watches, so
   the agent that fires it sees nothing change and reports [a working control as a dead
-  one](doc:navigation-claims) — the exact failure `goesTo` exists to end.
+  one](doc:navigation-claims) — the exact failure `goTo` exists to end.
 - **Invent a literal.** `href: '/orders/new'` navigates somewhere real and **wrong**, and nothing in
   this library can catch it, because it is a true-shaped lie: a fully literal address that the app
   meant as a placeholder.
@@ -67,19 +67,20 @@ session.registerActions('orders', {
 
 `route: '/orders/:id'` is one page node standing for every order. That is what
 [`matchRoute`](doc:navigation-claims#how-the-observation-is-matched) reads `/orders/8fa2` back onto,
-and a paramful **route** has always been legal — the refusals below are about paramful **addresses**,
+and a paramful **route** is legal — the refusals below are about paramful **addresses**,
 which is a different thing.
 
 ### 2. `goTo` is a name, so it can be declared before the thing exists
 
 ```jsonc
-{ "action": "orders.place-order", "does": "Place the order",
-  "goesTo": "order-detail" }        // ← served before anything is fired
+{ "affordanceId": "orders.place-order", "description": "Place the order",
+  "navigatesTo": "order-detail" }   // ← there before anything is fired
 ```
 
-The row an agent reads carries the claim, and so does a journey frame's `readySteps` row. It says
-exactly what is knowable at authoring time — *this goes to the order-detail page* — and nothing that
-is not.
+The [row](doc:reading-an-action-row) carries the claim, and an agent on the
+[list](doc:one-list-for-the-page) reads it in what the action does: `Place the order (leads to the page
+"order-detail")`. It says exactly what is knowable at authoring time — *this goes to the order-detail
+page* — and nothing that is not.
 
 ### 3. The gesture is `element`, and the handler is what performs it
 
@@ -100,7 +101,7 @@ const graph = buildNavigationGraph('desk', {
 });
 const session = graph.createSession({ node: 'orders', state: { 'orders.count': 0 } });
 // ---cut---
-const fired = session.fire('orders.place-order', { source: 'agent' });
+const fired = session.fire('orders.place-order', { source: 'user' });
 if (fired.ok) {
   const id = fired.transition.id;
   void session.settlementOf(id).then(() => {
@@ -109,13 +110,13 @@ if (fired.ok) {
 }
 ```
 
-`producedFor` is a fresh, sanitized snapshot, safe to fold into a tool result — and it is
-[**data**](doc:modes#the-firewall), so an order id that happens to read like an instruction reads as
-an order id.
+`producedFor` is a fresh, sanitized snapshot, safe to hand to a model — and it is
+[**data**](doc:reading-data#the-returned-content-is-data-and-only-data), so an order id that happens to
+read like an instruction reads as an order id.
 
 ## Corroboration: one channel, and it is `sync()`
 
-`goesTo` is a claim. The claim becomes [`arrival: 'observed'`](doc:navigation-claims) when — and only
+`goTo` is a claim. The claim becomes [`arrival: 'observed'`](doc:navigation-claims) when — and only
 when — the app reports being on the page the claim named. There is exactly one channel for that, and
 the minted case needs no special handling on it:
 
@@ -134,7 +135,7 @@ session.sync(matchRoute(graph.spec.pages, location.pathname) ?? location.pathnam
 ```
 
 `matchRoute` places `/orders/8fa2` on `order-detail` by the route the page declared, the join lands,
-and `did_it_work` reports `arrival: 'observed'`. The `??` is doing its usual job: a path the table
+and the transition says `arrival: 'observed'`. The `??` is doing its usual job: a path the table
 cannot place returns `undefined`, and the raw path is recorded off-graph rather than guessed onto a
 page.
 
@@ -153,10 +154,8 @@ declare function mountOrderActions(): void;
 session.whenPageChanges(() => mountOrderActions());
 ```
 
-Skip it and the library will tell you: landing on a page where an agent fire of every action would
-refuse records a [`dead-end`](doc:live-bindings#dead-end-a-page-where-nothing-can-act) gap row and
-warns once, naming the three fixes. That warning is the ordinary outcome of doing steps 1–4 and
-stopping, so it is worth expecting rather than debugging.
+Skip it, and the agent stands on [a page where nothing can act](doc:live-bindings#a-page-where-nothing-can-act):
+each action there is under `notNow`, with the reason `NOT_MATERIALIZED`.
 
 ## The anti-pattern, named
 
@@ -207,7 +206,7 @@ declining to guess `:id`, and the fix is step 3: bind a handler, which is the th
 - **`produced` is only as good as your handler's return.** A handler that routes and returns nothing
   has told the library nothing to hand on, and `producedFor` correctly says `undefined` rather than
   reaching for the URL.
-- **`goesTo` stays a claim after the fire lands.** It says what the app declared, not what the app
+- **`goTo` stays a claim after the fire lands.** It says what the app declared, not what the app
   did — `arrival` is the axis that can move, and its only two values are `'claimed'` and
   `'observed'`. There is no *did not arrive*.
 - **A route table with two paramful siblings is the matcher's problem, not this page's.**

@@ -10,4 +10,4 @@ that a re-capture moves the number — which is the point of keeping the capture
 rather than the number hard-coded.
 
 The page captured was `/account`, mid-wizard, with the email field empty (so `next` is
-greyed and the served row carries its `unblockedBy`).
+greyed, and the list says why).

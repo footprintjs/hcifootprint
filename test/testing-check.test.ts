@@ -64,6 +64,15 @@ describe('the summary counts things the way a person reads them', () => {
     expect(health.summary).not.toContain('notes');
   });
 
+  it('counts each note, also one about a page', () => {
+    const graph = buildNavigationGraph('g', {
+      pages: { home: { actions: { go: { does: 'Go on', goTo: 'end' } } }, end: { actions: { act: { does: 'Act', writes: ['ping'] } } } },
+    });
+    const health = checkGraph(graph);
+    expect(health.findings.map(({ code }) => code)).toEqual(['dead-end-page', 'unconsumed-write']);
+    expect(health.summary).toContain('(2 advisory notes)');
+  });
+
   it('says “0 advisory notes”, plural, when there are none', () => {
     expect(checkGraph(shopGraph()).summary).toContain('(0 advisory notes)');
   });

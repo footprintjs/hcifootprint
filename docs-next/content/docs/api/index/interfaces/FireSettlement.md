@@ -4,7 +4,7 @@ title: FireSettlement
 
 # Interface: FireSettlement
 
-Defined in: [src/atom/types.ts:2035](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2035)
+Defined in: [src/atom/types.ts:1552](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1552)
 
 The final truth about one fire, delivered once through `FireResult.whenSettled`.
 
@@ -14,7 +14,7 @@ The final truth about one fire, delivered once through `FireResult.whenSettled`.
 
 > **effectStatus**: `"unobservable"` \| `"performed"` \| `"refused"`
 
-Defined in: [src/atom/types.ts:2037](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2037)
+Defined in: [src/atom/types.ts:1554](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1554)
 
 'pending' is excluded by construction — a final answer is never "not yet".
 
@@ -24,7 +24,7 @@ Defined in: [src/atom/types.ts:2037](https://github.com/footprintjs/hcifootprint
 
 > `optional` **error?**: `unknown`
 
-Defined in: [src/atom/types.ts:2051](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2051)
+Defined in: [src/atom/types.ts:1568](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1568)
 
 Why it was refused (or why the app lost contact, on an `outcomeUnknown`
 fire), when a handler failure caused the refusal: the thrown
@@ -40,7 +40,7 @@ would be a guess.
 
 > **outcome**: [`Settlement`](/api/index/type-aliases/Settlement)
 
-Defined in: [src/atom/types.ts:2039](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2039)
+Defined in: [src/atom/types.ts:1556](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1556)
 
 The record's outcome at the moment it came to rest.
 
@@ -50,7 +50,7 @@ The record's outcome at the moment it came to rest.
 
 > `optional` **produced?**: `unknown`
 
-Defined in: [src/atom/types.ts:2075](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2075)
+Defined in: [src/atom/types.ts:1591](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1591)
 
 The handler's return value, sanitized (parity with `Session.producedFor()`).
 
@@ -60,7 +60,7 @@ The handler's return value, sanitized (parity with `Session.producedFor()`).
 
 > **transition**: [`TransitionRecord`](/api/index/interfaces/TransitionRecord)
 
-Defined in: [src/atom/types.ts:2041](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2041)
+Defined in: [src/atom/types.ts:1558](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1558)
 
 A snapshot — never the live record, which may keep moving afterwards.
 
@@ -70,7 +70,7 @@ A snapshot — never the live record, which may keep moving afterwards.
 
 > `optional` **verifyHeld?**: `boolean` \| `"unevaluable"`
 
-Defined in: [src/atom/types.ts:2073](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2073)
+Defined in: [src/atom/types.ts:1589](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1589)
 
 What the action's declared [VerifyContract](/api/index/type-aliases/VerifyContract) said, once the fire came
 to rest: `true` it held, `false` it did not (and this settlement is
@@ -89,5 +89,4 @@ one name on the wire and print opposite values in a single payload
 (`verified: true` beside "the app was asked whether this happened, and
 answered no"). A status a reader can attribute to the wrong question is a
 status this library treats as unreported, so no axis here is called
-`verified` alone: this one says which contract held, and the state axis
-crosses the wire as `writesObserved`.
+`verified` alone: this one says which contract held.

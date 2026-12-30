@@ -3,7 +3,9 @@
  * the advisory-vs-error grounding rule and the report/gate helpers.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph } from '../src/index.js';
+import { createActions, createTrail, type Heard, type Refusal } from 'foottrailjs';
+import { buildNavigationGraph, type ActionDef } from '../src/index.js';
+import { joinActionList } from '../src/action-list/index.js';
 import { lintGraph, formatFindings, expectNoStaleLogic } from '../src/testing/index.js';
 import type { LintFinding } from '../src/testing/index.js';
 import { shopGraph } from './testing-fixture.js';
@@ -17,6 +19,48 @@ describe('a graph with nothing wrong is reported as having nothing wrong', () =>
 
   it('expectNoStaleLogic passes for a clean graph', () => {
     expect(() => expectNoStaleLogic(shopGraph())).not.toThrow();
+  });
+});
+
+describe('an action that wants a yes, and does not say what the yes is about', () => {
+  const found = (pay: object) => {
+    const actions = { pay: { does: 'Pay', goTo: 'home', ...pay } } as Record<string, ActionDef>;
+    return lintGraph(buildNavigationGraph('g', { pages: { home: { actions } } })).filter((f) => f.code === 'yes-without-reads');
+  };
+  const wants = { principalPolicy: { requiresHumanApproval: true } };
+
+  it.each([
+    ['what it reads', { confirm: true, writes: ['paid'] }],
+    ['what it writes', { confirm: true, reads: [] }],
+    ['what it reads and writes', { confirm: true }],
+    ['what it reads and writes', wants],
+  ])('is told that it does not say %s', (what, pay) => {
+    expect(found(pay)).toMatchObject([{ severity: 'warning', affordance: 'home.pay' }]);
+    expect(found(pay)[0]?.message).toContain(`does not say ${what}, so`);
+  });
+
+  it.each([
+    ['it says both', { confirm: true, reads: ['cart'], writes: ['paid'] }],
+    ['it says that there is nothing', { confirm: true, reads: [], writes: [] }],
+    ['nobody has to say yes', { writes: ['paid'] }],
+  ])('and one is left alone when %s', (_, pay) => {
+    expect(found(pay)).toEqual([]);
+  });
+
+  it('is right: just that action loses the yes when something else changes', async () => {
+    const paidAfter = async (pay: object) => {
+      const actions = { pay: { does: 'Pay', input: 'none', writes: ['paid'], confirm: true, ...pay } } as Record<string, ActionDef>;
+      const session = buildNavigationGraph('g', { pages: { home: { actions } } }).createSession({ state: { paid: false, search: '' } });
+      session.registerActions('home', { handlers: { pay: () => session.updateState({ paid: true }) } });
+      const list = createActions(createTrail());
+      joinActionList(session, list);
+      const agent = list.agent();
+      agent.look();
+      const { yes } = (await agent.ask('home.pay')) as Refusal;
+      session.updateState({ search: 'a' }, { stimulus: 'push' });
+      return ((await yes?.()) as Heard).refused ?? 'done';
+    };
+    expect([await paidAfter({}), await paidAfter({ reads: [] })]).toEqual(['gone on', 'done']);
   });
 });
 

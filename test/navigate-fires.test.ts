@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import { Session, buildNavigationGraph } from '../src/index.js';
 import type { NavigationGraphSpec } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 function shopDef() {
   return {
@@ -50,7 +51,7 @@ describe('url materialisation through navigate', () => {
       node: 'home',
       navigate: (href) => void seen.push(href),
     });
-    const fired = session.fire('home.open-cart', { source: 'agent' });
+    const fired = agentPress(session, 'home.open-cart');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     const settled = await fired.whenSettled;
@@ -67,7 +68,7 @@ describe('url materialisation through navigate', () => {
       node: 'home',
       navigate: (href) => void seen.push(href),
     });
-    const fired = session.fire('home.open-checkout', { source: 'agent' });
+    const fired = agentPress(session, 'home.open-checkout');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     await fired.whenSettled;
@@ -79,7 +80,7 @@ describe('url materialisation through navigate', () => {
       node: 'home',
       navigate: () => undefined,
     });
-    expect(session.fire('home.open-order', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'home.open-order')).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
     });
@@ -90,7 +91,7 @@ describe('url materialisation through navigate', () => {
       node: 'home',
       navigate: () => undefined,
     });
-    const refused = session.fire('home.click-away', { source: 'agent' });
+    const refused = agentPress(session, 'home.click-away');
     expect(refused).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
@@ -108,7 +109,7 @@ describe('url materialisation through navigate', () => {
     session.registerActions('home', {
       handlers: { 'open-cart': () => void calls.push('handler') },
     });
-    const fired = session.fire('home.open-cart', { source: 'agent' });
+    const fired = agentPress(session, 'home.open-cart');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     await fired.whenSettled;
@@ -123,7 +124,7 @@ describe('url materialisation through navigate', () => {
       },
       onWarn: () => undefined, // the handler-threw warning is expected here
     });
-    const fired = session.fire('home.open-cart', { source: 'agent' });
+    const fired = agentPress(session, 'home.open-cart');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     const settled = await fired.whenSettled;
@@ -134,7 +135,7 @@ describe('url materialisation through navigate', () => {
 
   it('without navigate, bytes are identical to before: the url edge refuses NOT_MATERIALIZED', () => {
     const session = buildNavigationGraph('shop', shopDef()).createSession({ node: 'home' });
-    expect(session.fire('home.open-cart', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'home.open-cart')).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
       gesture: { kind: 'url', href: '/cart' },
@@ -171,7 +172,7 @@ describe("available()'s honesty stamp mirrors the widened question", () => {
 describe('the gap ledger says WHICH wiring is missing', () => {
   it('a NOT_MATERIALIZED refusal rows gestureKind (the kind string, never the object)', () => {
     const session = buildNavigationGraph('shop', shopDef()).createSession({ node: 'home' });
-    session.fire('home.click-away', { source: 'agent' });
+    agentPress(session, 'home.click-away');
     expect(session.gaps().at(-1)).toMatchObject({
       kind: 'fire-rejected',
       rejectionReason: 'NOT_MATERIALIZED',
@@ -185,7 +186,7 @@ describe('the gap ledger says WHICH wiring is missing', () => {
       node: 'home',
       allowUnmaterializedFires: true,
     });
-    session.fire('home.open-cart', { source: 'agent' });
+    agentPress(session, 'home.open-cart');
     expect(session.gaps().at(-1)).toMatchObject({
       kind: 'unmaterialized-fire',
       affordanceId: 'home.open-cart',
@@ -222,7 +223,7 @@ describe('the raw-spec door — the belt behind the three authoring doors', () =
     const seen: string[] = [];
     const session = new Session(spec, { node: 'home', navigate: (href) => void seen.push(href) });
 
-    expect(session.fire('open-order', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'open-order')).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
       gesture: { kind: 'url', href: '/orders/:id' },
@@ -254,7 +255,7 @@ describe('tab semantics — its own gesture, descriptive in v1', () => {
 
   it('a tab gesture materialises ONLY via a registered handler — navigate never synthesizes it', () => {
     const session = tabbedGraph().createSession({ node: 'orders', navigate: () => undefined });
-    expect(session.fire('orders.show-history', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'orders.show-history')).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
       gesture: { kind: 'tab', target: 'orders.history' },
@@ -267,7 +268,7 @@ describe('tab semantics — its own gesture, descriptive in v1', () => {
     // A handler that flips tabs but FORGETS the visibility wire: firing it must
     // not move presence — fire() records, it does not see the screen.
     session.registerActions('orders', { handlers: { 'show-history': () => undefined } });
-    const fired = session.fire('orders.show-history', { source: 'agent' });
+    const fired = agentPress(session, 'orders.show-history');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     await fired.whenSettled;

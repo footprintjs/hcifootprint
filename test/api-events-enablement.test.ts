@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import type { Binding, TransitionRecord } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const binding: Binding = { kind: 'element', locator: { role: 'button', name: 'B' } };
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -33,7 +34,7 @@ describe('events — a passive observer surface (never business logic)', () => {
     // The app binds its button first: since 0.3.0 an agent fire of an unbound
     // action is a NOT_MATERIALIZED rejection (it would execute nothing).
     session.registerActions('catalog', { handlers: { 'add-to-cart': () => undefined } });
-    session.fire('catalog.add-to-cart', { source: 'agent' }); // transition (pending)
+    agentPress(session, 'catalog.add-to-cart'); // transition (pending)
     session.updateState({ cart: ['x'] }); // settle → transition + state
     expect(seen.transition).toBeGreaterThanOrEqual(2);
     expect(seen.state).toBe(1);
@@ -43,7 +44,7 @@ describe('events — a passive observer surface (never business logic)', () => {
 
     offT();
     const before = seen.transition;
-    session.fire('catalog.add-to-cart', { source: 'agent' });
+    agentPress(session, 'catalog.add-to-cart');
     expect(seen.transition).toBe(before); // unsubscribed
   });
 
@@ -54,7 +55,7 @@ describe('events — a passive observer surface (never business logic)', () => {
     session.on('transition', () => {
       throw new Error('observer exploded');
     });
-    const fired = session.fire('catalog.add-to-cart', { source: 'agent' });
+    const fired = agentPress(session, 'catalog.add-to-cart');
     expect(fired.ok).toBe(true); // the session proceeds normally
     expect(warnings.some((w) => w.includes('observer exploded'))).toBe(true);
   });
@@ -65,7 +66,7 @@ describe('events — a passive observer surface (never business logic)', () => {
     session.on('transition', (t: TransitionRecord) => {
       (t as { fromNode: string }).fromNode = 'TAMPERED';
     });
-    session.fire('catalog.add-to-cart', { source: 'agent' });
+    agentPress(session, 'catalog.add-to-cart');
     expect(session.transitions()[0].fromNode).toBe('catalog');
   });
 
@@ -75,7 +76,7 @@ describe('events — a passive observer surface (never business logic)', () => {
     const viaOnGap: unknown[] = [];
     session.on('gap', (g) => viaOn.push(g));
     session.onGap((g) => viaOnGap.push(g));
-    session.fire('ghost', { source: 'agent' });
+    agentPress(session, 'ghost');
     expect(viaOn).toHaveLength(1);
     expect(viaOnGap).toHaveLength(1);
   });
@@ -90,14 +91,14 @@ describe('enablement — a greyed button the agent sees but cannot fire', () => 
     });
     const edge = session.available().edges.find((e) => e.affordanceId === 'catalog.add-to-cart')!;
     expect(edge.enabled).toBe(false);
-    const fired = session.fire('catalog.add-to-cart', { source: 'agent' });
+    const fired = agentPress(session, 'catalog.add-to-cart');
     expect(fired).toMatchObject({ ok: false, reason: 'TOOL_DISABLED', affordanceId: 'catalog.add-to-cart' });
     expect(session.gaps().at(-1)).toMatchObject({ rejectionReason: 'TOOL_DISABLED' });
 
     // the app enables its button → the same fire now works, and the flip bumped structure
     group.setEnabled('add-to-cart', true);
     expect(session.available().edges.find((e) => e.affordanceId === 'catalog.add-to-cart')!.enabled).toBeUndefined();
-    expect(session.fire('catalog.add-to-cart', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'catalog.add-to-cart').ok).toBe(true);
   });
 
   it('setEnabled flips bump the structure version (a stale plan is caught)', async () => {
@@ -143,14 +144,14 @@ describe('enablement — a greyed button the agent sees but cannot fire', () => 
       handlers: { cancel: () => { ran = true; } },
       enabled: { cancel: false }, // this row's button is greyed out
     });
-    const fired = session.fire('list.row.cancel', { source: 'agent', instance: 'o-1' });
+    const fired = agentPress(session, 'list.row.cancel', { instance: 'o-1' });
     expect(fired).toMatchObject({ ok: false, reason: 'TOOL_DISABLED' });
     await tick();
     expect(ran).toBe(false); // the handler must NOT have run
 
     // a DIFFERENT instance (o-2) is unaffected — enablement is per instance
     session.registerActions('list.row', { instance: 'o-2', handlers: { cancel: () => undefined } });
-    expect(session.fire('list.row.cancel', { source: 'agent', instance: 'o-2' }).ok).toBe(true);
+    expect(agentPress(session, 'list.row.cancel', { instance: 'o-2' }).ok).toBe(true);
 
     // and re-enabling o-1 flushes a structure bump (stale plan caught)
     await tick();
@@ -158,7 +159,7 @@ describe('enablement — a greyed button the agent sees but cannot fire', () => 
     group.setEnabled('cancel', true);
     await tick();
     expect(session.structureVersion).toBe(v + 1);
-    expect(session.fire('list.row.cancel', { source: 'agent', instance: 'o-1' }).ok).toBe(true);
+    expect(agentPress(session, 'list.row.cancel', { instance: 'o-1' }).ok).toBe(true);
   });
 });
 
@@ -168,7 +169,7 @@ describe('every event an observer is promised really fires, and it receives a CO
     const outcomes: string[] = [];
     session.on('transition', (t) => outcomes.push(t.outcome));
     session.registerActions('catalog', { handlers: { 'add-to-cart': () => { throw new Error('boom'); } } });
-    session.fire('catalog.add-to-cart', { source: 'agent' });
+    agentPress(session, 'catalog.add-to-cart');
     await tick();
     expect(outcomes).toContain('rejected'); // not stuck on 'pending'
     expect(session.transitions().find((t) => t.cause.affordanceId === 'catalog.add-to-cart')!.outcome).toBe('rejected');
@@ -180,7 +181,7 @@ describe('every event an observer is promised really fires, and it receives a CO
     session.on('transition', (t) => {
       if (t.payload) (t.payload as { sku: string }).sku = 'TAMPERED';
     });
-    session.fire('catalog.add-to-cart', { source: 'agent', payload: { sku: 'orig' } });
+    agentPress(session, 'catalog.add-to-cart', { payload: { sku: 'orig' } });
     const stored = session.transitions()[0].payload as { sku: string };
     expect(stored.sku).toBe('orig'); // log intact
   });
@@ -203,11 +204,11 @@ describe('registration identity — a handle, never a caller-supplied string', (
     let ran = false;
     const handle = session.registerAction('catalog', 'add-to-cart', { does: '', handler: () => { ran = true; } });
     expect(handle.actionId).toBe('add-to-cart');
-    session.fire('catalog.add-to-cart', { source: 'agent' });
+    agentPress(session, 'catalog.add-to-cart');
     await tick();
     expect(ran).toBe(true);
     handle.setEnabled(false);
-    expect(session.fire('catalog.add-to-cart', { source: 'agent' })).toMatchObject({ ok: false, reason: 'TOOL_DISABLED' });
+    expect(agentPress(session, 'catalog.add-to-cart')).toMatchObject({ ok: false, reason: 'TOOL_DISABLED' });
     handle.unregister();
     expect(session.available().edges.find((e) => e.affordanceId === 'catalog.add-to-cart')!.materialized).not.toBe(true);
   });

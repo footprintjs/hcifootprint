@@ -16,7 +16,7 @@ import type { ControlId } from '../app/state.js';
 import type { Desk } from '../desk/wiring.js';
 import type { DeskSnapshot } from '../app/store.js';
 
-const SESSION_EVENTS = ['transition', 'state', 'structure', 'gap', 'confirm'] as const;
+const SESSION_EVENTS = ['transition', 'state', 'structure', 'gap'] as const;
 
 /** The app's state, through the same store the graph reads. */
 export function useDeskState(desk: Desk): DeskSnapshot {
@@ -24,18 +24,17 @@ export function useDeskState(desk: Desk): DeskSnapshot {
 }
 
 /**
- * Re-render whenever the SESSION says something moved. The panels then re-read
- * the live API — they never cache a derived copy, so nothing on screen can be
- * one beat behind what the session would answer now.
+ * Re-render whenever the SESSION or the trail says something moved. The panels
+ * then re-read the live API — they never cache a derived copy, so nothing on
+ * screen can be one beat behind what the session would answer now.
  */
 export function useSessionTick(desk: Desk): number {
   const [tick, bump] = useReducer((count: number) => count + 1, 0);
   useEffect(() => {
     const offs = SESSION_EVENTS.map((event) => desk.session.on(event, () => bump()));
-    const unsubscribe = desk.store.subscribe(() => bump());
+    offs.push(desk.store.subscribe(() => bump()), desk.trail.subscribe(() => bump()));
     return () => {
       for (const off of offs) off();
-      unsubscribe();
     };
   }, [desk]);
   return tick;

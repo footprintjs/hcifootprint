@@ -26,13 +26,12 @@
  * authored default — selecting nothing" (session.ts:1006-1019). An OMITTED KEY
  * can never re-create that. An empty-object habit could.
  *
- * WHO CHECKS IT. Not this file — the session does, and it does it for the
- * record-only sensor too: the schema gate is source-blind on purpose ("EVERY
- * source answers for the payload, deliberately — including the record-only
- * sensor", session.ts:1030-1035), and `aff.noInput` refuses a real payload with
- * PAYLOAD_INVALID (session.ts:1021-1024). So a declared value is validated
- * against the app's own schema AT THE DOOR, which is the correct place for it: a
- * framework binding cannot launder a wrong value onto the ledger either.
+ * WHO CHECKS IT. Not this file — the session does (session.ts · fire), and it
+ * does it for the record-only sensor too: a checker of the app's own
+ * (`safeParse`, `parse`) is asked for EVERY source, and `aff.noInput` refuses a
+ * real payload with PAYLOAD_INVALID. So a framework binding cannot launder a
+ * value that the app turns away onto the ledger either. A plain JSON Schema
+ * turns nothing away there: what a person has done is written down as it was.
  */
 
 /**
@@ -93,7 +92,7 @@ export function refusesAValue(expects: unknown): boolean {
  *   on the record; a control-level getter must not be able to re-open it.
  * - a getter that answers `undefined` → nothing. `undefined` is how this whole
  *   library spells absence — `isBlankPayload` counts it as blank
- *   (payload-shape.ts:208-212) and the field redaction leaves it alone rather
+ *   (no-input.ts) and the field redaction leaves it alone rather
  *   than marking it — so building the key here would be the one shape this
  *   module promises never to produce, for no gain: `opts.payload` reads the same
  *   either way.

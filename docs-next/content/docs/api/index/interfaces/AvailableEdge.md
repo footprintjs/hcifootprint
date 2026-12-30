@@ -4,7 +4,7 @@ title: AvailableEdge
 
 # Interface: AvailableEdge
 
-Defined in: [src/atom/types.ts:1564](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1564)
+Defined in: [src/atom/types.ts:1176](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1176)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/atom/types.ts:1564](https://github.com/footprintjs/hcifootprint
 
 > `optional` **activation?**: [`ActivationLevel`](/api/index/type-aliases/ActivationLevel)
 
-Defined in: [src/atom/types.ts:1716](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1716)
+Defined in: [src/atom/types.ts:1287](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1287)
 
 Evidence level behind "this node is active" (see ActivationLevel).
 
@@ -22,7 +22,7 @@ Evidence level behind "this node is active" (see ActivationLevel).
 
 > **affordanceId**: `string`
 
-Defined in: [src/atom/types.ts:1565](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1565)
+Defined in: [src/atom/types.ts:1177](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1177)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/atom/types.ts:1565](https://github.com/footprintjs/hcifootprint
 
 > `optional` **alreadyPerformed?**: `true`
 
-Defined in: [src/atom/types.ts:1626](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1626)
+Defined in: [src/atom/types.ts:1209](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1209)
 
 THIS ACTION ALREADY EXECUTED, THE RECEIPT STANDS, AND THIS CONTROL DECLARES
 `mode: 'once'` — so a fire right now would be refused `DUPLICATE_EXECUTION`.
@@ -50,7 +50,7 @@ the card or the input a future fire will carry.
 
 > `optional` **binding?**: [`Binding`](/api/index/type-aliases/Binding)
 
-Defined in: [src/atom/types.ts:1709](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1709)
+Defined in: [src/atom/types.ts:1280](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1280)
 
 ***
 
@@ -58,7 +58,7 @@ Defined in: [src/atom/types.ts:1709](https://github.com/footprintjs/hcifootprint
 
 > `optional` **blockedBecause?**: [`BlockedBecause`](/api/index/interfaces/BlockedBecause)
 
-Defined in: [src/atom/types.ts:1756](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1756)
+Defined in: [src/atom/types.ts:1325](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1325)
 
 WHY THE APP SAYS IT IS OFF, and who clears it — the app's own sentence
 beside the state, present ONLY while this row carries `enabled: false`.
@@ -66,9 +66,7 @@ beside the state, present ONLY while this row carries `enabled: false`.
 PRESENCE-ONLY, AND ONLY WHILE BLOCKED. A live control carries no blocked
 sentence, however the app declared one: the question does not arise, and
 answering it anyway would leave a reader with a reason for a door that is
-open. The same presence law the served row's `unblockedBy` keeps, for the
-same reason — an app that declares nothing serves rows byte-identical to
-the ones it served before this field existed.
+open. An app that declares nothing serves rows without it.
 
 DATA, NOT A SENTENCE OF OURS. `says` is the app's runtime-adjacent text and
 it never enters an authored `why` — the refusal's own words are unchanged
@@ -89,7 +87,7 @@ reason — a plausible wrong reason is worse than none.
 
 > `optional` **busy?**: `string`
 
-Defined in: [src/atom/types.ts:1841](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1841)
+Defined in: [src/atom/types.ts:1409](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1409)
 
 THE THIRD STATE — the app says this control is WORKING RIGHT NOW, and the
 value is the app's own label for it ('Saving…', 'Placing your order').
@@ -107,11 +105,10 @@ cheerful `busy: false` on all of them would be a claim about every session
 that was never asked.
 
 A STRING, AND ONLY A STRING. There is deliberately no boolean form: a flag
-would leave the meaning to whoever renders it, and the serving layer would
-have to author a sentence about a state only the app can describe — which is
-the exact conflation this field exists to end. The label is the app's word,
-carried as DATA, and it never enters an authored sentence, the facts block,
-or `groundTruth()`.
+would leave the meaning to whoever renders it, who would then have to author a
+sentence about a state only the app can describe — which is the exact
+conflation this field exists to end. The label is the app's word, carried as
+DATA, and it never enters an authored sentence.
 
 THREE WIRES, mirroring `enabled`'s, so an app says it wherever it already
 knows it: `busy:` at registration, `handle.setBusy(actionId, label)`, and a
@@ -125,19 +122,19 @@ IT DOES NOT GATE THE FIRE. Busy is what the app SAID, not a door the app
 shut: a control that is busy and not disabled still fires, because the
 library never invents a gate an app did not declare. An app that means "and
 do not let anyone press it" already has the wire that says so — disable it,
-and the fire is refused as `TOOL_DISABLED` exactly as before.
+and the fire is refused as `TOOL_DISABLED`.
 
 THERE IS NO TIMER ON IT, EVER. Nothing in this library expires a busy label,
 because a clock is not evidence (docs/design/answer-grammar.md, rule 2): a
 long wait proves that waiting happened and nothing whatever about the work.
 A busy that outlives anyone's patience is answered by the row still saying
-busy and `did_it_work` still saying still-pending — and that pair is the
-truth. THE CEILING BELONGS TO THE CALLER: stop waiting whenever you like, and
-report UNFINISHED. Never done, never failed.
+busy and [Session.settlementIfKnown](/api/index/classes/Session#settlementifknown) still saying nothing — and that pair
+is the truth. THE CEILING BELONGS TO THE CALLER: stop waiting whenever you
+like, and report UNFINISHED. Never done, never failed.
 
 CAPPED, NOT REDACTED, and that is a stance rather than an oversight. The
 label is authored-style app text, so it crosses under the same 200-character
-law an app's error text crosses under (`src/serve/error-text.ts`) — but it is
+law an app's error text crosses under (`traverse/error-text.ts`) — but it is
 a bare string, and a redaction path names a field INSIDE a value, so there is
 nothing here for `redactedFields` to name (the same honest limit `holds`
 already documents above). Write labels a stranger may read: never interpolate
@@ -149,7 +146,7 @@ a secret, a customer's name, or the payload into one.
 
 > `optional` **decisionOwner?**: `"human"` \| `"agent"` \| `"either"`
 
-Defined in: [src/atom/types.ts:1883](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1883)
+Defined in: [src/atom/types.ts:1450](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1450)
 
 WHOSE CHOICE THIS IS, as `principalPolicy.decisionOwner` declared it. Never a
 permission, in any session: see [PrincipalPolicy](/api/index/interfaces/PrincipalPolicy). Served beside
@@ -161,7 +158,7 @@ permission, in any session: see [PrincipalPolicy](/api/index/interfaces/Principa
 
 > **description**: `string`
 
-Defined in: [src/atom/types.ts:1566](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1566)
+Defined in: [src/atom/types.ts:1178](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1178)
 
 ***
 
@@ -169,7 +166,7 @@ Defined in: [src/atom/types.ts:1566](https://github.com/footprintjs/hcifootprint
 
 > `optional` **descriptionSource?**: `"declared"` \| `"registration"`
 
-Defined in: [src/atom/types.ts:1711](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1711)
+Defined in: [src/atom/types.ts:1282](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1282)
 
 See Affordance.descriptionSource.
 
@@ -179,7 +176,7 @@ See Affordance.descriptionSource.
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [src/atom/types.ts:1731](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1731)
+Defined in: [src/atom/types.ts:1302](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1302)
 
 False when the app says the control is currently DISABLED (a grey button:
 on screen, not clickable). Served honestly with the marker — like a human
@@ -195,7 +192,7 @@ FOUR wires land here, so an app can say it wherever it already knows it:
 
 > `optional` **enumeration?**: `"selector"` \| `"mounted-window"`
 
-Defined in: [src/atom/types.ts:1904](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1904)
+Defined in: [src/atom/types.ts:1471](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1471)
 
 Where `instances` came from: 'selector' = the declared existence source
 (complete), 'mounted-window' = only what is mounted right now (partial —
@@ -211,7 +208,7 @@ absence from a window only as `'unsupported'`.
 
 > **evidence**: `FilterCondition`[]
 
-Defined in: [src/atom/types.ts:1635](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1635)
+Defined in: [src/atom/types.ts:1218](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1218)
 
 Per-condition guard evidence (key/op/threshold/actual) — why it is passable.
 
@@ -221,20 +218,17 @@ Per-condition guard evidence (key/op/threshold/actual) — why it is passable.
 
 > `optional` **expects?**: `unknown`
 
-Defined in: [src/atom/types.ts:1665](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1665)
+Defined in: [src/atom/types.ts:1245](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1245)
 
 What a caller must SEND, wire-shaped: zod normalized, a plain JSON Schema
 detached, a non-serializable validator named in one authored sentence, and
 the literal `'none'` for an action that takes no input. Absent means the
 library does not know the shape — never "send nothing".
 
-Identical to what Mode B's results have always served as `expects`, from
-one shared derivation, because a consumer reading available() directly was
-otherwise made to re-derive library law (which kinds serialize, which
-decline) by hand. The residual asymmetry is deliberate and stated: this
-surface carries BOTH the live validator and the wire contract; a served
-result carries only the wire contract. A live validator never crosses the
-wire — that is the firewall.
+One derivation, shared with the action list, so nobody has to re-derive
+library law (which kinds serialize, which decline) by hand. This row carries
+BOTH the live validator and the wire contract; an agent is given only the wire
+contract. A live validator never crosses the wire — that is the firewall.
 
 Shared and deep-frozen: one rendered contract reaches every caller, the
 same stance `binding` takes above.
@@ -245,7 +239,7 @@ same stance `binding` takes above.
 
 > `optional` **guardUnevaluated?**: `string`[]
 
-Defined in: [src/atom/types.ts:1642](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1642)
+Defined in: [src/atom/types.ts:1225](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1225)
 
 Guard keys absent from the session's state view (or holding undefined —
 a value guard like `ne ''` would match undefined, so an unset value is
@@ -258,18 +252,16 @@ marker, instead of being silently hidden (D18 fix).
 
 > `optional` **heldByPriorFire?**: `true`
 
-Defined in: [src/atom/types.ts:1612](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1612)
+Defined in: [src/atom/types.ts:1195](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1195)
 
 A PRIOR FIRE OF THIS CONTROL IS UNRESOLVED AND THIS CONTROL DECLARES
 `single-flight` — so a fire right now would be refused `PRIOR_FIRE_PENDING`.
 Presence-only, and absent on every control that declared no
 [ConcurrencyPolicy](/api/index/interfaces/ConcurrencyPolicy) (the default).
 
-A VERDICT, where `priorFireUnsettled` on the served row is a FACT: that stamp
-says a fire has not come to rest and refuses nothing, on any control; this
-says this session will turn the next one away. It exists so a serving layer
-can keep `fire()`'s own law — never send a human to approve an action that is
-about to be refused — without re-deriving a policy it cannot see.
+A VERDICT: this session will turn the next one away. It exists so that
+nobody sends a human to approve an action that is about to be refused,
+without re-deriving a policy they cannot see.
 
 ONLY WHERE THE ROW CAN ANSWER FOR ITSELF: `scope: 'action'`. A narrower scope
 is decided by the card or the input a FUTURE fire will carry, and one served
@@ -282,7 +274,7 @@ name a card nobody asked about (the same limit `busy` states).
 
 > **highEffect**: `boolean`
 
-Defined in: [src/atom/types.ts:1666](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1666)
+Defined in: [src/atom/types.ts:1246](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1246)
 
 ***
 
@@ -290,7 +282,7 @@ Defined in: [src/atom/types.ts:1666](https://github.com/footprintjs/hcifootprint
 
 > `optional` **holds?**: `unknown`
 
-Defined in: [src/atom/types.ts:1787](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1787)
+Defined in: [src/atom/types.ts:1356](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1356)
 
 WHAT THIS CONTROL HOLDS RIGHT NOW — the draft in the box, the option
 currently selected — read at the moment the row is assembled.
@@ -316,7 +308,7 @@ can ship.
 
 REDACTED like the payload it will become, through `redactedFields.payload`
 — what a control holds IS the future fire's payload one turn early, and a
-field hidden from the log that still rides the card is not hidden. Same dot
+field hidden from the log that still rides the row is not hidden. Same dot
 paths, same `'[REDACTED]'` marker, same honest limit: a path names a field
 inside a value, so a control holding a bare string is named the same way it
 is on the record, which is to say it cannot be.
@@ -327,7 +319,7 @@ is on the record, which is to say it cannot be.
 
 > `optional` **humanDecides?**: `true`
 
-Defined in: [src/atom/types.ts:1864](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1864)
+Defined in: [src/atom/types.ts:1431](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1431)
 
 THE DECISION HERE IS A PERSON'S — the app declared [HumanDecides](/api/index/interfaces/HumanDecides) on
 this control, and the row says so before anything is reached for.
@@ -339,9 +331,8 @@ no `humanDecides: false`.
 
 The row does NOT re-serve `doneWhen` (a served row carries verdicts and
 stamps, not filters — the same reason `enabledWhen` itself never rides here)
-and does not carry `about`: the decision surfaces do
-([Session.decisions](/api/index/classes/Session#decisions), the `withTheHuman` list), and an action row stays
-lean.
+and does not carry `about`: [Session.decisions](/api/index/classes/Session#decisions) does, and an action row
+stays lean.
 
 IT GATES NOTHING, and that has not changed: a fire of this control is not
 refused, in v1 or after it. The ENFORCEABLE neighbour is a different
@@ -356,7 +347,7 @@ forbidden". Two facts, two fields, two words.
 
 > `optional` **instances?**: `string`[]
 
-Defined in: [src/atom/types.ts:1885](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1885)
+Defined in: [src/atom/types.ts:1452](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1452)
 
 Live instance keys for a repeats-container tool (runtime DATA, never schema).
 
@@ -366,14 +357,14 @@ Live instance keys for a repeats-container tool (runtime DATA, never schema).
 
 > `optional` **instancesTotal?**: `number`
 
-Defined in: [src/atom/types.ts:1894](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1894)
+Defined in: [src/atom/types.ts:1461](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1461)
 
-How many keys EXIST in the enumerated set (1.13.0), before the 50-key
-render cap trimmed `instances`. Present exactly when `instances` is.
-`instancesTotal > instances.length` is the honest sentence the cap owed:
-a 200-key selector set used to serve 50 keys wearing the word the
-enumeration doc defines as complete. Fireability was always uncapped —
-this makes the SERVED row say so.
+How many keys EXIST in the enumerated set, before the 50-key render cap
+trimmed `instances`. Present exactly when `instances` is.
+`instancesTotal > instances.length` is the honest sentence the cap owes:
+without it, 50 keys of 200 would wear the word that the enumeration doc
+defines as complete. Fireability is uncapped — this makes the SERVED row
+say so.
 
 ***
 
@@ -381,7 +372,7 @@ this makes the SERVED row say so.
 
 > `optional` **materialized?**: `boolean`
 
-Defined in: [src/atom/types.ts:1633](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1633)
+Defined in: [src/atom/types.ts:1216](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1216)
 
 Present only when the session has live registrations: true = a handler is
 mounted right now (fireable-with-execution), false = declared here but
@@ -394,7 +385,7 @@ on the current page this doubles as live binding-drift telemetry).
 
 > `optional` **mayInvoke?**: [`ActorKind`](/api/index/type-aliases/ActorKind)[]
 
-Defined in: [src/atom/types.ts:1877](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1877)
+Defined in: [src/atom/types.ts:1444](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1444)
 
 WHO THE APP SAYS MAY PERFORM THIS — `principalPolicy.mayInvoke`, less the agent
 where a mounted part does not let it in. Served before anything is reached for.
@@ -409,40 +400,19 @@ serves the row it always served.
 
 ***
 
-### mustCiteOffer?
-
-> `optional` **mustCiteOffer?**: `true`
-
-Defined in: [src/atom/types.ts:1594](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1594)
-
-A FIRE OF THIS ROW MUST CITE ITS OFFER — presence-only, and absent on every
-session that enforces no freshness axis (which is the default, so an app that
-declares nothing serves byte-identical rows).
-
-The derived half of [FreshnessPolicy](/api/index/interfaces/FreshnessPolicy): the serving layer cannot resolve
-a per-action policy against a session default, and two layers deriving it
-separately could disagree about one control. So the session answers once,
-here, and a projection just reads it — which is also how the Mode B row knows
-whether to spend tokens carrying an `offerId` at all.
-
-***
-
 ### navigatesTo?
 
 > `optional` **navigatesTo?**: `string`
 
-Defined in: [src/atom/types.ts:1679](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1679)
+Defined in: [src/atom/types.ts:1256](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1256)
 
 The page this edge CLAIMS it will move you to (from `effect.navigatesTo`),
 BEFORE anything is fired. Absent when the app declared none — never a
 guessed destination.
 
-A CLAIM about the app's handler, exactly as [ConfirmWillDo.navigatesTo](/api/index/interfaces/ConfirmWillDo#navigatesto)
-is on the receipt a human reads. The human already had this fact at decision
-time and the agent did not, which left the agent unable to know that this
-edge's success evidence is PAGE MOTION rather than an element surviving:
-a navigation declares no writes, so "nothing changed here" is what success
-looks like from the element's side.
+A CLAIM about the app's handler. It says that this edge's success evidence is
+PAGE MOTION rather than an element surviving: a navigation declares no writes,
+so "nothing changed here" is what success looks like from the element's side.
 
 ***
 
@@ -450,30 +420,9 @@ looks like from the element's side.
 
 > `optional` **node?**: `string`
 
-Defined in: [src/atom/types.ts:1714](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1714)
+Defined in: [src/atom/types.ts:1285](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1285)
 
 Owning node path in the navigation tree (e.g. 'catalog.filter-rail').
-
-***
-
-### offerRef?
-
-> `optional` **offerRef?**: [`OfferRef`](/api/index/interfaces/OfferRef)
-
-Defined in: [src/atom/types.ts:1582](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1582)
-
-THE NAME OF THIS ROW, so a fire can cite it (`fire(id, { offerId })`).
-
-On every row `available()` serves, whatever the session declares: an offer
-is IDENTITY, not enforcement, so an app can join a fire to the row it was
-planned against without turning any refusal on. Optional on the type because
-a hand-built row (a test double, a relay facade) is still a valid
-`AvailableEdge` — it simply names no offer.
-
-What IS opt-in is what a stale citation COSTS — see [FreshnessPolicy](/api/index/interfaces/FreshnessPolicy).
-The Mode B row stays byte-identical until a policy enforces something,
-because a model that can never be asked for a citation should not be paying
-tokens to carry one.
 
 ***
 
@@ -481,7 +430,7 @@ tokens to carry one.
 
 > `optional` **presence?**: `"unknown"`
 
-Defined in: [src/atom/types.ts:1721](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1721)
+Defined in: [src/atom/types.ts:1292](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1292)
 
 'unknown' when several exclusive-tab siblings are mounted and no
 visibility wire exists — a flagged union, never a guessed winner.
@@ -492,17 +441,16 @@ visibility wire exists — a flagged union, never a guessed winner.
 
 > `optional` **reads?**: `string`[]
 
-Defined in: [src/atom/types.ts:1691](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1691)
+Defined in: [src/atom/types.ts:1267](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1267)
 
 The state keys this edge CLAIMS its outcome depends on (from
 `effect.reads`), BEFORE anything is fired — the read side of the same
 declaration `navigatesTo` and `writes` are the other two thirds of.
 
-Here because it is the only place the serving layer can read it: the row is
-the whole of what `available()` tells a projection about an edge, and the
-`staleReads` stamp a served row carries is this list intersected with the
-keys committed since the caller last looked. Absent when the app declared
-none, and never inferred from a guard, a handler or a write.
+The row is the whole of what `available()` tells a caller about an edge: this
+list intersected with the keys committed since the caller last looked says
+which controls the change was about. Absent when the app declared none, and
+never inferred from a guard, a handler or a write.
 
 ***
 
@@ -510,7 +458,7 @@ none, and never inferred from a guard, a handler or a write.
 
 > **role**: [`CanonicalRole`](/api/index/type-aliases/CanonicalRole)
 
-Defined in: [src/atom/types.ts:1567](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1567)
+Defined in: [src/atom/types.ts:1179](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1179)
 
 ***
 
@@ -518,7 +466,7 @@ Defined in: [src/atom/types.ts:1567](https://github.com/footprintjs/hcifootprint
 
 > `optional` **schema?**: `unknown`
 
-Defined in: [src/atom/types.ts:1647](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1647)
+Defined in: [src/atom/types.ts:1230](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1230)
 
 The LIVE validator, exactly as authored — an in-process convenience, and
 the reason `expects` exists beside it. Absent when nothing was declared.
@@ -529,19 +477,14 @@ the reason `expects` exists beside it. Absent when nothing was declared.
 
 > `optional` **writes?**: `string`[]
 
-Defined in: [src/atom/types.ts:1708](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1708)
+Defined in: [src/atom/types.ts:1279](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1279)
 
 The state keys this edge CLAIMS it will change (from `effect.writes`),
-BEFORE anything is fired — the third of the three, and the last one this
-row was missing.
+BEFORE anything is fired — the third of the three.
 
-Here for the same reason `reads` is: the row is the whole of what
-`available()` tells a projection about an edge, and a projection that
-cannot see the declared writes cannot stamp `staleWrites` — *someone has
-written what you are about to write, since you last looked*. That fact was
-unreachable while the write side stopped at the spec: a control that
-overwrites a key correctly declares no `reads` of it, so the read-side
-stamp is silent by construction on exactly the controls whose repeat does
-the most damage.
+Here for the same reason `reads` is, and for a fact that `reads` cannot give:
+*someone has written what you are about to write, since you last looked*. A
+control that overwrites a key correctly declares no `reads` of it, and it is
+the control whose repeat does the most damage.
 
 A COPY, never the frozen spec array, and absent when the app declared none.

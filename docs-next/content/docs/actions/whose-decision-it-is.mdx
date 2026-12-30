@@ -5,17 +5,17 @@ description: "Some choices are the person's to make, not the agent's to perform.
 
 ## The hole this fills
 
-[`requireHumanApproval`](doc:receipts) answers one question: **may the agent act** — a human's
-recorded yes unlocks one fire. It says nothing about the other way a person is inside a flow.
+[`confirm: true`](doc:receipts) answers one question: **may the agent act** — a person's yes lets it
+press once. It says nothing about the other way a person is inside a flow.
 
 Some choices are the person's to **make**. Which plan. Which shipping speed. Whether to sell at
 all. The agent's correct move there is to present the options and stop; the human answers through
 the app's own control, and the flow moves because the world moved.
 
-The library had no word for that, so a model met a choice control like any other and fired it —
-or, told not to in prose, invented its own vocabulary for the pause. And every near word that did
-exist describes something the **system** holds: a card, a gate, a greyed button. Here the system
-holds nothing. There is no card, no `askId`, no refusal. The flow is simply in a person's hands.
+Without a word for that, a model meets a choice control like any other and fires it — or, told not to
+in prose, invents its own vocabulary for the pause. And every near word describes something the
+**system** holds: a question, a gate, a greyed button. Here the system holds nothing. There is no
+question and no refusal. The flow is simply in a person's hands.
 
 ## Declare it on the control they answer through
 
@@ -51,10 +51,10 @@ const graph = buildNavigationGraph('shop', {
 
 `HumanDecides` is the declaration type, and both its fields are optional.
 
-- **`about`** is the app's own words for *what* is being decided. It rides **data fields only** —
-  never an authored sentence, never `groundTruth()`, never the facts block — exactly as a
-  [`busy` label](doc:when-a-control-is-busy) does. Capped at 200 characters and refused loudly at
-  build when over: a build-time refusal is kinder than silent truncation for a string you fix once.
+- **`about`** is the app's own words for *what* is being decided. It rides **data fields only**, never
+  a sentence of this library — exactly as a [`busy` label](doc:when-a-control-is-busy) does. Capped at
+  200 characters and refused loudly at build when over: a build-time refusal is kinder than silent
+  truncation for a string you fix once.
 - **`doneWhen`** is a plain serializable `WhereFilter`, evaluated by the same evaluator and under
   the same honesty split as [every guard](doc:guards). It is deliberately **not** a predicate: a
   condition can prove a state, and only a filter keeps the declaration exportable, explainable and
@@ -67,18 +67,14 @@ refused at build — footprint's evaluator never matches an empty filter, so it 
 It is a fact about the **control**, declared once and inherited by every journey that names it. A
 per-journey split would let two lists disagree about one control's owner.
 
-**It is not approval, and the two never share a word.** `humanDecides` mints no ask, no `askId`, no
-card and no receipts. None of the approval vocabulary appears on a decision surface, and none of
-this vocabulary appears on an approval one. A control may carry **both** declarations — they are
-independent facts and both are served — and while a card is open the ask wins the standing word,
-because a card is the sharper referent.
+**It is not approval.** With `confirm: true` a person is asked whether the agent may press. With
+`humanDecides` nobody is asked, and nothing is held back. A control may carry **both** declarations:
+they are independent facts, and both are served.
 
 ## Reading it: `decisions()`
 
-`session.decisions()` is the sibling of [`asks()`](doc:paused-not-failed). That one answers *is
-anything waiting on a person?*; this one answers *is anything a person's to decide?* — two
-questions with two different next moves. It is graph-wide, because a decision on another page still
-holds a journey, and it is read at the moment you ask.
+`session.decisions()` answers *is anything a person's to decide?* It is graph-wide, because a decision
+on another page still holds a journey, and it is read at the moment you ask.
 
 ```ts twoslash
 import type { InteractionSession } from 'hcifootprint';
@@ -125,10 +121,10 @@ What follows from that, and each of these is a test:
   decision is visibly made and nobody is named. Silence cuts both ways: the library does not say
   the human did it, and does not say they didn't.
 - **A chat-typed "done" cannot launder into attribution.** A sentence in conversation reaches no
-  session door — the Mode B port exposes no tool that writes state, and every fire through it
-  carries the port's own construction-time principal. `'user'` enters the book only through the
-  app's own doors: the [sensor's observed click](doc:human-sensor), an app handler's attributed
-  report, or a fire the app itself stamps.
+  session door — the [two tools](doc:two-tools) of a model write no state, and what it does with them is
+  always recorded as `'agent'`. `'user'` enters the book only through the app's own doors: the
+  [sensor's observed click](doc:human-sensor), an app handler's attributed report, or a fire the app
+  itself stamps.
 - **An agent that fills the decision is disclosed as the agent.** The fire is not refused; it
   records principal `'agent'`, and the book then says `madeBy: 'agent'`.
 - **A stale stamp never survives an unattributed touch.** A person picks `standard`, an
@@ -149,60 +145,35 @@ on the app's own control, the sensor records the fire, the step commits, and the
 because the step is done. No timer exists here either — nothing expires a decision and nothing
 flips `made` by clock.
 
-## What the agent sees
+## Where it stands
 
-**On the action row** ([`whats_here`](doc:modes) and `available()`): `humanDecides: true`,
-presence-only like every other stamp. A key means the app declared ownership; no key means none was
-declared — never *the agent's to make*, which the library cannot know. The row does not re-serve
-`doneWhen` (a served row carries verdicts and stamps, not filters) and does not carry `about`.
+**On [the row of the action](doc:reading-an-action-row):** `humanDecides: true`, presence-only like every
+other stamp. A key means the app declared ownership; no key means none was declared — never *the agent's
+to make*, which the library cannot know. The row does not repeat `doneWhen` and does not carry `about`.
 
-**In a journey result**, the ready bucket splits three ways, because a step listed under
-`readySteps` **is an instruction to fire it**:
+**In a journey:** `session.journeyStanding()` says whose turn it is, and
+[`journeyPlan()`](doc:journeys) marks the step with `humanDecides: true`:
 
-```jsonc
-{ "frame": "open", "standing": "with-the-human", "judgment": "navigate-or-wait",
-  "withTheHuman": [
-    { "step": "checkout.choose-shipping-speed", "made": false, "about": "which shipping speed" }
-  ],
-  "withTheHumanMeans": "These steps are the human’s to decide, not yours to perform. …",
-  "readySteps": [],
-  "laterSteps": [{ "step": "checkout.place-order", "status": "blocked" }] }
+```ts
+session.journeyStanding('buy');
+// { journeyId: 'buy', standing: 'with-the-human',
+//   evidence: { step: 'checkout.choose-shipping-speed', about: 'which shipping speed',
+//               made: false, stepsDone: 1, stepsTotal: 3 } }
 ```
 
-- a step whose card is open → **`awaitingHuman`**, carrying `{ askId, step }` and nothing else;
-- a step whose decision is the person's → **`withTheHuman`**, carrying `{ step, made, about? }`.
-  A `made: true` row **stays listed** — the step is still theirs, and the row itself is the
-  resumption cue. It leaves when the step is done;
-- everything else → `readySteps`, unchanged.
-
-`withTheHumanMeans` rides exactly when the list is non-empty — one authored sentence, the
-[`stillWorkingMeans`](doc:when-the-app-is-still-working) pattern. A decision that is **blocked or
-off-page is not the person's turn yet**: it stays in `laterSteps`, carrying the same
-`humanDecides: true` stamp, so every rendering of the step tells one story.
-
-**In the facts block** ([`groundTruth()`](doc:grounding)), one authored line per such control
-offered here and not known made:
-
-```text
-A decision is with the human: checkout.choose-shipping-speed — the agent presents options and does not make it.
-```
-
-The line asserts **ownership only**. It claims nothing about `made`, so `false` and `'unknown'`
-print the same true sentence and nothing collapses; the made-state rides the data channel where the
-asymmetry survives. `about` never enters it, and it is capped by the same `maxAttempts` dial that
-bounds the awaiting-ask lines.
+**For an agent on the [list](doc:one-list-for-the-page):** the text of the action says it, before the agent
+reaches for it: `Choose a shipping speed (a person decides)`. That is all it hears. What the choice is
+about, and whether it was made, your app can say in its state.
 
 ## Disclosure, not enforcement
 
-**Nothing here refuses a fire, and no refusal word was minted.** An agent fire of a `humanDecides`
-control succeeds for every principal, and the violation is visible three ways instead: `madeBy:
-'agent'` in the decisions book, the fire in the transitions log, and the stamp on the row the model
-read before it fired.
+**Nothing here refuses a press, and no refusal word was minted.** An agent can press a `humanDecides`
+control as anybody else can, and the violation is visible three ways instead: `madeBy: 'agent'` in the
+decisions book, the press in the transitions log, and the words that the agent read before it pressed.
 
-That is a deliberate v1 posture rather than an omission. Enforcement mints refusal words, and
-`FireResult['reason']` and `GapRecord['rejectionReason']` grow only in lockstep — both are
-byte-identical in this release, and so are `EffectStatus`, `Settlement`, `StepStatus`,
-`FrameStatus`, `GapReason` and the `Binding` kinds.
+That is on purpose: a word about who decides is not a lock. What has to be held back has words of its
+own: [the yes of a person](doc:receipts), or `mayInvoke: ['human']`
+([who is allowed to](doc:attribution-and-authority)).
 
 ## Honest limits
 

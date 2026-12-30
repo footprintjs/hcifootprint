@@ -13,9 +13,10 @@
  *
  *   testApp(graph)     — DYNAMIC. "Playwright for your interaction logic, minus
  *                        the browser." Write mock handlers, drive the REAL
- *                        session as a user or as the agent, and let the honesty
- *                        markers (effectVerified) surface behavioral drift — a
- *                        handler no longer doing what the graph declares.
+ *                        session as a user or as an agent of FootTrail, and let
+ *                        the honesty markers (effectVerified) surface behavioral
+ *                        drift — a handler no longer doing what the graph
+ *                        declares.
  *
  *   conformSource(src) — the drift a graph SOURCE can introduce, which neither
  *                        layer above can see: an adapter that silently drops a
@@ -28,9 +29,9 @@
  *                        what is active, descriptive, unresolved, or inert.
  *
  * Zero new dependencies; tree-shakeable; imports the real Session (never a
- * parallel simulation) and never the MCP SDK. Honest boundary: this tests
- * interaction LOGIC above the binding — not pixels, not the DOM. It complements
- * Playwright; it does not replace it.
+ * parallel simulation). Honest boundary: this tests interaction LOGIC above the
+ * binding — not pixels, not the DOM. It complements Playwright; it does not
+ * replace it.
  *
  * ```ts
  * import { testApp, lintGraph, checkActionContracts } from 'hcifootprint/testing';

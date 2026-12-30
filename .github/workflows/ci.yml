@@ -38,7 +38,7 @@ jobs:
       - run: python3 -m unittest discover -s scripts/cohort/native_input -p '*_test.py'
       - run: npm run typecheck
       # Build BEFORE test — the package is ESM-only with subpath exports
-      # (./mcp, ./testing, ./testing/lint) resolved from dist/; publint and
+      # (./react, ./testing, ./testing/lint) resolved from dist/; publint and
       # attw below also need a built dist/ to inspect.
       - run: npm run build
       - run: npm test

@@ -4,7 +4,7 @@ title: TransitionRecord
 
 # Interface: TransitionRecord
 
-Defined in: [src/atom/types.ts:1224](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1224)
+Defined in: [src/atom/types.ts:997](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L997)
 
 One occurrence: a row in the interaction log. SETTLED (and stimulus/sync)
 transitions join 1:1 to a CommitBundle by `id`; pending and
@@ -17,7 +17,7 @@ rejected/rolled-back rows exist only here — that asymmetry is deliberate
 
 > `optional` **alreadyTrue?**: `FilterCondition`[]
 
-Defined in: [src/atom/types.ts:1390](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1390)
+Defined in: [src/atom/types.ts:1144](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1144)
 
 THE CONDITIONS THIS ACTION'S OWN VERIFY CONTRACT ALREADY MET, at the moment
 it fired — fire-time evidence, not a verdict on what the handler did.
@@ -48,7 +48,7 @@ and a consumer annotating a row must never rewrite the trace.
 
 > `optional` **arrival?**: `"observed"` \| `"claimed"`
 
-Defined in: [src/atom/types.ts:1314](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1314)
+Defined in: [src/atom/types.ts:1087](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1087)
 
 WHERE THE CLAIM AND THE OBSERVATION MEET — present only on a fire whose edge
 declared `effect.navigatesTo`, whichever gesture carries it, and absent
@@ -78,35 +78,20 @@ live record and rides ALONGSIDE the receipt — see docs/design/answer-grammar.m
 
 ***
 
-### askId?
-
-> `optional` **askId?**: `string`
-
-Defined in: [src/atom/types.ts:1346](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1346)
-
-Set when this fire was authorized by a high-effect confirm ask — the
-[ConfirmRecord](/api/index/interfaces/ConfirmRecord) `askId` it closes. Makes the ask → decision → fire
-chain auditable from the transition log alone (a committed high-effect
-action can be traced back to the receipts a human approved). Absent on a
-fire that never went through a confirm gate (e.g. a low-effect action, or
-a human clicking the button directly with no ask outstanding).
-
-***
-
 ### attribution
 
 > **attribution**: [`Attribution`](/api/index/interfaces/Attribution)
 
-Defined in: [src/atom/types.ts:1238](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1238)
+Defined in: [src/atom/types.ts:1011](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1011)
 
 WHICH RUNG FILED THIS ROW, AND WHAT THAT IS WORTH — on every transition, of
 every kind, always. See [Attribution](/api/index/interfaces/Attribution).
 
 Not part of `cause`, deliberately: `cause` says WHAT this row is (a fire, a
-stimulus) and carries bytes consumers have read since 0.1. This says how the
-library came to believe it, which is a different question with a different
-answer — and on a stimulus nobody attributed the two honestly disagree
-(`cause.principal: 'system'`, `attribution.principal: 'unknown'`).
+stimulus). This says how the library came to believe it, which is a
+different question with a different answer — and on a stimulus nobody
+attributed the two honestly disagree (`cause.principal: 'system'`,
+`attribution.principal: 'unknown'`).
 
 ***
 
@@ -114,14 +99,14 @@ answer — and on a stimulus nobody attributed the two honestly disagree
 
 > `optional` **captured?**: [`ActionCapture`](/api/index/interfaces/ActionCapture)
 
-Defined in: [src/atom/types.ts:1419](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1419)
+Defined in: [src/atom/types.ts:1173](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1173)
 
 D21 — THE CAPTURE ENVELOPE, present only on a fire of a `contextful()`
 action: what was true the moment before it ran, how it came to rest, what
 went wrong, and what its anchor saw while it was in flight.
 
 DATA CHANNEL, ALWAYS. Nothing in here is ever composed into agent-facing
-prose — not a brief, not a tool description, not a result sentence — which
+prose — not what an action says it does, not why it is refused — which
 is what makes it safe for it to describe a page the library does not
 control. And nothing in here carries a value the app did not allowlist: key
 NAMES and event TYPES are the default, and `include` is the only door out of
@@ -138,7 +123,7 @@ taken at rest is never rewritten.
 
 > **cause**: [`Cause`](/api/index/interfaces/Cause)
 
-Defined in: [src/atom/types.ts:1227](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1227)
+Defined in: [src/atom/types.ts:1000](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1000)
 
 ***
 
@@ -146,7 +131,7 @@ Defined in: [src/atom/types.ts:1227](https://github.com/footprintjs/hcifootprint
 
 > **cursorVersion**: `number`
 
-Defined in: [src/atom/types.ts:1337](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1337)
+Defined in: [src/atom/types.ts:1110](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1110)
 
 Cursor version when the transition was created.
 
@@ -156,7 +141,7 @@ Cursor version when the transition was created.
 
 > `optional` **effectVerified?**: `boolean` \| `"unobservable"`
 
-Defined in: [src/atom/types.ts:1277](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1277)
+Defined in: [src/atom/types.ts:1050](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1050)
 
 Whether every DECLARED write key was present in the settled delta.
 'unobservable' when the affordance declared no writes. This checks key
@@ -168,7 +153,7 @@ presence only — not values, extra writes, or navigation claims.
 
 > `optional` **evidence?**: `FilterCondition`[]
 
-Defined in: [src/atom/types.ts:1279](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1279)
+Defined in: [src/atom/types.ts:1052](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1052)
 
 Guard evidence captured at fire time (why this edge was passable).
 
@@ -178,7 +163,7 @@ Guard evidence captured at fire time (why this edge was passable).
 
 > **fromNode**: `string`
 
-Defined in: [src/atom/types.ts:1280](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1280)
+Defined in: [src/atom/types.ts:1053](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1053)
 
 ***
 
@@ -186,7 +171,7 @@ Defined in: [src/atom/types.ts:1280](https://github.com/footprintjs/hcifootprint
 
 > `optional` **guardUnevaluated?**: `string`[]
 
-Defined in: [src/atom/types.ts:1326](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1326)
+Defined in: [src/atom/types.ts:1099](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1099)
 
 Guard keys that could NOT be evaluated at fire time because the session's
 state view never contained them (L0/L1 — no state tap for those keys).
@@ -199,7 +184,7 @@ honestly which conditions were taken on faith (D18 rung-killer fix).
 
 > **id**: `string`
 
-Defined in: [src/atom/types.ts:1226](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1226)
+Defined in: [src/atom/types.ts:999](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L999)
 
 runtimeStageId — the join key into the footprintjs commit log.
 
@@ -209,7 +194,7 @@ runtimeStageId — the join key into the footprintjs commit log.
 
 > `optional` **instance?**: `string`
 
-Defined in: [src/atom/types.ts:1261](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1261)
+Defined in: [src/atom/types.ts:1034](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1034)
 
 The repeats-container card this fire named (`FireOptions.instance`), when
 it named one. Recorded because a receipt that says WHAT was pressed but
@@ -223,7 +208,7 @@ and where nobody can say which card it was: the app called one contextful functi
 
 > `optional` **materialized?**: `false`
 
-Defined in: [src/atom/types.ts:1365](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1365)
+Defined in: [src/atom/types.ts:1119](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1119)
 
 Present (false) only on an allowed unmaterialized fire (the
 `allowUnmaterializedFires` tour): the fire invoked NOTHING — nothing was
@@ -238,7 +223,7 @@ library is telling you what it could not do.
 
 > `optional` **observations?**: [`ExternalObservation`](/api/index/interfaces/ExternalObservation)[]
 
-Defined in: [src/atom/types.ts:1250](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1250)
+Defined in: [src/atom/types.ts:1023](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1023)
 
 WHAT SOMEBODY ELSE SAW about this fire's effect — every
 [Session.observeEffect](/api/index/classes/Session#observeeffect) report, in arrival order, appended and never
@@ -252,27 +237,11 @@ the app named reported that it did.
 
 ***
 
-### offerId?
-
-> `optional` **offerId?**: `string`
-
-Defined in: [src/atom/types.ts:1356](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1356)
-
-The served row this fire cited ([FireOptions.offerId](/api/index/interfaces/FireOptions#offerid)), when it cited
-one. Recorded whether or not any freshness axis enforces, because it is a
-fact about the fire: this occurrence was planned against that row, and the
-join from here to `session.offerFor(offerId)` — and on to any
-[StaleAcknowledgement](/api/index/interfaces/StaleAcknowledgement) naming the same offer — is what makes the chain
-auditable from the transition log alone, exactly as `askId` does for the
-confirm chain. Absent on a fire that cited nothing.
-
-***
-
 ### outcome
 
 > **outcome**: [`Settlement`](/api/index/type-aliases/Settlement)
 
-Defined in: [src/atom/types.ts:1262](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1262)
+Defined in: [src/atom/types.ts:1035](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1035)
 
 ***
 
@@ -280,7 +249,7 @@ Defined in: [src/atom/types.ts:1262](https://github.com/footprintjs/hcifootprint
 
 > `optional` **outcomeUnknown?**: `true`
 
-Defined in: [src/atom/types.ts:1271](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1271)
+Defined in: [src/atom/types.ts:1044](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1044)
 
 Present (true) while the app does not know whether this fire happened: its
 handler returned `{ ok: 'unknown' }` because it lost contact after sending
@@ -295,7 +264,7 @@ away when the app answers, naming the fire, through `updateState`, `reject` or
 
 > `optional` **payload?**: `unknown`
 
-Defined in: [src/atom/types.ts:1253](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1253)
+Defined in: [src/atom/types.ts:1026](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1026)
 
 ***
 
@@ -303,7 +272,7 @@ Defined in: [src/atom/types.ts:1253](https://github.com/footprintjs/hcifootprint
 
 > `optional` **produced?**: `unknown`
 
-Defined in: [src/atom/types.ts:1335](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1335)
+Defined in: [src/atom/types.ts:1108](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1108)
 
 Data the fired handler RETURNED (search results, a looked-up record) —
 sanitized + capped. This is the "act → get data back" channel: an action
@@ -318,7 +287,7 @@ Populated once the handler resolves (await the settlement to read it).
 
 > `optional` **repeated?**: `object`
 
-Defined in: [src/atom/types.ts:1398](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1398)
+Defined in: [src/atom/types.ts:1152](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1152)
 
 THIS FIRE WAS A KNOWING SECOND OCCURRENCE of a `mode: 'once'` action, let
 through because a person acted on the screen after the first occurrence's
@@ -348,7 +317,7 @@ legitimate, never that the gate missed it.
 
 > **timestamp**: `number`
 
-Defined in: [src/atom/types.ts:1252](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1252)
+Defined in: [src/atom/types.ts:1025](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1025)
 
 Epoch milliseconds when the transition was created.
 
@@ -358,7 +327,7 @@ Epoch milliseconds when the transition was created.
 
 > `optional` **toNode?**: `string`
 
-Defined in: [src/atom/types.ts:1281](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1281)
+Defined in: [src/atom/types.ts:1054](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1054)
 
 ***
 
@@ -366,7 +335,7 @@ Defined in: [src/atom/types.ts:1281](https://github.com/footprintjs/hcifootprint
 
 > `optional` **toNodeClaimed?**: `boolean`
 
-Defined in: [src/atom/types.ts:1286](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1286)
+Defined in: [src/atom/types.ts:1059](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1059)
 
 True when toNode came from the affordance's declared navigatesTo — a
 CLAIM about the app, not an observation. sync() records observations.
@@ -377,7 +346,7 @@ CLAIM about the app, not an observation. sync() records observations.
 
 > `optional` **unverifiedEdge?**: `boolean`
 
-Defined in: [src/atom/types.ts:1319](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1319)
+Defined in: [src/atom/types.ts:1092](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L1092)
 
 True on sync()-recorded hops: the cursor moved without passing any guard.
 Backward slices must treat the hop as inferred, not authorized.

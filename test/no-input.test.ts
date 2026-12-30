@@ -9,8 +9,8 @@
  *
  * Three properties, in the order they matter:
  * 1. the author can DECLARE it, at all three authoring doors;
- * 2. the model is TOLD before it guesses (`expects: 'none'`, everywhere
- *    `expects` is served);
+ * 2. the model is TOLD before it guesses (`expects: 'none'` on the edge, and in
+ *    the list an action that takes no payload);
  * 3. a payload that arrives anyway is REFUSED with the shape it sent — and a
  *    blank one is erased before it can reach the handler.
  *
@@ -29,12 +29,14 @@
  *   caller's deliberate value is swallowed without a word.
  * - 'the sentinel is read BEFORE detectSchema' — drop the check at any door and
  *   that door refuses the very declaration this feature exists to accept.
- * - 'the MCP no-params arm is untouched' — compile the sentinel to an empty
- *   JSON Schema instead of a flag and every tool descriptor's bytes change.
  */
+import { createActions, createTrail } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, edgesToMCPTools, serveToAgent } from '../src/index.js';
+import { joinActionList } from '../src/action-list/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { InteractionSession, NavigationGraph } from '../src/index.js';
+import { describeReceivedShape } from '../src/traverse/no-input.js';
+import { agentPress } from './agent-press.js';
 
 /** A wizard whose 'pick-a' is a click-only radio and whose 'search' takes a real input. */
 function wizard(): NavigationGraph {
@@ -82,18 +84,6 @@ describe("input: 'none' — the declaration", () => {
     const spec = wizard().spec;
     expect(spec.affordances['setup.pick-a'].noInput).toBe(true);
     expect(spec.affordances['setup.pick-a'].schema).toBeUndefined();
-  });
-
-  it('leaves the MCP descriptor byte-identical to a tool with no schema at all', () => {
-    // The reason it is a flag and not a synthetic empty JSON Schema: every
-    // surface that branches on "no schema declared" must keep its old bytes.
-    const graph = wizard();
-    const session = graph.createSession({ node: 'setup', state: {}, onWarn: () => undefined });
-    const tools = edgesToMCPTools(graph.spec, session.available().edges);
-    const noInput = tools.find((tool) => tool.name === 'wizard.setup.pick-a')!;
-    const undeclared = tools.find((tool) => tool.name === 'wizard.setup.undeclared')!;
-    expect(noInput.inputSchema).toEqual(undeclared.inputSchema);
-    expect(noInput.inputSchema).toEqual({ type: 'object', properties: {}, additionalProperties: false });
   });
 
   it('the fluent builder accepts it — and still refuses a schema it cannot recognize', () => {
@@ -149,13 +139,17 @@ describe("input: 'none' — the declaration", () => {
 // ---------------------------------------------------------------------------
 
 describe("input: 'none' — the model is told first", () => {
-  it("serves the literal 'none' on the edge and in every result row", () => {
+  it("says the literal 'none' on the edge, and in the list that it takes no payload", () => {
     const { session } = wired();
-    const port = serveToAgent(session);
+    const list = createActions(createTrail());
+    joinActionList(session, list);
 
     expect(session.available().edges.find((e) => e.affordanceId === 'setup.pick-a')?.expects).toBe('none');
-    const rows = port.call('wizard.whats_here', {})['actions'] as Array<Record<string, unknown>>;
-    expect(rows.find((row) => row['action'] === 'setup.pick-a')?.['expects']).toBe('none');
+    expect(list.offers('agent').find((offer) => offer.action === 'setup.pick-a')?.takes).toEqual({
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    });
   });
 
   it('an action that declared NO input still advertises nothing — absence is not "send nothing"', () => {
@@ -172,7 +166,7 @@ describe("input: 'none' — the model is told first", () => {
 describe("input: 'none' — a payload sent anyway", () => {
   it('is refused with the shape it sent, in the arm every consumer already handles', () => {
     const { session, seen } = wired();
-    const result = session.fire('setup.pick-a', { source: 'agent', payload: { value: '' } });
+    const result = agentPress(session, 'setup.pick-a', { payload: { value: '' } });
 
     expect(result).toEqual({
       ok: false,
@@ -182,9 +176,20 @@ describe("input: 'none' — a payload sent anyway", () => {
     expect(seen).toEqual([]); // it never reached the handler, so it overrode nothing
   });
 
+  it.each([
+    ['a person’s press', { source: 'user' }],
+    ['the app’s own press', { source: 'system' }],
+    ['what is only reported', { source: 'user', invoke: false }],
+  ] as const)('counts for everybody: %s', async (_what, how) => {
+    const { session, seen } = wired();
+    expect(session.fire('setup.pick-a', { ...how, payload: { value: 'x' } })).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID' });
+    await Promise.resolve();
+    expect([seen, session.transitions().filter((row) => row.cause.kind === 'fired')]).toEqual([[], []]);
+  });
+
   it('lands a gap row like every other refused fire', () => {
     const { session } = wired();
-    session.fire('setup.pick-a', { source: 'agent', payload: { value: 'x' } });
+    agentPress(session, 'setup.pick-a', { payload: { value: 'x' } });
     expect(session.gaps().at(-1)).toMatchObject({
       kind: 'fire-rejected',
       affordanceId: 'setup.pick-a',
@@ -192,17 +197,9 @@ describe("input: 'none' — a payload sent anyway", () => {
     });
   });
 
-  it('teaches over the wire too, beside the contract it broke', () => {
-    const { session } = wired();
-    const port = serveToAgent(session);
-    const result = port.call('wizard.do_action', { action: 'pick-a', input: { value: '' } });
-    expect(result).toMatchObject({ ok: false, reason: 'PAYLOAD_INVALID', expects: 'none' });
-    expect(String(result['issues'])).toContain('takes no input');
-  });
-
   it('an explicit null is NOT blank — it still has to answer for its shape', () => {
     const { session } = wired();
-    expect(session.fire('setup.pick-a', { source: 'agent', payload: null })).toMatchObject({
+    expect(agentPress(session, 'setup.pick-a', { payload: null })).toMatchObject({
       ok: false,
       reason: 'PAYLOAD_INVALID',
     });
@@ -217,7 +214,7 @@ describe("input: 'none' — a BLANK payload is protocol residue, not intent", ()
     ['an object of undefined-valued keys', { value: undefined }],
   ])('accepts %s, and forwards NOTHING to the handler', async (_label, payload) => {
     const { session, seen } = wired();
-    const fired = session.fire('setup.pick-a', { source: 'agent', payload });
+    const fired = agentPress(session, 'setup.pick-a', { payload });
     expect(fired.ok).toBe(true);
     await Promise.resolve();
     expect(seen).toEqual([undefined]); // erased, never relayed
@@ -225,8 +222,8 @@ describe("input: 'none' — a BLANK payload is protocol residue, not intent", ()
 
   it('erases it from the RECORD as well — the trace carries no residue either', async () => {
     const { session } = wired();
-    const withResidue = session.fire('setup.pick-a', { source: 'agent', payload: '' });
-    const withNothing = session.fire('setup.pick-a', { source: 'agent' });
+    const withResidue = agentPress(session, 'setup.pick-a', { payload: '' });
+    const withNothing = agentPress(session, 'setup.pick-a');
     if (!withResidue.ok || !withNothing.ok) throw new Error('refused');
     await Promise.resolve();
 
@@ -241,7 +238,7 @@ describe("input: 'none' — a BLANK payload is protocol residue, not intent", ()
     // Clearing a field is a legitimate action. Erasing '' here would break it,
     // and the library would be guessing about a shape its author declared.
     const { session, seen } = wired();
-    const fired = session.fire('setup.search', { source: 'agent', payload: { query: '' } });
+    const fired = agentPress(session, 'setup.search', { payload: { query: '' } });
     expect(fired.ok).toBe(true);
     await Promise.resolve();
     expect(seen).toEqual([{ query: '' }]);
@@ -249,8 +246,47 @@ describe("input: 'none' — a BLANK payload is protocol residue, not intent", ()
 
   it('…and an UNDECLARED-input action is untouched: the library cannot know, so it does not act', async () => {
     const { session, seen } = wired();
-    session.fire('setup.undeclared', { source: 'agent', payload: { value: '' } });
+    agentPress(session, 'setup.undeclared', { payload: { value: '' } });
     await Promise.resolve();
     expect(seen).toEqual([{ value: '' }]);
+  });
+});
+
+describe('what actually arrived, described by keys and types — never by values', () => {
+  it('renders an object’s own keys with their runtime types', () => {
+    expect(describeReceivedShape({ name: 'add milk', count: 2, done: false })).toBe(
+      '{ name: string, count: number, done: boolean }',
+    );
+  });
+
+  it('renders a non-object as its bare type', () => {
+    expect(describeReceivedShape('add milk')).toBe('string');
+    expect(describeReceivedShape(['a'])).toBe('array');
+    expect(describeReceivedShape(null)).toBe('null');
+    expect(describeReceivedShape(undefined)).toBe('undefined');
+    expect(describeReceivedShape({})).toBe('{}');
+  });
+
+  it('caps at 10 keys and marks the truncation', () => {
+    const wide = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`k${i}`, i]));
+    const rendered = describeReceivedShape(wide);
+    expect(rendered).toContain('k0: number');
+    expect(rendered).toContain('k9: number');
+    expect(rendered).not.toContain('k10');
+    expect(rendered.endsWith(', … }')).toBe(true);
+  });
+
+  it('never carries a value into the string', () => {
+    const rendered = describeReceivedShape({ token: 'sk-secret-42', note: 'buy milk' });
+    expect(rendered).toBe('{ token: string, note: string }');
+  });
+
+  it('caps a key NAME as well as the key count — the caller chose that name', () => {
+    const rendered = describeReceivedShape({ ['k'.repeat(100_000)]: 1 });
+    expect(rendered).toBe(`{ ${'k'.repeat(40)}…: number }`);
+    // A real key is never touched: the cap is a ceiling, not a formatter.
+    expect(describeReceivedShape({ deliveryInstructionsForTheCourier: 'x' })).toBe(
+      '{ deliveryInstructionsForTheCourier: string }',
+    );
   });
 });

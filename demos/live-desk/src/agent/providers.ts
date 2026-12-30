@@ -15,7 +15,7 @@
  */
 import type { LLMProvider } from 'agentfootprint';
 import { browserAnthropic, browserOpenai, mock } from 'agentfootprint/providers';
-import { deskRespond } from './mockScript.js';
+import { deskRespond } from './script/index.js';
 
 export type ProviderChoice = 'mock' | 'anthropic' | 'openai';
 
@@ -44,6 +44,7 @@ export function buildProvider(choice: ProviderChoice, key: string): BuiltProvide
         apiKey: key,
         defaultModel: DEFAULT_ANTHROPIC_MODEL,
         defaultMaxTokens: 16000,
+        parallelToolCalls: false, // it has to read an answer before it goes on
         // NO temperature. NO thinking. See the header.
       }),
       mode: 'live',

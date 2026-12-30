@@ -32,10 +32,13 @@ controls.leave();
 Say it once for each runtime, before your controls are there or after that. Each of them stands in the list as long as it is
 connected. A session and a runtime can both be in one list.
 
+When it leaves, the last step is `left`: the values of its controls are gone, as nobody would tell of a change any more. Where
+two share a name, let the old one leave before the new one joins. Otherwise it takes away what the new one has said.
+
 ## What stays the same
 
-The runtime checks, refuses, runs and records as before. A click of a person runs at once, with the same answer as always,
-also when something in here breaks. Nothing in the list can stop it, and the list hears of it.
+The runtime checks, refuses, runs and records, as it does without a list. A click of a person runs at once, with the same
+answer, also when something in here breaks. Nothing in the list can stop it, and the list hears of it.
 
 **What the list only looks at uses up nothing.** An offer that you take from the runtime yourself (`runtime.forPrincipal(…)`),
 for a person or for an agent of your own beside the list, counts as long as it would without the list.
@@ -136,15 +139,18 @@ Only where `valueFor` says for both names what stands there now, the list sees t
 Each press is one step: who did it, what it has changed, and how it ended. When the function is through and nobody has said
 what came of it, an agent hears `done` with `changes: 'not known'`, and has to look again. So it is also when the function
 gives back `{ ok: false }`: that is a no in a session, and not here. When it throws, the press has failed, and the agent reads
-the text of the error. (Where the trail hides anything, it reads only which kind of error it was.) So say what comes of it: with
-`settle.onReturn`, or later with `connection.settle(…)`. Both need `coverage: 'verifiable'`. The list then tells all that the
-action `writes`, and the agent can go on. The evidence that you give goes to the agent as `say`. So keep it short, and as
-plain data: of a `Map` the agent hears nothing, and the `onFault` of the trail says so. **Give a `reason` with each `refused`.**
-Without one the runtime does not take it, and the agent hears `done`.
+the text of the error. (Where the trail hides anything, it reads only which kind of `Error` it was. A plain text that is thrown
+goes through whole.) So say what comes of it: with `settle.onReturn`, or later with `connection.settle(…)`. Both need
+`coverage: 'verifiable'`. The list then tells all that the action `writes`, and the agent can go on. The evidence that you give
+goes to the agent as `say`. So keep it short, and as plain data: of a `Map` the agent hears nothing, and the `onFault` of the
+trail says so. **Give a `reason` with each `refused`.** Without one the runtime does not take it, and the agent hears `done`.
 
 A press that your function makes, of another control in the same runtime, counts for whoever has made the first one. After
 your function has waited for something, nobody can see that any more. So it counts then as the connection says (`invokedBy`).
-That is also so when the action of another library in the list presses a control of yours, even if an agent has asked for it.
+That is also so when the action of another library in the list presses a control of yours, even if an agent has asked for it. And
+when your function calls a wrapped function of a session, that one counts there
+[for a person](doc:contextful-actions#who-has-pressed), and so does `press()` of what `list.add()` has given back, where you
+name nobody. So call the plain function.
 
 What the runtime turns away by itself never began: a control that is off, or gone. So it is no step.
 
@@ -172,14 +178,19 @@ and says so when you connect such a control. So say that somebody else does:
 `createActionRuntime({ contractActivation: 'disclosure' })`. For all controls of this runtime that also leaves out some of
 what you have said:
 
-- **An input whose form is plain JSON Schema is not checked any more.** One with a `parse` or `safeParse` of its own is, as with
+- **An input whose form is plain JSON Schema is not checked.** One with a `parse` or `safeParse` of its own is, as with
   Zod. So is each form that your `inputSchemaAdapter` supports.
 - Your other conditions are not looked at either: `guard.when`, `guard.enabledWhen` and `settle.verify`.
 
-An agent that takes an offer from the runtime, past the list, is asked for no yes.
+**Past the list no agent gets such a control.** `runtime.forPrincipal('agent').offers()` leaves it out. A person presses it
+as any other.
+
+**Only the yes of a person counts.** When your `confirm` gives back another name, such as `'system'`, nothing runs, and the
+agent hears why.
 
 The question is what the control does, its instance, and what the agent hands over, as your function would get it:
-`Pays the order back "A-17": {"euros":5}`. The agent reads the question too. So what is hidden reads `REDACTED` in it, and
+`Pays the order back "A-17": {"euros":5}`. Signs that nobody sees are [spelled in it](doc:receipts#what-the-person-reads). The
+agent reads the question too. So what is hidden reads `REDACTED` in it, and
 [your app shows it to the person](doc:one-list-for-the-page#what-is-hidden).
 
 For a form the question says that it sends what stands in the control. The person has that on the screen. **What your checker

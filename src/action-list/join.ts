@@ -1,10 +1,12 @@
 /** The one door of this folder. It only puts the parts together. */
 import type { Action } from 'foottrailjs';
+import type { Affordance } from '../atom/types.js';
 import { insideOf } from '../traverse/inside.js';
 import type { InteractionSession } from '../traverse/nav-session.js';
 import { actionFor } from './action.js';
 import { nameFor } from './beginning.js';
 import { createEntries } from './entries.js';
+import { createLabels } from './labels.js';
 import { lookUps } from './look-ups.js';
 import { placeIn } from './once.js';
 import { createRows } from './rows.js';
@@ -38,10 +40,15 @@ export function joinActionList(session: InteractionSession, list: ActionListPort
       return () => {};
     }
   }
-  const entries = createEntries((action) => put(action.id, actionFor(action, session, inside, rows, wayTo)));
+  const add = (action: Affordance) => put(action.id, actionFor(action, session, inside, rows, wayTo));
+  const entries = createEntries(add);
+  const labelled = createLabels(inside);
+  const busy = createEntries(add);
   const asked = Object.entries(lookUps(session)).map(([name, action]) => put(name, action));
   const listening = list.listen(() => {
-    entries.match(inside.spec().affordances, inside.renewals);
+    const { affordances } = inside.spec();
+    entries.match(affordances, inside.renewals);
+    busy.match(labelled(affordances), inside.renewals); // after the others, as the last one of a name is the one that speaks
     rows.read();
   });
   /** It hears this in the middle of a press, or when nobody waits for it. So whatever breaks in it stays here. */
@@ -64,7 +71,7 @@ export function joinActionList(session: InteractionSession, list: ActionListPort
       hasLeft = true;
       stop();
       listening.stop();
-      entries.match({}, inside.renewals);
+      [busy, entries].forEach((each) => each.match({}, inside.renewals));
       asked.forEach((takeOut) => takeOut());
       rows.leave();
       place.leave();

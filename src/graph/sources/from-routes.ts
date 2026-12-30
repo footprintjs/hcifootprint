@@ -99,7 +99,7 @@ export function fromRoutes<const R extends Record<string, string | { route: stri
     pages: Object.freeze(pages),
     // The REQUEST, snapshotted: a caller's array must not keep steering the
     // graph after it was read (same law as the page table above). Absent when
-    // unasked, so a plain fromRoutes() source stays byte-identical.
+    // unasked.
     ...(crossLinks !== undefined
       ? { crossLinks: crossLinks === true ? true : Object.freeze([...crossLinks]) }
       : {}),

@@ -16,17 +16,16 @@
  * Bounded, firewall-safe copy of a handler's return value for the DATA channel.
  * Caps depth/breadth/string length (search results can be large), drops
  * functions, and tolerates cycles via the depth cap — so a handler return can
- * never blow up a tool result or smuggle live references into the record.
+ * never blow up an answer or smuggle live references into the record.
  */
 export function sanitizeProduced(value: unknown, depth = 0): unknown {
   if (typeof value === "function") return undefined;
   if (typeof value === "string")
     return value.length > 200 ? `${value.slice(0, 200)}…` : value;
   // A bigint survives structuredClone — this library's usual wire bar — and then
-  // THROWS in JSON.stringify, which is how every MCP result crosses. One app
-  // value of this type would cost the model the whole answer (facts, actions and
-  // journeys), so it crosses as its decimal digits: the same number, in the only
-  // type JSON has for it.
+  // THROWS in JSON.stringify, which is how an answer reaches a model. One app
+  // value of this type would cost the model the whole answer, so it crosses as
+  // its decimal digits: the same number, in the only type JSON has for it.
   if (typeof value === "bigint") return `${value}`;
   if (value === null || typeof value !== "object") return value; // number, boolean, undefined
   if (depth >= 4) return null; // deep enough — and a cycle backstop
@@ -34,13 +33,13 @@ export function sanitizeProduced(value: unknown, depth = 0): unknown {
     const kept = value
       .slice(0, 30)
       .map((item) => sanitizeProduced(item, depth + 1));
-    // SAID, not silent (1.13.0). The string cut nine lines up has always
-    // announced itself with "…"; an array cut at 30 said nothing, so a reader
-    // — human or model — took the 30 for the whole set. A silently shortened
-    // list is a worse failure than a long one: a model that cannot see an
-    // item and is not told one exists concludes the app cannot do it. The
-    // marker is a trailing STRING element so existing rows keep their shape
-    // and a scanner meets the same "…" grammar the string cap taught it.
+    // SAID, not silent. The string cut nine lines up announces itself with "…";
+    // an array cut at 30 that said nothing would have a reader — human or model
+    // — take the 30 for the whole set. A silently shortened list is a worse
+    // failure than a long one: a model that cannot see an item and is not told
+    // one exists concludes the app cannot do it. The marker is a trailing
+    // STRING element, so a scanner meets the same "…" grammar the string cap
+    // taught it.
     if (value.length > 30) kept.push(`… ${value.length - 30} more omitted`);
     return kept;
   }
@@ -59,4 +58,14 @@ export function sanitizeProduced(value: unknown, depth = 0): unknown {
   // happened, under a key no app object can collide with silently.
   if (omittedKeys > 0) out["…"] = `${omittedKeys} more key(s) omitted`;
   return out;
+}
+
+/**
+ * Another copy of what {@link sanitizeProduced} has given. It is bounded by now, so nothing is cut here: cut once more, the
+ * note on what is missing would count itself, and say 1 for 370.
+ */
+export function copyProduced(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(copyProduced);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, copyProduced(child)]));
 }

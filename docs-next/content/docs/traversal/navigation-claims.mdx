@@ -1,6 +1,6 @@
 ---
 title: Navigation — a claim is not an observation
-description: An action that navigates declares no writes, so success looks like nothing happening. `goesTo` discloses the claim before the fire; `arrival` says whether an observation has corroborated it after — and there is no third value for *did not arrive*.
+description: An action that navigates declares no writes, so success looks like nothing happening. Its offer says where it leads before the fire; `arrival` says whether an observation has corroborated it after — and there is no third value for *did not arrive*.
 ---
 
 ## The failure this prevents
@@ -10,35 +10,25 @@ A navigating action declares no `writes`. So from the side of the control the ag
 the state report says the same thing it said before. The only evidence that a navigation happened
 is **page motion**, and page motion is the one thing an agent watching an element cannot see.
 
-The human already had the fact that would have told it so. A [confirm receipt](doc:receipts) has
-always disclosed `willDo.navigatesTo` — *this will take you to the cart* — and the agent's own
-action row did not. One fact, two readers, and only one of them told. So an agent fired a working
-link, saw nothing change, and reported a dead control or fired it again.
+An agent that is not told where a link leads fires a working one, sees nothing change, and reports a
+dead control or fires it again.
 
-Two disclosures close it, and they are the same claim at two moments: **`goesTo` before the fire**,
-**`arrival` after it**.
+Two disclosures close it, and they are the same claim at two moments: **where it leads, before the
+fire**, and **`arrival` after it**.
 
-## Before the fire — `goesTo`
+## Before the fire — where it leads
 
-Every `whats_here` action row now carries the destination the edge **claims**, straight from the
-declared `goTo`:
+The destination the edge **claims** comes straight from the declared `goTo`. An agent on the
+[list](doc:one-list-for-the-page) reads it behind what the action does:
 
 ```jsonc
-{ "action": "catalog.go-to-cart", "does": "Open the cart",
-  "goesTo": "cart" }                 // ← the claim, before anything is fired
+{ "action": "catalog.go-to-cart",
+  "does": "Open the cart (leads to the page \"cart\")" }   // ← the claim, before anything is fired
 ```
 
-In process it is `AvailableEdge.navigatesTo`, on the same row as `expects`, `highEffect` and the
-rest. It is served whether or not anything is wired to make it true — a claim is a claim — and it
-is **absent** when the app declared no destination. Never inferred from a binding, a route or a
-name.
-
-**A journey frame's `readySteps` rows carry it too**, under the same key and the same rule. A step
-that navigates is the same working link read as a dead one, and inside a frame `readySteps` is the
-whole surface a planner has — so the two rows a model plans over agree about one edge.
-
-Say it to the model as what it is: *this action claims it will move you to that page, so its
-success evidence is page motion, not an element surviving.*
+Your own code reads it as `AvailableEdge.navigatesTo`, on the same row as `expects`, `highEffect` and
+the rest. It is there whether or not anything is wired to make it true — a claim is a claim — and it
+is **absent** when the app declared no destination. Never inferred from a binding, a route or a name.
 
 **When the destination does not exist yet** — *place order*, then `/orders/8fa2` — the claim is still
 a page **name**, and the address your app mints travels back separately as data. That whole shape,
@@ -51,25 +41,25 @@ A fire whose edge declared `navigatesTo` is stamped `arrival: 'claimed'` beside 
 `toNodeClaimed`. A later [`sync()`](doc:sessions) landing on the page that claim named upgrades it
 to `'observed'`. Those are the only two values there will ever be.
 
-[`did_it_work`](doc:modes#did-it-work) serves it **beside** the settlement, never as the verdict,
-with the authored sentence for whichever one you got:
+It stands on the transition, **beside** the settlement and never as the verdict:
 
-```jsonc
-{ "ok": true, "settled": true, "did": "catalog.go-to-cart",
-  "effectStatus": "performed", "effectVerified": "unobservable",
-  "arrival": "claimed",
-  "arrivalMeans": "The app declares this action navigates, and nothing has observed it arrive. That is not a failure — no observation has landed, which is a different thing from a navigation that did not happen. Call whats_here to see where things actually stand." }
-```
+```ts
+const fired = session.fire('catalog.go-to-cart', { source: 'user' });
+const { effectStatus } = await fired.whenSettled; // 'performed'
+const arrival = () => session.transitions().find(({ id }) => id === fired.transition.id)?.arrival;
 
-and once the app has reported the page:
-
-```jsonc
-{ "arrival": "observed",
-  "arrivalMeans": "A matching observation landed after this action: the app reported being on the page this action said it goes to. That is corroboration, not proof that this action caused it." }
+arrival();            // 'claimed' — nothing has observed it arrive. That is not a failure
+session.sync('cart'); // the router reports the page
+arrival();            // 'observed' — the app was on that page after this action
 ```
 
 An action can be `performed` with `arrival` still `'claimed'`, and **that pair is the truth**: the
 handler ran, and nothing has seen the app arrive.
+
+**An agent on the list is not told `arrival`.** It reads the page that the session stands on, as
+`youAreOn`, and that moves with the claim already. When your router then reports another page, that is
+a step of its own in the next look, and `youAreOn` is the page that is really open. So the line below is
+what keeps it true.
 
 ## The adoption step: one line from your router
 
@@ -152,5 +142,5 @@ whichever comes first: **the next fire**, or **the next observation** — fire o
 - **A fire nothing executed claims, and can never say more.** Under `allowUnmaterializedFires` the
   record says `'claimed'` beside `materialized: false` forever: nothing performed it, so there is
   nothing for a later observation to be evidence of.
-- **`goesTo` is still a claim after the fire lands.** It says what the app's handler declares, not
-  what the app did. That is what `arrival` is for.
+- **Where it leads is still a claim after the fire lands.** It says what the app declares, not what the
+  app did. That is what `arrival` is for.

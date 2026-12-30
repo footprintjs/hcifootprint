@@ -6,7 +6,9 @@
  * (self-explaining agents): one self-explaining trace substrate underneath.
  *
  * ```ts
+ * import { createActions, createTrail } from 'foottrailjs';
  * import { buildNavigationGraph } from 'hcifootprint';
+ * import { joinActionList } from 'hcifootprint/action-list';
  *
  * const graph = buildNavigationGraph('shop', {
  *   pages: {
@@ -20,16 +22,20 @@
  * });
  *
  * const session = graph.createSession({ node: 'catalog', state: { authenticated: true } });
- * session.available();                        // → guard-passing edges = the LLM's action space
  * session.registerActions('catalog', { handlers: { 'add-to-cart': (i) => shop.add(i) } });
- * session.fire('catalog.add-to-cart', { source: 'agent' });  // → settlement: 'awaiting-state'
- * session.updateState({ cart: 1 });           // your store tap settles the pending write
+ * shop.onChange((state) => session.updateState(state)); // your store says what has changed
+ *
+ * const list = createActions(createTrail());
+ * joinActionList(session, list);
+ * const agent = list.agent();
+ * agent.look();                               // what can be done now, and what cannot
+ * await agent.ask('catalog.add-to-cart');     // → { ended: 'done', changes: { cart: 1 }, … }
  * session.why('cart');                        // footprint backward slice over the session
  * ```
  *
- * TWO WORDS, EACH WITH ONE JOB. You author ACTIONS (`actions:`) and name
- * JOURNEYS (`journeys:`); "tool" is what is SERVED to a model, which is why
- * `toMCPTools`, `edgesToMCPTools` and `MCPToolDescription` keep the word.
+ * You author ACTIONS (`actions:`) and name JOURNEYS (`journeys:`). An agent gets
+ * the actions through a list that the whole page shares: `joinActionList`, from
+ * `hcifootprint/action-list`.
  */
 // Every authoring refusal, from every graph door — owned by graph/guards.ts,
 // which is what the compiler and every source factory throw through.
@@ -39,9 +45,8 @@ export { matchRoute } from './graph/route-match.js';
 export type { RoutedPages } from './graph/route-match.js';
 /** One declared hop in a route — what `Session.howToReach` answers with. */
 export type { RouteStep } from './graph/reach.js';
-// `toMCPTools()` returns this footprintjs type. Record types have one public
-// owner: import `CommitBundle` from `foottrace` to name `commitLog()`'s rows.
-export type { MCPToolDescription } from 'footprintjs';
+// Record types have one public owner: import `CommitBundle` from `foottrace` to
+// name `commitLog()`'s rows.
 // Versioned Action Binding Protocol: one callable definition, many live
 // bindings, and structured identities for every join. This is the deliberate
 // v2 surface; the independent graph/session registration API remains supported.
@@ -143,7 +148,7 @@ export type {
   RegisterHandlersOptions,
 } from './traverse/session.js';
 // D21 — contextful actions: one wrapper at registration, and BOTH doors into an
-// action (the agent's fire, the app's own call) land in the same capture
+// action (the agent's press, the app's own call) land in the same capture
 // envelope. `contextful.sense(anchor)` is the same idea with no handler to wrap.
 // Its DOM surface is structural (contextful/anchor-port.ts), so importing this
 // on a server touches no global.
@@ -199,7 +204,7 @@ export type {
 } from './graph/sources/types.js';
 // The navigation graph: buildNavigationGraph() authoring, InteractionSession runtime
 export { buildNavigationGraph } from './tree/appmap.js';
-// THE OFFICIAL VOCABULARY (1.10.0), the Map & Walker names: `defineJourneyMap`
+// THE OFFICIAL VOCABULARY, the Map & Walker names: `defineJourneyMap`
 // is a PERMANENT reference-equal alias of `buildNavigationGraph`, and
 // `JourneyMap` of `NavigationGraph` — both names ship forever, neither is a
 // rename. There is no `Walker` export on purpose: the walker is the session, not
@@ -237,24 +242,11 @@ export type {
   BindingRegistration,
   Registration,
 } from './registry/registry.js';
-export { edgesToMCPTools, leaveJourneyTool } from './serve/mcp.js';
-// Serving mode — journeys as fixed tools, disclosure in results
-export { serveToAgent } from './serve/modes.js';
-export type {
-  DoActionArgs,
-  ServeResult,
-  JourneyCallArgs,
-  JourneyToolsOptions,
-  JourneyToolsPort,
-  JourneyToolsPortWithSettlement,
-} from './serve/modes.js';
 export type {
   ActivationLevel,
   ActorKind,
   Actuation,
   Affordance,
-  ApprovalResult,
-  AskStatus,
   Attribution,
   AttributionBasis,
   AttributionCertainty,
@@ -269,13 +261,6 @@ export type {
   Cause,
   CommitJourneyResult,
   ConcurrencyPolicy,
-  ConfirmReceipts,
-  ConfirmRecord,
-  ConfirmTrailStep,
-  ConfirmWillDo,
-  ConfirmWillUse,
-  ContextBrief,
-  ContextBriefOptions,
   DecisionStatus,
   DependencyEdge,
   Effect,
@@ -288,20 +273,12 @@ export type {
   FireResult,
   FireSettlement,
   FrameStatus,
-  FreshnessMovement,
-  FreshnessPolicy,
-  FreshnessResponse,
   GapReason,
   GapRecord,
-  GroundTruth,
-  GroundTruthOptions,
-  HumanApprovalPolicy,
   HumanDecides,
   Observability,
   ObserveEffectOptions,
   ObserveEffectResult,
-  OfferRecord,
-  OfferRef,
   ReportGapOptions,
   Page,
   PageDef,
@@ -312,7 +289,6 @@ export type {
   RedactedFields,
   SessionOptions,
   Settlement,
-  StaleAcknowledgement,
   Journey,
   JourneySpec,
   JourneyFrame,
@@ -332,19 +308,6 @@ export type {
   WorkHandle,
   WorkRow,
 } from './atom/types.js';
-
-export { beginWalk } from './action/walk.js';
-export type {
-  ActionPlanManifest,
-  ActionPlanRow,
-  ActionPlanRowStatus,
-  ActionPlanStep,
-  ActionParallelStep,
-  ActionWalk,
-  ActionWalkWithParallel,
-  ActionWalkInterruption,
-  ActionWalkRef,
-} from './action/walk.js';
 
 export { declareKinds } from './action/kinds.js';
 export type {

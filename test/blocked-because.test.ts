@@ -1,7 +1,7 @@
 /**
  * `blockedBecause` — THE APP'S OWN REASON A CONTROL IS OFF, AND WHO CLEARS IT.
  *
- * `enabled: false` says a control is switched off. `unblockedBy` says which
+ * `enabled: false` says a control is switched off. `whatUnblocks()` says which
  * action the app CLAIMS would free it. Neither says the thing the component
  * doing the greying already knows in words — "waiting for the upload", "this
  * order is already cancelled", "the amount is above your limit" — and neither
@@ -19,19 +19,15 @@
  *
  * - PRESENCE-ONLY, AND ONLY WHILE BLOCKED. A live control carries no blocked
  *   sentence however the app declared one. An app that declares nothing serves
- *   BYTE-IDENTICAL rows.
- * - RIDES BESIDE, NEVER INSIDE. The refusal's authored sentence is unchanged to
- *   the byte; the app's words arrive as a DATA field next to it. App text in an
- *   authored channel is the injection this library exists to refuse.
- * - READ LATE, NEVER CACHED. A reader is called at row assembly, so the row
+ *   BYTE-IDENTICAL edges.
+ * - READ LATE, NEVER CACHED. A reader is called at row assembly, so the edge
  *   carries the reason that is true now, not the one that was true last turn.
  * - ABSENCE OVER A GUESS. A reader that throws, or answers a shape this library
  *   cannot read as a reason, serves NO KEY plus one dev warning per action —
- *   never a plausible wrong reason, and never a broken `whats_here`.
+ *   never a plausible wrong reason, and never a broken `available()`.
  * - ONE READING, THREE PLACES. Both authoring doors refuse a written sentence
  *   with the same words; a reader is judged by the same three questions at read
  *   time, because a build-time refusal cannot reach it.
- * - ROWS ARE RESULTS, NOT TOOLS. Declaring it changes no tool bytes.
  *
  * And the second half of the release, which is what makes the field discover
  * the first: a control switched off imperatively with NEITHER `enabledWhen` nor
@@ -40,14 +36,12 @@
  * taught nothing.
  *
  * MUTATION PROOFS (each one run; the counts are what it actually did):
- * - Serve `blockedBecause` on every row instead of the switched-off ones → 3
- *   red: the presence law, the byte-identity pin, and the enabled-row pin.
- * - Cache the reader's first answer → 1 red: the row stops following the app.
- * - Splice `says` into the refusal's `why` → 2 red: the byte-identical sentence
- *   and the authored-channel pin.
+ * - Serve `blockedBecause` on every edge instead of the switched-off ones → 3
+ *   red: the presence law, the byte-identity pin, and the enabled-edge pin.
+ * - Cache the reader's first answer → 1 red: the edge stops following the app.
  * - Serve a malformed reader answer anyway → 4 red: one per fault arm.
- * - Let the reader's throw escape → 1 red: `whats_here` itself throws.
- * - Warn per served row instead of once per action → 1 red: the flood.
+ * - Let the reader's throw escape → 1 red: `available()` itself throws.
+ * - Warn per read instead of once per action → 1 red: the flood.
  * - Drop the mount door's validation → 1 red: the two doors stop agreeing.
  * - Compare live-store sentences by object identity → 1 red: a chatty store
  *   re-declares its actions on every emission.
@@ -55,33 +49,17 @@
  * - Warn every time instead of once per action → 1 red: the second flip.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, fromLiveStore, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph, fromLiveStore } from '../src/index.js';
 import { readDocPage } from './docs/doc-page.js';
 import type {
+  AvailableEdge,
   BlockedBecause,
   LiveAction,
   LiveActionStore,
   NavigationGraph,
-  ServeResult,
   Session,
 } from '../src/index.js';
-
-/** The one authored sentence a switched-off control has always carried. */
-const DISABLED_WHY =
-  'The app has this control switched off right now — on screen and not clickable, the way a greyed ' +
-  'button is for a person. That is a STATE, not a verdict on what you asked for: it can change, and ' +
-  'nothing here knows what would change it. Do not invent a reason it is off. Call whats_here to see ' +
-  'where things stand — a switched-off control is served there with enabled: false — and if it is ' +
-  'still off, tell the human it is not available yet.';
-
-/** The clause appended where `enabledWhen` is what proved it. */
-const DISABLED_EVIDENCE_WHY =
-  'This control also declares a condition for being clickable, and the app’s own state does not meet ' +
-  'it — the parts that did not hold ride this result as evidence, named by the app’s own declaration ' +
-  'and not guessed here. whats_here may also carry unblockedBy for this control: the actions the app ' +
-  'claims write those same parts. That is what the app declared, not a promise: firing one is not ' +
-  'promised to free this, and meeting the condition may still leave the control off for a reason ' +
-  'nothing here can see. Say what the evidence says, and no more.';
+import { agentPress } from './agent-press.js';
 
 /**
  * A wizard whose Next button is greyed until a recipe is chosen — the same
@@ -91,7 +69,7 @@ function wizard(opts?: {
   blockedBecause?: unknown;
   recipe?: string;
   warnings?: string[];
-}): { session: Session; port: ReturnType<typeof serveToAgent> } {
+}): Session {
   const map = buildNavigationGraph('wizard', {
     pages: {
       setup: {
@@ -114,54 +92,51 @@ function wizard(opts?: {
     onWarn: (message) => opts?.warnings?.push(message),
   });
   session.registerActions('setup', { handlers: { next: () => undefined, restart: () => undefined } });
-  return { session, port: serveToAgent(session) };
+  return session;
 }
 
-/** One served action row, by qualified id. */
-function actionRow(port: ReturnType<typeof serveToAgent>, id: string): ServeResult {
-  const rows = port.call('wizard.whats_here', {})['actions'] as ServeResult[];
-  return rows.find((row) => row['action'] === id)!;
+/** One action as the session offers it now, by qualified id. */
+function edgeOf(session: Session, id: string): AvailableEdge {
+  return session.available().edges.find((edge) => edge.affordanceId === id)!;
 }
 
 const WAITING: BlockedBecause = { says: 'Choose a recipe first', clearedBy: 'user' };
 
 describe('presence — only while the control is off, and only where the app said so', () => {
   it('a switched-off control carries the app’s own reason, and who clears it', () => {
-    const { port } = wizard({ blockedBecause: WAITING });
-    expect(actionRow(port, 'setup.next')).toHaveProperty('blockedBecause', WAITING);
+    const session = wizard({ blockedBecause: WAITING });
+    expect(edgeOf(session, 'setup.next')).toHaveProperty('blockedBecause', WAITING);
   });
 
   it('an ENABLED control carries none, even though the app declared one', () => {
     // The attack this refuses: serving the declaration wherever it exists. A
     // reason on an open door tells a reader to wait for something that already
-    // happened — the same failure `unblockedBy` refuses on the same row.
-    const { port } = wizard({ blockedBecause: WAITING, recipe: 'sourdough' });
-    expect(actionRow(port, 'setup.next')).not.toHaveProperty('blockedBecause');
-    expect(actionRow(port, 'setup.next')).not.toHaveProperty('enabled');
+    // happened — the same failure `whatUnblocks()` refuses.
+    const session = wizard({ blockedBecause: WAITING, recipe: 'sourdough' });
+    expect(edgeOf(session, 'setup.next')).not.toHaveProperty('blockedBecause');
+    expect(edgeOf(session, 'setup.next')).not.toHaveProperty('enabled');
   });
 
   it('follows the world — the reason arrives and leaves with the marker beside it', () => {
-    const { session, port } = wizard({ blockedBecause: WAITING });
-    expect(actionRow(port, 'setup.next')).toHaveProperty('blockedBecause');
+    const session = wizard({ blockedBecause: WAITING });
+    expect(edgeOf(session, 'setup.next')).toHaveProperty('blockedBecause');
     session.updateState({ recipe: 'sourdough' }, { stimulus: 'push' });
-    expect(actionRow(port, 'setup.next')).not.toHaveProperty('blockedBecause');
+    expect(edgeOf(session, 'setup.next')).not.toHaveProperty('blockedBecause');
   });
 
-  it('AN APP THAT DECLARES NOTHING SERVES BYTE-IDENTICAL ROWS', () => {
+  it('AN APP THAT DECLARES NOTHING SERVES BYTE-IDENTICAL EDGES', () => {
     // The whole additive claim, measured rather than asserted: the same app,
-    // the same position, one declaration apart — and the bytes a model reads
+    // the same position, one declaration apart — and the bytes a reader gets
     // are the same, because the declared control here is clickable.
     const bare = wizard({ recipe: 'sourdough' });
     const declaring = wizard({ blockedBecause: WAITING, recipe: 'sourdough' });
-    expect(JSON.stringify(declaring.port.call('wizard.whats_here', {}))).toBe(
-      JSON.stringify(bare.port.call('wizard.whats_here', {})),
-    );
+    expect(JSON.stringify(declaring.available())).toBe(JSON.stringify(bare.available()));
   });
 
   it('an app that declares nothing never grows the key, not even on a greyed row', () => {
-    const { port } = wizard();
-    expect(actionRow(port, 'setup.next')).toHaveProperty('enabled', false);
-    expect(actionRow(port, 'setup.next')).not.toHaveProperty('blockedBecause');
+    const session = wizard();
+    expect(edgeOf(session, 'setup.next')).toHaveProperty('enabled', false);
+    expect(edgeOf(session, 'setup.next')).not.toHaveProperty('blockedBecause');
   });
 
   it('rides whichever wire switched the control off — including an imperative one', () => {
@@ -182,21 +157,18 @@ describe('presence — only while the control is off, and only where the app sai
     });
     const session = map.createSession({ node: 'catalog', onWarn: () => undefined });
     const group = session.registerActions('catalog', { handlers: { 'add-to-cart': () => undefined } });
-    const row = (): ServeResult | undefined =>
-      session.available().edges.find((edge) => edge.affordanceId === 'catalog.add-to-cart') as
-        | ServeResult
-        | undefined;
+    const row = () => edgeOf(session, 'catalog.add-to-cart');
 
     expect(row()).not.toHaveProperty('blockedBecause');
     group.setEnabled('add-to-cart', false);
     expect(row()).toHaveProperty('blockedBecause', { says: 'This size is out of stock', clearedBy: 'app' });
   });
 
-  it('the row owns its bytes — a consumer mutating one cannot rewrite the graph', () => {
-    const { port } = wizard({ blockedBecause: WAITING });
-    const served = actionRow(port, 'setup.next')['blockedBecause'] as BlockedBecause;
-    served.says = 'something the app never said';
-    expect(actionRow(port, 'setup.next')).toHaveProperty('blockedBecause', WAITING);
+  it('the edge owns its bytes — a consumer mutating one cannot rewrite the graph', () => {
+    const session = wizard({ blockedBecause: WAITING });
+    const read = edgeOf(session, 'setup.next').blockedBecause!;
+    read.says = 'something the app never said';
+    expect(edgeOf(session, 'setup.next')).toHaveProperty('blockedBecause', WAITING);
   });
 });
 
@@ -218,7 +190,7 @@ describe('the reader form — a reason that changes while the page is open', () 
       onWarn: (message) => warnings.push(message),
     });
     session.registerActions('setup', { handlers: { next: () => undefined } });
-    return { session, port: serveToAgent(session), warnings };
+    return { session, warnings };
   }
 
   it('IS READ FRESH AT EVERY ROW ASSEMBLY — never cached', () => {
@@ -226,52 +198,52 @@ describe('the reader form — a reason that changes while the page is open', () 
     // The row would then report the sentence that was true last turn, which is
     // the stale-value class every reading surface here refuses.
     let reason: BlockedBecause = { says: 'Uploading the receipt…', clearedBy: 'app' };
-    const { port } = reading(() => reason);
-    expect(actionRow(port, 'setup.next')['blockedBecause']).toEqual({
+    const { session } = reading(() => reason);
+    expect(edgeOf(session, 'setup.next').blockedBecause).toEqual({
       says: 'Uploading the receipt…',
       clearedBy: 'app',
     });
 
     reason = { says: 'The receipt was rejected — pick another file', clearedBy: 'user' };
 
-    expect(actionRow(port, 'setup.next')['blockedBecause']).toEqual({
+    expect(edgeOf(session, 'setup.next').blockedBecause).toEqual({
       says: 'The receipt was rejected — pick another file',
       clearedBy: 'user',
     });
   });
 
   it('answering undefined says NOTHING — absence, spelled the way it is everywhere else', () => {
-    const { port, warnings } = reading(() => undefined);
-    expect(actionRow(port, 'setup.next')).not.toHaveProperty('blockedBecause');
+    const { session, warnings } = reading(() => undefined);
+    expect(edgeOf(session, 'setup.next')).not.toHaveProperty('blockedBecause');
     expect(warnings).toEqual([]);
   });
 
-  it('A READER THAT THROWS serves nothing, warns once, and whats_here still answers', () => {
-    const { port, warnings } = reading(() => {
+  it('A READER THAT THROWS serves nothing, warns once, and available() still answers', () => {
+    const { session, warnings } = reading(() => {
       throw new Error('the store was torn down');
     });
-    const rows = port.call('wizard.whats_here', {})['actions'] as ServeResult[];
-    expect(rows.map((row) => row['action'])).toEqual(['setup.next']);
-    expect(rows[0]).toHaveProperty('enabled', false);
-    expect(rows[0]).not.toHaveProperty('blockedBecause');
+    const { edges } = session.available();
+    expect(edges.map((edge) => edge.affordanceId)).toEqual(['setup.next']);
+    expect(edges[0]).toHaveProperty('enabled', false);
+    expect(edges[0]).not.toHaveProperty('blockedBecause');
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("the blockedBecause reader for 'setup.next' threw");
   });
 
-  it('warns ONCE PER ACTION however many rows are served — this runs on a hot path', () => {
-    const { port, warnings } = reading(() => {
+  it('warns ONCE PER ACTION however often it is read — this runs on a hot path', () => {
+    const { session, warnings } = reading(() => {
       throw new Error('the store was torn down');
     });
-    port.call('wizard.whats_here', {});
-    port.call('wizard.whats_here', {});
-    port.call('wizard.do_action', { action: 'next' }); // a refused fire assembles rows too
+    session.available();
+    session.available();
+    agentPress(session, 'setup.next'); // a refused fire reads it too
     expect(warnings).toHaveLength(1);
   });
 
   it('an answer whose own getter throws is caught too — the read is call, judge and copy', () => {
     // The reader returned; reading its fields did not. Outside the one guard, a
     // single app object takes down available() and every refused fire with it.
-    const { port, warnings } = reading(
+    const { session, warnings } = reading(
       () =>
         ({
           get says(): string {
@@ -280,7 +252,7 @@ describe('the reader form — a reason that changes while the page is open', () 
           clearedBy: 'app',
         }) as unknown as BlockedBecause,
     );
-    expect(actionRow(port, 'setup.next')).not.toHaveProperty('blockedBecause');
+    expect(edgeOf(session, 'setup.next')).not.toHaveProperty('blockedBecause');
     expect(warnings).toHaveLength(1);
   });
 
@@ -297,46 +269,21 @@ describe('the reader form — a reason that changes while the page is open', () 
   it.each(unusable)('a reader answering %s serves nothing, and says why once', (_label, answer) => {
     // The same three questions both authoring doors ask, asked one turn later:
     // whatever the compiler would have refused, a reader is refused for.
-    const { port, warnings } = reading(() => answer as BlockedBecause);
-    expect(actionRow(port, 'setup.next')).not.toHaveProperty('blockedBecause');
+    const { session, warnings } = reading(() => answer as BlockedBecause);
+    expect(edgeOf(session, 'setup.next')).not.toHaveProperty('blockedBecause');
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('cannot read as a reason');
   });
 });
 
-describe('the refusal — beside the authored sentence, never inside it', () => {
-  it('THE REFUSAL CARRIES IT AS DATA, and the authored sentence is byte-identical', () => {
-    const { port } = wizard({ blockedBecause: WAITING });
-    const refused = port.call('wizard.do_action', { action: 'next' });
-    expect(refused['reason']).toBe('TOOL_DISABLED');
-    expect(refused['retriable']).toBe(true);
-    expect(refused['blockedBecause']).toEqual(WAITING);
-    // Unchanged to the byte from the release before this field existed: the
-    // app's words ride the data rails and never the authored channel.
-    expect(refused['why']).toBe(`${DISABLED_WHY} ${DISABLED_EVIDENCE_WHY}`);
-  });
-
-  it('the sentence stays an authored constant — no app text is spliced into it', () => {
-    const { port } = wizard({ blockedBecause: WAITING });
-    expect(String(port.call('wizard.do_action', { action: 'next' })['why'])).not.toContain(WAITING.says);
-  });
-
-  it('a refusal with nothing declared is exactly what it was — no key, same sentence', () => {
-    const { port } = wizard();
-    const refused = port.call('wizard.do_action', { action: 'next' });
-    expect(refused).not.toHaveProperty('blockedBecause');
-    expect(refused['why']).toBe(`${DISABLED_WHY} ${DISABLED_EVIDENCE_WHY}`);
-  });
-
-  it('CLEAREDBY REACHES THE AGENT VERBATIM — on the row and on the refusal alike', () => {
+describe('who clears it', () => {
+  it('CLEAREDBY REACHES THE READER VERBATIM', () => {
     // The half no sentence implies. Three words, three different turns: wait,
     // interrupt a person, report a validation problem. It crosses as data and
     // this library authors no reading of it.
     for (const clearedBy of ['app', 'user', 'invalid'] as const) {
-      const { port } = wizard({ blockedBecause: { says: 'A reason', clearedBy } });
-      expect((actionRow(port, 'setup.next')['blockedBecause'] as BlockedBecause).clearedBy).toBe(clearedBy);
-      const refused = port.call('wizard.do_action', { action: 'next' });
-      expect((refused['blockedBecause'] as BlockedBecause).clearedBy).toBe(clearedBy);
+      const session = wizard({ blockedBecause: { says: 'A reason', clearedBy } });
+      expect(edgeOf(session, 'setup.next').blockedBecause!.clearedBy).toBe(clearedBy);
     }
   });
 
@@ -349,45 +296,6 @@ describe('the refusal — beside the authored sentence, never inside it', () => 
     const liveBindings = readDocPage('live-bindings');
     expect(liveBindings).toContain('enabledWhen');
     expect(liveBindings).toContain('only bind');
-  });
-
-  it('the journey surface says the same thing — one edge, never two readings', () => {
-    // The regression this refuses: serving the sentence on `whats_here` only.
-    // A step listed as switched-off with the reason stripped is the action row
-    // minus the one fact that decides whether to wait or fetch a person — the
-    // same split `unblockedBy` was fixed for, one release after it shipped.
-    const map = buildNavigationGraph('signup', {
-      pages: {
-        step1: {
-          actions: {
-            upload: { does: 'Upload the document', writes: ['uploaded'] },
-            next: {
-              does: 'Continue',
-              enabledWhen: { uploaded: { eq: true } },
-              blockedBecause: { says: 'Waiting for the document to upload', clearedBy: 'app' },
-            },
-          },
-        },
-      },
-      journeys: { signup: { does: 'Sign up', steps: ['step1.upload', 'step1.next'] } },
-    });
-    const session = map.createSession({ node: 'step1', state: { uploaded: false }, onWarn: () => undefined });
-    session.registerActions('step1', { handlers: { upload: () => undefined, next: () => undefined } });
-    const port = serveToAgent(session);
-    const later = port.call('signup.journey.signup', {})['laterSteps'] as ServeResult[];
-    expect(later.find((step) => step['step'] === 'step1.next')).toHaveProperty('blockedBecause', {
-      says: 'Waiting for the document to upload',
-      clearedBy: 'app',
-    });
-  });
-
-  it('THE TOOL ARRAY IS A CONTRACT: declaring a reason changes no tool bytes', () => {
-    // Rows are RESULTS. If a declaration ever grew the served tool array, every
-    // consumer's prompt would change underneath them.
-    const bare = wizard();
-    const declaring = wizard({ blockedBecause: WAITING });
-    expect(declaring.port.tools().length).toBeGreaterThan(0);
-    expect(JSON.stringify(declaring.port.tools())).toBe(JSON.stringify(bare.port.tools()));
   });
 });
 
@@ -514,8 +422,7 @@ describe('a live store’s own sentence', () => {
     return { session, warnings };
   }
 
-  const row = (session: Session): ServeResult =>
-    session.available().edges.find((edge) => edge.affordanceId === 'inbox.archive') as unknown as ServeResult;
+  const row = (session: Session) => edgeOf(session, 'inbox.archive');
 
   it('A CHANGED SENTENCE IS PICKED UP ON RECONCILE, and the next serve says it', () => {
     const store = fakeStore([

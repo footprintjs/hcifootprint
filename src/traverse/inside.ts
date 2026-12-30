@@ -42,6 +42,10 @@ export interface Inside {
   broke(what: string, error: unknown): void;
   /** An input as its function would get it: the app's checker can write into it. It is a copy. `undefined`: it does not fit. */
   tidied(actionId: string, payload: unknown): { readonly payload: unknown } | undefined;
+  /** What the app says that it does, in this very row. `undefined`: only another row has said it, and that holds for no other. */
+  wordsOf(actionId: string, instance: string | undefined): string | undefined;
+  /** What the app says that it is doing with a button just now, by action. */
+  labels(): ReadonlyMap<string, string>;
   /** Whether it is on a node with rows, so that a press has to name one. */
   hasRows(actionId: string): boolean;
   /** The pop-ups that stand in front of the open page by now. */
@@ -61,8 +65,11 @@ export interface Inside {
   /** That it was done before, or is not over yet, where one press counts for the whole action, whatever it brings. */
   heldByFirst(actionId: string): Refusal | undefined;
   /** What `fire()` says to this very press: to its row, its button and its input. What it says to every press stands above. */
-  refusalOf(actionId: string, by: Principal, press: Pick<FireOptions, 'payload' | 'instance'>): Refusal | undefined;
+  refusalOf(actionId: string, by: Principal, press: Pick<Press, 'payload' | 'instance'>): Refusal | undefined;
 }
+
+/** What a press brings along, whoever makes it. */
+export type Press = Pick<FireOptions, keyof FireOptions>;
 
 /** What only a list can say of a press. */
 export interface ViaList {
@@ -72,6 +79,6 @@ export interface ViaList {
   wrote(row: Readonly<TransitionRecord>): void;
 }
 export type FireViaList = FireOptions & { readonly [VIA_LIST]: ViaList };
-export const viaList = (options: FireOptions): ViaList | undefined => (options as Partial<FireViaList>)[VIA_LIST];
+export const viaList = (options: Press): ViaList | undefined => (options as Partial<FireViaList>)[VIA_LIST];
 
 export const insideOf = (session: { [INSIDE](): Inside }): Inside => session[INSIDE]();

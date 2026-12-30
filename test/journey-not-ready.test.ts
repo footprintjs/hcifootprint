@@ -1,20 +1,19 @@
 /**
- * A JOURNEY THE APP IS NOT READY FOR — refused, or served with the doubt shown.
+ * A JOURNEY THE APP IS NOT READY FOR — refused, or named with the doubt shown.
  *
  * A journey carries a `when`: the app's own statement of what must be true
  * before this flow makes sense at all. Three different things can be true of it
- * at the moment a model reaches for the journey, and a port that collapses them
- * into one word teaches a model to guess:
+ * at the moment somebody sets out on the journey, and collapsing them into one
+ * word teaches a reader to guess:
  *
  * IT IS FALSE — the flow is refused before a frame opens, with the conditions
- * that failed attached. `judgment: 'blocked'` and not `'error'`: nothing is
- * broken, the app simply is not there yet.
+ * that failed attached. Nothing is broken, the app simply is not there yet.
  *
  * IT CANNOT BE JUDGED — a precondition key this session's state projection never
  * carried. The journey is still offered (a condition taken on faith is not a
  * condition that failed), and the keys nobody could evaluate ride along by name.
- * A reader can then go seed them, which is a fix; "not feasible" would have been
- * a lie, and silence would have been worse.
+ * A reader can then go seed them, which is a fix; "not ready" would have been a
+ * lie, and silence would have been worse.
  *
  * IT HOLDS, BUT A STEP'S OWN GUARD CANNOT BE JUDGED — the same honesty one level
  * down. The step is offered as ready, carrying the keys that were assumed rather
@@ -25,8 +24,9 @@
  * taken on faith, never that it would have passed.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { NavigationGraph } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 /** A storefront whose purchase journey wants a signed-in shopper. */
 function shopMap(): NavigationGraph {
@@ -44,56 +44,55 @@ function shopMap(): NavigationGraph {
   });
 }
 
-function portFor(state: Record<string, unknown>) {
+function sessionWith(state: Record<string, unknown>) {
   const session = shopMap().createSession({ state, onWarn: () => undefined });
   session.registerActions('catalog', { handlers: { 'add-to-cart': () => undefined } });
-  return { session, port: serveToAgent(session) };
+  return session;
 }
 
-describe('reaching for a journey whose precondition does not hold', () => {
-  it('is blocked rather than errored, with the conditions that failed, and opens no frame', () => {
-    const { session, port } = portFor({ signedIn: false, inStock: true, cart: [] });
-    const blocked = port.call('shop.journey.purchase', {});
+describe('setting out on a journey whose precondition does not hold', () => {
+  it('is refused with the conditions that failed, and opens no frame', () => {
+    const session = sessionWith({ signedIn: false, inStock: true, cart: [] });
 
-    expect(blocked).toMatchObject({ ok: false, judgment: 'blocked', journey: 'purchase' });
-    expect(String(blocked['why'])).toContain('precondition does not hold');
-    expect(blocked['evidence']).toEqual([
-      expect.objectContaining({ key: 'signedIn', result: false }),
-    ]);
+    expect(session.commitJourney('purchase')).toEqual({
+      ok: false,
+      reason: 'PRECONDITION_FAILED',
+      evidence: [expect.objectContaining({ key: 'signedIn', result: false })],
+    });
     expect(session.journeyFrame()).toBeNull(); // nothing was opened to be left later
-    expect(blocked['youAreOn']).toBe('catalog'); // the position rides every answer
 
     // …and when the app says the shopper signed in, the same call opens the frame.
     session.updateState({ signedIn: true }, { stimulus: 'push' });
-    expect(port.call('shop.journey.purchase', {})).toMatchObject({ ok: true, frame: 'open' });
+    expect(session.commitJourney('purchase')).toMatchObject({ ok: true, frame: { status: 'open' } });
   });
 });
 
 describe('a precondition nothing in this session could evaluate', () => {
   it('is still offered — and names the keys it had to take on faith', () => {
-    const { port } = portFor({ inStock: true, cart: [] }); // signedIn never projected
-    const here = port.call('shop.whats_here', {});
+    const session = sessionWith({ inStock: true, cart: [] }); // signedIn never projected
 
-    expect(here['journeys']).toEqual([
+    expect(session.availableJourneys().journeys).toEqual([
       expect.objectContaining({
-        journey: 'purchase',
-        feasible: true, // taken on faith is not the same as proven false
-        feasibilityUnknownFor: ['signedIn'],
+        id: 'purchase',
+        preconditionPassed: true, // taken on faith is not the same as proven false
+        preconditionUnevaluable: ['signedIn'],
       }),
     ]);
+    // Once it is reported, nothing is taken on faith any more, and nothing is said of it.
+    session.updateState({ signedIn: true }, { stimulus: 'push' });
+    expect(session.availableJourneys().journeys[0]).not.toHaveProperty('preconditionUnevaluable');
   });
 });
 
 describe('a step offered while its own condition is unevaluated', () => {
   it('says so on the plan and again on the receipt of the fire — one doubt, both readers', () => {
-    const { port } = portFor({ signedIn: true, cart: [] }); // inStock never projected
-    const opened = port.call('shop.journey.purchase', {});
+    const session = sessionWith({ signedIn: true, cart: [] }); // inStock never projected
 
-    expect(opened['readySteps']).toEqual([
-      expect.objectContaining({ step: 'catalog.add-to-cart', guardUnevaluated: ['inStock'] }),
+    expect(session.journeyPlan('purchase').steps).toEqual([
+      expect.objectContaining({ affordanceId: 'catalog.add-to-cart', status: 'ready', guardUnevaluated: ['inStock'] }),
     ]);
 
-    const fired = port.call('shop.journey.purchase', { step: 'add-to-cart' });
-    expect(fired).toMatchObject({ ok: true, did: 'catalog.add-to-cart', guardUnevaluated: ['inStock'] });
+    const fired = agentPress(session, 'catalog.add-to-cart');
+    expect(fired).toMatchObject({ ok: true, transition: { guardUnevaluated: ['inStock'] } });
   });
 });

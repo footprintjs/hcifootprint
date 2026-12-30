@@ -66,7 +66,6 @@ function environment(
     runtime: {
       complete: true,
       principalEnforcement: true,
-      humanApprovalGate: true,
       predicateVerification: true,
     },
     bindings: { complete: true, rows: [] },
@@ -106,7 +105,6 @@ describe('checkActionContracts — a declaration is not mistaken for activation'
         runtime: {
           complete: true,
           principalEnforcement: false,
-          humanApprovalGate: true,
           predicateVerification: true,
         },
       }),
@@ -130,7 +128,7 @@ describe('checkActionContracts — a declaration is not mistaken for activation'
     expect(active.ok).toBe(true);
   });
 
-  it('keeps decision ownership disclosure-only and requires both approval switches', () => {
+  it('keeps decision ownership disclosure-only, and the yes of a person goes by no switch', () => {
     const action = declaration('orders.transfer', {
       does: 'Transfer the balance',
       invocation: 'inputless',
@@ -139,38 +137,32 @@ describe('checkActionContracts — a declaration is not mistaken for activation'
         requiresHumanApproval: true,
       },
     });
-    const approvalOff = checkActionContracts(
+    const report = checkActionContracts(
       [action],
       environment({
         runtime: {
           complete: true,
-          principalEnforcement: true,
-          humanApprovalGate: false,
+          principalEnforcement: false,
           predicateVerification: true,
         },
       }),
     );
 
     expect(
-      result(approvalOff, 'orders.transfer', 'principal-decision-owner'),
+      result(report, 'orders.transfer', 'principal-decision-owner'),
     ).toMatchObject({
       disposition: 'disclosure-only',
       reason: 'decision-owner-is-disclosure',
     });
     expect(
-      result(approvalOff, 'orders.transfer', 'principal-human-approval'),
-    ).toMatchObject({
-      disposition: 'inert',
-      reason: 'human-approval-disabled',
-    });
-
-    const approvalOn = checkActionContracts([action], environment());
-    expect(
-      result(approvalOn, 'orders.transfer', 'principal-human-approval'),
+      result(report, 'orders.transfer', 'principal-human-approval'),
     ).toMatchObject({
       disposition: 'active',
       reason: 'human-approval-active',
+      message:
+        "An agent gets 'orders.transfer' from an action list alone, and the list asks a person first.",
     });
+    expect(report.ok).toBe(true);
   });
 
   it('distinguishes missing evidence from an incomplete evidence inventory', () => {
@@ -316,7 +308,6 @@ describe('checkActionContracts — a declaration is not mistaken for activation'
         runtime: {
           complete: true,
           principalEnforcement: true,
-          humanApprovalGate: true,
           predicateVerification: false,
         },
         bindings: { complete: true, rows: [verificationBinding] },

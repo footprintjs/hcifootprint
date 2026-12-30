@@ -99,7 +99,8 @@ export interface DeskCommands {
   openCompose(): void;
   closeCompose(): void;
   setDraft(text: string): void;
-  sendMessage(payload?: unknown): { sent: number; text: string };
+  /** Sends what stands in the draft. Its words are the person's, so they are not given back. */
+  sendMessage(): { sent: number };
   switchTab(tab: TabId): void;
   goToPage(page: PageId): void;
   toggleComposeButton(): { showComposeButton: boolean };

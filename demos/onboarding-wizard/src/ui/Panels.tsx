@@ -241,7 +241,7 @@ export function ReceiptsPanel({ app }: { app: WizardApp }): ReactElement {
 // ---------------------------------------------------------------------------
 
 export function BacklogPanel({ app }: { app: WizardApp }): ReactElement {
-  const backlog = readGapBacklog(app.session.gaps());
+  const backlog = readGapBacklog(app.session.gaps(), app.refusals);
   return (
     <Panel title="Demand backlog" from={backlog.from}>
       <p className="lead">

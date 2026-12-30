@@ -34,6 +34,7 @@ import type { AttributionBasis, TransitionRecord } from '../src/index.js';
 import { CERTAINTY_OF, CERTAINTY_RANK, attributionOf } from '../src/traverse/attribution.js';
 import { FakeAnchor, humanClick, settle, shop } from './contextful-fixture.js';
 import { initialState, shop as storefront, wire } from './fixture.js';
+import { agentPress } from './agent-press.js';
 
 /** The newest row one action wrote. */
 function rowFor(rows: readonly TransitionRecord[], actionId: string): TransitionRecord | undefined {
@@ -103,7 +104,7 @@ describe('a fire is stamped by the door it came through', () => {
     const session = storefront().createSession({ node: 'catalog', state: initialState });
     wire(session, 'login');
 
-    const fired = session.fire('login', { source: 'agent' });
+    const fired = agentPress(session, 'login');
     if (!fired.ok) throw new Error('the fire was refused');
 
     expect(fired.transition.attribution).toEqual({
@@ -157,7 +158,7 @@ describe('the ladder says which rung filed the motion', () => {
   it('a report that NAMES the fire is observed', () => {
     const session = storefront().createSession({ node: 'catalog', state: initialState });
     wire(session, 'login');
-    const fired = session.fire('login', { source: 'agent' });
+    const fired = agentPress(session, 'login');
     if (!fired.ok) throw new Error('the fire was refused');
 
     session.updateState({ authenticated: true, user: 'ada' }, { transitionId: fired.transition.id });
@@ -177,7 +178,7 @@ describe('the ladder says which rung filed the motion', () => {
       handlers: { login: () => session.updateState({ authenticated: true, user: 'ada' }) },
     });
 
-    const fired = session.fire('login', { source: 'agent' });
+    const fired = agentPress(session, 'login');
     if (!fired.ok) throw new Error('the fire was refused');
     await fired.whenSettled;
 
@@ -191,7 +192,7 @@ describe('the ladder says which rung filed the motion', () => {
     const graph = twoControls();
     const session = graph.createSession({ node: 'desk', state: { 'draft.saved': false } });
     session.registerHandlers({ group: 'app', handlers: { 'desk.save': () => undefined } });
-    const fired = session.fire('desk.save', { source: 'agent' });
+    const fired = agentPress(session, 'desk.save');
     if (!fired.ok) throw new Error('the fire was refused');
     // Let the handler finish: a fire whose handler is still in flight has first
     // claim on its own record, so bare FIFO deliberately skips it.
@@ -228,8 +229,8 @@ describe('the ladder says which rung filed the motion', () => {
         'desk.send': () => new Promise<void>(() => undefined),
       },
     });
-    const saved = session.fire('desk.save', { source: 'agent' });
-    const sent = session.fire('desk.send', { source: 'agent' });
+    const saved = agentPress(session, 'desk.save');
+    const sent = agentPress(session, 'desk.send');
     if (!saved.ok || !sent.ok) throw new Error('a fire was refused');
     await Promise.resolve();
 
@@ -343,7 +344,7 @@ describe('a settlement can weaken a fire’s stamp, never strengthen it', () => 
     });
     const session = graph.createSession({ node: 'desk', state: { 'bill.paid': false } });
     session.registerHandlers({ group: 'app', handlers: { 'desk.pay': () => undefined } });
-    const fired = session.fire('desk.pay', { source: 'agent' });
+    const fired = agentPress(session, 'desk.pay');
     if (!fired.ok) throw new Error('the fire was refused');
     expect(fired.transition.attribution.basis).toBe('caller-asserted');
 
@@ -365,7 +366,7 @@ describe('a settlement can weaken a fire’s stamp, never strengthen it', () => 
     const graph = twoControls();
     const session = graph.createSession({ node: 'desk', state: { 'draft.saved': false } });
     session.registerHandlers({ group: 'app', handlers: { 'desk.save': () => undefined } });
-    const fired = session.fire('desk.save', { source: 'agent' });
+    const fired = agentPress(session, 'desk.save');
     if (!fired.ok) throw new Error('the fire was refused');
     session.updateState({ 'draft.saved': true }, { transitionId: fired.transition.id });
     expect(rowFor(session.transitions(), 'desk.save')?.attribution.basis).toBe('named-by-report');
@@ -380,7 +381,7 @@ describe('a settlement can weaken a fire’s stamp, never strengthen it', () => 
     const graph = twoControls();
     const session = graph.createSession({ node: 'desk', state: { 'draft.saved': false } });
     session.registerHandlers({ group: 'app', handlers: { 'desk.save': () => undefined } });
-    const fired = session.fire('desk.save', { source: 'agent' });
+    const fired = agentPress(session, 'desk.save');
     if (!fired.ok) throw new Error('the fire was refused');
     expect(fired.transition.attribution.certainty).toBe('observed');
 
@@ -428,7 +429,7 @@ describe('the stamp is on every transition and cannot be rewritten', () => {
     const seen: TransitionRecord[] = [];
     session.on('transition', (row) => seen.push(row));
 
-    const fired = session.fire('login', { source: 'agent' });
+    const fired = agentPress(session, 'login');
     if (!fired.ok) throw new Error('the fire was refused');
     // A consumer edits its own copy — the one field whose whole job is saying
     // how much to trust the rest.

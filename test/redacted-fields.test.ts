@@ -2,48 +2,43 @@
  * redactedFields — the redaction `redactedKeys` never did.
  *
  * THE HOLE, verified before it was closed. `redactedKeys` was consulted for STATE
- * KEYS and nowhere else (three call sites in session.ts, all of them
- * `#redacted.has(key)`). So the DATA channels rode out untouched: a handler's
- * return value reached the model through `producedFor()`, the settlement and the
- * wire; `TransitionRecord.payload` reached every export door; and 0.7.0's
- * `willUse.input` put the fire's input on the receipts the model relays and into
- * the exported confirm journal. The library said so itself, in `ConfirmWillUse`:
- * "redactedKeys governs state keys, never payloads".
+ * KEYS and nowhere else. So the DATA channels rode out untouched: a handler's
+ * return value reached every reader through `producedFor()` and the settlement;
+ * `TransitionRecord.payload` reached every export door; and the input of a press
+ * stands in the question that a person is asked before it runs.
  *
- * THE TENSION THIS FILE PINS DOWN. That same passage calls the receipts exposure
- * DELIBERATE — "the input now rides the receipts to the model, to the human, and
- * into the journal export. That is the point of it" — because a receipt that hides
- * the amount is worse than useless, and 0.7.0's gate recomputes its comparison
- * from those values. So the fix is aimed, opt-in, and per channel; and the gate
- * keeps comparing the REAL values, because it binds to `bound-input.ts`'s
- * detached copy and never to what is rendered. Both halves are tested here: the
- * secret is gone from every audience, and the approval still proves what it
- * proved.
+ * THE TENSION THIS FILE PINS DOWN. A question that hides the amount is worse than
+ * useless. So the fix is aimed, opt-in, and per channel; and what runs is the REAL
+ * value, never what is shown of it. Both halves are tested here: the secret is
+ * gone from every audience, and the app gets what the person has said yes to.
  *
  * MUTATION PROOFS (each one run, and the counts are what it actually did):
- * - Drop redaction point 1 (the record's `payload`, session.ts fire()) → 4 red:
- *   all three under "a fire's payload", plus the widen-after-construction test.
- * - Drop point 2 (the record's `produced`, #invokeHandler) → 3 red: the model's
- *   door, the settlement's own copy, and the wire.
- * - Drop point 3 (the receipts, #willUse) → 4 red: both under "the approval card"
- *   and the two gate tests that assert the marker rode the card.
- * - Return `value` unchanged from `redactFields` → 16 red of 30; the 14 that stay
- *   green are the ones asserting nothing was supposed to change.
+ * - Drop redaction point 1 (the record's `payload`, session.ts fire()) → 5 red:
+ *   all three under "a fire's payload", the one list for every home of a value,
+ *   and the widen-after-construction test.
+ * - Drop point 2 (the record's `produced`, #invokeHandler) → 2 red: the reader's
+ *   door and the settlement's own copy.
+ * - Drop point 3 (what a list may show, `covered`) → 2 red: both
+ *   under "the question a person is asked".
+ * - Return `value` unchanged from `redactFields` → 13 red. Most of those that
+ *   stay green assert that nothing was supposed to change.
  * - Make the option default to something non-empty and "the default path" goes
  *   red — that block asserts the 0.7.0 exposure verbatim, because reproducing what
  *   a consumer signed up for is the only honest non-breaking proof.
- * - Redact inside the gate's copies instead of the rendered ones (swap
- *   `#openAsks`'s `input: bound` for a redacted one) and "the gate still proves the
- *   real values" goes red: the approved fire is refused APPROVAL_MISMATCH.
+ * - Hand the app what the person was shown (`covered` in `tidied`) → 2 red, the
+ *   same two: what is hidden from a reader must never be hidden from the app.
  */
+import { createActions, createTrail } from 'foottrailjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { REDACTED, buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { joinActionList } from '../src/action-list/index.js';
+import { REDACTED, buildNavigationGraph } from '../src/index.js';
 import { redactFields } from '../src/traverse/redact-fields.js';
 import { docPage, readDocPage } from './docs/doc-page.js';
-import type { NavigationGraph, Session, TransitionRecord } from '../src/index.js';
+import type { InteractionSession, NavigationGraph, Session, TransitionRecord } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -69,26 +64,22 @@ function shopMap(): NavigationGraph {
 }
 
 interface Wired {
-  session: Session;
+  session: InteractionSession;
   /** What the handler was actually handed — redaction may never change this. */
   seen: unknown[];
 }
 
 /**
- * A wired session, optionally redacting and optionally enforcing. The handler
- * records its argument and returns a payload carrying a fake credential.
+ * A wired session, optionally redacting. The handler records its argument and
+ * returns a payload carrying a fake credential.
  */
-function wired(opts?: {
-  redactedFields?: { payload?: string[]; produced?: string[] };
-  enforce?: boolean;
-}): Wired {
+function wired(opts?: { redactedFields?: { payload?: string[]; produced?: string[] } }): Wired {
   const seen: unknown[] = [];
   const session = shopMap().createSession({
     node: 'checkout',
     state: { orders: [], found: null },
     onWarn: () => undefined,
     ...(opts?.redactedFields ? { redactedFields: opts.redactedFields } : {}),
-    ...(opts?.enforce ? { requireHumanApproval: true as const } : {}),
   });
   session.registerActions('checkout', {
     handlers: {
@@ -167,7 +158,7 @@ describe('the path grammar', () => {
   it('ABSENT STAYS ABSENT: an undefined-valued field is not marked', () => {
     // A marker there would announce a secret that was never sent — and this
     // library reads undefined as absent everywhere else (sanitizeProduced and
-    // sameInput both drop undefined-valued keys).
+    // renderInput both drop undefined-valued keys).
     const value = { total: 42, cardNumber: undefined };
     expect(redactFields(value, ['cardNumber'])).toBe(value);
   });
@@ -222,15 +213,15 @@ describe('the path grammar', () => {
 // ---------------------------------------------------------------------------
 
 describe("a handler's return value", () => {
-  it('a secret in the return reaches neither the model, the settlement, nor an export', async () => {
+  it('a secret in the return reaches neither the reader nor an export', async () => {
     const { session } = wired({ redactedFields: { produced: ['apiToken', 'nested.apiToken'] } });
-    const fired = session.fire('checkout.lookup', { source: 'agent' });
+    const fired = agentPress(session, 'checkout.lookup');
     expect(fired.ok).toBe(true);
     const id = fired.ok ? fired.transition.id : '';
     session.updateState({ found: true });
     await tick();
 
-    // 1. the model's door
+    // 1. the reader's door
     const produced = session.producedFor(id) as { orderId: string; apiToken: string; nested: { apiToken: string } };
     expect(produced.apiToken).toBe(REDACTED);
     expect(produced.nested.apiToken).toBe(REDACTED);
@@ -244,26 +235,12 @@ describe("a handler's return value", () => {
 
   it('the SETTLEMENT’s own copy carries the marker (the no-declared-writes fire)', async () => {
     const { session } = wired({ redactedFields: { produced: ['apiToken'] } });
-    const fired = session.fire('checkout.peek', { source: 'agent' });
+    const fired = agentPress(session, 'checkout.peek');
     const settled = await session.settlementOf(fired.ok ? fired.transition.id : '');
     expect((settled.produced as { orderId: string; apiToken: string })).toEqual({
       orderId: 'o-77',
       apiToken: REDACTED,
     });
-  });
-
-  it('the secret is gone from the WIRE — did_it_work carries the marker, not the key', async () => {
-    const { session } = wired({ redactedFields: { produced: ['apiToken', 'nested.apiToken'] } });
-    const port = serveToAgent(session);
-    const fired = port.call('shop.do_action', { action: 'lookup' });
-    session.updateState({ found: true });
-    await tick();
-
-    const answer = port.call('shop.did_it_work', { transitionId: fired['transitionId'] as string });
-    const data = answer['data'] as { orderId: string; apiToken: string };
-    expect(data.orderId).toBe('o-77');
-    expect(data.apiToken).toBe(REDACTED);
-    expect(JSON.stringify(answer)).not.toContain(TOKEN);
   });
 
   it("the app's own returned object is untouched — redaction observes, it never rewrites", async () => {
@@ -283,7 +260,7 @@ describe("a handler's return value", () => {
         },
       },
     });
-    session.fire('checkout.lookup', { source: 'agent' });
+    agentPress(session, 'checkout.lookup');
     session.updateState({ found: true });
     await tick();
     expect(returned[0]!.apiToken).toBe(TOKEN);
@@ -323,7 +300,6 @@ describe("a fire's payload", () => {
     const settled = await session.settlementOf(id);
     expect(JSON.stringify(settled.transition)).not.toContain(CARD);
     expect(JSON.stringify(session.transitions())).not.toContain(CARD);
-    expect(JSON.stringify(session.confirms())).not.toContain(CARD);
   });
 
   it('a live transition listener sees the marker too — one capture point, every door', () => {
@@ -336,106 +312,51 @@ describe("a fire's payload", () => {
 });
 
 // ---------------------------------------------------------------------------
-// THE HOLE, closed: the approval card — and the gate that must survive it
+// THE HOLE, closed: the question a person is asked — and what runs on their yes
 // ---------------------------------------------------------------------------
 
-describe('the approval card', () => {
-  it('ONE list governs both homes of the one value: the receipts and the record', () => {
-    const { session } = wired({ redactedFields: { payload: ['cardNumber'] } });
-    const { receipts } = session.confirmAsk('checkout.place-order', {
-      source: 'agent',
-      input: { total: 42, cardNumber: CARD },
-    });
-    // What the serving layer relays to the model (and the model to the person)…
-    expect(receipts.willUse!.input).toEqual({ total: 42, cardNumber: REDACTED });
-    // …and what an auditor exports. A field hidden from the log that still rode
-    // the card would not be hidden at all.
-    expect(JSON.stringify(session.confirms())).not.toContain(CARD);
-    // The amount the human must actually judge is still on the card.
-    expect((receipts.willUse!.input as { total: number }).total).toBe(42);
+describe('the question a person is asked', () => {
+  /** Asks as an agent does: through an action list, which asks the person first. */
+  async function asked(hidden: string, payload: object) {
+    const { session, seen } = wired({ redactedFields: { payload: [hidden] } });
+    const trail = createTrail();
+    const list = createActions(trail);
+    joinActionList(session, list);
+    const agent = list.agent();
+    agent.look();
+    const answer = await agent.ask('checkout.place-order', { payload });
+    /** The person says yes, and the app reports what has come of it. */
+    const agreed = async () => {
+      const over = answer.yes?.();
+      await tick();
+      session.updateState({ orders: ['o-77'] });
+      await over;
+    };
+    return { session, seen, trail, answer, agreed };
+  }
+
+  it('ONE list governs each home of the one value: the question and both records', async () => {
+    const payload = { total: 42, cardNumber: CARD };
+    const { session, seen, trail, answer, agreed } = await asked('cardNumber', payload);
+    // The amount that the person has to judge is still in it.
+    expect(answer.why).toEqual([`Place the order: {"total":42,"cardNumber":"${REDACTED}"}`]);
+
+    await agreed();
+    // A field hidden from the question that still rode a record would not be hidden at all.
+    const pressed = session.transitions().find(({ cause }) => cause.kind === 'fired');
+    expect(pressed?.payload).toEqual({ total: 42, cardNumber: REDACTED });
+    expect(JSON.stringify([trail.steps(), trail.record().commitLog])).not.toContain(CARD);
+    // And what the person has said yes to is what runs, not what they were shown of it.
+    expect(seen).toEqual([payload]);
   });
 
-  it('the served ask carries the marker into the model’s result', () => {
-    const { session } = wired({ redactedFields: { payload: ['cardNumber'] }, enforce: true });
-    const port = serveToAgent(session);
-    const asked = port.call('shop.do_action', {
-      action: 'place-order',
-      input: { total: 42, cardNumber: CARD },
-    });
-    expect(asked['askId']).toBeDefined();
-    expect(JSON.stringify(asked)).not.toContain(CARD);
-    expect(JSON.stringify(asked)).toContain(REDACTED);
-  });
-});
-
-describe('the gate still proves the real values', () => {
-  it('an approved fire crosses: the comparison runs on the payload, not on the card', async () => {
-    const { session } = wired({ redactedFields: { payload: ['cardNumber'] }, enforce: true });
-    const input = { total: 42, cardNumber: CARD };
-    const { askId, receipts } = session.confirmAsk('checkout.place-order', { source: 'agent', input });
-    session.approveAsk(askId, { by: 'alice@ops' });
-
-    const fired = session.fire('checkout.place-order', { source: 'agent', payload: { ...input }, askId });
-    await tick();
-
-    expect(fired.ok).toBe(true);
-    // The chain an auditor reads: ask → approved → used.
-    expect(session.confirms().map((row) => row.kind)).toEqual(['ask', 'approved', 'used']);
-    // And the card the human was shown carried the marker all along. Both facts
-    // in one test on purpose: this pair IS the design decision.
-    expect((receipts.willUse!.input as { cardNumber: string }).cardNumber).toBe(REDACTED);
-  });
-
-  it('laundering still refused: approve total 42, fire total 9999 → APPROVAL_MISMATCH on input', () => {
-    const { session } = wired({ redactedFields: { payload: ['cardNumber'] }, enforce: true });
-    const { askId } = session.confirmAsk('checkout.place-order', {
-      source: 'agent',
-      input: { total: 42, cardNumber: CARD },
-    });
-    session.approveAsk(askId, { by: 'alice@ops' });
-
-    expect(
-      session.fire('checkout.place-order', {
-        source: 'agent',
-        payload: { total: 9_999, cardNumber: CARD },
-        askId,
-      }),
-    ).toMatchObject({ ok: false, reason: 'APPROVAL_MISMATCH', differs: 'input' });
-  });
-
-  it('echoing the redacted CARD back as the payload is refused — a rendering is not an input', () => {
-    // The one new attack the marker creates: a caller that reads the receipts and
-    // fires what it saw. The gate compares against the human's bound copy, so the
-    // marker does not match the real card, and the refusal is the correct answer.
-    const { session } = wired({ redactedFields: { payload: ['cardNumber'] }, enforce: true });
-    const { askId } = session.confirmAsk('checkout.place-order', {
-      source: 'agent',
-      input: { total: 42, cardNumber: CARD },
-    });
-    session.approveAsk(askId, { by: 'alice@ops' });
-
-    expect(
-      session.fire('checkout.place-order', {
-        source: 'agent',
-        payload: { total: 42, cardNumber: REDACTED },
-        askId,
-      }),
-    ).toMatchObject({ ok: false, reason: 'APPROVAL_MISMATCH', differs: 'input' });
-  });
-
-  it('redacting the AMOUNT is possible and the gate still holds — the cost is the human’s card', () => {
-    // Stated rather than prevented: aim this list at the amount and the person
-    // approves a card that no longer shows it. The library refuses to guess which
-    // field a human needs, which is exactly why the option is opt-in and per
-    // channel — but it will not pretend the gate broke, because it did not.
-    const { session } = wired({ redactedFields: { payload: ['total'] }, enforce: true });
-    const { askId, receipts } = session.confirmAsk('checkout.place-order', {
-      source: 'agent',
-      input: { total: 42 },
-    });
-    expect(receipts.willUse!.input).toEqual({ total: REDACTED });
-    session.approveAsk(askId, { by: 'alice@ops' });
-    expect(session.fire('checkout.place-order', { source: 'agent', payload: { total: 42 }, askId }).ok).toBe(true);
+  it('hiding the AMOUNT is possible, and the cost is the question that the person reads', async () => {
+    // Stated rather than prevented: the library refuses to guess which field a
+    // person needs, which is exactly why the option is opt-in and per channel.
+    const { seen, answer, agreed } = await asked('total', { total: 42 });
+    expect(answer.why).toEqual([`Place the order: {"total":"${REDACTED}"}`]);
+    await agreed();
+    expect(seen).toEqual([{ total: 42 }]);
   });
 });
 
@@ -444,17 +365,11 @@ describe('the gate still proves the real values', () => {
 // ---------------------------------------------------------------------------
 
 describe('the default path', () => {
-  it('with no option the payload, the card and the return carry the raw values', async () => {
+  it('with no option the payload and the return carry the raw values', async () => {
     // The reproduction is deliberate: this is what a 0.7.0 consumer signed up for,
     // and it is why the fix is opt-in rather than on.
     const { session } = wired();
-    const { receipts } = session.confirmAsk('checkout.place-order', {
-      source: 'agent',
-      input: { total: 42, cardNumber: CARD },
-    });
-    expect(receipts.willUse!.input).toEqual({ total: 42, cardNumber: CARD });
-
-    const fired = session.fire('checkout.lookup', { source: 'agent', payload: { cardNumber: CARD } });
+    const fired = agentPress(session, 'checkout.lookup', { payload: { cardNumber: CARD } });
     const id = fired.ok ? fired.transition.id : '';
     session.updateState({ found: true });
     await tick();
@@ -476,7 +391,7 @@ describe('the default path', () => {
     // Two lists, aimed separately — that separation is the whole point of the
     // shape, so it gets its own proof.
     const { session } = wired({ redactedFields: { produced: ['cardNumber'] } });
-    const fired = session.fire('checkout.lookup', { source: 'agent', payload: { cardNumber: CARD } });
+    const fired = agentPress(session, 'checkout.lookup', { payload: { cardNumber: CARD } });
     const id = fired.ok ? fired.transition.id : '';
     session.updateState({ found: true });
     await tick();

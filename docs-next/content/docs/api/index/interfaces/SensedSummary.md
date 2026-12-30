@@ -4,7 +4,7 @@ title: SensedSummary
 
 # Interface: SensedSummary
 
-Defined in: [src/contextful/types.ts:150](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L150)
+Defined in: [src/contextful/types.ts:155](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L155)
 
 What the anchor saw while one action was in flight.
 
@@ -14,7 +14,7 @@ What the anchor saw while one action was in flight.
 
 > **association**: `"inferred"`
 
-Defined in: [src/contextful/types.ts:156](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L156)
+Defined in: [src/contextful/types.ts:161](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L161)
 
 ALWAYS 'inferred'. A listener sees that something happened next to
 something else; it never sees causality. The word is the honesty marker
@@ -26,7 +26,7 @@ something else; it never sees causality. The word is the honesty marker
 
 > **changes**: `number` \| `"unobservable"`
 
-Defined in: [src/contextful/types.ts:161](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L161)
+Defined in: [src/contextful/types.ts:166](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L166)
 
 Changes observed inside the window — or 'unobservable' with no observer reachable.
 
@@ -36,7 +36,7 @@ Changes observed inside the window — or 'unobservable' with no observer reacha
 
 > `optional` **changesDropped?**: `number`
 
-Defined in: [src/contextful/types.ts:163](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L163)
+Defined in: [src/contextful/types.ts:168](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L168)
 
 Changes past the budget, dropped. Present only when something WAS dropped.
 
@@ -46,7 +46,7 @@ Changes past the budget, dropped. Present only when something WAS dropped.
 
 > `optional` **effect?**: [`SensedEffect`](/api/index/interfaces/SensedEffect)
 
-Defined in: [src/contextful/types.ts:166](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L166)
+Defined in: [src/contextful/types.ts:171](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L171)
 
 ***
 
@@ -54,7 +54,7 @@ Defined in: [src/contextful/types.ts:166](https://github.com/footprintjs/hcifoot
 
 > `optional` **eventsDropped?**: `number`
 
-Defined in: [src/contextful/types.ts:165](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L165)
+Defined in: [src/contextful/types.ts:170](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L170)
 
 Events past the budget, dropped. Present only when something WAS dropped.
 
@@ -64,7 +64,7 @@ Events past the budget, dropped. Present only when something WAS dropped.
 
 > **rule**: `string`
 
-Defined in: [src/contextful/types.ts:158](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L158)
+Defined in: [src/contextful/types.ts:163](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L163)
 
 The correlation rule that produced this association, in words, on the record.
 
@@ -74,4 +74,4 @@ The correlation rule that produced this association, in words, on the record.
 
 > **trail**: [`SensedTrail`](/api/index/type-aliases/SensedTrail)
 
-Defined in: [src/contextful/types.ts:159](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L159)
+Defined in: [src/contextful/types.ts:164](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L164)

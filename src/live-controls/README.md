@@ -53,9 +53,11 @@ Nothing in here takes part in what the runtime does. What it needs beyond the pu
   only compares what stands in a form, and uses up no offer that the app was given. An agent's press has the form read, checked
   once and sent, in one moment, as a person's press has.
 - **A person says yes to what the function gets:** to what the app's checker makes of an input, and not to what the agent has
-  sent. Of a form they read only that it sends what stands there. They have it on the screen.
+  sent. Of a form they read only that it sends what stands there. They have it on the screen. A yes in another name than a
+  person's runs nothing.
 - **What an agent hears are the words of the app:** what it says of a control, what its checker says of an input, and the text
-  of an error that its function throws. Where the trail hides anything, only which kind of error it was.
+  of an error that its function throws. Where the trail hides anything, only which kind of `Error` it was. A plain text that is
+  thrown goes through whole.
 - **What nobody can look into is for no agent.** The list has to see when somebody types. So a control that hands over the form
   itself, or an object of a class, cannot be asked for.
 

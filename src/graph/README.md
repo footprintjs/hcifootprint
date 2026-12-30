@@ -10,9 +10,9 @@ This layer IS the enforcement spine — every shape mistake fails LOUDLY at buil
 - duplicate ids · unknown page/step references · `navigatesTo` unknown page · `on: []`
 - empty guard `{}` and empty operator objects (footprint's evaluator would silently ignore/never-match them)
 - operator typos and denied keys (`__proto__` …) in guards AND journey preconditions
-- unrecognized payload schemas · reserved id `leave-journey`
+- unrecognized payload schemas
 
-Compiled affordances are **cloned + deep-frozen** (post-build mutation of the author's objects cannot change what a session offers). `schema` is the one field kept by reference (validators hold functions); MCP emission clones it on the way out.
+Compiled affordances are **cloned + deep-frozen** (post-build mutation of the author's objects cannot change what a session offers). `schema` is the one field kept by reference (validators hold functions); what an agent is given of it is a copy.
 
 ## route-match.ts — the authored `route`, finally read back
 
@@ -24,4 +24,4 @@ It stays a **separate function the caller composes**, not a behaviour inside `sy
 session.sync(matchRoute(graph.spec.pages, location.pathname) ?? location.pathname);
 ```
 
-An unplaceable path returns `undefined` — never a nearest guess — and `sync()` records it off-graph exactly as before. Inside `sync()` that non-answer would have to be resolved silently, and a confidently wrong page is worse than an unmapped one: the cursor decides which guards run, which edges are served, and which plan the model gets.
+An unplaceable path returns `undefined` — never a nearest guess — and `sync()` records it off-graph. Inside `sync()` that non-answer would have to be resolved silently, and a confidently wrong page is worse than an unmapped one: the cursor decides which guards run, which edges are served, and which plan the model gets.

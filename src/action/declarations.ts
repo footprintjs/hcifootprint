@@ -5,28 +5,7 @@
  * caller could otherwise mutate what the record already promised.
  * @internal
  */
-import type {
-  ActionAbandonmentAuthority,
-  ActionBindingRef,
-  ActionBindingSnapshot,
-  ActionContractActivation,
-  ActionDefinitionRecord,
-  ActionEffectSettlement,
-  ActionInvocation,
-  ActionInvocationInput,
-  ActionLateSettlement,
-  ActionOffer,
-  ActionOfferRef,
-  ActionProgress,
-  ActionProgressSnapshot,
-  ActionTransitionRef,
-  ActionTransitionSnapshot,
-  BindingCoverage,
-  DefinedAction,
-} from './types.js';
-import type { Binding, Principal } from '../atom/types.js';
-import type { HumanReporting, ReadonlyActionDefinitionContract, ActionInputValidationDisposition, ActionDefinitionRef, ActionLifecycle, ActionInputSource } from './types.js';
-import type { BindingRegistration } from '../registry/registry.js';
+import type { Binding } from '../atom/types.js';
 
 export function freezeBindings(bindings: readonly Binding[]): readonly Binding[] {
   if (!Array.isArray(bindings)) {
@@ -109,8 +88,8 @@ export function snapshotDeclaration<T>(value: T): T {
  * A value `structuredClone` refuses (a function anywhere inside, a Proxy, a
  * host object) is REFUSED too (`refuseUncloneable`), never kept by
  * reference: a reference fallback would leave the swap open for exactly the
- * values built to read differently each time (the
- * `traverse/bound-input.ts · boundInput` finding). Both refusals throw before
+ * values built to read differently each time (as in
+ * `traverse/validate-payload.ts · copyOf`). Both refusals throw before
  * anything is written, so the terminal is not spent.
  */
 export function detachGovernedValue<T>(

@@ -6,7 +6,7 @@ title: Resolver<State>
 
 > **Resolver**\<`State`\> = (`payload`, `ctx`) => [`ResolverOutcome`](/api/testing/interfaces/ResolverOutcome)\<`State`\> \| `void`
 
-Defined in: [src/testing/harness.ts:61](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L61)
+Defined in: [src/testing/harness.ts:62](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/harness.ts#L62)
 
 One mock handler for an action. Synchronous — runs inside the precise-attribution window.
 

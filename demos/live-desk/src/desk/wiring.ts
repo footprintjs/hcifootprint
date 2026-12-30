@@ -7,7 +7,10 @@
  *   router  → session.sync(page)                 the page cursor, always first
  *   tabs    → session.show('desk.<tab>')         at most one tab is shown
  *   modal   → session.setVisible('desk.compose') mounts cannot see CSS
- *   state   → session.updateState(delta)         the tap that settles a fire
+ *   state   → session.updateState(news)          the tap that ends a press
+ *
+ * Then the session puts its actions on the one list (one-list.ts), which is all
+ * that an agent gets to see.
  *
  * Note what is NOT here: nothing calls `registerActions`. Every binding
  * arrives through `fromLiveStore(store)` declared in the graph's `sources`, so
@@ -20,10 +23,9 @@
  */
 import { fromLiveStore } from 'hcifootprint';
 import { DeskStore } from '../app/store.js';
-import { createDeskGraph, type DeskGraph } from './graph.js';
+import { createDeskGraph, type DeskGraph, type DeskSession } from './graph.js';
+import { openOneList, type OneList } from './one-list.js';
 import { projectionDelta, projectionOf } from './projection.js';
-
-export type DeskSession = ReturnType<DeskGraph['createSession']>;
 
 /** One `structure` event, as the session reported it. */
 export interface StructureBeat {
@@ -32,7 +34,7 @@ export interface StructureBeat {
   readonly structureVersion: number;
 }
 
-export interface Desk {
+export interface Desk extends OneList {
   readonly store: DeskStore;
   readonly graph: DeskGraph;
   readonly session: DeskSession;
@@ -69,43 +71,38 @@ export function createDesk(): Desk {
   session.show('desk.inbox');
   session.setVisible('desk.compose', false);
 
-  let lastPage = store.state.page;
-  let lastTab = store.state.tab;
-  let lastComposeOpen = store.state.composeOpen;
-  let lastProjection = projectionOf(store.state);
+  let last = store.state;
 
   const report = (): void => {
-    const state = store.state;
-    if (state.page !== lastPage) {
-      lastPage = state.page;
-      session.sync(state.page);
-    }
-    if (state.tab !== lastTab) {
-      lastTab = state.tab;
-      session.show(`desk.${state.tab}`);
-    }
-    if (state.composeOpen !== lastComposeOpen) {
-      lastComposeOpen = state.composeOpen;
-      session.setVisible('desk.compose', state.composeOpen);
-    }
+    const { state } = store;
+    // The store also calls when a control comes or goes, and before it wires one
+    // anew. The state is the very same one then: no command has done anything.
+    if (state === last) return;
+    // Only a person can go to another page. No action leads there.
+    if (state.page !== last.page) session.sync(state.page, { principal: 'user' });
+    if (state.tab !== last.tab) session.show(`desk.${state.tab}`);
+    if (state.composeOpen !== last.composeOpen) session.setVisible('desk.compose', state.composeOpen);
     const next = projectionOf(state);
-    const delta = projectionDelta(lastProjection, next);
-    lastProjection = next;
-    // Only real changes are reported. A no-op report would settle whatever fire
-    // is pending with a delta that moved nothing — a verified effect that never
-    // happened.
-    if (Object.keys(delta).length > 0) session.updateState(delta);
+    // Each command is over at once, and sets the state in one go. So while a
+    // press waits, this is its report. It gets everything, and so it ends also
+    // when nothing is different, as with the same reply once more. Without that,
+    // an agent would wait for ever. When nobody waits, only the news is told.
+    const news = session.pending().length > 0 ? next : projectionDelta(projectionOf(last), next);
+    last = state;
+    if (Object.keys(news).length > 0) session.updateState(news);
   };
 
   // The library's own reconcile subscribed first (createSession attached the
   // source above), so on every store change the bindings land BEFORE this
   // reports position and state — registrations, then reality.
   const unsubscribe = store.subscribe(report);
+  const oneList = openOneList(session);
 
   let attached = true;
   let detachDirect: (() => void) | null = null;
 
   return {
+    ...oneList,
     store,
     graph,
     session,

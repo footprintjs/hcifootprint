@@ -31,7 +31,7 @@ prevented. If you need refuse-**before**-perform, that is a wrapper door and it 
 see [what it does not do](#what-it-does-not-do).
 
 It is a **zero-dependency leaf**: importing it drags no session machinery and no footprintjs
-(11.9 KB minified, proved in `test/treeshake.test.ts`). It reaches the engine through a
+(12.7 KB minified, bounded in `test/treeshake.test.ts`). It reaches the engine through a
 type-only port, so a page that only wanted a listener does not ship an engine.
 
 ## No selector map. Ever.
@@ -119,22 +119,22 @@ Which edges each level may report:
 | **DECLARED** | yes | attached, no value sent | attached **with** `value()`; omit it and you get `value-not-declared` once |
 | **RECOGNISED** | — | reported | honestly unwatched, `blocked: 'payload'` |
 
-<Callout type="warn" title="A declared value is validated at the door">
-The schema gate is source-blind and runs for `invoke: false` too — *"every source answers for
-the payload, deliberately, including the record-only sensor."* So a wrong declared value earns
-`PAYLOAD_INVALID` rather than a wrong ledger row. A framework binding cannot launder a value
-onto the ledger either.
+<Callout type="warn" title="Your own validator is asked about a declared value too">
+It is asked whoever acts, and for `invoke: false` too. So a declared value that it turns away earns
+`PAYLOAD_INVALID` rather than a wrong ledger row, and a framework binding cannot launder one onto
+the ledger either. A plain JSON Schema turns nothing away here: what a person has done is
+[written down as it was](doc:sessions#who-is-held-to-a-declared-input).
 </Callout>
 
 <Callout title="Redaction and payloads — say it out loud">
 `redactedKeys` governs **state keys** and never touched a payload. A declared value reported
 into `payload` is governed by [`redactedFields.payload`](doc:receipts) instead — opt-in, aimed
-per channel, off unless you ask. If a declared value must not reach the model or the journal,
+per channel, off unless you ask. If a declared value must not reach the model or the record,
 name its path there; nothing in the sensor hides it for you.
 </Callout>
 
 **One getter, two readers of it.** The same `value()` is forwarded to the session's value door, so
-the served action row can say [what that control holds](doc:what-a-control-holds) *before* anything
+the action's row can say [what that control holds](doc:what-a-control-holds) *before* anything
 is fired — the payload of a gesture that happened, and the row describing the control nobody has
 used yet. Nothing about the sensor crosses with it: no element, no report kind, and a
 **per-instance** declaration is not forwarded at all, because one row of a repeats container cannot
@@ -258,8 +258,7 @@ same boundary [the drift harness](doc:testing) already draws.
 Every listener registers with `capture: true`. Capture runs before your handlers, so
 recognition and `fire()`'s truth gates evaluate against the cursor as it was **when the human
 acted**. Let your `onClick` navigate first and the same click is judged against the page it
-*landed* on — inventing `STALE_CURSOR` and `NOT_ON_NODE` refusals for actions that were
-perfectly legal.
+*landed* on — inventing `NOT_ON_NODE` refusals for actions that were perfectly legal.
 
 ## SSR, teardown, and location
 

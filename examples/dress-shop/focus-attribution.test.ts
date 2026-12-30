@@ -13,6 +13,7 @@
  * a test written against it passes its setup while proving nothing.
  */
 import { describe, expect, it } from 'vitest';
+import { shopList } from './list.js';
 import { createDressShopApp } from './store.js';
 
 describe('focusHistory attributes every move to a principal', () => {
@@ -48,7 +49,9 @@ describe('focusHistory attributes every move to a principal', () => {
     s.fire('view-dress', { source: 'user', payload: { dressId: 'd3' } });
     await flush();
     // The handover: the agent takes the cursor from here.
-    s.fire('add-to-cart', { source: 'agent' });
+    const agent = shopList(app).agent();
+    agent.look();
+    await agent.ask('add-to-cart');
 
     const principals = s.focusHistory.map((m: { cause: { principal: string } }) => m.cause.principal);
     expect(principals).toContain('user');
@@ -62,7 +65,7 @@ describe('focusHistory attributes every move to a principal', () => {
     const s = createDressShopApp().session;
     const before = s.focusHistory.length;
     // Not reachable from the starting page — the guard refuses it.
-    const refused = s.fire('place-order', { source: 'agent' });
-    if (!refused.ok) expect(s.focusHistory.length).toBe(before);
+    expect(s.fire('place-order', { source: 'user' }).ok).toBe(false);
+    expect(s.focusHistory.length).toBe(before);
   });
 });

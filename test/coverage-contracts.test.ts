@@ -78,7 +78,6 @@ function environment(
     runtime: {
       complete: true,
       principalEnforcement: true,
-      humanApprovalGate: true,
       predicateVerification: true,
     },
     bindings: { complete: true, rows: [] },
@@ -164,24 +163,21 @@ describe('checkActionContracts — a runtime switch nobody reported is UNRESOLVE
     expect(report.ok).toBe(false);
   });
 
-  it('human approval with one gate on and the other unknown is unresolved', () => {
+  it('the yes of a person is no such switch: it is active, whatever is known of the runtime', () => {
     const report = checkActionContracts(
       [
         declaration('orders.refund', {
           principal: { requiresHumanApproval: true },
         }),
       ],
-      environment({
-        runtime: { complete: false, principalEnforcement: true },
-      }),
+      environment({ runtime: { complete: false } }),
     );
     const result = only(report, 'principal-human-approval');
-    expect(result.disposition).toBe('unresolved');
-    expect(result.reason).toBe('runtime-policy-unresolved');
-    expect(result.message).toBe(
-      "Whether 'orders.refund' enforces human approval is unknown.",
-    );
-    expect(result.remedy).toBe('Provide both effective runtime gate values.');
+    expect(result.disposition).toBe('active');
+    expect(result.reason).toBe('human-approval-active');
+    expect(result.remedy).toBe('No change is required.');
+    expect(report.conclusive).toBe(true);
+    expect(report.ok).toBe(true);
   });
 });
 
@@ -434,7 +430,6 @@ describe('checkActionContracts — high-effect verification paths', () => {
     const disabled = highEffect(contract, noProducers(true), {
       complete: true,
       principalEnforcement: true,
-      humanApprovalGate: true,
       predicateVerification: false,
     });
     expect(disabled.disposition).toBe('inert');

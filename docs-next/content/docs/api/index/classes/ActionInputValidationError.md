@@ -4,7 +4,7 @@ title: ActionInputValidationError
 
 # Class: ActionInputValidationError
 
-Defined in: [src/action/input-validation.ts:35](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L35)
+Defined in: [src/action/input-validation.ts:19](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L19)
 
 ## Extends
 
@@ -16,7 +16,7 @@ Defined in: [src/action/input-validation.ts:35](https://github.com/footprintjs/h
 
 > **new ActionInputValidationError**(`definition`, `binding`, `source`, `issues`): `ActionInputValidationError`
 
-Defined in: [src/action/input-validation.ts:43](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L43)
+Defined in: [src/action/input-validation.ts:27](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L27)
 
 #### Parameters
 
@@ -50,7 +50,7 @@ Defined in: [src/action/input-validation.ts:43](https://github.com/footprintjs/h
 
 > `readonly` **binding**: [`ActionBindingRef`](/api/index/interfaces/ActionBindingRef)
 
-Defined in: [src/action/input-validation.ts:38](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L38)
+Defined in: [src/action/input-validation.ts:22](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L22)
 
 ***
 
@@ -70,7 +70,7 @@ Defined in: node\_modules/typescript/lib/lib.es2022.error.d.ts:26
 
 > `readonly` **code**: `"ACTION_INPUT_INVALID"`
 
-Defined in: [src/action/input-validation.ts:36](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L36)
+Defined in: [src/action/input-validation.ts:20](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L20)
 
 ***
 
@@ -78,7 +78,7 @@ Defined in: [src/action/input-validation.ts:36](https://github.com/footprintjs/h
 
 > `readonly` **definition**: [`ActionDefinitionRef`](/api/index/interfaces/ActionDefinitionRef)
 
-Defined in: [src/action/input-validation.ts:37](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L37)
+Defined in: [src/action/input-validation.ts:21](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L21)
 
 ***
 
@@ -86,7 +86,7 @@ Defined in: [src/action/input-validation.ts:37](https://github.com/footprintjs/h
 
 > `readonly` `optional` **issues?**: `unknown`
 
-Defined in: [src/action/input-validation.ts:41](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L41)
+Defined in: [src/action/input-validation.ts:25](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L25)
 
 ***
 
@@ -94,7 +94,7 @@ Defined in: [src/action/input-validation.ts:41](https://github.com/footprintjs/h
 
 > `readonly` **issuesDisposition**: `"included"` \| `"redacted"` \| `"unavailable"`
 
-Defined in: [src/action/input-validation.ts:40](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L40)
+Defined in: [src/action/input-validation.ts:24](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L24)
 
 ***
 
@@ -126,7 +126,7 @@ Defined in: node\_modules/typescript/lib/lib.es5.d.ts:1076
 
 > `readonly` **source**: `"bound"` \| `"caller"`
 
-Defined in: [src/action/input-validation.ts:39](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L39)
+Defined in: [src/action/input-validation.ts:23](https://github.com/footprintjs/hcifootprint/blob/main/src/action/input-validation.ts#L23)
 
 ***
 

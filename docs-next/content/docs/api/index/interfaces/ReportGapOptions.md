@@ -4,7 +4,7 @@ title: ReportGapOptions
 
 # Interface: ReportGapOptions
 
-Defined in: [src/atom/types.ts:2664](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2664)
+Defined in: [src/atom/types.ts:2037](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2037)
 
 ## Properties
 
@@ -12,22 +12,18 @@ Defined in: [src/atom/types.ts:2664](https://github.com/footprintjs/hcifootprint
 
 > `optional` **actionsMayBeStale?**: `boolean`
 
-Defined in: [src/atom/types.ts:2686](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2686)
+Defined in: [src/atom/types.ts:2055](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2055)
 
 This row also says the ACTIONS ON OFFER may be out of date — the source they
 come from could not be re-read, so what is being served is from before that.
 
-The one 'reported' row that reaches the model. Every other one is triage for
-the app (unmet demand, read from [Session.gaps](/api/index/classes/Session#gaps) / [Session.onGap](/api/index/classes/Session#ongap));
-this one is a fact about the surface a model is looking at while it looks,
-so `groundTruth()`'s facts block prints an AUTHORED line for it — never this
-row's `request`, which is runtime text. Without it, a broken read reached the
-developer's console and nothing else, and the session went on serving the
-pre-failure list as current fact.
+Every other 'reported' row is triage for the app (unmet demand, read from
+[Session.gaps](/api/index/classes/Session#gaps) / [Session.onGap](/api/index/classes/Session#ongap)); this one is a fact about the
+actions on the screen: a broken read, after which the session goes on with the
+list from before it.
 
-Use it for exactly that. It is not a general "tell the model" flag: a row that
-marks itself this way while the served list is fine spends the one channel the
-library keeps for saying the room may have moved.
+Use it for exactly that: a row that marks itself this way while the list is
+fine spends the one word the library keeps for saying the room may have moved.
 
 ***
 
@@ -35,7 +31,7 @@ library keeps for saying the room may have moved.
 
 > `optional` **note?**: `string`
 
-Defined in: [src/atom/types.ts:2668](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2668)
+Defined in: [src/atom/types.ts:2041](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2041)
 
 ***
 
@@ -43,7 +39,7 @@ Defined in: [src/atom/types.ts:2668](https://github.com/footprintjs/hcifootprint
 
 > `optional` **principal?**: [`Principal`](/api/index/type-aliases/Principal)
 
-Defined in: [src/atom/types.ts:2669](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2669)
+Defined in: [src/atom/types.ts:2042](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2042)
 
 ***
 
@@ -51,7 +47,7 @@ Defined in: [src/atom/types.ts:2669](https://github.com/footprintjs/hcifootprint
 
 > `optional` **reason?**: [`GapReason`](/api/index/type-aliases/GapReason)
 
-Defined in: [src/atom/types.ts:2667](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2667)
+Defined in: [src/atom/types.ts:2040](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2040)
 
 ***
 
@@ -59,6 +55,6 @@ Defined in: [src/atom/types.ts:2667](https://github.com/footprintjs/hcifootprint
 
 > **request**: `string`
 
-Defined in: [src/atom/types.ts:2666](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2666)
+Defined in: [src/atom/types.ts:2039](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L2039)
 
 The ask that could not be served (length-capped to stay token-lean).

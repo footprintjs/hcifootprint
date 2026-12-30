@@ -14,6 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import type { NavigationGraph, Session } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -106,7 +107,7 @@ describe('a handler that reports its state change more than once', () => {
 });
 
 describe('taking back a fire the app already committed', () => {
-  it('rolls a committed transition back, and did_it_work stops saying it happened', async () => {
+  it('rolls a committed transition back, and the record stops saying it happened', async () => {
     const session = wired();
     const fired = session.fire('catalog.add-to-cart', { source: 'user' });
     expect(fired.ok).toBe(true);
@@ -115,36 +116,12 @@ describe('taking back a fire the app already committed', () => {
 
     const rolled = session.reject(fired.transition.id, { outcome: 'rolled-back' });
     expect(rolled.outcome).toBe('rolled-back');
-    expect(session.groundTruth().text).toContain('it was rolled back');
+    expect(session.transitions().find((row) => row.id === fired.transition.id)?.outcome).toBe('rolled-back');
   });
 
   it('refuses an id there is nothing to take back for', () => {
     expect(() => wired().reject('never-fired#9')).toThrow(
       /no pending or committed transition 'never-fired#9' to reject/,
-    );
-  });
-});
-
-describe('the plain-words verdict on one recorded fire', () => {
-  const verdictFor = async (outcome: 'rejected' | 'rolled-back' | 'superseded'): Promise<string> => {
-    const session = wired();
-    const fired = session.fire('catalog.add-to-cart', { source: 'user' });
-    if (!fired.ok) throw new Error('unreachable');
-    await fired.whenSettled;
-    session.reject(fired.transition.id, { outcome });
-    return session.groundTruth().text;
-  };
-
-  it('grades each ending on its own terms, and never rounds one up', async () => {
-    expect(await verdictFor('rejected')).toContain('did NOT happen — user fired catalog.add-to-cart (the app refused it)');
-    expect(await verdictFor('rolled-back')).toContain(
-      'did NOT happen — user fired catalog.add-to-cart (it was rolled back)',
-    );
-    // 'superseded' means the library STOPPED WATCHING, not that the action
-    // failed — calling it a failure would be a guess dressed as a fact.
-    expect(await verdictFor('superseded')).toContain(
-      'ran, but the outcome was never observed — user fired catalog.add-to-cart ' +
-        '(tracking of it stopped (superseded))',
     );
   });
 });
@@ -160,7 +137,7 @@ describe('an address the library does not have', () => {
       navigate: () => undefined,
       onWarn: () => undefined,
     });
-    expect(session.fire('catalog.go-checkout', { source: 'agent' })).toMatchObject({
+    expect(agentPress(session, 'catalog.go-checkout')).toMatchObject({
       ok: false,
       reason: 'NOT_MATERIALIZED',
     });
@@ -181,7 +158,7 @@ describe('a value the record cannot carry as data', () => {
       handlers: { fetch: () => ({ deep: { a: { b: { c: { d: 'too far' } } } }, wide, cyclic }) },
     });
 
-    const fired = session.fire('home.fetch', { source: 'agent' });
+    const fired = agentPress(session, 'home.fetch');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     await fired.whenSettled;
@@ -208,7 +185,7 @@ describe('a payload contract the library validates by asking the app’s own val
   const fireWith = (input: unknown, payload: unknown) => {
     const session = graphWith(input).createSession({ node: 'home', state: {}, onWarn: () => undefined });
     session.registerActions('home', { handlers: { save: () => undefined } });
-    return session.fire('home.save', { source: 'agent', payload });
+    return agentPress(session, 'home.save', { payload });
   };
 
   it('accepts a parse-only validator — the answer is “it did not throw”', () => {

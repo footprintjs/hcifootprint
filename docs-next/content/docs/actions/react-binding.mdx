@@ -169,8 +169,9 @@ alternative. See [Live bindings](doc:live-bindings) for the bound/open/none offe
 example. That page also lists the grouped `guard`, `settle`, and `principal` contracts. In this
 framework-neutral runtime, strict activation rejects `guard.when`, `guard.enabledWhen`,
 `settle.verify`, and `principal.requiresHumanApproval` because no state, evidence, or approval port
-exists here; disclosure carries them without claiming enforcement. `principal.mayInvoke` is always
-enforced before live readers run.
+exists here; disclosure carries them without claiming enforcement. A control that needs the yes of a
+person is then offered to no agent, and [the list of the page](doc:live-controls-in-the-list#the-yes-of-a-person)
+asks for it. `principal.mayInvoke` is always enforced before live readers run.
 
 Coverage is a fail-closed boundary. The hook connects and projects sensor ownership only
 for explicit `executable` or `verifiable` coverage. Missing, `identity`, or `semantic`
@@ -192,7 +193,8 @@ binding. `onInvocation` receives the exact invocation and a frozen
 invocation's effect rail. Observer failures are severed from the application result and can
 be routed through `onInvocationError`. Neither observer can replace the listener's return
 value or thrown value. The observer is installed on the core connection, so it receives both the
-human host continuation and `runtime.forPrincipal('agent').invoke(offer)` from an agent;
+human host continuation and the press of an agent, which comes through
+[the list](doc:live-controls-in-the-list) or through `runtime.forPrincipal('agent').invoke(offer)`;
 verification does not disappear when the same React binding is driven through the broker. Broker
 code obtains offers and invokes them only through that principal-scoped port. Runtime history
 lookups use structured definition, binding, and transition refs; the string fields inside them are
@@ -291,7 +293,7 @@ code.
 
 The fourth hook is the async half, and it takes nothing you do not already have. A component that
 renders a spinner has a boolean; the words under that spinner; and the error it shows when it fails.
-`useWorking` turns the two **edges** of that boolean into the two calls the core has always had —
+`useWorking` turns the two **edges** of that boolean into the two calls that the core has for it —
 [`beginWork` / `done`](doc:when-the-app-is-still-working) — and stands your
 [`busy` label](doc:when-a-control-is-busy) on the control while it runs.
 
@@ -318,7 +320,7 @@ function SaveButton({ session, saveTool }) {
 | `busy` | **your app's real spinner flag.** A boolean kept only for us is a second copy of a fact, and the copy nobody looks at is the one that rots |
 | `label` | your words, carried as data — the work row's label and the control's `busy` |
 | `error` | read **by presence at fall time**; absent closes the row cleanly, and `null` is absent (React's own spelling of *nothing went wrong*) |
-| `tools` | one control handle or many. Omit it for work no single control stands for |
+| `actions` | one control handle or many. Omit it for work no single control stands for |
 | `session` | narrowed by its type to two doors: `beginWork` and `warn` |
 | `transitionId` | optional, and read **where the row opens**. Names the fire this work belongs to; without it the row is honestly **unbound** |
 
@@ -355,7 +357,7 @@ take-back-and-re-say inside one window cancels to nothing.
 
 <Callout type="warn" title="Unmount is deliberately asymmetric">
 A component going away is **not** the work ending, so the work row **stays open** — `openWork()`
-keeps serving it and `did_it_work` keeps saying `stillWorking`. Closing it would mint a verdict out
+keeps it. Closing it would mint a verdict out
 of silence, and no timer will ever end it either. The **busy label is cleared**, because a label is
 a claim about a control and the thing that was keeping it true has gone. What is *unknown* stays
 open; what was *claimed* is taken back. One dev warning says so, once.
@@ -415,7 +417,7 @@ actually imports it.
 <Callout type="warn" title="Redaction and declared values">
 `redactedKeys` governs **state keys** and never touched a payload. A value you declare here
 rides into `payload`, which is governed by [`redactedFields.payload`](doc:receipts) instead.
-If it must not reach the model or the journal, name its path there — nothing in the hook hides
+If it must not reach the model or the record, name its path there — nothing in the hook hides
 it for you.
 </Callout>
 

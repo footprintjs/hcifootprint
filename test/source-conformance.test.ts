@@ -53,7 +53,7 @@ function losslessSource(fixture: ConformanceFixture): LiveSource {
  * `verify` is dropped outright, so it never reaches the compiled record at all.
  * `blockedBecause` is WRAPPED in a reader the adapter got wrong: a reader is a
  * legal authored form, so the declaration compiles — and a reader that throws
- * serves NO KEY, so the app's reason never reaches the row. One field lost at
+ * serves NO KEY, so the app's reason never reaches the agent. One field lost at
  * compile, one lost at serve, from a source that looks fine either side of the
  * line you happen to be reading.
  */
@@ -136,7 +136,6 @@ describe('the declarable-field manifest is locked to the declaration itself', ()
       input: 'none',
       verify: { k: { eq: true } },
       humanDecides: { about: 'which one' },
-      freshness: { readChanges: 'disclose' },
       concurrency: { mode: 'single-flight' },
       principalPolicy: { mayInvoke: ['human'] },
       observability: 'external',
@@ -176,25 +175,24 @@ describe('a source that threads the whole declaration reports nothing dropped', 
 
   it('states a reason for every field/seam pair it could not read', () => {
     const report = conformSource(losslessSource);
-    // The four stated absences: the app's own post-settlement check never rides
-    // a row, `on` is the root-attach extension no first-party source
-    // contributes, and a handler never crosses the wire.
-    //
-    // `writes.serve` LEFT THIS LIST when the write side reached the agent's row
-    // — a declared write is now readable where a declared read is, so an
-    // adapter that drops it is caught at both seams rather than one.
     expect(report.excluded.map((row) => `${row.field}.${row.seam}`).sort()).toEqual(
       [
+        // Not an agent's business: how the control is found on the page, what
+        // draws it, what runs, what the app checks afterwards.
+        'binding.serve',
+        'role.serve',
         'handler.serve',
+        'verify.serve',
+        // The root-attach extension, which no first-party source contributes.
         'on.compile',
         'on.serve',
-        'verify.serve',
-        // The ENFORCEMENT declarations join the same list, for the same reason
-        // `verify` is on it: each one is read in-process at fire time, and its
-        // agent-visible consequence is a typed refusal that needs a fire and an
-        // enforcing session. A fixture that makes neither would be testing the
+        // The list goes by them and does not tell them.
+        'reads.serve',
+        'writes.serve',
+        // Each one is read when somebody presses, and what an agent hears of it
+        // needs a press. A fixture that makes none would be testing the
         // intersection rather than the thread.
-        'freshness.serve',
+        'confirm.serve',
         'concurrency.serve',
         'observability.serve',
       ].sort(),
@@ -232,8 +230,8 @@ describe('a source that drops a field is named, at the seam that lost it', () =>
   });
 
   it('reports a field once, at the FIRST seam that lost it', () => {
-    // `does` never compiles here, so it cannot reach a row either. One row, at
-    // the seam where the fix belongs.
+    // `binding` never compiles here, so it cannot reach an agent either. One row,
+    // at the seam where the fix belongs.
     const report = conformSource(bareSource);
     expect(report.dropped.filter((row) => row.field === 'does')).toEqual([]);
     expect(report.dropped.filter((row) => row.field === 'binding')).toEqual([
@@ -247,7 +245,6 @@ describe('a source that drops a field is named, at the seam that lost it', () =>
         'concurrency',
         'confirm',
         'enabledWhen',
-        'freshness',
         'goTo',
         'handler',
         'humanDecides',
@@ -309,14 +306,15 @@ describe('every first-party source round-trips what it carries', () => {
   it('fromJourneys round-trips the journey vocabulary and excludes action fields by name', () => {
     const report = conformSource((fixture) => fromJourneys(fixture.journeys));
     expect(report.dropped).toEqual([]);
-    expect(report.checked.map((row) => row.field)).toEqual([
-      'journey.does',
-      'journey.does',
-      'journey.steps',
-      'journey.steps',
-      'journey.when',
-      'journey.when',
+    expect(report.checked).toEqual([
+      { field: 'journey.does', seam: 'compile' },
+      { field: 'journey.steps', seam: 'compile' },
+      { field: 'journey.when', seam: 'compile' },
     ]);
+    // An agent is offered no journey, and the report says so.
+    for (const { field } of report.checked) {
+      expect(report.excluded).toContainEqual({ field, seam: 'serve', because: expect.stringMatching(/actions and no journeys/) });
+    }
     // Not silence: every action field it legitimately cannot carry says so.
     for (const field of DECLARABLE_ACTION_FIELDS) {
       const stated = report.excluded.filter((row) => row.field === field);

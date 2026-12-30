@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  beginWalk,
   connectAction,
   createActionRuntime,
   declareKinds,
@@ -124,29 +123,5 @@ describe('connect-time enforcement — fail where the developer is looking', () 
     expect(report.fingerprint).toBeUndefined();
     expect(report.kindsSeen).toEqual(['analysis.summary', 'array']);
     expect(report.ungoverned).toEqual(['analysis.summary', 'array']);
-  });
-
-  it('a governed walk still chains — L2 pays nothing for governance', async () => {
-    const catalog = declareKinds({ 'walk.subject': { revision: 1 } });
-    const find = defineAction('kinds.find', {
-      does: 'Find the subject',
-      invocation: 'inputless',
-      produces: { kind: 'walk.subject' },
-      mutate: () => 'S-9',
-    });
-    const open = defineAction('kinds.open', {
-      does: 'Open what was found',
-      invocation: 'scalar',
-      inputSchema: { safeParse: () => ({ success: true as const }) },
-      mutate: (subject: string) => `opened:${subject}`,
-    });
-    const runtime = createActionRuntime({ kinds: catalog });
-    connectAction(runtime, find, { node: 'kinds' });
-    connectAction(runtime, open, { node: 'kinds' });
-    const manifest = await beginWalk(runtime, 'agent').run([
-      { action: find },
-      { action: open, carry: { from: 0 } },
-    ]);
-    expect(manifest.completed).toBe(true);
   });
 });

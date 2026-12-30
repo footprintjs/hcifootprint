@@ -53,3 +53,4 @@ export function createDeskGraph(store: LiveActionStore) {
 }
 
 export type DeskGraph = ReturnType<typeof createDeskGraph>;
+export type DeskSession = ReturnType<DeskGraph['createSession']>;

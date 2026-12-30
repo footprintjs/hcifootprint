@@ -1,8 +1,7 @@
 /**
- * THE ONE WORD — "journey" for a named flow, "action" for what an app authors,
- * and "tool" reserved for what is SERVED to a model.
+ * THE ONE WORD — "journey" for a named flow, "action" for what an app authors.
  *
- * At 1.0 the old vocabulary is DELETED, not aliased, so this file pins three
+ * At 1.0 the old vocabulary is DELETED, not aliased, so this file pins two
  * things a reader can act on:
  *
  * 1. The definition keys are `actions:` and `journeys:`. The renamed spellings
@@ -15,9 +14,6 @@
  *    `journeyPlan`, `commitJourney`, `journeyFrame`, `leaveJourney`, and the
  *    `UNKNOWN_JOURNEY` refusal — down to the field names on what they return.
  *
- * 3. "Tool" did not move where it belongs: `toMCPTools`, `edgesToMCPTools` and
- *    `leaveJourneyTool` serve MCP TOOLS, and that word is correct there.
- *
  * The refusals are compared against the EXPORTED constants, so no runtime value
  * can drift into one unnoticed. The type-level half — every deleted name proved
  * gone — lives in one-word-journey.test-d.ts.
@@ -28,10 +24,7 @@ import {
   GraphValidationError,
   InteractionSession,
   buildNavigationGraph,
-  edgesToMCPTools,
   fromJourneys,
-  serveToAgent,
-  leaveJourneyTool,
 } from '../src/index.js';
 import type { NavigationGraphDef } from '../src/index.js';
 import {
@@ -109,7 +102,7 @@ describe('the renamed keys are refused by name — never read as an empty graph'
     // The correction is the whole point: it names the new key, and it says why
     // the old word was taken away rather than only that it was.
     expect(TOOLS_KEY_RENAMED).toContain('`actions:`');
-    expect(TOOLS_KEY_RENAMED).toContain('SERVED to a model');
+    expect(TOOLS_KEY_RENAMED).toContain('what a model is given to use them');
   });
 
   it('refuses `tools:` at the root of a definition too', () => {
@@ -220,32 +213,7 @@ describe('a Session answers in the journey vocabulary', () => {
   });
 });
 
-describe('"tool" still means what is SERVED to a model', () => {
-  it('keeps the word in the MCP emitters', () => {
-    const graph = buildNavigationGraph('shop', WORDS);
-    const session = graph.createSession({ node: 'catalog' });
-
-    const tools = edgesToMCPTools(graph.spec, session.available().edges);
-    expect(tools.map((t) => t.name)).toContain('shop.catalog.add-to-cart');
-    expect(session.toMCPTools().map((t) => t.name)).toContain('shop.catalog.add-to-cart');
-  });
-
-  it('serves the escape tool as `leave-journey` — one word on the wire too', () => {
-    const graph = buildNavigationGraph('shop', WORDS);
-    const escape = leaveJourneyTool(graph.spec, 'purchase');
-    expect(escape.name).toBe('shop.leave-journey');
-    expect(escape.description).toContain('Leave the current journey (purchase)');
-  });
-
-  it('names one served tool per journey in Mode B', () => {
-    const session = buildNavigationGraph('shop', WORDS).createSession({ node: 'catalog' });
-    const names = serveToAgent(session)
-      .tools()
-      .map((t) => t.name);
-    expect(names).toContain('shop.journey.purchase');
-    expect(names).not.toContain('shop.skill.purchase');
-  });
-
+describe('the doors that bind actions carry the word', () => {
   it('registers ACTIONS through the doors that bind them', () => {
     const session = buildNavigationGraph('shop', WORDS).createSession({ node: 'catalog' });
     const handle = session.registerAction('catalog', 'add-to-cart', {

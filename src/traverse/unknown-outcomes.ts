@@ -15,7 +15,7 @@
  */
 import type { Affordance, FireSettlement, TransitionRecord } from '../atom/types.js';
 import { failureOf } from '../contextful/capture.js';
-import { errorText } from '../serve/error-text.js';
+import { errorText } from './error-text.js';
 import type { UnknownOutcomeReturn } from './handler-result.js';
 
 /** One such fire. */
@@ -44,7 +44,8 @@ export function outsideAnswer(record: TransitionRecord): 'performed' | 'refused'
  * An outside answer can also come too late to move a row that a guess had closed. The
  * session then applies it as if it came after contact was lost.
  */
-export function wasAnswered(receipt: FireSettlement, record: TransitionRecord): boolean {
+export function wasAnswered(receipt: FireSettlement | undefined, record: TransitionRecord): boolean {
+  if (receipt === undefined) return false;
   const said = outsideAnswer(record);
   if (record.outcome === 'rejected' || record.outcome === 'rolled-back')
     // `reject` gives no error. A receipt with one was closed by the check or from

@@ -4,7 +4,7 @@ title: GuardRead
 
 # Interface: GuardRead
 
-Defined in: [src/contextful/types.ts:170](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L170)
+Defined in: [src/contextful/types.ts:175](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L175)
 
 One guard key and how it read at fire time. A NAME and an outcome — never a value.
 
@@ -14,7 +14,7 @@ One guard key and how it read at fire time. A NAME and an outcome — never a va
 
 > **held**: `boolean` \| `"unevaluated"`
 
-Defined in: [src/contextful/types.ts:173](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L173)
+Defined in: [src/contextful/types.ts:178](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L178)
 
 `'unevaluated'` where the session's state view never held the key.
 
@@ -24,4 +24,4 @@ Defined in: [src/contextful/types.ts:173](https://github.com/footprintjs/hcifoot
 
 > **key**: `string`
 
-Defined in: [src/contextful/types.ts:171](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L171)
+Defined in: [src/contextful/types.ts:176](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L176)

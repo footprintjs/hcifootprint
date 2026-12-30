@@ -10,16 +10,14 @@ at all.
 
 Wire only the two reporting calls: `sync()` when the router moves and `updateState()` when
 your store changes. Register nothing. The agent can now read the position and *plan* over the
-declared action space (`whats_here` / `available()`), but it acts on nothing — with no
-handlers bound, every offered edge is plannable-only. This rung is **zero-risk**: it cannot
-touch your app.
+declared action space, but it acts on nothing. A plain `look` gives it the name of each action, as
+something that cannot be done now, and a look with a word (`about`) says also what it does. This rung
+is **zero-risk**: it cannot touch your app.
 
-The one rule used to be *never `fire()` an unregistered tool* — **0.3.0 enforces it for
-you.** An agent-sourced fire of a tool nothing is bound to is a typed `NOT_MATERIALIZED`
-rejection: it would execute nothing, so it is refused rather than returning a success-shaped
-no-op the model reads as "it worked". Since the actuation work landed, the refusal also
-carries the declared **gesture** — "this is a click on the checkout button", not "nothing is
-bound". See [Actuation &amp; materialisation](doc:actuation).
+**An agent cannot press what nothing is bound to.** It hears `NOT_MATERIALIZED`, because a press
+that runs nothing would look to a model as if it had worked. Which wiring is missing your own code reads
+in the rows of `session.available()`: the declared **gesture** (`binding`) says "this is a click on the
+checkout button", not "nothing is bound". See [Actuation &amp; materialisation](doc:actuation).
 
 Your app reporting its *own* motion — `fire(id, { source: 'user' })`, `source: 'system'`, or
 the record-only `invoke: false` sensor — is never gated: that motion really happened.
@@ -30,11 +28,11 @@ Want the agent to walk the graph anyway — a tour, a plan preview, a guided dem
 const session = graph.createSession({ node: 'catalog', allowUnmaterializedFires: true });
 ```
 
-Fires then proceed as **honest no-ops**: the result carries `executed: false` and
-`materialized: false`, every served edge is stamped `materialized: false` before it is even
-offered, and each one lands an `unmaterialized-fire` row in the gap ledger — the binding your
-team has yet to build. Navigation claims still move the cursor (that is the tour) and say so
-with `toNodeClaimed: true`.
+**The page then moves on, and nothing runs.** An agent on the list hears of each step that it has `failed`, as no
+function of the app is connected to it, and that another page is open now (`youAreOn`). So tell your model
+beforehand that this is a tour. For your own code, the rows of `session.available()` and the record say
+`materialized: false`, and the record also says `toNodeClaimed: true` where the page has moved on. Each step leaves a row
+`unmaterialized-fire` in the gap ledger: the function that your team has yet to connect.
 
 ## Phase 1 — register handlers
 
@@ -42,13 +40,9 @@ As components mount, `registerActions(path, { handlers })` binds your existing f
 reference, so firing runs the app's own code. Edges now report `materialized` (false = still
 declared-only, true = wired), and you watch the surface light up.
 
-**A page where nothing can act now says so.** Once anything is wired, the session watches the
-room as well as the action: land the cursor on a page where every served action would refuse
-`NOT_MATERIALIZED` and you get a `dead-end` gap row and one dev warning naming the three
-fixes — before an agent discovers it by looping on a true-but-useless list of things it cannot
-do. It is an observation, not a verdict: a guard-closed action is wired and never counts, and
-a mount that fixes the page ends the rows. See
-[Dead-end](doc:live-bindings#dead-end-a-page-where-nothing-can-act).
+**A page with nothing behind its actions is a room without doors.** The agent is told so, each action
+with the reason `NOT_MATERIALIZED`, and it cannot go on from there. See
+[A page where nothing can act](doc:live-bindings#a-page-where-nothing-can-act).
 
 Two shortcuts on this rung:
 
@@ -57,8 +51,10 @@ Two shortcuts on this rung:
 - If your app keeps a live action store, [`fromLiveStore`](doc:live-bindings) does the
   subscribe-and-register bookkeeping for you.
 
-## Phase 2 — serve an agent (Mode B)
+## Phase 2 — serve an agent
 
-`serveToAgent(session)` hands your host a fixed MCP tool set; the agent plans over journeys
-and acts through your handlers. One authored graph carried you the whole way — no rung forced
-you to maintain a second, stripped-down copy. See [Journeys as fixed tools](doc:modes).
+`joinActionList(session, list)` puts the session's actions into the list of your page, and an agent
+gets two tools of it that never change. It acts through your handlers. One authored graph carried you
+the whole way — no rung forced you to maintain a second, stripped-down copy. See
+[Two tools for any model](doc:two-tools). The model then reads all that your app reports, so read
+[what is hidden](doc:one-list-for-the-page#what-is-hidden) before real people come.

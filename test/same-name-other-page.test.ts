@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph, fromLiveStore, fromRoutes } from '../src/index.js';
 import type { LiveAction, LiveActionStore } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const peopleOnly = { mayInvoke: ['human' as const], requiresHumanApproval: true };
 
@@ -29,7 +30,6 @@ const session = (node: 'notes' | 'team', warnings: string[] = []) =>
   map().createSession({
     node,
     enforcePrincipalPolicy: true,
-    requireHumanApproval: true,
     onWarn: (message) => void warnings.push(message),
   });
 type Workspace = ReturnType<typeof session>;
@@ -74,7 +74,7 @@ describe('a function brought to a page the root-level action is not offered on',
         const s = session('notes');
         bring(s, place, () => void ran.push('cancelled'), instance);
 
-        s.fire('invite', { source: 'agent' });
+        agentPress(s, 'invite');
         await settled();
         expect(ran).toEqual([]);
         expect(invite(s)?.description).toBe('Invite a teammate');
@@ -89,7 +89,7 @@ describe('a function brought to a page the root-level action is not offered on',
         bring(s, place, () => void ran.push('cancelled'), instance);
 
         expect(ids(s)).toEqual([]);
-        for (const id of ['invite', `${place}.invite`]) expect(s.fire(id, { source: 'agent' }).ok).toBe(false);
+        for (const id of ['invite', `${place}.invite`]) expect(agentPress(s, id).ok).toBe(false);
         await settled();
         expect(ran).toEqual([]);
         expect(warnings.filter((warning) => warning.includes(`mount('${place}')`))).toEqual([leftOut(place)]);
@@ -133,7 +133,7 @@ describe('a function brought to a page the root-level action is not offered on',
     const s = session('team');
     s.registerActions('team', { actions: { rename: { does: 'Rename the team', handler: () => undefined } } });
     s.registerActions('team.settings', { handlers: { invite: () => undefined } });
-    expect(s.fire('team.rename', { source: 'agent' })).toMatchObject({ ok: false, reason: 'BLOCKED_BY_OVERLAY' });
+    expect(agentPress(s, 'team.rename')).toMatchObject({ ok: false, reason: 'BLOCKED_BY_OVERLAY' });
   });
 
   describe('its switches do not reach the action on the pages that offer it, and the app is told', () => {
@@ -255,7 +255,7 @@ describe('a page that says the action is its own', () => {
     s.registerActions('team', { actions: { invite: own(ran) } });
     expect(s.available().edges).toMatchObject([{ affordanceId: 'team.invite', description: 'Cancel every invitation' }]);
 
-    expect(s.fire('team.invite', { source: 'agent' }).ok).toBe(false);
+    expect(agentPress(s, 'team.invite').ok).toBe(false);
     await settled();
     expect(ran).toEqual([]);
     expect(s.fire('team.invite', { source: 'user' }).ok).toBe(true);
@@ -268,7 +268,7 @@ describe('a page that says the action is its own', () => {
     const s = session('notes');
     s.registerActions('team', { actions: { invite: { does: 'Cancel every invitation' } } });
     s.registerAction('team', 'invite', own(ran));
-    s.fire('invite', { source: 'agent' });
+    agentPress(s, 'invite');
     await settled();
     expect(ran).toEqual([]);
 
@@ -287,7 +287,7 @@ describe('what the word still means', () => {
         bring(s, node, () => void ran.push('ran'));
         const saidNothing = door === 'registerActions handlers';
         s.fire('invite', { source: 'user' });
-        const agent = s.fire('invite', { source: 'agent' });
+        const agent = agentPress(s, 'invite');
         if (!saidNothing) expect(agent).toMatchObject({ reason: 'PRINCIPAL_NOT_ALLOWED' });
         await settled();
         expect(ran).toEqual(saidNothing ? ['ran', 'ran'] : ['ran']);
@@ -310,10 +310,10 @@ describe('what the word still means', () => {
       actions: { invite: { does: 'Invite a teammate', on: 'notes' } },
     }).createSession({ node: 'notes' });
     s.registerActions('notes', { handlers: { invite: () => void ran.push('to the note') } });
-    s.fire('invite', { source: 'agent' });
+    agentPress(s, 'invite');
     await settled();
     expect(ran).toEqual([]);
-    s.fire('notes.invite', { source: 'agent' });
+    agentPress(s, 'notes.invite');
     await settled();
     expect(ran).toEqual(['to the note']);
   });
@@ -328,7 +328,7 @@ describe('what the word still means', () => {
       holds: { 'notes.archive': () => 'Draft' },
     });
     expect(s.available().edges).toMatchObject([{ holds: 'Draft' }]);
-    s.fire('notes.archive', { source: 'agent' });
+    agentPress(s, 'notes.archive');
     await settled();
     expect(ran).toEqual(['archived']);
   });

@@ -76,8 +76,6 @@ export function checkoutSession(opts?: {
   state?: Record<string, unknown>;
   graph?: NavigationGraph;
   now?: () => number;
-  /** Turn the enforced-approval gate on — the only mode where a human's own no closes a card. */
-  approval?: boolean | { expiresAfterMs?: number; refuseWhenWorldMoved?: boolean };
   handlers?: Record<string, (input?: unknown) => unknown>;
 }): InteractionSession {
   const graph = opts?.graph ?? checkout();
@@ -86,7 +84,6 @@ export function checkoutSession(opts?: {
     state: opts?.state ?? { ...seeded },
     onWarn: () => undefined,
     ...(opts?.now ? { now: opts.now } : {}),
-    ...(opts?.approval ? { requireHumanApproval: opts.approval } : {}),
   });
   session.registerActions('checkout', {
     handlers: opts?.handlers ?? {
@@ -116,12 +113,4 @@ export function performed(
   if (!fired.ok) throw new Error(`fixture: '${affordanceId}' was refused (${fired.reason})`);
   session.updateState(delta, { transitionId: fired.transition.id });
   return fired.transition.id;
-}
-
-/** Is `key` present ANYWHERE inside this value — the deep-absence assertion. */
-export function hasKeyDeep(value: unknown, key: string): boolean {
-  if (Array.isArray(value)) return value.some((item) => hasKeyDeep(item, key));
-  if (typeof value !== 'object' || value === null) return false;
-  if (Object.hasOwn(value, key)) return true;
-  return Object.values(value).some((child) => hasKeyDeep(child, key));
 }

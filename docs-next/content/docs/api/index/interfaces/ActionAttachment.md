@@ -4,7 +4,7 @@ title: ActionAttachment
 
 # Interface: ActionAttachment
 
-Defined in: [src/action/types.ts:387](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L387)
+Defined in: [src/action/types.ts:385](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L385)
 
 ## Methods
 
@@ -12,7 +12,7 @@ Defined in: [src/action/types.ts:387](https://github.com/footprintjs/hcifootprin
 
 > **detach**(): `void`
 
-Defined in: [src/action/types.ts:388](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L388)
+Defined in: [src/action/types.ts:386](https://github.com/footprintjs/hcifootprint/blob/main/src/action/types.ts#L386)
 
 #### Returns
 

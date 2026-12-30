@@ -4,7 +4,7 @@ title: ActionCapture
 
 # Interface: ActionCapture
 
-Defined in: [src/contextful/types.ts:214](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L214)
+Defined in: [src/contextful/types.ts:219](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L219)
 
 THE CAPTURE ENVELOPE — what a contextful action's fire recorded around
 itself, on [TransitionRecord.captured](/api/index/interfaces/TransitionRecord#captured).
@@ -20,7 +20,7 @@ receipt taken at rest is never rewritten.
 
 > `optional` **after?**: [`CaptureAfter`](/api/index/interfaces/CaptureAfter)
 
-Defined in: [src/contextful/types.ts:216](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L216)
+Defined in: [src/contextful/types.ts:221](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L221)
 
 ***
 
@@ -28,7 +28,7 @@ Defined in: [src/contextful/types.ts:216](https://github.com/footprintjs/hcifoot
 
 > **before**: [`CaptureBefore`](/api/index/interfaces/CaptureBefore)
 
-Defined in: [src/contextful/types.ts:215](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L215)
+Defined in: [src/contextful/types.ts:220](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L220)
 
 ***
 
@@ -36,7 +36,7 @@ Defined in: [src/contextful/types.ts:215](https://github.com/footprintjs/hcifoot
 
 > `optional` **failure?**: [`CaptureFailure`](/api/index/interfaces/CaptureFailure)
 
-Defined in: [src/contextful/types.ts:217](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L217)
+Defined in: [src/contextful/types.ts:222](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L222)
 
 ***
 
@@ -44,4 +44,4 @@ Defined in: [src/contextful/types.ts:217](https://github.com/footprintjs/hcifoot
 
 > `optional` **sensed?**: [`SensedSummary`](/api/index/interfaces/SensedSummary)
 
-Defined in: [src/contextful/types.ts:218](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L218)
+Defined in: [src/contextful/types.ts:223](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L223)

@@ -1,6 +1,6 @@
 ---
 title: One list for the whole page
-description: "`joinActionList` puts the session's actions into a list that other libraries share, so an agent gets one set of actions and one record. The session judges as before. Experimental."
+description: "`joinActionList` puts the session's actions into a list that other libraries share, so an agent gets one set of actions and one record. The session stays the judge. Experimental."
 ---
 
 > **Experimental.** What is here may still change in a minor release.
@@ -28,7 +28,7 @@ const list = createActions(trail); // the one set of actions
 const screen = joinActionList(session, list);
 
 const agent = list.agent(); // what your model gets
-agent.look(); // what it has to know, short also on a big page
+agent.look(); // what it has to know: up to 40 offers, how many more there are, and the whole state
 await agent.ask('orders.refund', { payload: { order: 'A-17' } }); // and one thing that it wants
 
 // later, for example when the page goes away
@@ -39,24 +39,43 @@ screen.leave();
 this library stand in `package.json` as a peer, so the page and all its libraries share one copy. At a version that does not
 fit npm stops, or warns at least. A page without a list loads nothing of it.
 
+**Make one `list.agent()` for each conversation.** It remembers what it has read, and that decides whether it has to look again. A
+second conversation on the same one would press without having looked.
+
 To put a rule of your page in front of all that the session brings, hand over `{ ...list, add }` with an `add` of your own.
 [The guide of FootTrail](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#recipes) shows it.
 
 ## What stays the same
 
-The session checks, refuses, runs and records as before, in its own order and words. A click of a person goes to
-`session.fire()` as always. Nothing in the list can stop it, and the list hears of it.
+The session checks, refuses, runs and records, in its own order and words. A click of a person goes to `session.fire()`,
+as without a list. Nothing in the list can stop it, and the list hears of it.
+
+**What an agent has asked for in vain is told by the trail,** so you can collect what your page is missing:
+
+```ts
+trail.subscribe((event) => {
+  if (event.type !== 'refused' || event.by.kind !== 'agent') return;
+  if (event.refused !== 'needs a yes') missed.push(event); // its `action`, `refused` and `why`
+});
+```
+
+`session.gaps()` has only what came as far as the session. What the list turns away by itself does not: a name that nothing
+has, an action that is not possible now, an input that does not fit, or a row that is not there.
+
+**The no of a person stands in neither.** The trail tells that a yes was needed, and it tells the same whether the person then says
+yes, says no, or never answers. Your `confirm` hears the answer first, so note it there.
 
 ## What an agent is asked for
 
 - **The yes of a person,** for an action with `confirm` or with a [policy](doc:attribution-and-authority) that wants one.
-  The list asks for it. One yes is enough, also in a session with `requireHumanApproval`. The question is what the action
+  The list asks for it, and [this is how](doc:receipts). The question is what the action
   `does`, the row, and the input: `Pays the order back "A-17": {"euros":5}`. The function gets just that. A checker that
   changes the input in place changes both. What a checker gives back, as Zod does, changes neither. `does` is a fixed text, as
-  everywhere here. So let the input say what it is about, such as the number of the order. A row is named by its `instance`,
-  so let that be a name of its own, and never its place in the table. Nobody is asked about a press that the session would
-  turn away, such as one for a row that is not there, or a second one with `mode: 'once'`. **A button "Yes" of your own is for
-  people only:** keep it from agents, as below, or an agent can say yes to itself.
+  everywhere here. So let the input say what it is about, such as the number of the order. **An action that takes nothing has
+  to say so, `input: 'none'`.** Else it takes any words that the model sends along, and the person reads them in the question.
+  A row is named by its `instance`, so let that be a name of its own, and never its place in the table. Nobody is asked about
+  a press that the session would turn away, such as one for a row that is not there, or a second one with `mode: 'once'`. **A
+  button "Yes" of your own is for people only:** keep it from agents, as below, or an agent can say yes to itself.
 - **To have seen the last changes.** The list compares what has changed with what the action `reads`, `writes` and has in
   its conditions. An action that does not say what it reads and what it writes is stopped by every change. So declare both,
   with `writes: []` for one that changes nothing. It can name what another library keeps in the list, such as what a chart
@@ -67,15 +86,22 @@ The session checks, refuses, runs and records as before, in its own order and wo
   that is another button again. So let a part stay connected while it is there. Where it is connected at each redraw, no yes
   ever counts.
 - **A row is known by its `instance` alone.** When it is connected anew under the same name, it is the same button, and a yes
-  for it still counts. Declare the action of a row in the map, and let each row bring only its function. Where each one
-  brings the whole action, a row that comes or goes makes it another button for all of them.
+  for it still counts. **Declare the action of a row in the map, and let each row bring only its function.** Where each one
+  brings the whole action, a row that comes or goes makes it another button for all of them. A person who is asked then reads
+  the words of the very row. For the rest the newest row speaks for all of them: what an agent reads of the action, what it
+  `reads` and `writes`, and its conditions. (In a [live store](doc:live-bindings) the first row speaks, so one that comes
+  changes nothing.) An area inside a row takes no `instance`, so nobody can tell there which row is
+  meant: put the buttons of a row on the row itself.
 
 **One part, or one page, that shows one order after the other stays the same button.** A yes for the first order would run
 for the second one. So let the state say which one it shows, and name that in `reads`. Or connect the part anew for each
-order. In React that is an effect that names the order, and nothing that is new at each redraw: `[session, order.id]`.
+order. In React that is an effect that names the order, and nothing that is new at each redraw: `[session, order.id]`. So the
+function lives longer than the state that it was made with. Whatever else it needs, let it ask your store as it runs.
+[A ref does it too](doc:two-tools#over-mcp), if you write it where you change the state.
 
-An agent that calls `session.fire()` past the list is judged as ever. Say `requireHumanApproval: true` when that can
-happen. Who may do something counts with `enforcePrincipalPolicy: true`, here as everywhere. In the map it stands under
+**In a session, the list is an agent's only way to press.** `session.fire()` runs what the list brings, and refuses `source: 'agent'`
+[from anywhere else](doc:sessions#typed-rejections). What an agent has already done in some other way, your code reports
+with `invoke: false`. Who may do something counts with `enforcePrincipalPolicy: true`, here as everywhere. In the map it stands under
 `principalPolicy: { mayInvoke: ['human'] }`, and not under `principal`, as for a live control.
 
 ## What goes in
@@ -90,7 +116,15 @@ the model, and the loop.
 
 An action takes `payload`, for what it takes itself, and `instance` when it belongs to a row. The refusal of a press
 that names no row, or a wrong one, says which there are. What stands in the way comes as the session says it, also the reason
-that your app gives for a button that is off (`blockedBecause`).
+that your app gives for a button that is off (`blockedBecause`). [What it says of a busy button](doc:when-a-control-is-busy)
+stands behind what the button does: `Send the money (now: Sending…)`. That stops nobody. A new word there makes the agent look
+again, so do not change it each second. What a single row says of its button is not told, as all rows are one action.
+
+**An input that does not fit.** An agent hears of it before anybody is asked for a yes, by the names that it has sent:
+`` `input.payload.euros` has to be number. `` The list goes by what you have declared as `input`, when that is a plain JSON
+Schema. It does not look at limits, such as `maximum` or `maxLength`. A validator of your own, such as Zod, is the only judge
+of its input, limits and all. **A person's click is never stopped by a JSON Schema:** more on that in
+[who is held to a declared input](doc:sessions#who-is-held-to-a-declared-input).
 
 **Pages.** The state of the list says which page is open, as `youAreOn`. An action of another page says how to get there:
 `{ reason: 'NOT_ON_NODE', node: 'home', goBy: 'home.to-orders' }` for `orders.refund` says that `home` is open, and that this
@@ -113,8 +147,8 @@ the press is not over.
 before the function waits for anything. So is a report that names its press. Any other one counts for a press at work when
 it has a new value for all that this one `writes`, and no other press at work can have written any of that. One that does
 not say what it `writes` can have written anything. A press is at work until its function is through and the session has
-taken a report for its answer. If it is not sure, the list hears that nobody knows whose change it is, and an agent has to
-look again.
+taken a report for its answer. If it is not sure, the list hears that nobody knows whose change it is, and an agent gets a new
+look along with its answer (`now`).
 
 `session.fire()` gives back its `transition`, and a report can name that: `updateState(changes, { transitionId: transition.id })`.
 It takes an action that says what it `writes`: else the press is over at once, and the session refuses a report that names
@@ -125,12 +159,13 @@ for anything ends it whatever it holds. When the server says no after that, the 
 that changes the state, also for one that only people press:
 
 - **Say what the action `writes`, and report all of that in one go,** also what has kept its value. Two reports with a half
-  each leave an agent waiting. When your function has waited for something and one of the values is still the old one, the
-  press is over, but nobody can tell whose change it was. The agent then hears `changes: 'not known'`.
+  each leave an agent waiting, and so do other names: `writes: ['cart.items']` goes with `updateState({ 'cart.items': 3 })`,
+  and not with `updateState({ cart: { items: 3 } })`. When your function has waited for something and one of the values is
+  still the old one, the press is over, but nobody can tell whose change it was. The agent then hears `changes: 'not known'`.
 - **Give back the promise** of what the function waits for, **and report the answer before the function is through.** Else
-  nobody knows that it is still at work, and its change can be told as the one of another press. So it is when an effect
-  of the page reports it later, with a click that is only recorded (`watchPage`, or `invoke: false`), and with one on a
-  button whose page is closed.
+  nobody knows that it is still at work. Its change can then be told as the one of another press. Or it takes the report of
+  another press, and an agent that made that one waits. So it is when an effect of the page reports it later, with a click
+  that is only recorded (`watchPage`, or `invoke: false`), and with one on a button whose page is closed.
 - **Do not report the whole store with each change.** Else any change ends the press, such as a letter that somebody types.
 - **Report as a push what is not the answer:** `updateState({ loading: true }, { stimulus: 'push' })`. That is a loading
   flag, a word such as "being cancelled", what comes in from outside, and what the screen shows before the server has
@@ -144,7 +179,31 @@ the action says `concurrency: { mode: 'single-flight' }`.
 
 **Report also when nothing has changed.** An action that says what it `writes` is over with a report of just that. A press
 that finds everything as it should be, such as a filter that is set already, has nothing new to say. Without a report the
-agent waits until the next one comes, and that can be never. So let your function report the values all the same.
+agent waits for one that belongs to no other press, and that can be for ever. So let your function report the values all the
+same, and all of them in one go.
+
+**Does an action always lead to the same state?** Then there is an easier way. Say in the map what holds when it is done, for all
+that it `writes`: `verify: { view: { eq: 'billing' } }`. A press that finds it so [is over at once](doc:already-true). The agent
+hears `done`, and `changes: 'not known'`, as nobody has reported anything.
+
+**A store tap that hands on only what is different never does that,** and most taps are written so. When only a part of what
+the action `writes` was different, the agent hears `changes: 'not known'`. Where every function is over at once, and sets
+the state in one go, let the tap hand on everything while a press waits, and else only what is different:
+
+```ts
+store.subscribe(() => {
+  const now = project(store.getState());
+  const news = session.pending().length > 0 ? now : whatIsDifferent(last, now);
+  last = now;
+  if (Object.keys(news).length > 0) session.updateState(news);
+});
+```
+
+The agent hears then just what its press has changed, also when that is nothing. The first call of the tap ends the press. So
+that is no way out where a function sets the state bit by bit, or waits for a server: half of the change, or anything else on
+the page, could then end its press too early. There the function has to say it itself, at its end (for what may run only once,
+such as a payment, see also the rule below). And let the tap leave these names out while that press is at work
+(`session.pending()` tells which one it is). Else the tap tells the change first, and nobody knows whose it is. The function also has to say it itself with a store that calls nobody when nothing is different.
 
 **A press that opens a pop-up.** An agent waits for the end of its press, and maybe only its next press can bring that: the
 one on "Yes" in the pop-up. So when a pop-up opens before the press is over, the agent hears so at once, with the buttons of
@@ -156,19 +215,44 @@ reports. And when only the first one says it, "Yes" looks like a button that onl
 not let a function wait for a button when no new pop-up comes, such as for "Next" in one that is open already: nobody can see
 that, and the agent waits for ever. Let the function end, and let the other button do the rest.
 
-What your function [gives back](doc:reading-data) reaches the agent as `say`, unless the change is reported before the
-function is through: then the press is over already. So let the state say what the agent has to know.
+What your function [gives back](doc:reading-data) reaches the agent as `say`, also when it has reported its change first. **So
+give it back right after the report.** The press is over with that report, and a function that still waits for something then
+is not waited for. What an agent has to know in that case, the state has to say. Nor does it hear of what breaks after the
+report. So report last. **But what may run only [once](doc:freshness-and-single-flight#once-and-the-receipt-survives-settlement),
+such as a payment, must not end with a no after it is done,** or it can run again. So catch there what breaks.
+
+**What a function only hands on of the session's own answers says nothing,** such as `() => session.updateState({ … })`. So it is
+with `sync()`, `fire()`, `whenSettled` and `commitJourney()`. What your app has put into such an answer itself is still said. A
+function that hands on the end of another press ends as that one has: refused, or without an answer. Better say yourself what
+your function has done.
 
 ## What is hidden
 
-What you hide in a session stays hidden here: `redactedKeys` in the state, and `redactedFields` in an input (`payload`)
-and in what a function gives back (`produced`). They cover no error of your functions, nothing that your checker says, and
-not the name of a row (`instance`). `redactedKeys` takes whole names, such as `customer`: with `customer.card` it hides
-nothing. What the trail hides by its name (`createTrail({ redact: ['card'] })`) is covered too, at any depth, also in the
-reason why a button is off.
+**A model gets all that your app reports with `updateState()`, and the input of each step, also what a person has typed.** So hide
+what is nobody's business, and read one `agent.look()` yourself before real people come.
 
-**In the question for a yes it reads `REDACTED`,** as the agent reads that too. A person should say yes only to what they can
-see. So let your app show it to them, and to nobody else. The `confirm` that you hand to the agent gets the call itself:
+**The simplest is a name in the trail:** `createTrail({ redact: ['card'] })`. It covers `card` everywhere on the list, at any
+depth: in the state, in an input, in what a function gives back, in the question to a person, and in the reason why a button is
+off. Two things go with it:
+
+- **Of an error that your function throws, an agent then reads only the kind,** such as `Error`: its text could hold what you hide.
+  So throw an `Error`, and never a plain text: that one goes through whole. What the agent has to know, give back:
+  `{ ok: false, error: 'More than was paid' }`.
+- **The record of the session keeps the name in clear** (`transitions()`, `commitLog()`), as the trail is another record. Where you
+  save or send that one too, take the two options of the session, both of them.
+
+**What you hide in a session stays hidden here too,** but each option covers one place: `redactedKeys` the names in the state,
+and `redactedFields` an input (`payload`) and what a function gives back (`produced`). So a name in `redactedKeys` can still
+come out when a function gives it back. `redactedKeys` takes whole names, such as `customer`: with `customer.card` it hides
+nothing. `session.state()` is never covered: that is the state itself.
+
+None of them looks into a text, such as a sentence that your function gives back, what your checker says, or a card number in the
+middle of a note. With the two options of the session alone, the text of an error goes out as it is too. And the name of a row
+(`instance`) is told as it is, so let that be no secret.
+
+**In the question for a yes it reads `REDACTED`** (or `[REDACTED]`, from `redactedFields`), as the agent reads that too. A
+person should say yes only to what they can see. So let your app show it to them, and to nobody else. The `confirm` that you
+hand to the agent gets the call itself:
 
 ```ts
 const confirm: Confirm = async (question, until, { input }) => (await showQuestion(question, input)) && 'user';
@@ -178,6 +262,10 @@ A rule of another library's action that needs such a value cannot tell, so it le
 
 When a session joins, the list hears first what it holds by then, as one step `joined`. Do not begin the record of the list
 with `session.state()`: it has the hidden values in clear, and a record gets saved.
+
+When it leaves, the last step is `left`: what the session held is gone, as nobody would tell of a change any more. **Let the
+old session leave before the next one joins.** Both hold `youAreOn`, and the one that leaves later would take it away. So it is
+with each name that two sessions side by side both hold: give them different ones.
 
 ## The types
 

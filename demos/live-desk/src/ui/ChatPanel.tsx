@@ -1,20 +1,21 @@
 /**
- * The chat — an agentfootprint Agent working the desk through Mode B.
+ * The chat — a model working on the one list of the desk (agent/assistant.ts).
  *
- * Mock-first: with no key at all this runs a scripted model whose answers are
- * assembled from the desk's real tool results, so the demo is identical on every
- * visit and nothing leaves the tab. Paste a key and the same tools, the same
- * session and the same panels are driven by a real model instead.
+ * Mock-first: with no key at all this runs a scripted model whose sentences are
+ * made of the desk's real answers, so the demo is identical on every visit and
+ * nothing leaves the tab. Paste a key and the same two tools, the same list and
+ * the same panels are driven by a real model instead.
  *
- * Every tool call the turn made is printed underneath the answer, verbatim —
- * the model's claims and the session's answers side by side.
+ * Before something that cannot be taken back, the list asks the person HERE. And
+ * every call that the model made is printed underneath its answer, verbatim: what
+ * it says and what it got to read, side by side.
  */
 import { useState } from 'react';
-import { runTurn } from '../agent/chat.js';
-import type { DeskBridge, ToolCallRecord } from '../agent/bridge.js';
+import { answerTo, type AskPerson, type Call } from '../agent/assistant.js';
 import { buildProvider, type ProviderChoice } from '../agent/providers.js';
 import * as keys from '../keys/keyStore.js';
 import type { Desk } from '../desk/wiring.js';
+import { Question, type OpenQuestion } from './Question.js';
 
 const STARTERS = [
   'Reply to Priya’s ticket about the refund.',
@@ -27,18 +28,27 @@ const STARTERS = [
 interface Line {
   readonly who: 'you' | 'assistant';
   readonly text: string;
-  readonly calls?: readonly ToolCallRecord[];
+  readonly calls?: readonly Call[];
   readonly mode?: 'mock' | 'live';
 }
 
-export function ChatPanel({ desk, bridge }: { desk: Desk; bridge: DeskBridge }): React.JSX.Element {
+export function ChatPanel({ desk }: { desk: Desk }): React.JSX.Element {
   const [lines, setLines] = useState<Line[]>([]);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState('');
   const [choice, setChoice] = useState<ProviderChoice>('mock');
   const [presence, setPresence] = useState(() => keys.presence());
-  const [sinceVersion, setSinceVersion] = useState<number | undefined>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
+  const [question, setQuestion] = useState<OpenQuestion | null>(null);
+
+  const askPerson: AskPerson = (text) =>
+    new Promise((resolve) => {
+      const answer = (isYes: boolean): void => {
+        setQuestion(null);
+        resolve(isYes);
+      };
+      setQuestion({ text, answer });
+    });
 
   const send = async (message: string): Promise<void> => {
     if (busy || message.trim().length === 0) return;
@@ -50,12 +60,8 @@ export function ChatPanel({ desk, bridge }: { desk: Desk; bridge: DeskBridge }):
     const built = buildProvider(choice, choice === 'mock' ? '' : keys.read(choice));
     setProblem(built.problem);
     try {
-      const turn = await runTurn(
-        { desk, bridge, provider: built.provider, model: built.modelLabel, sinceVersion },
-        message,
-      );
-      setSinceVersion(turn.version);
-      setLines((all) => [...all, { who: 'assistant', text: turn.reply, calls: turn.calls, mode: built.mode }]);
+      const reply = await answerTo(message, desk, { provider: built.provider, model: built.modelLabel, askPerson });
+      setLines((all) => [...all, { who: 'assistant', ...reply, mode: built.mode }]);
     } catch (error) {
       setLines((all) => [
         ...all,
@@ -69,7 +75,7 @@ export function ChatPanel({ desk, bridge }: { desk: Desk; bridge: DeskBridge }):
   return (
     <section className="panel chat">
       <h2>
-        Ask the desk assistant <code>serveToAgent()</code>
+        Ask the desk assistant <code>look</code> · <code>ask</code>
       </h2>
 
       <div className="provider">
@@ -131,16 +137,17 @@ export function ChatPanel({ desk, bridge }: { desk: Desk; bridge: DeskBridge }):
                 <summary>{line.calls.length} tool calls, verbatim</summary>
                 {line.calls.map((call, callIndex) => (
                   <pre className="call" key={callIndex}>
-                    {call.name}({JSON.stringify(call.args)})
+                    {call.name}({JSON.stringify(call.input)})
                     {'\n→ '}
-                    {JSON.stringify(call.result, null, 2)}
+                    {JSON.stringify(call.answer, null, 2)}
                   </pre>
                 ))}
               </details>
             ) : null}
           </div>
         ))}
-        {busy ? <p className="meta">working…</p> : null}
+        {question ? <Question {...question} /> : null}
+        {busy && !question ? <p className="meta">working…</p> : null}
       </div>
 
       <form

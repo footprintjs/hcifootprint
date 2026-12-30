@@ -3,7 +3,7 @@
  * the id.
  *
  * The reported hole: `whenSettled` is a live promise handed to the ONE caller
- * that called fire(). A Mode B agent — and the relay in front of it — hold only
+ * that called fire(). An agent, and the relay in front of it, hold only
  * a transitionId, so they could never learn how the action came to rest. Their
  * workaround was a transition listener keyed by id with a four-second ceiling,
  * rewriting results on the relay's send path; a mistyped key waited four
@@ -31,6 +31,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationGraph } from '../src/index.js';
 import type { Binding, FireResult, NavigationGraph } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const binding: Binding = { kind: 'element', locator: { role: 'button', name: 'B' } };
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -118,7 +119,7 @@ describe('asking later how a fire came to rest', () => {
         },
       },
     });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     await f.whenSettled;
     await flush();
 
@@ -138,7 +139,7 @@ describe('asking later how a fire came to rest', () => {
         },
       },
     });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     await f.whenSettled;
 
     const settled = await session.settlementOf(f.transition.id);
@@ -214,7 +215,7 @@ describe('which fires still have an open question', () => {
     });
     const session = app().createSession({ node: 'a', state: {}, onWarn: () => undefined });
     session.registerHandlers({ group: 'g', handlers: { ping: async () => { await held; } } });
-    const f = fired(session.fire('ping', { source: 'agent' }));
+    const f = fired(agentPress(session, 'ping'));
     await flush();
 
     // It really is live: no settlement exists for it yet.
@@ -258,7 +259,7 @@ describe('which fires still have an open question', () => {
     });
     const session = app().createSession({ node: 'a', state: {}, onWarn: () => undefined });
     session.registerHandlers({ group: 'g', handlers: { ping: async () => { await held; } } });
-    fired(session.fire('ping', { source: 'agent' }));
+    fired(agentPress(session, 'ping'));
     await flush();
 
     const live = session.awaitingSettlement();
@@ -332,7 +333,7 @@ describe('the answer only if it exists yet — and silence if it does not', () =
   it('hands back a detached copy too', async () => {
     const session = app().createSession({ node: 'a' });
     session.registerHandlers({ group: 'g', handlers: { save: () => ({ id: 'row-1' }) } });
-    const f = fired(session.fire('save', { source: 'agent' }));
+    const f = fired(agentPress(session, 'save'));
     await f.whenSettled;
 
     const known = session.settlementIfKnown(f.transition.id)!;

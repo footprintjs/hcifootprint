@@ -119,7 +119,12 @@ export function createRows(
     endOf: (atRest: FireSettlement): Told => tellings.get(atRest.transition.id)!.endOf(atRest),
     /** Nobody waits for the end of such a press any more, and it is told when it comes. */
     goesOn: ({ id }: Row): Told => tellings.get(id)!.goesOn(),
-    leave: (): void => tellings.forEach((telling) => telling.leaves()),
+    /** Nobody tells of the session any more. So nothing of it may stand there as if it were true. */
+    leave(): void {
+      for (const telling of tellings.values()) telling.leaves();
+      const told = Object.entries({ ...state, ...openPage() }).filter(([, value]) => value !== undefined);
+      list.begin('left', { by: 'unknown' }).done(Object.fromEntries(told.map(([name]) => [name, undefined])));
+    },
   };
 }
 export type Rows = ReturnType<typeof createRows>;

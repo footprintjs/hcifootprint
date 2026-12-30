@@ -590,6 +590,11 @@ connectAction(createActionRuntime(), scalar, {
   // @ts-expect-error 'unknown' is what omitting invokedBy already says
   invokedBy: 'unknown',
 });
+connectAction(createActionRuntime(), scalar, {
+  node: 'types',
+  // @ts-expect-error an agent does not press a connection itself, it asks through an action list
+  invokedBy: 'agent',
+});
 // 2.6.0 CHANGED for implementers (CHANGELOG "Changed"): ActionRuntime gained two
 // REQUIRED members and every snapshot carries a REQUIRED attribution, so code
 // that hand-implements the runtime or builds snapshot fakes must add them. These

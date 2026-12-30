@@ -13,9 +13,9 @@ which is what a store does — so writing the value it already held notified nob
 never ran, and the fire sat waiting for a state report that was never coming.
 
 The Session does not turn elapsed time into a settlement. So the settlement stayed open for the
-life of the session, [`did_it_work`](doc:modes) could only ever answer `still-pending`, and the
-model read that as *the app is still working*. It waited, re-checked, waited — and spent fifteen of
-its thirty steps on an outcome that could never arrive, then gave up with no answer.
+life of the session, every question about it was answered *not yet*, and the model read that as
+*the app is still working*. It waited, re-checked, waited — and spent fifteen of its thirty steps on an
+outcome that could never arrive, then gave up with no answer.
 
 The app is not at fault and neither is the netting. The library is the only party standing where
 both halves are visible, and this is it saying so.
@@ -45,26 +45,26 @@ const graph = buildNavigationGraph('desk', {
 });
 const session = graph.createSession({ node: 'workspace', state: { 'view.domain': 'billing' } });
 session.registerActions('workspace', { handlers: { 'open-billing': () => undefined } });
-const fired = session.fire('workspace.open-billing', { source: 'agent' });
+const fired = session.fire('workspace.open-billing', { source: 'user' });
 if (fired.ok) {
   fired.alreadyTrue; // conditions that held before firing, not the handler's result
 }
 ```
 
-The immediate tool result includes this fire-time evidence, even while its handler is pending:
+`fire()` hands back this fire-time evidence at once, even while its handler is pending, and the
+transition keeps it:
 
 ```jsonc
-{ "ok": true, "did": "workspace.open-billing", "effectStatus": "pending",
-  "transitionId": "workspace.open-billing#1",
-  "alreadyTrue": [{ "key": "view.domain", "op": "eq", "threshold": "billing",
-                    "actualSummary": "\"billing\"", "result": true, "redacted": false }],
-  "why": "These declared verify conditions held before this action fired. alreadyTrue records that earlier check, not whether the action succeeded or changed anything. Read effectStatus, outcome, outcomeNow when present, and any error for the actual result." }
+"alreadyTrue": [{ "key": "view.domain", "op": "eq", "threshold": "billing",
+                  "actualSummary": "\"billing\"", "result": true, "redacted": false }]
 ```
 
-The same marker and sentence ride `settledAnswer` and the settled `did_it_work` answer; the official
-MCP adapter also folds them into a result when settlement arrives within its wait ceiling. The
-conditions remain evidence about fire time, even if the handler later writes or fails. Use the
-separate outcome and error fields to decide what happened.
+The conditions remain evidence about fire time, even if the handler later writes or fails. Use the
+settlement, with its separate outcome and error, to decide what happened.
+
+**An agent on the [list](doc:one-list-for-the-page) hears the end of its press,** and that is what counts
+here: `{ "ended": "done", "step": "workspace.open-billing#1", "changes": "not known" }`. It is not told of
+`alreadyTrue`. What stands there now, it reads in the state.
 
 ## Why the verify contract, and not `writes`
 
@@ -73,15 +73,14 @@ an action would set, and it does not read your handler to find out. So *"the wri
 fact `writes` alone can never establish — a rule built on it would have to invent the value it
 compared against, which is the one thing this library refuses to do.
 
-[`verify`](doc:receipts) in its declarative filter form is the one declaration that carries
+[`verify`](doc:sessions#verify-proving-the-click-did-something) in its declarative filter form is the one declaration that carries
 **values**: your own statement of what must hold once the action has run. So it is what this asks.
 That does not make it a description of the requested input. For example, `quantity >= 1` may hold
 before a request to set quantity to `0`; the handler can still reject that input. A range that
 already holds also does not prove a later write left the value unchanged.
 
-**An action that declares `writes` and no declarative `verify` behaves exactly as it always did.**
-Nothing is guessed on its behalf. The correction is one line of declaration next to the action, and
-you get [the verify contract's own settlement verdict](doc:receipts) with it.
+**An action that declares `writes` and no declarative `verify` never has this mark.** Nothing is guessed
+on its behalf. The correction is one line of declaration next to the action, and you get [the verify contract's own settlement verdict](doc:sessions#verify-proving-the-click-did-something) with it.
 
 ## The five conditions
 
@@ -118,20 +117,20 @@ idempotent example, an open-billing handler finishes successfully without changi
 - after successful settlement, a journey can count the step done and any held single flight is released.
 
 Those are results of that example, not guarantees from `alreadyTrue`. A failed action keeps its
-failure, and a later rollback remains visible through the live outcome (`outcomeNow` when it differs
-from the receipt). The condition evidence is not refreshed to describe the later world.
+failure, and a later rollback remains visible in the transition's own `outcome`, which can differ from
+the receipt. The condition evidence is not refreshed to describe the later world.
 
 ## Run it
 
 `npm run example:already-true` prints one real run of exactly this: the already-true press, the
 ordinary press beside it for contrast, and the same press on an action that declares `writes` and no
-`verify` — the honest limit, shown rather than described. Nothing in the transcript is hand-written;
-it drives the port a remote model actually holds. Source: `examples/already-true/`.
+`verify` — the honest limit, shown rather than described. Nothing in the transcript is hand-written:
+it shows what an agent on the list hears, and what the record says. Source: `examples/already-true/`.
 
 ## Honest limits
 
 - **It checks declarations against Session state.** No DOM is watched, no handler code is read, and
-  no intended write value is inferred. An action that declares nothing here serves byte-identical results.
+  no intended write value is inferred. An action that declares nothing here never has the mark.
 - **An allowed unmaterialized fire keeps its own word.** `materialized: false` already says nothing
   in the app was wired to execute it; a second marker beside it would be two words for one press,
   so `alreadyTrue` is never stamped there.

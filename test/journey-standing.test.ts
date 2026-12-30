@@ -5,8 +5,8 @@
  * The question a reader has between turns is not "what may I fire next" — the
  * plan answers that — but "whose turn is it, and is this thing moving". Deriving
  * that from plan rows means re-implementing library law outside the library:
- * which rows close which card, what a relayed decline does NOT close, when a
- * refusal is a failure and when it is nothing of the kind. Two surfaces that
+ * when a refusal is a failure and when it is nothing of the kind, and when a step
+ * is a person's to make. Two surfaces that
  * re-derive it can disagree about one chain, and a disagreement of that shape
  * reads to a model as "the human already answered".
  *
@@ -17,19 +17,13 @@
  * to the fire rather than the receipt.
  *
  * MUTATION PROOFS (each one run, and the counts are what it actually did):
- * - Mint `'failed'` from a needs-confirm ask → 1 red (T-A6).
- * - Mint it from any APPROVAL_* refusal → 1 red (T-A6's table).
- * - Read the OLDEST ask instead of the latest → 2 red (the newer card, the
- *   decline).
- * - Honour a RELAYED decline as the human's → 1 red.
- * - Let ownership outrank an open card → 1 red (ask-wins).
+ * - Mint `'failed'` from a refusal that wants a person's yes → 1 red.
  * - Answer `'done'` off a cancelled or demoted frame → 2 red.
  * - Treat an unevaluable-only guard as blocked → 1 red (the asymmetry).
  * - Cache the fold, or let it write anything → 1 red (the purity test).
- * - Put the receipts pack on the standing → 1 red (T-A9).
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import {
   ADDRESS,
   CHOOSE,
@@ -37,10 +31,10 @@ import {
   SHIPPING_ABOUT,
   checkout,
   checkoutSession,
-  hasKeyDeep,
   performed,
   seeded,
 } from './human-decisions-fixture.js';
+import { agentPress } from './agent-press.js';
 
 /** Address done, shipping decided — the two steps before the last one. */
 function throughShipping(session: ReturnType<typeof checkoutSession>): void {
@@ -55,7 +49,6 @@ describe('the fold is pure — it reads, and that is all it does', () => {
     session.commitJourney('buy', { source: 'agent' });
     const version = session.version;
     const transitions = session.transitions().length;
-    const confirms = session.confirms().length;
 
     const first = session.journeyStanding('buy');
     const second = session.journeyStanding('buy');
@@ -63,8 +56,6 @@ describe('the fold is pure — it reads, and that is all it does', () => {
     expect(first).toEqual(second);
     expect(session.version).toBe(version);
     expect(session.transitions().length).toBe(transitions);
-    expect(session.confirms().length).toBe(confirms);
-    expect(session.asks()).toEqual([]);
   });
 });
 
@@ -105,61 +96,6 @@ describe('the governing step — the first one not done, in chain order', () => 
       journeyId: 'buy',
       standing: 'done',
       evidence: { stepsDone: 3, stepsTotal: 3 },
-    });
-  });
-});
-
-describe('a card is the sharper referent — awaiting-human, and the human’s own no', () => {
-  it('an open ask on the governing step names the card', () => {
-    const session = checkoutSession({ graph: checkout({ confirmPlaceOrder: true }) });
-    throughShipping(session);
-    const { askId } = session.confirmAsk(PLACE, { source: 'agent' });
-
-    expect(session.journeyStanding('buy')).toEqual({
-      journeyId: 'buy',
-      standing: 'awaiting-human',
-      evidence: { step: PLACE, askId, stepsDone: 2, stepsTotal: 3 },
-    });
-  });
-
-  it('the human’s own no says declined; a NEWER card wins awaiting-human back', () => {
-    const session = checkoutSession({
-      graph: checkout({ confirmPlaceOrder: true }),
-      approval: true,
-    });
-    throughShipping(session);
-    const first = session.confirmAsk(PLACE, { source: 'agent', input: { gift: false } });
-    const answered = session.declineAsk(first.askId, { by: 'ops@example.test' });
-    expect(answered.ok).toBe(true);
-
-    expect(session.journeyStanding('buy')).toMatchObject({
-      standing: 'declined',
-      evidence: { step: PLACE, askId: first.askId },
-    });
-
-    // Asking again after a no mints a NEW card — a decision is never overwritten
-    // — and the newest one is where the chain now stands.
-    const second = session.confirmAsk(PLACE, { source: 'agent', input: { gift: true } });
-    expect(second.askId).not.toBe(first.askId);
-    expect(session.journeyStanding('buy')).toMatchObject({
-      standing: 'awaiting-human',
-      evidence: { askId: second.askId },
-    });
-  });
-
-  it('a RELAYED decline closes nothing, so the card still governs', () => {
-    const session = checkoutSession({
-      graph: checkout({ confirmPlaceOrder: true }),
-      approval: true,
-    });
-    throughShipping(session);
-    const { askId } = session.confirmAsk(PLACE, { source: 'agent' });
-    const relayed = session.declineConfirm(PLACE, { principal: 'agent' });
-    expect(relayed.relayed).toBe(true);
-
-    expect(session.journeyStanding('buy')).toMatchObject({
-      standing: 'awaiting-human',
-      evidence: { askId },
     });
   });
 });
@@ -225,38 +161,6 @@ describe('with-the-human — the decision is theirs, and made: true is a cue not
     const { evidence } = session.journeyStanding('buy');
     expect(evidence.made).toBe(true);
     expect(Object.hasOwn(evidence, 'madeBy')).toBe(false);
-  });
-
-  it('AN OPEN CARD WINS while it is open, and ownership governs again once it closes', () => {
-    // One control carrying BOTH declarations — independent facts, both served.
-    const graph = buildNavigationGraph('shop', {
-      pages: {
-        checkout: {
-          actions: {
-            'choose-plan': {
-              does: 'Choose a plan',
-              confirm: true,
-              writes: ['plan'],
-              humanDecides: { about: 'which plan', doneWhen: { plan: { ne: '' } } },
-            },
-          },
-        },
-      },
-      journeys: { pick: { does: 'Pick a plan', steps: ['choose-plan'] } },
-    });
-    const session = graph.createSession({ node: 'checkout', state: { plan: '' }, onWarn: () => undefined });
-    session.registerActions('checkout', { handlers: { 'choose-plan': () => undefined } });
-    session.commitJourney('pick', { source: 'agent' });
-
-    expect(session.journeyStanding('pick').standing).toBe('with-the-human');
-    const { askId } = session.confirmAsk('checkout.choose-plan', { source: 'agent' });
-    expect(session.journeyStanding('pick')).toMatchObject({
-      standing: 'awaiting-human',
-      evidence: { askId },
-    });
-    // The default mode's decline closes the card outright; ownership answers again.
-    session.declineConfirm('checkout.choose-plan', { principal: 'user' });
-    expect(session.journeyStanding('pick').standing).toBe('with-the-human');
   });
 
   it('a decision that is blocked or off-page is not with the human YET', () => {
@@ -403,97 +307,28 @@ describe('blocked, and the asymmetry that keeps taken-on-faith out of it', () =>
 });
 
 describe('T-A6 no-failed-from-any-pause', () => {
-  /** The five approval refusals, a guard, a switched-off control, and unwired wiring. */
-  it('a needs-confirm ask outstanding is not a failure', () => {
+  it('a press that wants the yes of a person is a refusal, not a failure', () => {
     const session = checkoutSession({ graph: checkout({ confirmPlaceOrder: true }) });
     throughShipping(session);
-    session.confirmAsk(PLACE, { source: 'agent' });
-    expect(session.journeyStanding('buy').standing).not.toBe('failed');
-  });
-
-  it('every APPROVAL_* refusal leaves the standing un-failed', () => {
-    let clock = 1_000;
-    const session = checkoutSession({
-      graph: checkout({ confirmPlaceOrder: true }),
-      approval: { expiresAfterMs: 60_000 },
-      now: () => clock,
+    expect(agentPress(session, PLACE)).toMatchObject({ ok: false, reason: 'APPROVAL_REQUIRED' });
+    expect(session.journeyStanding('buy')).toEqual({
+      journeyId: 'buy',
+      standing: 'in-progress',
+      evidence: { step: PLACE, stepsDone: 2, stepsTotal: 3 },
     });
-    throughShipping(session);
-
-    // APPROVAL_REQUIRED — a crossing with no yes at all.
-    const required = session.fire(PLACE, { source: 'agent' });
-    expect(required.ok).toBe(false);
-    expect(session.journeyStanding('buy').standing).not.toBe('failed');
-
-    // APPROVAL_DECLINED — the human said no, and a fire quoting that card is refused.
-    const no = session.confirmAsk(PLACE, { source: 'agent' });
-    session.declineAsk(no.askId, { by: 'ops@example.test' });
-    const declined = session.fire(PLACE, { source: 'agent', askId: no.askId });
-    expect(declined.ok === false && declined.reason).toBe('APPROVAL_DECLINED');
-    expect(session.journeyStanding('buy').standing).not.toBe('failed');
-
-    // APPROVAL_MISMATCH — the yes covered a different input.
-    const bound = session.confirmAsk(PLACE, { source: 'agent', input: { gift: false } });
-    session.approveAsk(bound.askId, { by: 'ops@example.test' });
-    const mismatched = session.fire(PLACE, {
-      source: 'agent',
-      askId: bound.askId,
-      payload: { gift: true },
-    });
-    expect(mismatched.ok === false && mismatched.reason).toBe('APPROVAL_MISMATCH');
-    expect(session.journeyStanding('buy').standing).not.toBe('failed');
-
-    // APPROVAL_STALE — the same yes, after this app's own freshness rule ran out.
-    clock += 120_000;
-    const stale = session.fire(PLACE, {
-      source: 'agent',
-      askId: bound.askId,
-      payload: { gift: false },
-    });
-    expect(stale.ok === false && stale.reason).toBe('APPROVAL_STALE');
-    expect(session.journeyStanding('buy').standing).not.toBe('failed');
-
-    // APPROVAL_SPENT — one yes, one action.
-    const fresh = session.confirmAsk(PLACE, { source: 'agent', input: { gift: false } });
-    session.approveAsk(fresh.askId, { by: 'ops@example.test' });
-    const spentOn = session.fire(PLACE, {
-      source: 'agent',
-      askId: fresh.askId,
-      payload: { gift: false },
-    });
-    expect(spentOn.ok).toBe(true);
-    const spent = session.fire(PLACE, {
-      source: 'agent',
-      askId: fresh.askId,
-      payload: { gift: false },
-    });
-    expect(spent.ok === false && spent.reason).toBe('APPROVAL_SPENT');
-    expect(session.journeyStanding('buy').standing).not.toBe('failed');
-
-    // …and none of the five ever entered the ledger as anything but themselves.
-    const reasons = session.gaps().map((gap) => gap.rejectionReason);
-    expect(reasons).toEqual(
-      expect.arrayContaining([
-        'APPROVAL_REQUIRED',
-        'APPROVAL_DECLINED',
-        'APPROVAL_MISMATCH',
-        'APPROVAL_STALE',
-        'APPROVAL_SPENT',
-      ]),
-    );
   });
 
   it('GUARD_FAILED, TOOL_DISABLED and NOT_MATERIALIZED are refusals, not failures', () => {
     const guarded = checkoutSession();
     guarded.commitJourney('buy', { source: 'agent' });
-    expect((guarded.fire(PLACE, { source: 'agent' }) as { reason?: string }).reason).toBe('GUARD_FAILED');
+    expect((agentPress(guarded, PLACE) as { reason?: string }).reason).toBe('GUARD_FAILED');
     expect(guarded.journeyStanding('buy').standing).not.toBe('failed');
 
     const disabled = checkoutSession();
     const handle = disabled.registerActions('checkout', { handlers: {} });
     handle.setEnabled('enter-address', false);
     disabled.commitJourney('buy', { source: 'agent' });
-    expect((disabled.fire(ADDRESS, { source: 'agent' }) as { reason?: string }).reason).toBe(
+    expect((agentPress(disabled, ADDRESS) as { reason?: string }).reason).toBe(
       'TOOL_DISABLED',
     );
     expect(disabled.journeyStanding('buy').standing).not.toBe('failed');
@@ -504,7 +339,7 @@ describe('T-A6 no-failed-from-any-pause', () => {
       state: { ...seeded },
       onWarn: () => undefined,
     });
-    expect((unwired.fire(ADDRESS, { source: 'agent' }) as { reason?: string }).reason).toBe(
+    expect((agentPress(unwired, ADDRESS) as { reason?: string }).reason).toBe(
       'NOT_MATERIALIZED',
     );
     expect(unwired.journeyStanding('buy').standing).not.toBe('failed');
@@ -513,7 +348,7 @@ describe('T-A6 no-failed-from-any-pause', () => {
   it('what DOES mint it: a fire that came to rest badly, and a pointer to it', () => {
     const session = checkoutSession();
     session.commitJourney('buy', { source: 'agent' });
-    const fired = session.fire(ADDRESS, { source: 'agent' });
+    const fired = agentPress(session, ADDRESS);
     if (!fired.ok) throw new Error('the address step should have been fireable');
     session.reject(fired.transition.id);
 
@@ -526,51 +361,13 @@ describe('T-A6 no-failed-from-any-pause', () => {
   it('…and a later success on the same step clears it', () => {
     const session = checkoutSession();
     session.commitJourney('buy', { source: 'agent' });
-    const fired = session.fire(ADDRESS, { source: 'agent' });
+    const fired = agentPress(session, ADDRESS);
     if (!fired.ok) throw new Error('the address step should have been fireable');
     session.reject(fired.transition.id);
     expect(session.journeyStanding('buy').standing).toBe('failed');
 
     performed(session, ADDRESS, { 'checkout.address': '12 Elm Row' });
     expect(session.journeyStanding('buy').standing).toBe('with-the-human');
-  });
-});
-
-describe('T-A9 receipts-never-re-served', () => {
-  it('the receipts pack appears exactly once — on the ask that minted it', () => {
-    const session = checkoutSession({ graph: checkout({ confirmPlaceOrder: true }) });
-    throughShipping(session);
-    const port = serveToAgent(session);
-
-    // The ONE place a pack legitimately rides.
-    const asked = port.call('shop.journey.buy', { step: 'place-order' });
-    expect(asked['judgment']).toBe('needs-confirm');
-    expect(hasKeyDeep(asked, 'receipts')).toBe(true);
-
-    // …and nowhere else, on any path.
-    expect(hasKeyDeep(session.journeyStanding('buy'), 'receipts')).toBe(false);
-    expect(hasKeyDeep(session.decisions(), 'receipts')).toBe(false);
-    expect(hasKeyDeep(port.call('shop.journey.buy'), 'receipts')).toBe(false);
-    expect(hasKeyDeep(port.call('shop.whats_here'), 'receipts')).toBe(false);
-  });
-
-  it('the standing carries POINTERS — an askId and a transitionId, never a pack', () => {
-    const session = checkoutSession({ graph: checkout({ confirmPlaceOrder: true }) });
-    throughShipping(session);
-    const { askId } = session.confirmAsk(PLACE, { source: 'agent' });
-    const standing = session.journeyStanding('buy');
-    expect(standing.evidence.askId).toBe(askId);
-    expect(Object.keys(standing.evidence).sort()).toEqual(['askId', 'step', 'stepsDone', 'stepsTotal']);
-  });
-
-  it('the held rows carry their own keys and nothing else', () => {
-    const session = checkoutSession({ graph: checkout({ confirmPlaceOrder: true }) });
-    session.commitJourney('buy', { source: 'agent' });
-    performed(session, ADDRESS, { 'checkout.address': '12 Elm Row' });
-    const port = serveToAgent(session);
-
-    const withTheHuman = port.call('shop.journey.buy')['withTheHuman'] as Array<Record<string, unknown>>;
-    expect(withTheHuman.map((row) => Object.keys(row).sort())).toEqual([['about', 'made', 'step']]);
   });
 });
 
@@ -591,14 +388,5 @@ describe('an id this graph does not have', () => {
     }
     expect(String(planError)).toContain("unknown journey 'nope'");
     expect(String(standingError)).toBe(String(planError));
-  });
-
-  it('Mode B never routes an unresolved name into it', () => {
-    const port = serveToAgent(checkoutSession());
-    // A name that is not a tool is answered, never thrown.
-    expect(port.call('shop.journey.nope')).toMatchObject({ reason: 'UNKNOWN_TOOL' });
-    // …and every journey the port DOES speak for came off the session's own list.
-    const rows = port.call('shop.whats_here')['journeys'] as Array<{ journey: string }>;
-    expect(rows.map((row) => row.journey)).toEqual(['buy']);
   });
 });

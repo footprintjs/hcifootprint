@@ -3,6 +3,7 @@ import { createActions, createTrail } from 'foottrailjs';
 import { expect, it, vi } from 'vitest';
 import { joinActionList } from '../../src/action-list/index.js';
 import { defineJourneyMap, type InteractionSession } from '../../src/index.js';
+import { agentPress } from '../agent-press.js';
 
 type Part = Parameters<InteractionSession['registerActions']>[1];
 type Options = Parameters<ReturnType<typeof defineJourneyMap>['createSession']>[0];
@@ -65,7 +66,7 @@ it.each<Case>([
   const answer = await here.press(action, input);
   expect(answer.yes).toBeUndefined();
   expect(answer).toMatchObject({ refused: expect.stringMatching(/^(not now|does not fit)$/), why: [{ reason }] });
-  expect(here.session.fire(action, { source: 'agent', ...input })).toMatchObject({ ok: false, reason });
+  expect(agentPress(here.session, action, { ...input })).toMatchObject({ ok: false, reason });
   expect(here.ran).toHaveLength(ran);
 });
 

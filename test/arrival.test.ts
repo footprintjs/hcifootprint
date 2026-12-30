@@ -15,7 +15,7 @@
  * - not fuzzy matching: '/shop/checkout' and '/checkout-old' corroborate
  *   nothing, and a param route never outbids a more literal one;
  * - not causal proof: the sync row that produced it still carries
- *   `unverifiedEdge: true`, and the served sentence says so in words.
+ *   `unverifiedEdge: true`.
  *
  * MUTATION PROOFS:
  * - stamp 'observed' on a sync anywhere and 'a sync somewhere else' goes red;
@@ -27,9 +27,10 @@
  *   unmaterialized fire that must never be corroborated.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 import type { Session, TransitionRecord } from '../src/index.js';
 import { shop, initialState, wire } from './fixture.js';
+import { agentPress } from './agent-press.js';
 
 /** The live record for a transition id (never the settlement's frozen copy). */
 function live(session: Session, id: string): TransitionRecord {
@@ -108,7 +109,7 @@ function orderDesk(): Session {
 
 /** Fire the catalog's navigating edge, let it come to rest, hand back its id. */
 async function goToCart(session: Session): Promise<string> {
-  const fired = session.fire('go-to-cart', { source: 'agent' });
+  const fired = agentPress(session, 'go-to-cart');
   if (!fired.ok) throw new Error(`go-to-cart was refused: ${JSON.stringify(fired)}`);
   await fired.whenSettled; // the handler's own microtask — the receipt exists after this
   return fired.transition.id;
@@ -127,7 +128,7 @@ describe('the claim is stamped, and only where a page can be arrived at', () => 
 
   it('a fire that declares no navigation carries no arrival at all', async () => {
     const session = cartReady();
-    const fired = session.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
+    const fired = agentPress(session, 'add-to-cart', { payload: { productId: 'p1' } });
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     session.updateState({ cart: ['p1'], cartCount: 3 });
@@ -147,7 +148,7 @@ describe('the claim is stamped, and only where a page can be arrived at', () => 
     const graph = tabApp();
     const session = graph.createSession({ node: 'settings', onWarn: () => undefined });
     wire(session, 'open-billing-tab');
-    const fired = session.fire('open-billing-tab', { source: 'agent' });
+    const fired = agentPress(session, 'open-billing-tab');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     const record = live(session, fired.transition.id);
@@ -165,7 +166,7 @@ describe('the claim is stamped, and only where a page can be arrived at', () => 
     const graph = tabApp({ declaresDestination: false });
     const session = graph.createSession({ node: 'settings', onWarn: () => undefined });
     wire(session, 'open-billing-tab');
-    const fired = session.fire('open-billing-tab', { source: 'agent' });
+    const fired = agentPress(session, 'open-billing-tab');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     expect(live(session, fired.transition.id).arrival).toBeUndefined();
@@ -183,7 +184,7 @@ describe('the claim is stamped, and only where a page can be arrived at', () => 
       allowUnmaterializedFires: true,
       onWarn: () => undefined,
     });
-    const fired = session.fire('go-to-cart', { source: 'agent' });
+    const fired = agentPress(session, 'go-to-cart');
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     expect(fired.materialized).toBe(false);
@@ -259,7 +260,7 @@ describe('the observation joins it — exactly, or by the route table, and never
     const wandered = graph.createSession({ node: 'orders', onWarn: () => undefined });
     wire(wandered, 'open-order');
     const wanderedId = (() => {
-      const fired = wandered.fire('open-order', { source: 'agent' });
+      const fired = agentPress(wandered, 'open-order');
       return fired.ok ? fired.transition.id : '';
     })();
     // '/orders/new' is described exactly by newOrder and only loosely by the
@@ -271,7 +272,7 @@ describe('the observation joins it — exactly, or by the route table, and never
     const arrived = graph.createSession({ node: 'orders', onWarn: () => undefined });
     wire(arrived, 'open-order');
     const arrivedId = (() => {
-      const fired = arrived.fire('open-order', { source: 'agent' });
+      const fired = agentPress(arrived, 'open-order');
       return fired.ok ? fired.transition.id : '';
     })();
     arrived.sync('/orders/77', { stimulus: 'navigation' });
@@ -299,8 +300,8 @@ describe('the window is one claim wide', () => {
     const session = graph.createSession({ node: 'home', onWarn: () => undefined });
     wire(session, 'go');
 
-    const first = session.fire('go', { source: 'agent' });
-    const second = session.fire('go', { source: 'agent' });
+    const first = agentPress(session, 'go');
+    const second = agentPress(session, 'go');
     expect(first.ok && second.ok).toBe(true);
     if (!first.ok || !second.ok) return;
 
@@ -316,7 +317,7 @@ describe('the window is one claim wide', () => {
     const id = await goToCart(session);
     // 'open-help' lives on the cart and navigates nowhere, but it IS an action
     // somebody performed between the claim and the observation.
-    expect(session.fire('open-help', { source: 'agent' }).ok).toBe(true);
+    expect(agentPress(session, 'open-help').ok).toBe(true);
     session.sync('cart', { stimulus: 'navigation' });
     expect(live(session, id).arrival).toBe('claimed');
   });
@@ -328,10 +329,10 @@ describe('the window is one claim wide', () => {
     // an opener that ran at settle re-opened one that had already closed, and a
     // wholly unrelated later observation then read as corroboration.
     const session = orderDesk();
-    const placed = session.fire('place', { source: 'agent' });
+    const placed = agentPress(session, 'place');
     expect(placed.ok && placed.settlement).toBe('awaiting-state');
     if (!placed.ok) return;
-    session.fire('note', { source: 'agent' }); // another fire: the window closes here
+    agentPress(session, 'note'); // another fire: the window closes here
     session.sync('search', { stimulus: 'navigation' }); // and a contradiction closes it again
     session.updateState({ orderId: 'o-1' }); // NOW the nav fire settles
     session.sync('confirmation', { stimulus: 'navigation' });
@@ -345,8 +346,8 @@ describe('the window is one claim wide', () => {
     // 'claimed'"). Opened at settle, the LATE-settling older fire took the window
     // and one observation corroborated the wrong one.
     const session = orderDesk();
-    const first = session.fire('place', { source: 'agent' });
-    const second = session.fire('place-express', { source: 'agent' });
+    const first = agentPress(session, 'place');
+    const second = agentPress(session, 'place-express');
     expect(first.ok && second.ok).toBe(true);
     if (!first.ok || !second.ok) return;
     session.updateState({ expressId: 'x-1' }); // the NEWER fire settles first
@@ -361,7 +362,7 @@ describe('the window is one claim wide', () => {
     // afterwards. The claim is stamped at settle and must not overwrite the
     // corroboration that arrived first.
     const session = orderDesk();
-    const placed = session.fire('place', { source: 'agent' });
+    const placed = agentPress(session, 'place');
     expect(placed.ok).toBe(true);
     if (!placed.ok) return;
     session.sync('confirmation', { stimulus: 'navigation' });
@@ -381,12 +382,6 @@ describe('silence is never a verdict', () => {
       const record = live(session, id);
       expect(record.arrival).toBe('claimed');
       expect(record.outcome).toBe('committed');
-
-      // …and the served answer says nothing about failing, either.
-      const port = serveToAgent(session);
-      const answer = port.call('shop.did_it_work', { transitionId: id });
-      expect(answer['arrival']).toBe('claimed');
-      expect(JSON.stringify(answer).toLowerCase()).not.toContain('timed out');
     } finally {
       vi.useRealTimers();
     }
@@ -444,42 +439,14 @@ describe('the upgrade rides ALONGSIDE — nothing already written is rewritten',
   });
 });
 
-describe('did_it_work serves it beside the receipt, never as the verdict', () => {
-  it("a corroborated navigation reads 'observed' — and says that is not proof", async () => {
+describe('it stands beside the receipt, never as the verdict', () => {
+  it("a corroborated navigation reads 'observed', and the settlement axes stay what they were", async () => {
     const session = cartReady();
     const id = await goToCart(session);
     session.sync('cart', { stimulus: 'navigation' });
 
-    const answer = serveToAgent(session).call('shop.did_it_work', { transitionId: id });
-    expect(answer).toMatchObject({ ok: true, settled: true, arrival: 'observed', toNode: 'cart' });
-    expect(String(answer['arrivalMeans'])).toContain('corroboration, not proof');
-    // The three settlement axes are untouched: arrival is a fourth fact, not a
-    // fifth opinion about them.
-    expect(answer['effectStatus']).toBe('performed');
-    expect(answer['effectVerified']).toBe('unobservable');
-  });
-
-  it("an uncorroborated one reads 'claimed' — and says that is not a failure", async () => {
-    const session = cartReady();
-    const id = await goToCart(session);
-    const answer = serveToAgent(session).call('shop.did_it_work', { transitionId: id });
-    expect(answer['arrival']).toBe('claimed');
-    expect(String(answer['arrivalMeans'])).toContain('That is not a failure');
-  });
-
-  it('an action that declares no navigation is served no arrival field at all', async () => {
-    const session = cartReady();
-    const fired = session.fire('add-to-cart', { source: 'agent', payload: { productId: 'p1' } });
-    expect(fired.ok).toBe(true);
-    if (!fired.ok) return;
-    session.updateState({ cart: ['p1'], cartCount: 3 });
-    await fired.whenSettled;
-
-    const answer = serveToAgent(session).call('shop.did_it_work', {
-      transitionId: fired.transition.id,
-    });
-    expect(answer['settled']).toBe(true);
-    expect('arrival' in answer).toBe(false);
-    expect('arrivalMeans' in answer).toBe(false);
+    // Arrival is a fourth fact, not a fifth opinion about the other three.
+    expect(live(session, id)).toMatchObject({ arrival: 'observed', toNode: 'cart', effectVerified: 'unobservable' });
+    expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'performed' });
   });
 });

@@ -41,8 +41,7 @@
  *   is a caller's typo reported as a finding about the app.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
-import type { ServeResult } from '../src/index.js';
+import { buildNavigationGraph } from '../src/index.js';
 
 /** catalog → product → cart → checkout, plus a direct catalog → cart shortcut. */
 function shop(opts?: { shortcut?: boolean }) {
@@ -197,66 +196,5 @@ describe('session.howToReach — the derived route', () => {
     expect(shop({ shortcut: true }).howToReach('checkout')).toEqual(
       shop({ shortcut: true }).howToReach('checkout'),
     );
-  });
-});
-
-describe('the route reaches the agent, on the call it already makes', () => {
-  /**
-   * Of the three contexts this library serves — the map, the traversal and the
-   * actions — traversal was the thin one: a model was told WHERE IT IS and had
-   * no way to ask HOW TO GET somewhere. It rides `whats_here` rather than
-   * arriving as a sixth tool because the tool array is a contract: its bytes
-   * are identical for every caller on every turn, and a new tool would change
-   * them for everyone.
-   */
-  const port = () => serveToAgent(shop());
-  const ask = (routeTo?: string): ServeResult =>
-    port().call('shop.whats_here', routeTo === undefined ? {} : { routeTo }) as ServeResult;
-
-  it('answers the declared hops when a destination is named', () => {
-    const route = ask('checkout')['routeTo'] as ServeResult;
-    expect(route['to']).toBe('checkout');
-    expect(route['hops']).toEqual([
-      { action: 'catalog.open', to: 'product' },
-      { action: 'product.add', to: 'cart' },
-      { action: 'cart.pay', to: 'checkout' },
-    ]);
-  });
-
-  it('says nothing about routes when none was asked for', () => {
-    // Presence-only, like every other stamp: a model that did not ask is not
-    // handed an answer it has to skip past on every single turn.
-    expect('routeTo' in ask()).toBe(false);
-  });
-
-  it('a destination you are already on is a real answer, not an empty route', () => {
-    expect((ask('catalog')['routeTo'] as ServeResult)['alreadyHere']).toBe(true);
-  });
-
-  it('nobody declaring a way there is said as exactly that — not as "impossible"', () => {
-    const route = ask('orphan')['routeTo'] as ServeResult;
-    expect(route['hops']).toBeUndefined();
-    expect(String(route['why'])).toContain('may navigate in ways it never declared');
-  });
-
-  it('THE TOOL ARRAY IS A CONTRACT: naming a destination changes no tool bytes', () => {
-    // The fixed tool set is what every caller sees every turn. A route answer
-    // must ride an existing tool's RESULT; if it ever grew the array, every
-    // consumer's prompt would change underneath them.
-    const p = port();
-    const before = JSON.stringify(p.tools());
-    // Guard the guard: a vacuous version of this test (comparing two
-    // `undefined`s, because `tools` is a METHOD) would pass while proving
-    // nothing. Assert there is really an array of tools here first.
-    expect(p.tools().length).toBeGreaterThan(0);
-    p.call('shop.whats_here', { routeTo: 'checkout' });
-    expect(JSON.stringify(p.tools())).toBe(before);
-  });
-
-  it('the wire keeps the laws: what a route MEANS is said, and never as permission', () => {
-    const route = ask('checkout')['routeTo'] as ServeResult;
-    expect(String(route['means'])).toContain('not here');
-    // Authored constant — no runtime value is built into the sentence.
-    expect(String(route['means'])).not.toContain('checkout');
   });
 });

@@ -1,5 +1,7 @@
 # Action gaps — six asks from a real binding, five changes
 
+> **Version 6 has taken out `whats_here`, which this names.** An agent uses the app through [one list for the page](../../docs-next/content/docs/actions/one-list-for-the-page.mdx) now.
+
 Status: **BUILT in 2.6.0** (branch `feat/action-gaps`, one commit per step). Written 2026-09-30
 against 2.5.0 (`origin/main` b14cea2). Every "today" claim below was read off the code; every
 "proposed" shape is additive. The three **YOUR CALL** items were built at this document's own

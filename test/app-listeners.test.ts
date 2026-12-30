@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineJourneyMap } from '../src/index.js';
 import type { SessionOptions } from '../src/index.js';
 import { safeSink, tellListeners } from '../src/traverse/app-listeners.js';
+import { agentPress } from './agent-press.js';
 
 const later = () => new Promise((resolve) => setImmediate(resolve));
 /** Not even `String()` can turn these into words. */
@@ -86,7 +87,7 @@ describe('a press', () => {
 
   it.each(kinds)('of a person does its work, also when every listener throws %s', async (kind) => {
     const { session, done } = open();
-    for (const event of ['transition', 'state', 'structure', 'gap', 'confirm'] as const)
+    for (const event of ['transition', 'state', 'structure', 'gap'] as const)
       session.on(event, () => { throw withoutWords[kind]; });
     session.whenPageChanges(() => { throw withoutWords[kind]; });
     const pressed = session.fire('desk.save', { source: 'user' });
@@ -109,7 +110,7 @@ describe('a press', () => {
   it('that is refused is still written down, with a broken listener for gaps', () => {
     const { session } = open();
     session.on('gap', () => { throw withoutWords['a proxy that is gone']; });
-    expect(session.fire('desk.nothing', { source: 'agent' }).ok).toBe(false);
+    expect(agentPress(session, 'desk.nothing').ok).toBe(false);
     expect(session.gaps().at(-1)).toMatchObject({ kind: 'fire-rejected' });
   });
 

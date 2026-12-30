@@ -4,7 +4,7 @@ title: NavigationGraphDef
 
 # Interface: NavigationGraphDef
 
-Defined in: [src/tree/types.ts:347](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L347)
+Defined in: [src/tree/types.ts:328](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L328)
 
 ## Properties
 
@@ -12,7 +12,7 @@ Defined in: [src/tree/types.ts:347](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **actions?**: `Record`\<`string`, [`ActionDef`](/api/index/interfaces/ActionDef) & `object`\>
 
-Defined in: [src/tree/types.ts:359](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L359)
+Defined in: [src/tree/types.ts:340](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L340)
 
 Root-level multi-attach actions: offered on several PAGES at once.
 
@@ -22,7 +22,7 @@ Root-level multi-attach actions: offered on several PAGES at once.
 
 > `optional` **does?**: `string`
 
-Defined in: [src/tree/types.ts:348](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L348)
+Defined in: [src/tree/types.ts:329](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L329)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [src/tree/types.ts:348](https://github.com/footprintjs/hcifootprint/
 
 > `optional` **journeys?**: `Record`\<`string`, [`JourneyDef`](/api/index/interfaces/JourneyDef)\>
 
-Defined in: [src/tree/types.ts:361](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L361)
+Defined in: [src/tree/types.ts:342](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L342)
 
 Named multi-step flows: the journeys this graph can be planned over.
 
@@ -40,7 +40,7 @@ Named multi-step flows: the journeys this graph can be planned over.
 
 > `optional` **pages?**: `Record`\<`string`, [`PageNodeDef`](/api/index/interfaces/PageNodeDef)\>
 
-Defined in: [src/tree/types.ts:357](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L357)
+Defined in: [src/tree/types.ts:338](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L338)
 
 Hand-authored pages. Optional since sources exist: a def whose whole
 spine comes from `fromRoutes(...)` is the headline use case, and forcing
@@ -55,7 +55,7 @@ loudly with "has no pages".
 
 > `optional` **sources?**: readonly [`GraphSource`](/api/index/type-aliases/GraphSource)[]
 
-Defined in: [src/tree/types.ts:377](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L377)
+Defined in: [src/tree/types.ts:358](https://github.com/footprintjs/hcifootprint/blob/main/src/tree/types.ts#L358)
 
 Growable inputs the app ALREADY owns — fromRoutes(app.routes) seeds pages,
 fromJourneys(app.journeys) seeds journeys, fromLiveStore(app.actionStore)
@@ -69,4 +69,4 @@ BEFORE the compiler's walk, under ONE documented order:
 
 Deterministic on purpose: nothing later in the order can remove anything
 earlier, so a traveler can trust the floor under their feet. A def without
-sources compiles exactly as before this field existed.
+sources is its own pages and journeys alone.

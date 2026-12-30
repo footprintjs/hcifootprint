@@ -8,4 +8,4 @@ title: ConformanceSeam
 
 Defined in: [src/testing/conform.ts:149](https://github.com/footprintjs/hcifootprint/blob/main/src/testing/conform.ts#L149)
 
-Where a declaration is read: the compiled affordance, or an agent-visible surface.
+Where a declaration is read: in the compiled affordance, or in what an agent is offered.

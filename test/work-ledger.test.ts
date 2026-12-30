@@ -5,9 +5,9 @@
  * A fire comes to rest when the app reports its delta. The app may keep working
  * long after that — the upload continues, the job runs on, the save's spinner
  * outlives its receipt — and until this ledger every "what is still live?" door
- * answered NOTHING about it: `pending()` had settled the record, the settlement
- * latch had been dropped, and `asks()` was never about fires at all. A confident
- * emptiness is the one answer this library keeps closing.
+ * answered NOTHING about it: `pending()` had settled the record, and the
+ * settlement latch had been dropped. A confident emptiness is the one answer this
+ * library keeps closing.
  *
  * WHAT THE SHAPE REFUSES, and why each refusal is a test below.
  *
@@ -22,30 +22,19 @@
  *   nothing was racing (docs/design/answer-grammar.md, "How completion is
  *   correlated").
  * - THE LABEL NEVER RENDERS. It is the app's runtime text, so it rides
- *   `openWork()` as DATA and enters no authored sentence, no `groundTruth()`
- *   line, no `howToAct`, no warning.
+ *   `openWork()` as DATA and enters no authored sentence and no warning.
  * - NO CLOCK IS EVIDENCE. `startedAt` is data; no duration is ever rendered, and
  *   no timer expires a row. A leaked handle stays open for the session's life,
  *   by design.
- * - NO NEW JUDGMENT WORD. `stillWorking` rides the arms that already say the
- *   right thing — `still-pending`, and BESIDE the settlement receipt exactly as
- *   `outcomeNow` does.
  *
- * MUTATION PROOFS — every one below was RUN against the whole suite, and the
- * counts are what it actually did (including the last one, which is a zero):
- * - Let `done(error)` reject its bound fire → 4 red: the pending fire's receipt
- *   and latch, the settled fire's receipt, and the wire's own arm.
- * - Bind an unbound call to the newest pending fire → 6 red: all four recency
- *   attacks, the facts block's two-arm line, and the source scan that forbids
- *   the binding path from reading the pending queue at all.
+ * MUTATION PROOFS — every one below was RUN against this file, and the counts
+ * are what it actually did (including the last one, which is a zero):
+ * - Let `done(error)` reject its bound fire → 2 red.
+ * - Bind an unbound call to the newest pending fire → 4 red, the source scan
+ *   that forbids the binding path from reading the pending queue among them.
  * - Drop the `record.cause.kind === 'fired'` check → 1 red: a stimulus row
  *   becomes bindable and the ledger claims work for something nobody fired.
- * - Render the label into the facts block → 5 red, including the sweep that
- *   walks every authored surface a model reads.
- * - Render a duration beside a work line → 5 red.
- * - Bump the version on beginWork → 2 red: a plan made before the app started
- *   working comes back STALE_CURSOR.
- * - Drop `stillWorking` from `settledFacts` → 4 red, including the folded door.
+ * - Bump the version on beginWork → 1 red.
  * - Drop the first-close-wins guard in #closeWork → **0 red**, and that number
  *   is reported rather than hidden. The closed stamp is deliberately served
  *   through no door (a closed row's `error` is the app's word about WORK, and
@@ -59,21 +48,14 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildNavigationGraph, serveToAgent } from '../src/index.js';
-import { readDocPage } from './docs/doc-page.js';
-import type {
-  InteractionSession,
-  NavigationGraph,
-  ServeResult,
-  JourneyToolsPortWithSettlement,
-} from '../src/index.js';
+import { createActions, createTrail } from 'foottrailjs';
+import { buildNavigationGraph } from '../src/index.js';
+import { joinActionList } from '../src/action-list/index.js';
+import type { InteractionSession, NavigationGraph } from '../src/index.js';
+import { agentPress } from './agent-press.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-
-/** A number with a time unit welded to it — the one shape no served text may grow. */
-const RENDERED_DURATION =
-  /\b\d+(\.\d+)?\s?(ms|milliseconds?|secs?|seconds?|mins?|minutes?|hrs?|hours?|days?)\b/i;
 
 function shopMap(): NavigationGraph {
   return buildNavigationGraph('shop', {
@@ -94,7 +76,6 @@ function shopMap(): NavigationGraph {
 
 interface Wired {
   session: InteractionSession;
-  port: JourneyToolsPortWithSettlement;
   warnings: string[];
 }
 
@@ -117,21 +98,14 @@ function wired(
       'go-checkout': handlers['go-checkout'] ?? (() => undefined),
     },
   });
-  return { session, port: serveToAgent(session), warnings };
+  return { session, warnings };
 }
 
 /** Fire in-process and hand back the id the app (and the model) would hold. */
 function fireIt(session: InteractionSession, action = 'catalog.add-to-cart'): string {
-  const fired = session.fire(action, { source: 'agent' });
+  const fired = agentPress(session, action);
   if (!fired.ok) throw new Error(`fixture fire failed: ${fired.reason}`);
   return fired.transition.id;
-}
-
-/** Every string a result carries, flattened — for sweeps over what a model reads. */
-function textOf(result: ServeResult): string {
-  return Object.values(result)
-    .filter((value): value is string => typeof value === 'string')
-    .join(' | ');
 }
 
 // ---------------------------------------------------------------------------
@@ -327,13 +301,6 @@ describe('home 3 — nothing to bind to lands UNBOUND, and says so out loud', ()
     expect(session.openWork()[0]!.transitionId).toBeUndefined();
     expect(warnings.join(' ')).toContain('a row nobody fired');
   });
-
-  it('work is never DROPPED for being unbound — it is served, and it is a fact', () => {
-    const { session } = wired();
-    session.beginWork('a background sync');
-    expect(session.openWork()).toHaveLength(1);
-    expect(session.groundTruth().text).toContain('The app is still working on something');
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -371,7 +338,7 @@ describe('done() closes the row', () => {
 });
 
 // ---------------------------------------------------------------------------
-// openWork() — the reader beside pending() / awaitingSettlement() / asks()
+// openWork() — the reader beside pending() / awaitingSettlement()
 // ---------------------------------------------------------------------------
 
 describe('openWork() — the third "what is still live" door', () => {
@@ -423,7 +390,7 @@ describe('openWork() — the third "what is still live" door', () => {
   });
 });
 
-describe('the ledger is not world motion — it can never make a plan stale', () => {
+describe('the ledger is not world motion', () => {
   it('beginWork and done leave the session version alone', () => {
     const { session } = wired();
     const before = session.version;
@@ -433,171 +400,17 @@ describe('the ledger is not world motion — it can never make a plan stale', ()
     expect(session.version).toBe(before);
   });
 
-  it('a plan made before the app started working is still fireable', () => {
+  it('an action can be pressed while the app is at work', () => {
     const { session } = wired();
-    const planned = session.version;
     session.beginWork('a background sync');
-    const fired = session.fire('catalog.add-to-cart', { source: 'agent', expectedVersion: planned });
+    const fired = agentPress(session, 'catalog.add-to-cart');
     expect(fired.ok).toBe(true);
   });
 });
 
-// ---------------------------------------------------------------------------
-// groundTruth — one authored line, two arms
-// ---------------------------------------------------------------------------
-
-describe('the facts block says the app is still working', () => {
-  it('a BOUND row names the action, through the registry-derived label', () => {
+describe('a fire that fails', () => {
+  it('is settled, and leaves the app’s work exactly where it was', async () => {
     const { session } = wired();
-    const id = fireIt(session);
-    session.beginWork('Uploading the photo', { transitionId: id });
-    expect(session.groundTruth().text).toContain(
-      'The app is still working on: catalog.add-to-cart.',
-    );
-  });
-
-  it('an UNBOUND row gets the authored constant — never the app’s own words', () => {
-    const { session } = wired();
-    session.beginWork('Uploading the photo');
-    const text = session.groundTruth().text;
-    expect(text).toContain('The app is still working on something it did not tie to an action here.');
-    expect(text).not.toContain('Uploading the photo');
-  });
-
-  it('two rows on one action are one name (facts, not repetitions)', () => {
-    const { session } = wired();
-    const id = fireIt(session);
-    session.beginWork('part one', { transitionId: id });
-    session.beginWork('part two', { transitionId: id });
-    const lines = session.groundTruth().text.split('\n').filter((line) => line.includes('still working'));
-    expect(lines).toEqual(['The app is still working on: catalog.add-to-cart.']);
-  });
-
-  it('the line disappears the moment the app closes the row', () => {
-    const { session } = wired();
-    const id = fireIt(session);
-    const work = session.beginWork('Uploading', { transitionId: id });
-    expect(session.groundTruth().text).toContain('still working');
-    work.done();
-    expect(session.groundTruth().text).not.toContain('still working');
-  });
-
-  it('says nothing at all when the app never opened any work', () => {
-    const { session } = wired();
-    fireIt(session);
-    expect(session.groundTruth().text).not.toContain('still working');
-  });
-
-  it('is CAPPED like its neighbours — a leaked loop cannot flood the block', () => {
-    const { session } = wired();
-    const cart = fireIt(session, 'catalog.add-to-cart');
-    const list = fireIt(session, 'catalog.save-list');
-    session.beginWork('a', { transitionId: cart });
-    session.beginWork('b', { transitionId: list });
-
-    const text = session.groundTruth({ maxAttempts: 1 }).text;
-    const workLine = text.split('\n').find((line) => line.startsWith('The app is still working on:'))!;
-    expect(workLine).toBe('The app is still working on: catalog.add-to-cart.');
-    expect(workLine).not.toContain('catalog.save-list');
-    expect(text).toContain('… 1 more the app says it is working on, not listed.');
-  });
-
-  it('both arms can be true at once, and each keeps its own line', () => {
-    const { session } = wired();
-    const id = fireIt(session);
-    session.beginWork('bound', { transitionId: id });
-    session.beginWork('unbound');
-    const text = session.groundTruth().text;
-    expect(text).toContain('The app is still working on: catalog.add-to-cart.');
-    expect(text).toContain('The app is still working on something it did not tie to an action here.');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// did_it_work — stillWorking rides ALONGSIDE, never over
-// ---------------------------------------------------------------------------
-
-describe('did_it_work — the app’s own work, on the arms about a fire', () => {
-  it('rides the still-pending arm without changing its word', async () => {
-    const { session, port } = wired();
-    const id = fireIt(session);
-    session.beginWork('Uploading', { transitionId: id });
-    await flush();
-
-    const answer = port.call('shop.did_it_work', { transitionId: id });
-    expect(answer).toMatchObject({
-      ok: true,
-      settled: false,
-      judgment: 'still-pending', // no new judgment word
-      stillWorking: true,
-    });
-    expect(answer['stillWorkingMeans']).toContain('still working on this action');
-  });
-
-  it('rides BESIDE the receipt when work outlives the settlement, exactly as outcomeNow does', async () => {
-    const { session, port } = wired();
-    const id = fireIt(session);
-    session.beginWork('the upload continues', { transitionId: id });
-    await flush();
-    session.updateState({ cart: [1] }, { transitionId: id });
-
-    const answer = port.call('shop.did_it_work', { transitionId: id });
-    // The receipt is NOT rewritten…
-    expect(answer).toMatchObject({
-      ok: true,
-      settled: true,
-      effectStatus: 'performed',
-      outcome: 'committed',
-      // …and the later truth rides alongside it.
-      stillWorking: true,
-    });
-  });
-
-  it('the sentence is BYTE-IDENTICAL on both arms — one fact, one wording', async () => {
-    const { session, port } = wired();
-    const id = fireIt(session);
-    session.beginWork('working', { transitionId: id });
-    await flush();
-    const pendingArm = port.call('shop.did_it_work', { transitionId: id });
-    session.updateState({ cart: [1] }, { transitionId: id });
-    const settledArm = port.call('shop.did_it_work', { transitionId: id });
-
-    expect(pendingArm['stillWorkingMeans']).toBe(settledArm['stillWorkingMeans']);
-  });
-
-  it('the key disappears the moment the app closes the row — absence, not false', async () => {
-    const { session, port } = wired();
-    const id = fireIt(session);
-    const work = session.beginWork('working', { transitionId: id });
-    await flush();
-    expect(port.call('shop.did_it_work', { transitionId: id })).toHaveProperty('stillWorking');
-
-    work.done();
-    const answer = port.call('shop.did_it_work', { transitionId: id });
-    expect(answer).not.toHaveProperty('stillWorking');
-    expect(answer).not.toHaveProperty('stillWorkingMeans');
-    expect(answer['judgment']).toBe('still-pending'); // the arm itself is untouched
-  });
-
-  it('a fire with no work open says nothing about work at all', async () => {
-    const { session, port } = wired();
-    const id = fireIt(session);
-    await flush();
-    expect(port.call('shop.did_it_work', { transitionId: id })).not.toHaveProperty('stillWorking');
-  });
-
-  it('the folded door carries it too — one builder, one answer', async () => {
-    const { session, port } = wired();
-    const id = fireIt(session);
-    session.beginWork('the upload continues', { transitionId: id });
-    await flush();
-    session.updateState({ cart: [1] }, { transitionId: id });
-
-    expect(port.settledAnswer(id)).toMatchObject({ outcome: 'committed', stillWorking: true });
-  });
-
-  it('a failed handler settles the fire and leaves the app’s work exactly where it was', async () => {
-    const { session, port } = wired();
     session.registerActions('catalog', {
       handlers: {
         'add-to-cart': () => {
@@ -610,10 +423,7 @@ describe('did_it_work — the app’s own work, on the arms about a fire', () =>
     await flush();
 
     // The failure spine did its job…
-    expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({
-      settled: true,
-      effectStatus: 'refused',
-    });
+    expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'refused' });
     // …and the work row is still the app's to close.
     expect(session.openWork()).toHaveLength(1);
   });
@@ -625,8 +435,8 @@ describe('did_it_work — the app’s own work, on the arms about a fire', () =>
 
 describe('ATTACK — done(error) settles or flips a transition', () => {
   it('does not settle a PENDING fire, and does not resolve its latch', async () => {
-    const { session, port } = wired();
-    const fired = session.fire('catalog.add-to-cart', { source: 'agent' });
+    const { session } = wired();
+    const fired = agentPress(session, 'catalog.add-to-cart');
     if (!fired.ok) throw new Error('fixture');
     const id = fired.transition.id;
     const work = session.beginWork('saving', { transitionId: id });
@@ -641,131 +451,82 @@ describe('ATTACK — done(error) settles or flips a transition', () => {
     expect(session.settlementIfKnown(id)).toBeUndefined();
     expect(session.transitions().find((row) => row.id === id)!.outcome).toBe('pending');
     expect(session.pending().map((row) => row.id)).toEqual([id]);
-    expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({
-      settled: false,
-      judgment: 'still-pending',
-    });
   });
 
   it('does not rewrite a SETTLED fire’s receipt', async () => {
-    const { session, port } = wired();
+    const { session } = wired();
     const id = fireIt(session);
     const work = session.beginWork('saving', { transitionId: id });
     await flush();
     session.updateState({ cart: [1] }, { transitionId: id });
-    const receipt = port.call('shop.did_it_work', { transitionId: id });
+    const receipt = session.settlementIfKnown(id);
+    expect(receipt).toMatchObject({ outcome: 'committed', effectStatus: 'performed' });
 
     work.done(new Error('the app changed its mind'));
 
-    const after = port.call('shop.did_it_work', { transitionId: id });
-    expect(after['outcome']).toBe(receipt['outcome']);
-    expect(after['effectStatus']).toBe(receipt['effectStatus']);
-    expect(after).not.toHaveProperty('outcomeNow');
-    expect(after).not.toHaveProperty('error');
+    expect(session.settlementIfKnown(id)).toEqual(receipt);
+    expect(session.settlementIfKnown(id)).not.toHaveProperty('error');
+    expect(session.transitions().find((row) => row.id === id)!.outcome).toBe('committed');
   });
 
   it('the app’s error text reaches no door that answers about the FIRE', async () => {
-    const { session, port } = wired();
+    const { session } = wired();
     const id = fireIt(session);
     const work = session.beginWork('saving', { transitionId: id });
     await flush();
     work.done(new Error('SENTINEL-work-error'));
     session.updateState({ cart: [1] }, { transitionId: id });
 
-    const everything = JSON.stringify([
-      port.call('shop.did_it_work', { transitionId: id }),
-      port.settledAnswer(id),
-      session.transitions(),
-      session.groundTruth().text,
-      session.contextBrief().text,
-    ]);
+    const everything = JSON.stringify([session.settlementIfKnown(id), session.transitions()]);
     expect(everything).not.toContain('SENTINEL-work-error');
-  });
-
-  it('does not close, answer or age a human’s ask', async () => {
-    const { session } = wired();
-    session.sync('checkout');
-    session.registerActions('checkout', { handlers: { 'place-order': () => undefined } });
-    const ask = session.confirmAsk('checkout.place-order', { source: 'agent' });
-    const work = session.beginWork('placing the order');
-    work.done(new Error('nope'));
-    expect(session.asks().find((row) => row.askId === ask.askId)!.answer).toBeUndefined();
   });
 });
 
 describe('ATTACK — the free label rendered where a model reads it', () => {
-  it('never enters the facts block, the brief, a wire result or a warning', async () => {
-    const { session, port, warnings } = wired();
+  it('never enters what an agent is offered, the record of the fire, or a warning', async () => {
+    const { session, warnings } = wired();
+    const list = createActions(createTrail());
+    joinActionList(session, list);
     const secret = 'ZZQQ-label-carrying-a-customer-name';
     const id = fireIt(session);
     session.beginWork(secret, { transitionId: id });
     session.beginWork(secret); // and the unbound arm
     await flush();
 
-    const authored = [
-      session.groundTruth().text,
-      session.contextBrief().text,
-      textOf(port.call('shop.did_it_work', { transitionId: id })),
-      textOf(port.call('shop.whats_here', {})),
-      warnings.join(' '),
-    ].join(' | ');
-
-    expect(authored).not.toContain(secret);
+    const told = JSON.stringify([list.agent().look(), session.transitions(), warnings]);
+    expect(told).toContain('add-to-cart');
+    expect(told).not.toContain(secret);
     // …and it is still there on the DATA channel, which is the whole point.
     expect(session.openWork()[0]!.label).toBe(secret);
   });
 });
 
-describe('ATTACK — a rendered duration anywhere', () => {
-  it('no served text turns a clock into a fact, however long the work has run', async () => {
-    let clock = 1_700_000_000_000;
-    const { session, port } = wired({}, { now: () => clock });
-    const id = fireIt(session);
-    session.beginWork('a very long upload', { transitionId: id });
-    await flush();
-    clock += 6 * 60 * 60 * 1000; // six hours later
-
-    const served = [
-      session.groundTruth().text,
-      textOf(port.call('shop.did_it_work', { transitionId: id })),
-      textOf(port.call('shop.whats_here', {})),
-    ].join(' | ');
-
-    expect(served).not.toMatch(RENDERED_DURATION);
-    expect(served).not.toMatch(/\bago\b|\belapsed\b|\btaking too long\b/i);
-    // The instant itself IS served — as data, for a caller that wants to render it.
-    expect(session.openWork()[0]!.startedAt).toBe(1_700_000_000_000);
-  });
-
+describe('ATTACK — a clock that closes the row', () => {
   it('no timer expires a row: six hours on, it still says the one true thing', async () => {
     let clock = 1_700_000_000_000;
-    const { session, port } = wired({}, { now: () => clock });
+    const { session } = wired({}, { now: () => clock });
     const id = fireIt(session);
     session.beginWork('a very long upload', { transitionId: id });
     await flush();
     clock += 6 * 60 * 60 * 1000;
 
-    expect(session.openWork()).toHaveLength(1);
-    expect(port.call('shop.did_it_work', { transitionId: id })).toMatchObject({
-      judgment: 'still-pending',
-      stillWorking: true,
-    });
+    // The instant it began is data, for a caller that wants to render it.
+    expect(session.openWork()).toMatchObject([{ label: 'a very long upload', startedAt: 1_700_000_000_000 }]);
+    expect(session.settlementIfKnown(id)).toBeUndefined();
   });
 });
 
 describe('ATTACK — recency attribution', () => {
   it('an unbound call never attaches to the newest fire', async () => {
-    const { session, port } = wired();
-    const older = fireIt(session, 'catalog.add-to-cart');
-    const newer = fireIt(session, 'catalog.save-list');
+    const { session } = wired();
+    fireIt(session, 'catalog.add-to-cart');
+    fireIt(session, 'catalog.save-list');
 
     session.beginWork('a background sync');
     await flush();
 
     expect(session.openWork()[0]!.transitionId).toBeUndefined();
     expect(session.openWork()[0]!.principal).toBe('system');
-    expect(port.call('shop.did_it_work', { transitionId: newer })).not.toHaveProperty('stillWorking');
-    expect(port.call('shop.did_it_work', { transitionId: older })).not.toHaveProperty('stillWorking');
   });
 
   it('an unbound call never attaches to the OLDEST one either (no FIFO arm)', async () => {
@@ -797,27 +558,6 @@ describe('ATTACK — recency attribution', () => {
     expect(session.transitions().find((row) => row.id === id)).toBeDefined(); // the record is right there — and still not guessed at
   });
 
-  it('work bound to one fire says nothing about its neighbour', async () => {
-    const { session, port } = wired();
-    const mine = fireIt(session, 'catalog.add-to-cart');
-    const theirs = fireIt(session, 'catalog.save-list');
-    session.beginWork('mine', { transitionId: mine });
-    await flush();
-
-    expect(port.call('shop.did_it_work', { transitionId: mine })).toHaveProperty('stillWorking', true);
-    expect(port.call('shop.did_it_work', { transitionId: theirs })).not.toHaveProperty('stillWorking');
-  });
-
-  it('an UNBOUND row rides no fire’s answer at all', async () => {
-    const { session, port } = wired();
-    const id = fireIt(session);
-    session.beginWork('a background sync');
-    await flush();
-    expect(port.call('shop.did_it_work', { transitionId: id })).not.toHaveProperty('stillWorking');
-    // …while the facts block still says the app is working. Two true things.
-    expect(session.groundTruth().text).toContain('The app is still working on something');
-  });
-
   it('the binding path never reads the pending queue — the mutation this forbids', () => {
     const source = readFileSync(path.join(REPO, 'src', 'traverse', 'session.ts'), 'utf8');
     const start = source.indexOf('  #bindWork(');
@@ -828,21 +568,6 @@ describe('ATTACK — recency attribution', () => {
     expect(body).not.toContain('#pending');
     expect(body).not.toContain('.pop()');
     expect(body).not.toContain('at(-1)');
-  });
-});
-
-describe('ATTACK — the pause arms grow a work word', () => {
-  it('an ask answer carries no stillWorking, whatever the app has open', () => {
-    const { session, port } = wired();
-    session.sync('checkout');
-    session.registerActions('checkout', { handlers: { 'place-order': () => undefined } });
-    const paused = port.call('shop.do_action', { action: 'checkout.place-order' });
-    const askId = paused['askId'] as string;
-    session.beginWork('some work');
-
-    const answer = port.call('shop.did_it_work', { transitionId: askId });
-    expect(answer).toMatchObject({ settled: false, judgment: 'awaiting-human' });
-    expect(answer).not.toHaveProperty('stillWorking');
   });
 });
 
@@ -865,7 +590,7 @@ describe('the leak is documented as the honest failure, not fixed by a timer', (
   });
 
   it('a leaked handle keeps answering, and the session never garbage-collects it', async () => {
-    const { session, port } = wired();
+    const { session } = wired();
     const id = fireIt(session);
     session.registerActions('catalog', {
       handlers: {
@@ -880,45 +605,6 @@ describe('the leak is documented as the honest failure, not fixed by a timer', (
     session.updateState({ list: [1] });
     await flush();
 
-    expect(session.openWork()).toHaveLength(1);
-    expect(port.call('shop.did_it_work', { transitionId: id })).toHaveProperty('stillWorking', true);
-  });
-});
-
-describe('the page a reader meets quotes what the library actually serves', () => {
-  /** Prose compared as PROSE: wrapping and markdown markers are formatting, not meaning. */
-  const flatten = (text: string): string => text.replace(/[*>"`…]/g, ' ').replace(/\s+/g, ' ').trim();
-
-  it('quotes the served sentence and the authored facts line, byte for byte', async () => {
-    // The content gate's own rule, held where this feature lives: reword a
-    // constant without touching the page and the page teaches a sentence no
-    // model ever receives. This page had no such test at all — it was the one
-    // page in the wave nothing pinned.
-    const { session, port } = wired();
-    const id = fireIt(session);
-    session.beginWork('Uploading the attachment', { transitionId: id });
-    session.updateState({ cart: [1] }, { transitionId: id });
-    await flush();
-
-    const answer = port.call('shop.did_it_work', { transitionId: id });
-    const served = String(answer['stillWorkingMeans']);
-    const raw = readDocPage('when-the-app-is-still-working');
-    const page = flatten(raw);
-
-    // The page shows the sentence ELIDED, so what is checked is that its quote
-    // is a real PREFIX of the real thing — reword the constant and the fragment
-    // on the page stops being one.
-    const quoted = /"stillWorkingMeans": "([^"…]+)…"/.exec(raw)?.[1];
-    expect(quoted).toBeDefined();
-    expect(served.startsWith(quoted!)).toBe(true);
-
-    // The unbound row's facts line is quoted whole.
-    const unbound = wired();
-    unbound.session.beginWork('a background sync');
-    const line = unbound.session
-      .groundTruth()
-      .text.split('\n')
-      .find((row) => row.includes('did not tie'))!;
-    expect(page).toContain(flatten(line));
+    expect(session.openWork()).toMatchObject([{ label: 'leaked', transitionId: id }]);
   });
 });

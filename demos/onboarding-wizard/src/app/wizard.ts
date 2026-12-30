@@ -2,6 +2,7 @@ import { matchRoute } from 'hcifootprint';
 
 import { buildOnboardingGraph, type OnboardingGraph, type OnboardingSession } from './graph.js';
 import { createMountController, type MountController } from './mounts.js';
+import { openOneList, type OneList } from './one-list.js';
 import { createRouter, type Router } from './router.js';
 import { PAGE_ORDER, ROUTES, type WizardPageId } from './routes.js';
 import { createWizardStore, type WizardStore } from './store.js';
@@ -13,15 +14,17 @@ import { createWizardStore, type WizardStore } from './store.js';
  * why the suite runs in plain node and why a browser can never disagree with a
  * test — both drive the same object.
  *
- * The wiring is four connections, and each one is a sentence:
+ * The wiring is five connections, and each one is a sentence:
  *   1. navigate  — the session may perform url gestures through OUR router.
  *   2. store tap — every real state change is reported, so declared writes are
  *                  verified rather than believed.
  *   3. route tap — the router decides which page's handlers are mounted, then
  *                  the cursor is confirmed against the same table.
  *   4. mounts    — one page's handlers at a time (see app/mounts.ts).
+ *   5. one list  — all of that for an agent, and the record of who did what
+ *                  (see app/one-list.ts).
  */
-export interface WizardApp {
+export interface WizardApp extends OneList {
   graph: OnboardingGraph;
   session: OnboardingSession;
   store: WizardStore;
@@ -79,15 +82,22 @@ export function createWizardApp(opts?: WizardAppOptions): WizardApp {
     },
   });
 
-  const mounts = createMountController(session, store, router);
-  mounts.showPage(startPage);
-
   // 2. The store tap. A full projected snapshot each time: updateState commits
   //    NET changes, so re-reporting unchanged keys costs nothing, while
   //    hand-diffing here would be a second place for the delta to go wrong.
-  const offStore = store.subscribe(() => {
+  const report = (): void => {
     session.updateState(store.projected());
+  };
+  const offStore = store.subscribe(report);
+
+  // A press is over when the app reports. The store calls nobody when nothing
+  // is different, as when the email is verified once more. So each function
+  // says at its end that it is through, and a press that still waits then gets
+  // its report. Without that, an agent would wait for ever.
+  const mounts = createMountController(session, store, router, () => {
+    if (session.pending().length > 0) report();
   });
+  mounts.showPage(startPage);
 
   // 3. The route tap — the composition the library documents, verbatim:
   //    `session.sync(matchRoute(pages, path) ?? path)`. The `??` is the point:
@@ -106,6 +116,7 @@ export function createWizardApp(opts?: WizardAppOptions): WizardApp {
 
   let destroyed = false;
   return {
+    ...openOneList(session),
     graph,
     session,
     store,

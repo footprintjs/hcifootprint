@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { settle } from '../src/app/settle.js';
 import { createWizardApp } from '../src/app/wizard.js';
 import { readGapBacklog } from '../src/panels/gapBacklog.js';
 import { readJourneys } from '../src/panels/journeyReadiness.js';
+import { agentAt } from './agent.js';
 
 /**
  * t3 — THE NEVER-TRAP INVARIANT, both halves.
@@ -44,7 +44,7 @@ describe('the never-trap commit gate', () => {
     const app = createWizardApp();
     app.session.commitJourney('import-signup', { source: 'agent' });
 
-    const backlog = readGapBacklog(app.session.gaps());
+    const backlog = readGapBacklog(app.session.gaps(), app.refusals);
     expect(backlog.total).toBe(1);
     expect(backlog.rows[0]).toMatchObject({
       kind: 'fire-rejected',
@@ -96,10 +96,9 @@ describe('the never-trap commit gate', () => {
 
   it('keeps every page action reachable while a journey frame is open', async () => {
     const app = createWizardApp();
-    app.session.fire('welcome.verify-email', { source: 'agent' });
-    await settle();
-    app.session.fire('welcome.to-profile', { source: 'agent' });
-    await settle();
+    const ask = agentAt(app.list);
+    await ask('welcome.verify-email');
+    await ask('welcome.to-profile');
 
     const opened = app.session.commitJourney('signup', { source: 'agent' });
     expect(opened.ok).toBe(true);
@@ -111,6 +110,9 @@ describe('the never-trap commit gate', () => {
     const notSteps = served.filter((id) => !steps.includes(id));
     expect(notSteps).toContain('profile.back-to-welcome');
     expect(notSteps.length).toBeGreaterThan(0);
+    // The agent hears the same, and can go back.
+    expect(await ask('profile.back-to-welcome')).toMatchObject({ ended: 'done' });
+    expect(app.session.node).toBe('welcome');
     app.destroy();
   });
 });

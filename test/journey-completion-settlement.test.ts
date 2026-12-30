@@ -1,12 +1,13 @@
 /**
  * A committed occurrence is not a completed journey while its handler is still
- * running. Exercise the public serving and Session doors together: the task word,
- * per-step counts and the settlement answer must describe the same attempt.
+ * running: the task word, per-step counts and the settlement answer must describe
+ * the same attempt.
  */
 import { describe, expect, it } from 'vitest';
-import { buildNavigationGraph, contextful, serveToAgent } from '../src/index.js';
-import type { ServeResult } from '../src/index.js';
+import { buildNavigationGraph, contextful } from '../src/index.js';
+import type { InteractionSession } from '../src/index.js';
 import { FakeAnchor, humanClick } from './contextful-fixture.js';
+import { agentPress } from './agent-press.js';
 
 function deferred() {
   let resolve!: (value?: unknown) => void;
@@ -28,52 +29,34 @@ function oneStep(handler: () => unknown, opts: { confirm?: boolean; guarded?: bo
     node: 'home',
     state: { allowed: true },
     onWarn: () => undefined,
-    ...(opts.confirm ? { requireHumanApproval: true } : {}),
   });
   session.registerActions('home', { handlers: { save: handler } });
-  return { session, port: serveToAgent(session) };
+  return session;
 }
 
-function transitionId(result: ServeResult): string {
-  expect(result['ok']).toBe(true);
-  const id = result['transitionId'];
-  if (typeof id !== 'string') throw new Error('expected an executed fire');
-  return id;
-}
-
-function readyIds(result: ServeResult): string[] {
-  const rows = result['readySteps'];
-  if (!Array.isArray(rows)) throw new Error('expected an open journey frame');
-  return rows.map(row => row.step as string);
+/** An agent presses it; the id of the press. */
+function press(session: InteractionSession, action: string): string {
+  const fired = agentPress(session, action);
+  if (!fired.ok) throw new Error(`refused: ${fired.reason}`);
+  return fired.transition.id;
 }
 
 describe('journey completion follows the current invocation, not an early commit', () => {
-  it('a pending no-writes step is neither done nor offered for another fire', async () => {
+  it('a pending no-writes step is not done yet', async () => {
     const task = deferred();
-    const { session, port } = oneStep(() => task.promise);
-    const fired = port.call('workflow.journey.save', { step: 'save' });
-    const id = transitionId(fired);
+    const session = oneStep(() => task.promise);
+    session.commitJourney('save');
+    const id = press(session, 'home.save');
     try {
-      expect(fired).toMatchObject({ frame: 'open', standing: 'in-progress', effectStatus: 'pending' });
-      expect(fired['awaitingSettlement']).toEqual([id]);
-      expect(fired['settleWith']).toEqual({ tool: 'workflow.did_it_work', arg: 'transitionId' });
-      expect(fired).not.toHaveProperty('awaitingState'); // this fire is waiting for its handler, not a state report
-      expect(readyIds(fired)).not.toContain('home.save');
-      const lookedAgain = port.call('workflow.journey.save');
-      expect(lookedAgain['frame']).toBe('open');
-      expect(lookedAgain['awaitingSettlement']).toEqual([id]);
-      expect(lookedAgain['settleWith']).toEqual({ tool: 'workflow.did_it_work', arg: 'transitionId' });
-      expect(lookedAgain['howToAct']).toContain('workflow.did_it_work');
-      expect(lookedAgain['howToAct']).toContain('Do not perform them again');
-      expect(lookedAgain['howToAct']).not.toContain('one of readySteps');
-      expect(readyIds(lookedAgain)).not.toContain('home.save');
+      expect(session.awaitingSettlement()).toEqual([id]);
+      expect(session.pending()).toEqual([]); // this fire is waiting for its handler, not a state report
+      expect(session.settlementIfKnown(id)).toBeUndefined();
+      expect(session.journeyPlan('save').steps[0].status).not.toBe('done');
       expect(session.journeyStanding('save')).toMatchObject({
         standing: 'in-progress', evidence: { step: 'home.save', stepsDone: 0, stepsTotal: 1 },
       });
-      expect(port.call('workflow.whats_here')['brief']).toContain('(0/1 steps done)');
+      expect(session.journeyFrame()?.status).toBe('open');
       expect(session.frames()).toEqual([]);
-      expect(port.call('workflow.did_it_work', { transitionId: id }))
-        .toMatchObject({ settled: false, judgment: 'still-pending' });
     } finally {
       task.resolve();
       await session.settlementOf(id);
@@ -82,26 +65,26 @@ describe('journey completion follows the current invocation, not an early commit
 
   it.each(['rejects', 'returns a refusal'] as const)('an async handler that %s leaves failed, never completed', async failure => {
     const task = deferred();
-    const { session, port } = oneStep(() => task.promise);
-    const id = transitionId(port.call('workflow.journey.save', { step: 'save' }));
+    const session = oneStep(() => task.promise);
+    session.commitJourney('save');
+    const id = press(session, 'home.save');
     if (failure === 'rejects') task.reject(new Error('save failed'));
     else task.resolve({ ok: false, error: 'save refused' });
     await session.settlementOf(id);
 
-    expect(port.call('workflow.did_it_work', { transitionId: id }))
-      .toMatchObject({ settled: true, effectStatus: 'refused', outcome: 'rolled-back' });
+    expect(session.settlementIfKnown(id)).toMatchObject({ effectStatus: 'refused', outcome: 'rolled-back' });
     expect(session.journeyStanding('save')).toMatchObject({
       standing: 'failed', evidence: { step: 'home.save', transitionId: id, stepsDone: 0, stepsTotal: 1 },
     });
     expect(session.journeyFrame()?.status).toBe('open');
     expect(session.frames().some(frame => frame.status === 'completed')).toBe(false);
-    expect(port.call('workflow.journey.save')).toMatchObject({ frame: 'open', standing: 'failed' });
   });
 
   it('normal handler completion finishes an unobservable contract without inventing verification', async () => {
     const task = deferred();
-    const { session, port } = oneStep(() => task.promise);
-    const id = transitionId(port.call('workflow.journey.save', { step: 'save' }));
+    const session = oneStep(() => task.promise);
+    session.commitJourney('save');
+    const id = press(session, 'home.save');
     task.resolve('saved');
     await expect(session.settlementOf(id)).resolves.toMatchObject({
       effectStatus: 'performed', outcome: 'committed', transition: { effectVerified: 'unobservable' },
@@ -109,7 +92,7 @@ describe('journey completion follows the current invocation, not an early commit
     expect(session.journeyStanding('save')).toEqual({
       journeyId: 'save', standing: 'done', evidence: { stepsDone: 1, stepsTotal: 1 },
     });
-    expect(port.call('workflow.journey.save')).toMatchObject({ frame: 'completed', standing: 'done', judgment: 'done' });
+    expect(session.leaveJourney()?.status).toBe('completed');
     expect(session.frames()).toHaveLength(1);
   });
 
@@ -121,8 +104,8 @@ describe('journey completion follows the current invocation, not an early commit
     });
     const session = graph.createSession({ node: 'home', state: { saved: false }, onWarn: () => undefined });
     session.registerActions('home', { handlers: { save: () => task.promise } });
-    const port = serveToAgent(session);
-    const id = transitionId(port.call('workflow.journey.save', { step: 'save' }));
+    session.commitJourney('save');
+    const id = press(session, 'home.save');
     task.resolve('handler returned, but the declared postcondition did not hold');
     await expect(session.settlementOf(id)).resolves.toMatchObject({ effectStatus: 'refused', verifyHeld: false });
     expect(session.journeyStanding('save')).toMatchObject({
@@ -133,9 +116,9 @@ describe('journey completion follows the current invocation, not an early commit
 
   it.each(['unfired', 'pending'] as const)('explicit completion refuses an %s frame without closing it', async state => {
     const task = deferred();
-    const { session } = oneStep(() => task.promise);
+    const session = oneStep(() => task.promise);
     session.commitJourney('save');
-    const fired = state === 'pending' ? session.fire('home.save', { source: 'agent' }) : undefined;
+    const fired = state === 'pending' ? agentPress(session, 'home.save') : undefined;
     if (fired && !fired.ok) throw new Error('the save should have been fireable');
     try {
       expect(() => session.leaveJourney({ reason: 'completed' })).toThrow(/complete|pending|settle/i);
@@ -151,14 +134,12 @@ describe('journey completion follows the current invocation, not an early commit
   it('a new frame starts from zero even when an older pass completed', async () => {
     const next = deferred();
     let attempts = 0;
-    const { session, port } = oneStep(() => ++attempts === 1 ? 'first saved' : next.promise);
+    const session = oneStep(() => ++attempts === 1 ? 'first saved' : next.promise);
     session.commitJourney('save');
-    const first = session.fire('home.save', { source: 'agent' });
-    if (!first.ok) throw new Error('the first save should be fireable');
-    await first.whenSettled;
+    await session.settlementOf(press(session, 'home.save'));
     expect(session.leaveJourney()?.status).toBe('completed');
-    expect(port.call('workflow.journey.save')['frame']).toBe('open');
-    const second = transitionId(port.call('workflow.journey.save', { step: 'save' }));
+    expect(session.commitJourney('save').ok).toBe(true);
+    const second = press(session, 'home.save');
     try {
       expect(session.journeyStanding('save')).toMatchObject({
         standing: 'in-progress', evidence: { stepsDone: 0, stepsTotal: 1 },
@@ -168,7 +149,7 @@ describe('journey completion follows the current invocation, not an early commit
       next.resolve('second saved');
       await session.settlementOf(second);
     }
-    expect(port.call('workflow.journey.save')['frame']).toBe('completed');
+    expect(session.leaveJourney()?.status).toBe('completed');
     expect(session.frames()).toHaveLength(2);
   });
 
@@ -180,7 +161,7 @@ describe('journey completion follows the current invocation, not an early commit
     const session = graph.createSession({ node: 'home', state: { saved: false }, onWarn: () => undefined });
     session.registerActions('home', { handlers: { save: () => undefined } });
     session.commitJourney('save');
-    const old = session.fire('home.save', { source: 'agent' });
+    const old = agentPress(session, 'home.save');
     if (!old.ok) throw new Error('the old save should have been fireable');
     expect(old.effectStatus).toBe('pending');
     session.leaveJourney({ reason: 'cancelled' });
@@ -191,15 +172,15 @@ describe('journey completion follows the current invocation, not an early commit
     expect(session.journeyStanding('save')).toMatchObject({
       standing: 'in-progress', evidence: { stepsDone: 0, stepsTotal: 1 },
     });
-    expect(serveToAgent(session).call('workflow.journey.save')['frame']).toBe('open');
+    expect(session.journeyFrame()?.status).toBe('open');
     expect(session.leaveJourney()?.status).toBe('cancelled');
     expect(session.frames().map(frame => frame.status)).toEqual(['cancelled', 'cancelled']);
   });
 
   it('a live rollback stops counting success without rewriting the first settlement receipt', async () => {
-    const { session } = oneStep(() => 'saved');
+    const session = oneStep(() => 'saved');
     session.commitJourney('save');
-    const fired = session.fire('home.save', { source: 'agent' });
+    const fired = agentPress(session, 'home.save');
     if (!fired.ok) throw new Error('the save should have been fireable');
     const receipt = await fired.whenSettled;
     expect(receipt).toMatchObject({ effectStatus: 'performed', outcome: 'committed' });
@@ -213,6 +194,21 @@ describe('journey completion follows the current invocation, not an early commit
     expect(session.leaveJourney()?.status).toBe('cancelled');
   });
 
+  it('a report that names no press completes the step of the press that it fits', async () => {
+    const graph = buildNavigationGraph('workflow', {
+      pages: { home: { actions: { save: { does: 'Save', writes: ['saved'] } } } },
+      journeys: { save: { does: 'Save once', steps: ['save'] } },
+    });
+    const session = graph.createSession({ node: 'home', state: { saved: false }, onWarn: () => undefined });
+    session.registerActions('home', { handlers: { save: () => undefined } });
+    session.commitJourney('save');
+    const id = press(session, 'home.save');
+    session.updateState({ saved: true });
+    await session.settlementOf(id);
+    expect(session.transitions()[0]).toMatchObject({ id, attribution: { basis: 'signature-match' } });
+    expect(session.journeyStanding('save')).toMatchObject({ standing: 'done', evidence: { stepsDone: 1, stepsTotal: 1 } });
+  });
+
   it('a later inferred row cannot hide the actual declared-write attempt that rolled back', async () => {
     const graph = buildNavigationGraph('workflow', {
       pages: { home: { actions: { save: { does: 'Save', writes: ['saved'] } } } },
@@ -221,7 +217,7 @@ describe('journey completion follows the current invocation, not an early commit
     const session = graph.createSession({ node: 'home', state: { saved: false }, onWarn: () => undefined });
     session.registerActions('home', { handlers: { save: () => undefined } });
     session.commitJourney('save');
-    const fired = session.fire('home.save', { source: 'agent' });
+    const fired = agentPress(session, 'home.save');
     if (!fired.ok) throw new Error('the save should have been fireable');
     session.updateState({ saved: true }, { transitionId: fired.transition.id });
     const receipt = await fired.whenSettled;
@@ -251,7 +247,7 @@ describe('journey completion follows the current invocation, not an early commit
     session.commitJourney('save');
     session.updateState({ saved: true });
     expect(session.journeyPlan('save').steps[0].status).toBe('inferred-done');
-    const fired = session.fire('home.save', { source: 'agent' });
+    const fired = agentPress(session, 'home.save');
     if (!fired.ok) throw new Error('the real save should have been fireable');
     try {
       expect(fired.effectStatus).toBe('pending');
@@ -276,21 +272,18 @@ describe('journey completion follows the current invocation, not an early commit
     });
     const session = graph.createSession({ node: 'home', onWarn: () => undefined });
     session.registerActions('home', { handlers: { prepare: () => first.promise, save: () => second.promise } });
-    const port = serveToAgent(session);
-    const a = transitionId(port.call('workflow.journey.both', { step: 'prepare' }));
-    const ready = port.call('workflow.journey.both');
-    expect(readyIds(ready)).toContain('home.save'); // declared order remains preference, not a new execution gate
-    const b = transitionId(port.call('workflow.journey.both', { step: 'save' }));
+    session.commitJourney('both');
+    const a = press(session, 'home.prepare');
+    const save = session.journeyPlan('both').steps.find(step => step.affordanceId === 'home.save');
+    expect(save?.status).toBe('ready'); // declared order remains preference, not a new execution gate
+    const b = press(session, 'home.save');
     try {
       expect(session.journeyStanding('both').evidence).toMatchObject({ stepsDone: 0, stepsTotal: 2 });
-      expect(port.call('workflow.whats_here')['brief']).toContain('(0/2 steps done)');
-      expect(readyIds(port.call('workflow.journey.both'))).toEqual([]);
       first.resolve();
       await session.settlementOf(a);
       expect(session.journeyStanding('both')).toMatchObject({
         standing: 'in-progress', evidence: { step: 'home.save', stepsDone: 1, stepsTotal: 2 },
       });
-      expect(port.call('workflow.whats_here')['brief']).toContain('(1/2 steps done)');
     } finally {
       first.resolve();
       second.resolve();
@@ -315,7 +308,7 @@ describe('journey completion follows the current invocation, not an early commit
 
   it('a sensed human click keeps its existing completed-unobservable meaning', async () => {
     let calls = 0;
-    const { session } = oneStep(() => { calls++; });
+    const session = oneStep(() => { calls++; });
     const anchor = new FakeAnchor();
     const release = session.sense('home.save', contextful.sense(anchor));
     try {
@@ -337,13 +330,13 @@ describe('journey completion follows the current invocation, not an early commit
     }
   });
 
-  it('an approval hold is neither successful completion nor an invocation failure', () => {
+  it('a press that wants the yes of a person is neither successful completion nor an invocation failure', () => {
     let calls = 0;
-    const { session, port } = oneStep(() => { calls++; }, { confirm: true });
-    expect(port.call('workflow.journey.save', { step: 'save' })['judgment']).toBe('needs-confirm');
-    expect(port.call('workflow.journey.save', { step: 'save', confirm: true })['reason']).toBe('APPROVAL_REQUIRED');
+    const session = oneStep(() => { calls++; }, { confirm: true });
+    session.commitJourney('save');
+    expect(agentPress(session, 'home.save')).toMatchObject({ ok: false, reason: 'APPROVAL_REQUIRED' });
     expect(session.journeyStanding('save')).toMatchObject({
-      standing: 'awaiting-human', evidence: { stepsDone: 0, stepsTotal: 1 },
+      standing: 'in-progress', evidence: { stepsDone: 0, stepsTotal: 1 },
     });
     expect(calls).toBe(0);
     expect(session.frames()).toEqual([]);
@@ -351,10 +344,10 @@ describe('journey completion follows the current invocation, not an early commit
 
   it('a guard refusal is a blocked step, not a failed or completed execution', () => {
     let calls = 0;
-    const { session, port } = oneStep(() => { calls++; }, { guarded: true });
-    port.call('workflow.journey.save');
+    const session = oneStep(() => { calls++; }, { guarded: true });
+    session.commitJourney('save');
     session.updateState({ allowed: false }, { principal: 'system' });
-    expect(port.call('workflow.journey.save', { step: 'save' })['reason']).toBe('GUARD_FAILED');
+    expect(agentPress(session, 'home.save')).toMatchObject({ ok: false, reason: 'GUARD_FAILED' });
     expect(session.journeyStanding('save')).toMatchObject({
       standing: 'blocked', evidence: { stepsDone: 0, stepsTotal: 1 },
     });

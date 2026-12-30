@@ -19,8 +19,7 @@
  * before this documentation change — the taxonomy page and its meta entry do
  * not exist, the top-level order is the build/serve split, the merge-order
  * sentence lacks its link-actions clause in the homes that had not been amended,
- * and no page quoted the verify refusal, the no-input refusal or the
- * anti-narration line at all.
+ * and no page quoted the verify refusal or the no-input refusal at all.
  *
  * Pages are read BY ID (./doc-page.ts), never by folder: reorganising the
  * sidebar must not be able to redden a gate about content.
@@ -33,10 +32,14 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildNavigationGraph, fromRoutes, serveToAgent } from '../../src/index.js';
+import { createActions, createTrail } from 'foottrailjs';
+import { agentTools } from 'foottrailjs/tools';
+import { joinActionList } from '../../src/action-list/index.js';
+import { buildNavigationGraph, fromRoutes } from '../../src/index.js';
 import { VERIFY_FAILED_EXPLANATION } from '../../src/traverse/verify.js';
-import { checkNoInput } from '../../src/traverse/payload-shape.js';
+import { checkNoInput } from '../../src/traverse/no-input.js';
 import { docPage, readDocPage } from './doc-page.js';
+import { agentPress } from '../agent-press.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DOCS = path.join(REPO, 'docs-next', 'content', 'docs');
@@ -122,7 +125,7 @@ describe('the three contexts ARE the shape of the documentation', () => {
       'reading-an-action-row',
       'what-would-free-it',
       'how-to-reach',
-      'modes',
+      'two-tools',
     ]) {
       expect(filed, `${id} is not filed under any context`).toContain(id);
     }
@@ -145,22 +148,19 @@ describe('the three contexts ARE the shape of the documentation', () => {
   });
 
   /**
-   * THE TOOL LIST IS THE MAP — that page's own thesis — so the names it prints
-   * are a claim about the wire, and the migration note tells hosts to re-pin
-   * tool names on them. The block is ```ts twoslash, which gates the TYPES in
-   * it; the comment beside the call is prose, and prose is where this drifted:
-   * two of the four generics were shown unprefixed and the order was wrong.
+   * The names it prints are a claim about what an agent gets. The block is
+   * ```ts twoslash, which gates the TYPES in it; the comment beside the call is
+   * prose, and prose drifts.
    */
-  it('the tool list that page prints is the tool list the port serves', () => {
+  it('the tool list that page prints is the one an agent gets', () => {
     const graph = buildNavigationGraph('shop', {
       pages: { catalog: { actions: { 'add-to-cart': { does: 'Add the open dress to the cart' } } } },
-      journeys: { purchase: { does: 'Buy a dress end to end', steps: ['add-to-cart'] } },
     });
-    const served = serveToAgent(graph.createSession({ onWarn: () => undefined }))
-      .tools()
-      .map((tool) => tool.name)
-      .join(' · ');
-    expect(flatten(readDocPage('three-contexts'))).toContain(served);
+    const list = createActions(createTrail());
+    joinActionList(graph.createSession({ onWarn: () => undefined }), list);
+
+    const names = agentTools(list.agent()).tools.map((tool) => tool.name).join(' · ');
+    expect(flatten(readDocPage('three-contexts'))).toContain(`.tools; // ${names}`);
   });
 });
 
@@ -200,11 +200,12 @@ describe('the merge order is ONE sentence, identical in every home that quotes i
 
 describe('the Map & Walker sentence is ONE sentence, identical in every home that says it', () => {
   /**
-   * The family's vocabulary (1.10.0) is a claim made in five places at once —
-   * the front door, the docs page that teaches it, the feature-work map an
-   * agent reads before touching this repo, the LLM-facing surface page meant to
-   * be read INSTEAD of the source, and the source that owns the alias itself.
-   * A sentence repeated five times is a sentence that drifts four ways, and
+   * The family's vocabulary (1.10.0) is a claim made in four places at once —
+   * the docs page that teaches it, the feature-work map an agent reads before
+   * touching this repo, the LLM-facing surface page meant to be read INSTEAD of
+   * the source, and the source that owns the alias itself. (Since 6.0 the front
+   * door leads to the docs page and does not say it.)
+   * A sentence repeated four times is a sentence that drifts three ways, and
    * the ecosystem's whole argument is that the SAME pattern sits at three
    * altitudes: a wording that wanders here quietly makes it three patterns.
    *
@@ -212,7 +213,6 @@ describe('the Map & Walker sentence is ONE sentence, identical in every home tha
    * this goes red naming the home that drifted.
    */
   const homes = [
-    'README.md',
     docPage('map-and-walker'),
     'CLAUDE.md',
     'llms.txt',
@@ -230,7 +230,7 @@ describe('the Map & Walker sentence is ONE sentence, identical in every home tha
     return flat.slice(start, end + TAIL.length);
   };
 
-  it('all five homes carry byte-identical prose', () => {
+  it('all four homes carry byte-identical prose', () => {
     const [first, ...rest] = homes.map(sentenceIn);
     expect(first).toBe('declare the JourneyMap; the session is the Walker; the recording carries both');
     for (const [index, sentence] of rest.entries()) {
@@ -247,31 +247,15 @@ describe('the Map & Walker sentence is ONE sentence, identical in every home tha
     // The five moves, each named by what already answers it — not by a state
     // machine this library does not have.
     for (const answer of [
-      'whats_here',
-      'do_action',
-      'goesTo',
-      'focusHistory',
-      'journeyStanding',
-      'did_it_work',
-      'checkGraph',
+      '`look`',
+      '`ask`',
+      '`goTo`',
+      '`focusHistory`',
+      '`journeyStanding`',
+      '`settlementOf`',
+      '`checkGraph`',
     ])
       expect(page).toContain(answer);
-  });
-
-  it('the four served verbs it lists are the four the port actually serves', () => {
-    const graph = buildNavigationGraph('shop', {
-      pages: { catalog: { actions: { 'add-to-cart': { does: 'Add the open dress to the cart' } } } },
-      journeys: { purchase: { does: 'Buy a dress end to end', steps: ['add-to-cart'] } },
-    });
-    // The generics the port serves, minus the journey tools and the graph-id
-    // prefix a host binds them under: the VERBS, which is what the page names.
-    const served = serveToAgent(graph.createSession({ onWarn: () => undefined }))
-      .tools()
-      .map((tool) => tool.name.replace(/^shop[._]/, ''))
-      .filter((name) => !name.startsWith('journey'));
-    expect(served.sort()).toEqual(['did_it_work', 'do_action', 'whats_here', 'why']);
-    const page = flatten(readDocPage('map-and-walker'));
-    for (const verb of served) expect(page, `the page never names ${verb}`).toContain(verb);
   });
 });
 describe('the deepest-node rule is ONE sentence, identical in every home that says it', () => {
@@ -280,21 +264,20 @@ describe('the deepest-node rule is ONE sentence, identical in every home that sa
    * missing door. An app declared `tabs:`, reached for the obvious call —
    * `sync('run-detail.why')` — and the cursor went off-graph, serving nothing,
    * because actions are served from the PAGE. Its workaround was to mount the
-   * visible node and serve its own `lookingAt` beside the library's `youAreOn`.
+   * visible node and tell its agent of the deeper place on its own.
    *
    * So the rule has two halves that must travel together: sync is for pages,
    * and the deeper place has its OWN door that does not move what is served. A
-   * home that carries half of it teaches the workaround. Six homes is six ways
-   * to drift, which is exactly why it is pinned: the front door, the page that
-   * teaches the model, the feature-work map an agent reads before touching this
-   * repo, the LLM-facing surface page meant to be read INSTEAD of the source,
-   * and the two source files where the call and the declaration are written.
+   * home that carries half of it teaches the workaround. Five homes is five ways
+   * to drift, which is exactly why it is pinned: the page that teaches the
+   * model, the feature-work map an agent reads before touching this repo, the
+   * LLM-facing surface page meant to be read INSTEAD of the source, and the two
+   * source files where the call and the declaration are written.
    *
    * MUTATION PROOF: soften one word in any home ("sync the deepest node you
    * can") and this goes red naming the home that drifted.
    */
   const homes = [
-    'README.md',
     docPage('map-and-walker'),
     'CLAUDE.md',
     'llms.txt',
@@ -327,7 +310,7 @@ describe('the deepest-node rule is ONE sentence, identical in every home that sa
     return found;
   };
 
-  it('every copy in all six homes is byte-identical prose', () => {
+  it('every copy in all five homes is byte-identical prose', () => {
     const canonical =
       'Sync pages; observe the deeper place. `sync()` moves the walker and decides what is served; ' +
       '`observeFocus()` says which tab or area the reader is in. Declare containers, and report ' +
@@ -341,9 +324,9 @@ describe('the deepest-node rule is ONE sentence, identical in every home that sa
   });
 
   it('the before/after the page prints is the before/after the session produces', () => {
-    // The whole section turns on two facts blocks and one served shape. A page
-    // that PARAPHRASES them teaches a reader to expect a line the library never
-    // writes — the same failure as a doc quoting a reworded refusal.
+    // The whole section turns on these two. A page that PARAPHRASES them teaches
+    // a reader to expect a place the library never says — the same failure as a
+    // doc quoting a reworded refusal.
     const map = buildNavigationGraph('runs', {
       pages: {
         'run-detail': {
@@ -355,32 +338,16 @@ describe('the deepest-node rule is ONE sentence, identical in every home that sa
         },
       },
     });
-    const positionOf = (observe: boolean): string[] => {
-      const session = map.createSession({ node: 'run-detail', onWarn: () => undefined });
-      session.sync('run-detail');
-      if (observe) session.observeFocus('run-detail.why');
-      return session
-        .groundTruth()
-        .text.split('\n')
-        .filter((line) => line.startsWith('You are on') || line.startsWith('Focus'));
-    };
-
-    const page = flatten(readDocPage('map-and-walker'));
-    expect(positionOf(false)).toEqual(['You are on: run-detail.']);
-    expect(positionOf(true)).toEqual(['You are on: run-detail.', 'Focus: run-detail.why.']);
-    for (const line of positionOf(true)) expect(page).toContain(line);
-
-    // …and the served halves the page prints as JSON are the ones the port serves.
     const session = map.createSession({ node: 'run-detail', onWarn: () => undefined });
+    session.sync('run-detail');
+    const coarse = `{ "node": "${session.node}", "focus": "${session.focus}" }`;
     session.observeFocus('run-detail.why');
-    const here = serveToAgent(session).call('runs.whats_here', {});
-    expect({ youAreOn: here['youAreOn'], lookingAt: here['lookingAt'] }).toEqual({
-      youAreOn: 'run-detail',
-      lookingAt: 'run-detail.why',
-    });
-    // Quotes are formatting (flatten drops them); the two names beside each
-    // other in one served shape is the claim.
-    expect(page).toContain(flatten('{ "youAreOn": "run-detail", "lookingAt": "run-detail.why" }'));
+    const deepest = `{ "node": "${session.node}", "focus": "${session.focus}" }`;
+
+    expect(coarse).toBe('{ "node": "run-detail", "focus": "run-detail" }');
+    expect(deepest).toBe('{ "node": "run-detail", "focus": "run-detail.why" }');
+    const page = readDocPage('map-and-walker');
+    for (const place of [coarse, deepest]) expect(page).toContain(place);
   });
 
   it('the rule names all three doors, because no two of them are the same fact', () => {
@@ -388,37 +355,35 @@ describe('the deepest-node rule is ONE sentence, identical in every home that sa
     for (const door of ['session.show(', 'session.observeFocus(', 'session.sync(', 'session.updateState(']) {
       expect(page, `the page never names ${door}`).toContain(door);
     }
-    // The advisory that gates the authored half, the state-key line that is the
-    // same symptom one tier down, and the limit that is NOT cured here.
+    // The advisory that gates the authored half, the step that is the same
+    // symptom one tier down, and the limit that is NOT cured here.
     expect(page).toContain('unevidenceable-tab');
-    expect(page).toContain('system unknown changed');
+    expect(page).toContain('A step called `unknown`');
     expect(page).toContain('Known limit');
   });
 
-  it('the unattributed-state line the page quotes is the one the session prints', () => {
-    // `system unknown changed: …` is authored on the library's side (the floor
-    // for a report that named no stimulus and no principal). Reworded there and
-    // not here, and the page would be teaching a symptom nobody ever sees.
+  it('the unattributed step the page quotes is the one an agent reads', () => {
+    // The floor for a report that named no stimulus and no principal. Told in
+    // another way by a look and not here, and the page would be teaching a
+    // symptom nobody ever sees.
     const session = buildNavigationGraph('runs', {
       pages: { 'run-detail': { actions: { export: { does: 'Export this run as JSON' } } } },
     }).createSession({ node: 'run-detail', onWarn: () => undefined });
+    const list = createActions(createTrail());
+    joinActionList(session, list);
+    const agent = list.agent();
+    agent.look();
     session.updateState({ 'runDetail.activeTab': 'why', 'runDetail.selectedStep': 3 });
-    const row = session
-      .contextBrief()
-      .text.split('\n')
-      .find((entry) => entry.includes('changed:'))!;
-    // The ledger renders it as a bullet; the sentence is what a doc can quote.
-    const line = row.slice(row.indexOf('system'));
 
-    expect(line).toBe('system unknown changed: runDetail.activeTab, runDetail.selectedStep');
-    expect(flatten(readDocPage('map-and-walker'))).toContain(flatten(line));
+    const { happened } = agent.look();
+    expect(happened).toHaveLength(1);
+    expect(readDocPage('map-and-walker')).toContain(JSON.stringify(happened[0]));
   });
 });
 
 describe('a doc that quotes a refusal quotes the refusal the library emits', () => {
   const sessions = flatten(readDocPage('sessions'));
   const journeys = flatten(readDocPage('guarded-journeys'));
-  const grounding = flatten(readDocPage('grounding'));
   const graph = flatten(readDocPage('navigation-graph'));
 
   it('the verify refusal sentence is the authored constant', () => {
@@ -432,53 +397,10 @@ describe('a doc that quotes a refusal quotes the refusal the library emits', () 
     expect(graph).toContain(flatten(refusal.ok ? '' : refusal.issues));
   });
 
-  it('the facts header and the anti-narration line are the session’s own words', () => {
-    const session = buildNavigationGraph('gate', { pages: { home: {} } }).createSession();
-    const facts = session.groundTruth().text;
-    const header = flatten(facts.split('\n')[0]);
-    const nothingAttempted = 'No actions have been performed in this app this session.';
-
-    expect(facts).toContain(nothingAttempted); // the library still says it…
-    expect(journeys).toContain(header); // …and the pages quote it verbatim
-    expect(journeys).toContain(nothingAttempted);
-    expect(grounding).toContain(nothingAttempted);
-    // The ranking clause is the part that makes the block a floor, not an opinion.
-    expect(grounding).toContain(
-      'these lines are what actually happened; the conversation is a claim about them',
-    );
-  });
-
-  it('the pause sentences are the ones the port actually serves', () => {
-    // Two authored constants a doc quotes verbatim: the one that tells a model
-    // nothing happened, and the one that tells it a person — not a fix — is what
-    // is missing. Reworded in modes.ts and not in the page, and the page would be
-    // teaching a sentence no model ever receives.
-    const session = buildNavigationGraph('shop', {
-      pages: { checkout: { actions: { 'place-order': { does: 'Place the order', confirm: true } } } },
-    }).createSession({ node: 'checkout', onWarn: () => undefined });
-    const port = serveToAgent(session);
-    const asked = port.call('shop.do_action', { action: 'place-order' });
-    const paused = port.call('shop.did_it_work', { transitionId: asked['askId'] as string });
-
-    expect(flatten(readDocPage('receipts'))).toContain(flatten(String(asked['why'])));
-    // …and the page that teaches the whole surface quotes the same sentence.
-    expect(flatten(readDocPage('paused-not-failed'))).toContain(
-      flatten(String(asked['why'])),
-    );
-    expect(flatten(readDocPage('modes'))).toContain(
-      flatten('Paused, not failed: no outcome exists because nothing was fired.'),
-    );
-    expect(String(paused['howToAct'])).toContain(
-      'Paused, not failed: no outcome exists because nothing was fired.',
-    );
-  });
-
-  it('the arrival sentences are the ones the port actually serves', async () => {
-    // Two more authored constants quoted verbatim: what a navigation CLAIM means,
-    // and what an OBSERVATION of it means. These two carry the release's most
-    // easily-overstated fact — corroboration is not proof — so a rewording in
-    // modes.ts that never reached the page would leave the page teaching a
-    // stronger word than the model is ever handed.
+  it('the two words for an arrival are the ones that the record says', async () => {
+    // What a navigation CLAIM is called, and an OBSERVATION of it. These two carry
+    // the most easily-overstated fact — corroboration is not proof — so the page
+    // must not teach a stronger word than the record has.
     const session = buildNavigationGraph('shop', {
       pages: {
         catalog: { actions: { 'go-to-cart': { does: 'Open the cart', goTo: 'cart' } } },
@@ -486,63 +408,18 @@ describe('a doc that quotes a refusal quotes the refusal the library emits', () 
       },
     }).createSession({ node: 'catalog', onWarn: () => undefined });
     session.registerActions('catalog', { handlers: { 'go-to-cart': () => undefined } });
-    const port = serveToAgent(session);
-    const id = port.call('shop.do_action', { action: 'go-to-cart' })['transitionId'] as string;
-    await port.whenSettled(id);
+    const fired = agentPress(session, 'catalog.go-to-cart');
+    if (!fired.ok) throw new Error(fired.reason);
+    await fired.whenSettled;
+    const arrival = (): string | undefined =>
+      session.transitions().find(({ id }) => id === fired.transition.id)?.arrival;
 
-    const claimed = port.call('shop.did_it_work', { transitionId: id });
-    expect(claimed['arrival']).toBe('claimed');
+    const page = readDocPage('navigation-claims');
+    expect(arrival()).toBe('claimed');
+    expect(page).toContain("arrival();            // 'claimed'");
     session.sync('cart'); // the app's own report — the only thing that corroborates
-    const observed = port.call('shop.did_it_work', { transitionId: id });
-    expect(observed['arrival']).toBe('observed');
-
-    const page = flatten(readDocPage('navigation-claims'));
-    expect(page).toContain(flatten(String(claimed['arrivalMeans'])));
-    expect(page).toContain(flatten(String(observed['arrivalMeans'])));
-  });
-
-  it('the stale-actions line the facts block prints is the one the page quotes', () => {
-    // The page shows this line inside a code fence, as the thing a model will
-    // read. It is authored on the library's side, so a rewording that never
-    // reached the page would leave the page teaching a sentence nobody receives.
-    const session = buildNavigationGraph('desk', {
-      pages: { home: { actions: { look: { does: 'Look around' } } } },
-    }).createSession({ node: 'home', onWarn: () => undefined });
-    session.reportGap({
-      request: 'live action store read failed; serving bindings from before the failure',
-      principal: 'system',
-      actionsMayBeStale: true,
-    });
-    const line = session
-      .groundTruth()
-      .text.split('\n')
-      .find((row) => row.includes('could not re-read'))!;
-
-    expect(flatten(readDocPage('live-bindings'))).toContain(flatten(line));
-    // …and the row's own request — runtime text on any other source — does not cross.
-    expect(session.groundTruth().text).not.toContain('serving bindings from before');
-  });
-
-  it('the dead-end warning names the same three fixes the docs name', () => {
-    const warnings: string[] = [];
-    const graphWithNothing = buildNavigationGraph('trap', {
-      pages: { home: { actions: { look: { does: 'Look around' } } }, empty: {} },
-    });
-    const session = graphWithNothing.createSession({
-      node: 'home',
-      navigate: () => {
-        /* armed: materialisation is a live question */
-      },
-      onWarn: (message) => warnings.push(message),
-    });
-    session.sync('empty');
-
-    expect(warnings).toHaveLength(1);
-    const liveBindings = readDocPage('live-bindings');
-    for (const fix of ['registerActions', 'navigate:', 'crossLinks: true']) {
-      expect(warnings[0]).toContain(fix);
-      expect(liveBindings).toContain(fix);
-    }
+    expect(arrival()).toBe('observed');
+    expect(page).toContain("arrival();            // 'observed'");
   });
 });
 
@@ -586,7 +463,7 @@ describe('the minted-destination cookbook quotes the refusals it teaches around'
   it('the shape the page teaches really works — a paramful PAGE is legal, and its claim is served', () => {
     // The page is a cookbook, so the recipe is run rather than described: a page
     // whose route carries a param compiles, an element-bound control claims it,
-    // and the claim reaches the row a model reads.
+    // and the claim stands on the row.
     const graph = buildNavigationGraph('desk', {
       pages: {
         orders: {
@@ -605,18 +482,16 @@ describe('the minted-destination cookbook quotes the refusals it teaches around'
     const session = graph.createSession({ node: 'orders', onWarn: () => undefined });
     session.registerActions('orders', { handlers: { 'place-order': () => ({ orderId: '8fa2' }) } });
 
-    const row = serveToAgent(session).call('desk.whats_here', {})['actions'] as Record<string, unknown>[];
-    expect(row[0]!['goesTo']).toBe('order-detail');
+    expect(session.available().edges[0]!.navigatesTo).toBe('order-detail');
     // …and the address the app mints is what the route table reads back.
     expect(session.sync('order-detail').node).toBe('order-detail');
   });
 });
 
-describe('the reading guide documents every stamp a served row can carry', () => {
+describe('the reading guide documents every key a row can carry', () => {
   // The ask this page answers was for a `kind` enum. It was declined because the
   // kinds COMPOSE — so the page's claim is that the stamps ARE the taxonomy, and
-  // a stamp the row can carry that the page never names would falsify exactly
-  // that. Add a key to edgeData and this goes red naming it.
+  // a key the row can carry that the page never names would falsify exactly that.
   const page = readDocPage('reading-an-action-row');
 
   it('the four that compose are all true of one control at one moment', () => {
@@ -639,15 +514,17 @@ describe('the reading guide documents every stamp a served row can carry', () =>
     const session = graph.createSession({ node: 'checkout', state: { 'checkout.address': '' } });
     session.registerActions('checkout', { handlers: { pay: () => undefined }, busy: { pay: 'Charging your card…' } });
 
-    const row = (serveToAgent(session).call('shop.whats_here', {})['actions'] as Record<string, unknown>[])[0]!;
-    expect(row).toMatchObject({ goesTo: 'receipt', highEffect: true, enabled: false, busy: 'Charging your card…' });
+    const row = session.available().edges[0]!;
     // The page's headline example is that row, so it has to BE that row.
-    for (const [key, value] of Object.entries(row)) {
-      expect(page, `the page's example no longer shows ${key}`).toContain(`"${key}": ${JSON.stringify(value)}`);
+    const shown = { navigatesTo: 'receipt', highEffect: true, enabled: false, busy: 'Charging your card…' };
+    expect(row).toMatchObject({ affordanceId: 'checkout.pay', description: 'Pay for the order', ...shown });
+    for (const key of ['affordanceId', 'description', ...Object.keys(shown)] as const) {
+      const value = JSON.stringify(row[key as keyof typeof row]);
+      expect(page, `the page's example no longer shows ${key}`).toContain(`"${key}": ${value}`);
     }
   });
 
-  it('every stamp key on a real row is named in the table', () => {
+  it('every key on a real row is named on the page', () => {
     const graph = buildNavigationGraph('desk', {
       pages: {
         home: {
@@ -665,38 +542,16 @@ describe('the reading guide documents every stamp a served row can carry', () =>
     session.registerActions('home.cards', { instance: 'c-1', handlers: { remove: () => undefined } });
     session.declareHolds('home.box', () => 'a draft');
 
-    const rows = serveToAgent(session).call('desk.whats_here', {})['actions'] as Record<string, unknown>[];
-    const stamps = new Set(rows.flatMap((row) => Object.keys(row)));
-    // The two identity keys are described in prose, not as stamps.
-    stamps.delete('action');
-    stamps.delete('does');
-    expect(stamps.size).toBeGreaterThan(3); // a passing gate over an empty set is not a gate
+    const keys = new Set(session.available().edges.flatMap((row) => Object.keys(row)));
+    expect(keys.size).toBeGreaterThan(3); // a passing gate over an empty set is not a gate
 
-    for (const stamp of stamps) {
-      expect(page, `the reading guide never names the '${stamp}' stamp`).toContain(`**\`${stamp}`);
+    for (const key of keys) {
+      expect(page, `the reading guide never names '${key}'`).toContain(`**\`${key}`);
     }
   });
 });
 
-describe('the async recipe and the page under it teach the same sentences', () => {
-  it('the page that names the ask-book arm quotes the sentence the port serves', () => {
-    // waiting-for-the-app now names the fifth kind of waiting — a person — and
-    // prints the howToAct a caller receives. It is an authored constant, so a
-    // rewording that never reached the page leaves the page teaching a sentence
-    // nobody is handed.
-    const session = buildNavigationGraph('shop', {
-      pages: { checkout: { actions: { 'place-order': { does: 'Place the order', confirm: true } } } },
-    }).createSession({ node: 'checkout', onWarn: () => undefined });
-    const port = serveToAgent(session);
-    const asked = port.call('shop.do_action', { action: 'place-order' });
-    const paused = port.call('shop.did_it_work', { transitionId: asked['askId'] as string });
-
-    expect(paused['judgment']).toBe('awaiting-human');
-    expect(flatten(readDocPage('waiting-for-the-app'))).toContain(
-      flatten(String(paused['howToAct'])),
-    );
-  });
-
+describe('the async recipe and the page under it know of each other', () => {
   it('the recipe points at the reference and the reference points back', () => {
     // Two pages over one subject is a maintenance hazard unless each says what
     // the other is for. Both directions are asserted so neither can be orphaned
@@ -760,11 +615,10 @@ describe('the homepage says the same true things to both readers', () => {
 
 describe('the already-true rule is ONE sentence, identical in every home that says it', () => {
   /**
-   * 1.12.0's rule is a claim made in six places at once — the front door, the
-   * page that teaches it, the feature-work map an agent reads before touching
-   * this repo, the LLM-facing surface page meant to be read INSTEAD of the
-   * source, the module that owns the rule, and the types that publish its
-   * marker. The last of those says it TWICE (once on the row, once on the fire
+   * 1.12.0's rule is a claim made in five places at once — the page that teaches
+   * it, the feature-work map an agent reads before touching this repo, the
+   * LLM-facing surface page meant to be read INSTEAD of the source, the module
+   * that owns the rule, and the types that publish its marker. The last of those says it TWICE (once on the row, once on the fire
    * result), which is the case the 1.11.0 pin was widened for: a pin that read
    * only the first copy would let the second rot in silence.
    *
@@ -772,7 +626,6 @@ describe('the already-true rule is ONE sentence, identical in every home that sa
    * holds") and this goes red naming the home that drifted.
    */
   const homes = [
-    'README.md',
     docPage('already-true'),
     'CLAUDE.md',
     'llms.txt',
@@ -795,7 +648,7 @@ describe('the already-true rule is ONE sentence, identical in every home that sa
     return found;
   };
 
-  it('every copy in all six homes is byte-identical prose', () => {
+  it('every copy in all five homes is byte-identical prose', () => {
     const canonical =
       'Matching verify conditions are fire-time evidence, not an action result. When an action\'s declarative verify ' +
       'contract covers every key it declares it writes and already holds at fire time, the fire ' +
@@ -813,9 +666,8 @@ describe('the already-true rule is ONE sentence, identical in every home that sa
     expect(sentencesIn('src/atom/types.ts')).toHaveLength(2);
   });
 
-  it('the page quotes the sentence the PORT actually serves to a model', () => {
-    // The live-port mechanic, not a copied string: the page's jsonc block is
-    // asserted against the bytes a real already-true fire hands back.
+  it('the evidence that the page prints is what a fire hands back', () => {
+    // By a real already-true fire, not a copied string.
     const graph = buildNavigationGraph('desk', {
       pages: {
         workspace: {
@@ -838,12 +690,14 @@ describe('the already-true rule is ONE sentence, identical in every home that sa
       group: 'workspace',
       handlers: { 'workspace.open-billing': () => undefined },
     });
-    const served = serveToAgent(session, { source: 'agent' }).call('desk.do_action', {
-      action: 'open-billing',
-    });
-    const why = served['why'] as string;
-    expect(why).toContain('held before this action fired');
-    expect(flatten(readDocPage('already-true'))).toContain(flatten(why));
+    const fired = agentPress(session, 'workspace.open-billing');
+    if (!fired.ok) throw new Error(fired.reason);
+
+    expect(fired.alreadyTrue).toHaveLength(1);
+    const squeeze = (text: string): string => text.replace(/\s+/g, '');
+    expect(squeeze(readDocPage('already-true'))).toContain(
+      squeeze(`"alreadyTrue": ${JSON.stringify(fired.alreadyTrue)}`),
+    );
   });
 });
 

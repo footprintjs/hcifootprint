@@ -1,7 +1,7 @@
 /**
  * The panel wall.
  *
- * THE LAW OF THIS FILE: no panel states a fact the session did not return. Every
+ * THE LAW OF THIS FILE: no panel states a fact the session or the one list did not return. Every
  * number, marker, refusal and receipt below is read from a live call — and each
  * panel header names the call it came from, so anything on screen can be checked
  * against the API by hand. Where a field was absent, nothing is rendered: an
@@ -9,9 +9,10 @@
  */
 import { identityOf } from '../app/actions.js';
 import type { Desk } from '../desk/wiring.js';
+import { offersIn } from '../desk/words.js';
 import { backlogOf } from '../panels/backlog.js';
 import { rackOf } from '../panels/rack.js';
-import { confirmLinesOf, receiptsOf } from '../panels/receipts.js';
+import { receiptOf } from '../panels/receipts.js';
 import { useSessionTick } from './hooks.js';
 
 const RECENT = 12;
@@ -22,7 +23,7 @@ export function PanelWall({ desk }: { desk: Desk }): React.JSX.Element {
   useSessionTick(desk);
   return (
     <div className="wall">
-      <PositionPanel desk={desk} />
+      <LookPanel desk={desk} />
       <SourcesPanel desk={desk} />
       <ToolRackPanel desk={desk} />
       <BacklogPanel desk={desk} />
@@ -31,14 +32,19 @@ export function PanelWall({ desk }: { desk: Desk }): React.JSX.Element {
   );
 }
 
-function PositionPanel({ desk }: { desk: Desk }): React.JSX.Element {
-  const brief = desk.session.contextBrief();
+function LookPanel({ desk }: { desk: Desk }): React.JSX.Element {
+  // A new assistant, as each message gets one. To make it and let it look changes nothing.
+  const look = desk.list.agent().look();
   return (
     <section className="panel">
       <h2>
-        Where the agent thinks it is <code>contextBrief()</code>
+        What an assistant reads first <code>look()</code>
       </h2>
-      <pre className="brief">{brief.text}</pre>
+      <pre className="brief">{offersIn(look)}</pre>
+      <details>
+        <summary>all of it, as the model gets it</summary>
+        <pre className="call">{JSON.stringify(look, null, 2)}</pre>
+      </details>
       <p className="meta">
         node <code>{desk.session.node}</code> · cursor version <code>{desk.session.version}</code> · structure
         version <code>{desk.session.structureVersion}</code>
@@ -100,7 +106,7 @@ function ToolRackPanel({ desk }: { desk: Desk }): React.JSX.Element {
   return (
     <section className="panel">
       <h2>
-        What the agent can reach <code>available()</code>
+        What the session offers <code>available()</code>
       </h2>
       {rack.rows.length === 0 ? <p className="meta">Nothing is offered here.</p> : null}
       <ul className="rack">
@@ -125,30 +131,30 @@ function ToolRackPanel({ desk }: { desk: Desk }): React.JSX.Element {
         Markers describe the ACTION id. A ticket row is wired per instance
         (<code>…reply-to-ticket[t-51]</code>), which the bare id knows nothing about — so a rows-only action reads
         <code> materialized: false</code> here while its rows fire perfectly. Per-row truth shows up where it is
-        known: in the fire's own result.
+        known: in the answer to whoever asks for that row.
       </p>
     </section>
   );
 }
 
 function BacklogPanel({ desk }: { desk: Desk }): React.JSX.Element {
-  const backlog = backlogOf(desk.session.gaps());
+  const groups = backlogOf(desk.refusals, desk.session.gaps());
   return (
     <section className="panel">
       <h2>
-        What is missing <code>gaps()</code>
+        What is missing <code>trail.subscribe()</code> · <code>gaps()</code>
       </h2>
-      {backlog.clusters.length === 0 ? (
-        <p className="meta">Nothing has been refused yet.</p>
+      {groups.length === 0 ? (
+        <p className="meta">Nothing has been asked for in vain yet.</p>
       ) : (
         <ul className="clusters">
-          {backlog.clusters.map((cluster) => (
-            <li key={`${cluster.gesture}:${cluster.reason}`}>
-              <span className="chip want">gesture: {cluster.gesture}</span>
-              <span className="chip">{cluster.reason}</span>
-              <span className="chip">×{cluster.count}</span>
+          {groups.map((group) => (
+            <li key={`${group.gesture}:${group.reason}`}>
+              <span className="chip want">gesture: {group.gesture}</span>
+              <span className="chip">{group.reason}</span>
+              <span className="chip">×{group.count}</span>
               <div className="ids">
-                {cluster.actions.map((action) => (
+                {group.actions.map((action) => (
                   <code key={action}>{action}</code>
                 ))}
               </div>
@@ -157,53 +163,31 @@ function BacklogPanel({ desk }: { desk: Desk }): React.JSX.Element {
         </ul>
       )}
       <p className="note">
-        {backlog.total} rows. A cluster with a gesture is a work item — that gesture has no wiring. A cluster with
-        gesture <code>none</code> is not: the desk refused for a reason of its own.
+        A group with a gesture is a work item: nobody has wired that gesture. One with gesture <code>none</code> is
+        not: the desk refused for a reason of its own.
       </p>
     </section>
   );
 }
 
 function ReceiptsPanel({ desk }: { desk: Desk }): React.JSX.Element {
-  const receipts = receiptsOf(desk.session.transitions()).slice(-RECENT).reverse();
-  const confirms = confirmLinesOf(desk.session.confirms()).slice(-4).reverse();
+  const receipts = desk.trail.steps().slice(-RECENT).reverse().map(receiptOf);
   return (
     <section className="panel">
       <h2>
-        What happened <code>transitions()</code> · <code>confirms()</code>
+        What happened <code>trail.steps()</code>
       </h2>
-      {confirms.length > 0 ? (
-        <ul className="confirms">
-          {confirms.map((line) => (
-            <li key={`${line.askId}:${line.kind}`}>
-              <span className="chip">{line.kind}</span> <code>{line.affordanceId}</code>
-              <ul>
-                {line.willDo.map((said) => (
-                  <li key={said}>{said}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {receipts.length === 0 ? <p className="meta">Nothing has happened yet.</p> : null}
       <ul className="receipts">
         {receipts.map((receipt) => (
           <li key={receipt.id}>
             <span className={receipt.who === 'agent' ? 'chip agent' : 'chip'}>{receipt.who}</span>
             <code>{receipt.what}</code>
-            <span className="chip">{receipt.outcome}</span>
-            {receipt.flags.map((flag) => (
-              <span className="chip" key={flag}>
-                {flag}
+            <span className="chip">{receipt.ended}</span>
+            {receipt.notes.map((note) => (
+              <span className="chip" key={note}>
+                {note}
               </span>
             ))}
-            {receipt.produced !== undefined ? (
-              <details>
-                <summary>produced</summary>
-                <pre>{JSON.stringify(receipt.produced, null, 2)}</pre>
-              </details>
-            ) : null}
           </li>
         ))}
       </ul>

@@ -1,7 +1,7 @@
 /**
  * `humanDecides` — A STEP A PERSON DECIDES, disclosed and never enforced.
  *
- * `requireHumanApproval` answers "may the agent ACT". This answers a different
+ * `confirm: true` answers "may the agent ACT". This answers a different
  * question: some choices are the person's to MAKE — which plan, which shipping
  * speed, whether to sell at all — and the agent's correct move there is to
  * present options and stop. Before this, a model met a choice control like any
@@ -36,7 +36,9 @@
  * - Stamp `humanDecides: false` on undeclared rows → 2 red (presence law).
  */
 import { describe, expect, it, vi } from 'vitest';
-import { GraphValidationError, buildNavigationGraph, serveToAgent } from '../src/index.js';
+import { createActions, createTrail } from 'foottrailjs';
+import { GraphValidationError, buildNavigationGraph } from '../src/index.js';
+import { joinActionList } from '../src/action-list/index.js';
 import { ABOUT_MAX } from '../src/graph/guards.js';
 import type {
   Binding,
@@ -442,7 +444,7 @@ describe('T-A3 unknown-is-not-not-yet', () => {
     expect(unknown).not.toBe(no);
   });
 
-  it('carries through the frame row and the standing evidence unchanged', () => {
+  it('carries through the row and the standing evidence unchanged', () => {
     const session = checkoutSession({ state: { 'checkout.address': '' } });
     session.commitJourney('buy', { source: 'agent' });
     const fired = session.fire(ADDRESS, { source: 'user', invoke: false });
@@ -450,58 +452,20 @@ describe('T-A3 unknown-is-not-not-yet', () => {
     session.updateState({ 'checkout.address': '12 Elm Row' }, { transitionId: fired.transition.id });
 
     expect(session.journeyStanding('buy').evidence.made).toBe('unknown');
-    const port = serveToAgent(session);
-    const result = port.call('shop.journey.buy');
-    expect(result['withTheHuman']).toEqual([
-      { step: CHOOSE, made: 'unknown', about: SHIPPING_ABOUT },
-    ]);
+    expect(session.decisions()[0]).toMatchObject({ made: 'unknown', about: SHIPPING_ABOUT });
   });
 });
 
 describe('T-A4 chat-done-cannot-launder', () => {
-  it('no Mode B door reaches updateState — the port has four members and none is one', () => {
-    const port = serveToAgent(checkoutSession());
-    expect(Object.keys(port).sort()).toEqual(['call', 'settledAnswer', 'tools', 'whenSettled']);
-    const toolNames = port.tools().map((tool) => tool.name);
-    expect(toolNames).not.toContain('update_state');
-    expect(JSON.stringify(port.tools())).not.toContain('updateState');
-  });
-
-  it('a conversation with no delta changes nothing', () => {
+  it('a conversation with no delta changes nothing', async () => {
     const session = checkoutSession();
-    const port = serveToAgent(session);
+    const list = createActions(createTrail());
+    joinActionList(session, list);
+    const agent = list.agent();
     const before = session.decisions();
-    port.call('shop.whats_here');
-    port.call('shop.whats_here', { sinceVersion: 0 });
-    port.call('shop.why', { key: 'checkout.shipping' });
+    agent.look();
+    expect(await agent.ask('hci.why', { key: 'checkout.shipping' })).toMatchObject({ ended: 'done' });
     expect(session.decisions()).toEqual(before);
-  });
-
-  it('a PORT fire that satisfies doneWhen is disclosed as the AGENT’s', async () => {
-    let session = checkoutSession();
-    session = checkoutSession({
-      handlers: {
-        'enter-address': () => undefined,
-        'choose-shipping-speed': () => session.updateState({ 'checkout.shipping': 'express' }),
-        'place-order': () => undefined,
-      },
-    });
-    const port = serveToAgent(session);
-    port.call('shop.do_action', { action: 'choose-shipping-speed' });
-    await tick();
-    // v1 is DISCLOSURE: the fire succeeded, and the book says who did it.
-    expect(session.decisions()[0]).toMatchObject({ made: true, madeBy: 'agent' });
-  });
-
-  it('a port constructed as the user cannot make a chat report into a person’s decision', () => {
-    // Even a port stamped 'user' has no door here: `call` routes to fire/why/
-    // whats_here, and none of them writes state. The delta still has to come
-    // from the app.
-    const session = checkoutSession();
-    const port = serveToAgent(session, { source: 'user' });
-    port.call('shop.whats_here');
-    expect(session.decisions()[0].made).toBe(false);
-    expect(Object.hasOwn(session.decisions()[0], 'madeBy')).toBe(false);
   });
 });
 
@@ -602,28 +566,6 @@ describe('T-A7 never-auto-fires', () => {
   });
 });
 
-describe('T-A8 no-card-no-ids', () => {
-  it('a decision mints no ask, no askId, no card, no receipts', () => {
-    const session = checkoutSession();
-    session.commitJourney('buy', { source: 'agent' });
-    session.updateState({ 'checkout.shipping': 'express' }, { principal: 'user' });
-
-    expect(session.asks()).toEqual([]);
-    expect(session.confirms()).toEqual([]);
-    const row = session.decisions()[0];
-    expect(Object.hasOwn(row, 'askId')).toBe(false);
-    expect(Object.hasOwn(row, 'transitionId')).toBe(false);
-    expect(Object.hasOwn(row, 'receipts')).toBe(false);
-  });
-
-  it('the held rows carry no such keys either — there is nothing to ask did_it_work about', () => {
-    const session = checkoutSession();
-    const port = serveToAgent(session);
-    const held = (port.call('shop.journey.buy')['withTheHuman'] as Array<Record<string, unknown>>)[0];
-    expect(Object.keys(held).sort()).toEqual(['about', 'made', 'step']);
-  });
-});
-
 describe('T-A10 no-timer-anywhere', () => {
   it('no advance of an injected clock changes made, madeBy, a list, or a standing', () => {
     let clock = 1_000;
@@ -631,47 +573,17 @@ describe('T-A10 no-timer-anywhere', () => {
     session.commitJourney('buy', { source: 'agent' });
     session.updateState({ 'checkout.shipping': 'express' }, { principal: 'user' });
 
-    const port = serveToAgent(session);
     const before = {
       decisions: session.decisions(),
       standing: session.journeyStanding('buy'),
-      frame: port.call('shop.journey.buy'),
+      plan: session.journeyPlan('buy'),
     };
 
     clock += 1_000 * 60 * 60 * 24 * 365; // a year
 
     expect(session.decisions()).toEqual(before.decisions);
     expect(session.journeyStanding('buy')).toEqual(before.standing);
-    expect(port.call('shop.journey.buy')).toEqual(before.frame);
-  });
-});
-
-describe('T-A11 vocabulary-firewall', () => {
-  it('about never enters groundTruth(), and neither does any app runtime string', () => {
-    const session = checkoutSession();
-    const facts = session.groundTruth().text;
-    expect(facts).toContain('A decision is with the human');
-    expect(facts).not.toContain(SHIPPING_ABOUT);
-    expect(facts).not.toContain('express');
-  });
-
-  it('the approval words never appear on a decision surface', () => {
-    const session = checkoutSession();
-    session.updateState({ 'checkout.shipping': 'express' }, { principal: 'user' });
-    const serialized = JSON.stringify(session.decisions());
-    for (const word of ['askId', 'approved', 'declined', 'spent', 'stale', 'APPROVAL_']) {
-      expect(serialized).not.toContain(word);
-    }
-  });
-
-  it('…and this note’s words never appear on an approval surface', () => {
-    const session = checkoutSession({ graph: checkout({ confirmPlaceOrder: true }) });
-    session.updateState({ 'checkout.shipping': 'express' }, { principal: 'user' });
-    session.confirmAsk(PLACE, { source: 'agent' });
-    const serialized = JSON.stringify([session.asks(), session.confirms()]);
-    for (const word of ['made', 'madeBy', 'with-the-human', 'humanDecides']) {
-      expect(serialized).not.toContain(word);
-    }
+    expect(session.journeyPlan('buy')).toEqual(before.plan);
   });
 });
 
@@ -682,8 +594,9 @@ describe('T-A12 frozen-unions-stay-frozen', () => {
   it('FireResult["reason"] is byte-identical — enforcement minted no refusal', () => {
     const pin: Exact<
       Extract<FireResult, { ok: false }>['reason'],
+      // Who brings the press of an agent, and nothing about whose choice it is.
+      | 'LIST_REQUIRED'
       | 'UNKNOWN_AFFORDANCE'
-      | 'STALE_CURSOR'
       | 'NOT_ON_NODE'
       | 'GUARD_FAILED'
       | 'PAYLOAD_INVALID'
@@ -695,19 +608,7 @@ describe('T-A12 frozen-unions-stay-frozen', () => {
       | 'TOOL_DISABLED'
       | 'NOT_MATERIALIZED'
       | 'APPROVAL_REQUIRED'
-      | 'APPROVAL_SPENT'
-      | 'APPROVAL_MISMATCH'
-      | 'APPROVAL_STALE'
-      | 'APPROVAL_DECLINED'
-      // revokeAsk (the ask book's third word) grew the union by exactly this
-      // one — a conscious act, recorded here, exactly what the pin is for.
-      | 'APPROVAL_REVOKED'
-      // Freshness and single-flight, each a conscious act recorded the same way.
-      | 'OFFER_REQUIRED'
-      | 'OFFER_NOT_ON_RECORD'
-      | 'WORLD_MOVED'
-      | 'ACKNOWLEDGEMENT_REQUIRED'
-      | 'ACKNOWLEDGEMENT_STALE'
+      // Single-flight, a conscious act recorded here, exactly what the pin is for.
       | 'PRIOR_FIRE_PENDING'
       // mode 'once' (the receipt survives settlement) — a conscious act,
       // recorded here like every other growth this pin has witnessed.
@@ -730,8 +631,8 @@ describe('T-A12 frozen-unions-stay-frozen', () => {
   it('GapRecord["rejectionReason"] is byte-identical — the two grow only in lockstep', () => {
     const pin: Exact<
       NonNullable<GapRecord['rejectionReason']>,
+      | 'LIST_REQUIRED'
       | 'UNKNOWN_AFFORDANCE'
-      | 'STALE_CURSOR'
       | 'NOT_ON_NODE'
       | 'GUARD_FAILED'
       | 'PAYLOAD_INVALID'
@@ -744,17 +645,6 @@ describe('T-A12 frozen-unions-stay-frozen', () => {
       | 'NOT_MATERIALIZED'
       | 'ENTRY_NOT_MATERIALIZED'
       | 'APPROVAL_REQUIRED'
-      | 'APPROVAL_SPENT'
-      | 'APPROVAL_MISMATCH'
-      | 'APPROVAL_STALE'
-      | 'APPROVAL_DECLINED'
-      // grown with FireResult above, in lockstep — revokeAsk's refusal word.
-      | 'APPROVAL_REVOKED'
-      | 'OFFER_REQUIRED'
-      | 'OFFER_NOT_ON_RECORD'
-      | 'WORLD_MOVED'
-      | 'ACKNOWLEDGEMENT_REQUIRED'
-      | 'ACKNOWLEDGEMENT_STALE'
       | 'PRIOR_FIRE_PENDING'
       // mode 'once', in lockstep with FireResult above.
       | 'DUPLICATE_EXECUTION'
@@ -795,11 +685,9 @@ describe('T-A12 frozen-unions-stay-frozen', () => {
       JourneyStanding['standing'],
       | 'done'
       | 'in-progress'
-      | 'awaiting-human'
       | 'with-the-human'
       | 'blocked'
       | 'failed'
-      | 'declined'
     > = true;
     expect(standing).toBe(true);
     // The runtime half: no frozen union ever answers with the new word.

@@ -155,25 +155,37 @@ describe('“that journey never finished”', () => {
         'place-order': () => ({ patch: { cartCount: 0 } }),
       },
     });
-    await app.agent.journey('purchase');
-    await app.agent.journey('purchase', { step: 'add-to-cart' });
-    await app.agent.journey('purchase', { step: 'go-to-cart' });
-    await app.agent.journey('purchase', { step: 'checkout' });
-    await app.agent.journey('purchase', { step: 'place-order', confirm: true });
-    await app.agent.journey('purchase');
+    app.session.commitJourney('purchase');
+    for (const step of ['add-to-cart', 'go-to-cart', 'checkout', 'place-order']) await app.user.fire(step);
+    app.session.leaveJourney();
     expect(() => app.expectJourneyCompleted('purchase')).not.toThrow();
   });
 
-  it('reports the fate the journey DID meet, rather than only that it is not “completed”', async () => {
+  it('says that it is still open, and what ends it, when all is done and nobody has left it', async () => {
+    const app = testApp<ShopState>(shopGraph(), {
+      initialState: shopInitial,
+      resolvers: { ...resolvers, 'place-order': () => ({ patch: { cartCount: 0 } }) },
+    });
+    app.session.commitJourney('purchase');
+    for (const step of ['add-to-cart', 'go-to-cart', 'checkout', 'place-order']) await app.user.fire(step);
+
+    expect(() => app.expectJourneyCompleted('purchase')).toThrow(
+      /but its frames were: open \(session\.leaveJourney\(\) ends it\)\./,
+    );
+    app.session.leaveJourney();
+    expect(() => app.expectJourneyCompleted('purchase')).not.toThrow();
+  });
+
+  it('reports the fate the journey DID meet, rather than only that it is not “completed”', () => {
     const app = testApp(
-      buildNavigationGraph('two-ways', {
-        pages: { home: { actions: { a: { does: 'A', writes: ['x'] }, b: { does: 'B', writes: ['y'] } } } },
-        journeys: { first: { does: 'First', steps: ['a'] }, second: { does: 'Second', steps: ['b'] } },
+      buildNavigationGraph('one-way', {
+        pages: { home: { actions: { a: { does: 'A', writes: ['x'] } } } },
+        journeys: { first: { does: 'First', steps: ['a'] } },
       }),
       { initialState: {} },
     );
-    await app.agent.journey('first');
-    await app.agent.journey('second'); // walking away closes the first one
+    app.session.commitJourney('first');
+    app.session.leaveJourney(); // before anything was done
     expect(() => app.expectJourneyCompleted('first')).toThrow(
       /expected journey “first” to have completed, but its frames were: cancelled/,
     );

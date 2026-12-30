@@ -120,16 +120,20 @@ describe('transition attribution', () => {
       connectAction(runtime, agentOnly, { node: 'panel', invokedBy: 'user' }),
     ).toThrow(/declares invokedBy 'user', but action definition 'panel\.agent-only' may be invoked only by agent/);
     expect(runtime.bindings()).toEqual([]);
-    const connection = connectAction(runtime, agentOnly, {
-      node: 'panel',
-      invokedBy: 'agent',
-    });
-    expect(connection.invoke().transition.principal).toBe('agent');
+    connectAction(runtime, agentOnly, { node: 'panel' });
+    const port = runtime.forPrincipal('agent');
+    expect(port.invoke(port.offers(agentOnly)[0]!).transition.principal).toBe('agent');
   });
 
-  it('refuses invokedBy unknown and anything that is not a principal', () => {
+  it('refuses invokedBy agent, unknown and anything that is not a principal', () => {
     const runtime = createActionRuntime();
     const action = refetchAction();
+    expect(() =>
+      connectAction(runtime, action, {
+        node: 'panel',
+        invokedBy: 'agent' as never,
+      }),
+    ).toThrow(/an agent does not press a connection itself.*action list/);
     expect(() =>
       connectAction(runtime, action, {
         node: 'panel',
@@ -142,6 +146,7 @@ describe('transition attribution', () => {
         invokedBy: 'robot' as never,
       }),
     ).toThrow(/principal must be user, agent, system, or unknown/);
+    expect(runtime.bindings()).toEqual([]);
   });
 
   it('is never read off humanReporting', () => {

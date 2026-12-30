@@ -75,7 +75,8 @@ export class Telling {
     this.#isAwaited = false;
     this.#told = ended;
     if (ended !== 'done') return { [ended]: why };
-    return { changes: this.#isAll() ? {} : undefined, say: atRest.produced };
+    // Most functions tell their change first, and give something back after that. So the row knows more than `atRest`.
+    return { changes: this.#isAll() ? {} : undefined, say: this.row.produced };
   }
   /** A pop-up came in between, and the list waits no more. So the end is said here, like that of any other press. */
   goesOn(): Told {

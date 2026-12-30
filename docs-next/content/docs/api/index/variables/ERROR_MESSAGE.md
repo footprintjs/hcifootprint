@@ -6,7 +6,7 @@ title: ERROR_MESSAGE
 
 > `const` **ERROR\_MESSAGE**: `"error.message"` = `'error.message'`
 
-Defined in: [src/contextful/types.ts:53](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L53)
+Defined in: [src/contextful/types.ts:58](https://github.com/footprintjs/hcifootprint/blob/main/src/contextful/types.ts#L58)
 
 The name that opens the failure MESSAGE, and the one reserved word
 [ContextfulOptions.include](/api/index/interfaces/ContextfulOptions#include) understands.

@@ -45,7 +45,7 @@ export class GraphValidationError extends Error {
   }
 }
 
-/** Segment names become path/registry/MCP identities — keep the delimiters out. */
+/** Segment names become path and registry identities — keep the delimiters out. */
 const BAD_SEGMENT = /[.[\]#/|]/;
 
 /** Which of the two ways a name fails the segment law — or nothing, if it is usable. */
@@ -337,8 +337,8 @@ export function validateHumanDecides(owner: string, value: unknown): void {
  * they meant to allow, and the failure would be silent, at run time, in the
  * fail-closed direction. So it dies at the keyboard with the correction in hand.
  *
- * A WORD THAT IS NOT KNOWN is refused as well, as in a `freshness`: ignored, it
- * would hold nobody back, and the app would believe that it does.
+ * A WORD THAT IS NOT KNOWN is refused as well: ignored, it would hold nobody
+ * back, and the app would believe that it does.
  */
 export function validatePrincipalPolicy(owner: string, value: unknown): void {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -394,8 +394,8 @@ export function validatePrincipalPolicy(owner: string, value: unknown): void {
   }
   if (requiresHumanApproval !== undefined && typeof requiresHumanApproval !== 'boolean') {
     throw new GraphValidationError(
-      `${owner}: principalPolicy.requiresHumanApproval must be true or false — it says whether a recorded ` +
-        `human approval is required for this action, and nothing else.`,
+      `${owner}: principalPolicy.requiresHumanApproval must be true or false — it says whether an agent needs ` +
+        `a person's yes for this action, and nothing else.`,
     );
   }
 }

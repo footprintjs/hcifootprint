@@ -43,9 +43,9 @@ instance, no report kind — so the session imports nothing from here and this
 subpath stays the zero-value-import leaf it is.
 
 Optional and severable, like `LiveBindingPort`'s two hooks: a hand-built port
-without it keeps exactly today's behaviour (the getter still answers for the
-payload of a reported gesture, and the row simply stays silent). A real
-`InteractionSession` satisfies it as-is.
+without it works too (the getter still answers for the payload of a reported
+gesture, and the row simply stays silent). A real `InteractionSession`
+satisfies it as-is.
 
 #### Parameters
 

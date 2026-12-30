@@ -59,12 +59,12 @@ const SCENES = [
     n: "03 — WHAT'S POSSIBLE HERE",
     add: '+ stops at this place',
     tech: {
-      h: "Arrive somewhere, and only that place's actions exist.",
-      p: <>The model is handed the four things it can do here. Not the four hundred it could do somewhere else. Nobody hands a tourist every restaurant in the country.</>,
+      h: "Arrive somewhere, and that place's actions are on offer.",
+      p: <>The model is handed the four things it can do here. Of the four hundred it could do somewhere else it reads the names, and why not now. Nobody hands a tourist every menu in the country.</>,
     },
     product: {
       h: 'You pay for the page, not the app.',
-      p: <>Only what is possible here is sent. On our own demo that is <strong>6.1× fewer tokens per turn</strong> than handing over the page&rsquo;s markup — measured, with the script in the repo so you can run it against your own app rather than take our word for it.</>,
+      p: <>What is possible here is sent in full, the rest by name. On a page of our own demo that is <strong>3.8× fewer tokens per turn</strong> than handing over its markup — measured, with the script in the repo so you can run it against your own app rather than take our word for it.</>,
     },
   },
   {
@@ -87,11 +87,11 @@ const SCENES = [
     id: 'gaps',
     tech: {
       h: 'It cannot do this, so it says so.',
-      p: <>The agent reaches for something that was never declared. There is no fallback, no improvised click, no cheerful summary. A row appears: what it wanted, why it couldn&rsquo;t. Honest absence is the feature.</>,
+      p: <>The agent reaches for something that was never declared. There is no fallback, no improvised click, no cheerful summary. It hears no, and your app is told what it wanted and why it couldn&rsquo;t. Honest absence is the feature.</>,
     },
     product: {
       h: 'You hear it from the app, not the customer.',
-      p: <>When the agent cannot do something, that is recorded as a gap the moment it happens — with what it wanted and why it failed. The alternative is a confident summary of work nobody did.</>,
+      p: <>When the agent asks for something that it cannot have, your app is told the moment it happens — what it wanted, and why not. The alternative is a confident summary of work nobody did.</>,
     },
   },
   {
@@ -99,11 +99,11 @@ const SCENES = [
     add: '+ a gate, + a decision',
     tech: {
       h: 'Consequential steps stop and ask.',
-      p: <>Allow, always allow, or prevent — with the receipts attached. What it read. What it intends to write. Observed on screen, never inferred. Answer the card on the map; the journey waits for you.</>,
+      p: <>A person says yes or no before it goes on. They read what it does, and with which input. What they have read is what runs, once. Answer the card on the map; the journey waits for you.</>,
     },
     product: {
       h: 'An approval you can prove.',
-      p: <>Before anything consequential, a person sees exactly what will happen and answers. The library will not take the agent&rsquo;s word that someone approved: the yes has to point at a decision a human actually recorded.</>,
+      p: <>Before anything consequential, a person sees exactly what will happen and answers. The library will not take the agent&rsquo;s word that someone approved: it has no way to say yes itself, and the record says whose yes it was.</>,
     },
   },
   {
@@ -319,7 +319,7 @@ export default function HomeClient({ version, code, lineCount, lineWord }) {
             <p className="hp-lede v-tech">A context engine for your frontend.</p>
             <p className="hp-lede v-prod">Let an AI agent use your app — safely.</p>
             <p className="hp-sub v-tech">It gives an LLM your app&rsquo;s own account of where it is, what it can do and what happened — and says so when it does not know. The agent operates your real screens; your rules stay in charge.</p>
-            <p className="hp-sub v-prod">The agent works your real screens as the signed-in user, inside the permissions they already have. Nothing new to open up, nothing rewritten. What it does is recorded — and what it could not do is recorded too.</p>
+            <p className="hp-sub v-prod">The agent works your real screens as the signed-in user, inside the permissions they already have. Nothing new to open up, nothing rewritten. What it does is recorded — and your app is told what it could not do.</p>
             <p className="hp-by">by <a href={AUTHOR_LINKEDIN}>{AUTHOR}</a></p>
             <div className="hp-cta">
               <button type="button" className="hp-copy-btn" onClick={copy}>
@@ -405,10 +405,8 @@ export default function HomeClient({ version, code, lineCount, lineWord }) {
             <h2 className="hp-h2">{lineWord} declared lines.</h2>
             <p>This is a real integration, rewritten against the current library and compiled before it was published here. It reads like a description of the app rather than a description of the library.</p>
             <p>Three declared sources, one session, one navigate. There is no wrapper to keep in sync and no generated file to regenerate.</p>
-            <p className="v-tech">Serve that session through direct <code>tools() + call()</code>, an <a href={`${DOCS}map/mcp`}>MCP server</a>, or the optional <a href={`${DOCS}reference/webmcp`}>WebMCP browser bridge</a>. Supply the browser context explicitly and own registration with an <code>AbortSignal</code>; the same session checks execution and approval.</p>
-            <p className="v-prod">Connect the same app to your agent loop, an MCP host, or a browser that supports <a href={`${DOCS}reference/webmcp`}>WebMCP</a>. You choose the browser connection and clean it up when the screen closes. Your app&rsquo;s execution and approval rules still apply.</p>
-            <p className="v-tech">For large action lists, opt into <a href={`${DOCS}map/modes#bounded-action-rows`}><code>actionProjection.maxBytes</code></a>: complete rows, explicit omissions and stale continuations refused. It bounds the action array&rsquo;s UTF-8 JSON bytes, not the whole response or model tokens.</p>
-            <p className="v-prod">Large action lists can arrive in <a href={`${DOCS}map/modes#bounded-action-rows`}>bounded pages</a>, with each action intact and anything omitted counted. A stale continuation means the agent must look again. This limits the action list, not the whole reply or model bill.</p>
+            <p className="v-tech">Give that session to an agent as <a href={`${DOCS}map/two-tools`}>two tools that never change</a>, <code>look</code> and <code>ask</code>: in your own loop, over MCP, or in the page for an agent that the browser brings. The same session checks every press, and a person&rsquo;s yes still comes first where you asked for one.</p>
+            <p className="v-prod">Connect the same app to your own agent loop, to a program that speaks MCP, or to an agent in the browser. It always gets the <a href={`${DOCS}map/two-tools`}>same two tools</a>, and your app&rsquo;s rules and approvals still apply.</p>
             <div className="hp-claims">
               <span>no wrappers</span>
               <span>no proxies</span>
@@ -434,12 +432,12 @@ export default function HomeClient({ version, code, lineCount, lineWord }) {
               <p>the same integration, rewritten and compile-checked</p>
             </div>
             <div className="hp-num">
-              <b>814 B</b>
+              <b>1.2 KB</b>
               <p>measured against this release: <span className="mono">fromRoutes</span>, minified and gzipped — what one graph source adds to a bundle</p>
             </div>
             <div className="hp-num">
-              <b>1 day</b>
-              <p>a version migration, reported by a production integration</p>
+              <b>3.8×</b>
+              <p>fewer tokens for each turn than the page&rsquo;s markup, on a page of our own demo — the script is in the repo</p>
             </div>
           </div>
           <div className="hp-num-cta">

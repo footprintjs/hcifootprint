@@ -69,12 +69,10 @@ and the version.
   normal root lock and takes optional peers and TypeScript tools from it too.
   It does not install or run anything. The directory must not already exist.
 - The consumer's `check:identity`, `check:types` and `check:runtime` scripts prove
-  its physical cohort, all eight public import/type doors and representative
+  its physical cohort, all six public import/type doors and representative
   real guard/schema, asynchronous settlement, receipt, native record/replay,
-  serving and testing contracts. React/sensor import and declarations are
+  action-list and testing contracts. React/sensor import and declarations are
   checked here; their existing CI tests retain actual scheduling/DOM coverage.
-  The WebMCP fixture supplies its structural registration port; it is not a
-  browser or a claim about native browser registration.
 
 Both commands print one sentence on failure (the file and the value they
 looked at) and exit 1, without a stack.

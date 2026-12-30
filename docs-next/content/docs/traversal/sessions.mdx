@@ -1,6 +1,6 @@
 ---
 title: Sessions & fire()
-description: fire() is synchronous and honest — effectStatus says what is known at return time, whenSettled resolves once with the final truth, and a declared input contract is advertised and enforced.
+description: fire() is synchronous and honest — effectStatus says what is known at return time, whenSettled resolves once with the final truth, and a declared input contract is read before anything runs.
 ---
 
 `graph.createSession(opts?)` returns an `InteractionSession`. Three calls report reality into
@@ -39,11 +39,12 @@ if (fired.ok) {
 }
 ```
 
-- **`effectStatus`** is the INVOCATION axis, read at return time. It is structurally never
+- **`effectStatus`** (`EffectStatus`) is the INVOCATION axis, read at return time. It is structurally never
   `'performed'` there (the handler is always deferred): `'pending'` when something will run,
   `'unobservable'` when nothing is bound.
-- **`whenSettled`** resolves ONCE with the final truth (`FireSettlement`: status, outcome, a
-  transition snapshot, error/produced) and NEVER rejects — fire-and-forget is the dominant
+- **`whenSettled`** resolves ONCE with the final truth (`FireSettlement`: status, outcome (a
+  `Settlement`, such as `'committed'` or `'rolled-back'`), a transition snapshot, error/produced) and
+  NEVER rejects — fire-and-forget is the dominant
   call pattern, and refusals arrive as data (`effectStatus: 'refused'`). A fire the app never
   reports on stays unresolved — the honest mirror of pending.
 - A handler that reports failure by **returning `{ok: false}`** takes the throw's path: the
@@ -65,8 +66,8 @@ is how you read a settlement:
 | `performed` | `true` | our side ran **and** every declared write key landed |
 | `performed` | `false` | it ran; the delta did **not** carry the keys it claimed — a drifted claim |
 | `performed` | `'unobservable'` | it ran; nothing could check it (no declared writes, or no state tap) |
-| `refused` | `true` | the handler failed **after** the app's real report landed — the commit stands, the refusal stands |
-| `refused` | `'unobservable'` | it failed before anything could be observed; a claims-only commit rolls back |
+| `refused` | `true` | the report landed, and your own [`verify`](#verify-proving-the-click-did-something) did not hold: the commit stands, the refusal stands. (A handler that only breaks **after** its whole report has already `performed`) |
+| `refused` | absent, or `'unobservable'` without declared writes | it failed before anything could be observed; a claims-only commit rolls back |
 | `unobservable` | `'unobservable'` | nothing was bound to run, or tracking stopped (`superseded`) |
 | `unobservable` | absent or `'unobservable'` | the app lost contact and said so: `transition.outcomeUnknown` is `true`, and [it may have happened](doc:waiting-for-the-app#when-the-reply-is-lost) |
 | `pending` | — | only ever on the synchronous `FireResult`: the handler is deferred, so this is the honest answer at return time |
@@ -75,9 +76,7 @@ Those are the pairings you will actually meet, not a closed enumeration: the two
 different questions, so any value of one can in principle meet any value of the other — which
 is the whole reason they are two fields.
 
-**No word here changed meaning.** These are the same four `effectStatus` values 0.4/0.5
-consumers already branch on, and the same `effectVerified`; what is new is a third axis beside
-them (`verifyHeld`, below) and the discipline of never averaging any two of them into one
+Beside them stands a third axis, `verifyHeld` (below). No two of the three are ever averaged into one
 comfortable word.
 
 ### Verify: proving the click did something
@@ -105,15 +104,14 @@ come to rest as a success:
    about the world that report just created;
 2. a **tapless handler completing** — there the handler finishing is the settlement signal;
 3. a **synchronously-committed fire whose handler completed** — the click with no declared
-   writes, which is precisely the fire that used to earn `'performed'` on the strength of a
-   handler returning while nothing on screen moved.
+   writes, where a handler can return while nothing on screen has moved.
 
 Nowhere else, because nowhere else did anything run: a fire with nothing bound already settles
 `'unobservable'`, and re-asking there would invent a verdict about an action nobody performed.
 
 **A refusal that teaches.** If the contract holds, nothing changes and the settlement carries
-`verifyHeld: true`. If it does not, the settlement is `effectStatus: 'refused'` — an existing
-word, because a handler that threw and a handler that did nothing mean the same thing to an
+`verifyHeld: true`. If it does not, the settlement is `effectStatus: 'refused'` — no word of its
+own, because a handler that threw and a handler that did nothing mean the same thing to an
 agent — and `error` carries a structured `VerifyFailure`: an authored sentence safe to show a
 model verbatim,
 
@@ -159,18 +157,16 @@ session.awaitingSettlement();              // every id an answer is still coming
 
 Same laws as `whenSettled`: one answer, first settlement wins, never rejects. The one exception is a
 [lost reply](doc:waiting-for-the-app#when-the-reply-is-lost), which replaces a receipt that a report
-closed too early. And three more
-doors on the same truth — [`port.whenSettled(id)`](doc:modes) for a caller holding only the
-Mode B port, the [`did_it_work`](doc:modes) tool for a model, and
-[`mcpServer`](doc:mcp)'s fold, which usually settles it before the result even leaves.
+closed too early. An agent of the [list](doc:one-list-for-the-page) needs none of these doors: what
+it asked for is answered once it has come to its end.
 
 `settlementOf` and `settlementIfKnown` both **throw synchronously** on an id that can never
 settle (unknown, or a stimulus/sync row), naming the fires that are live. That refusal is
 deliberate: a promise nobody will ever resolve is exactly how a mistyped id becomes a
 confident lie four seconds later.
 
-The async story end to end — returning your handler's promise, threading a `transitionId` on the
-state rail, and the one served await — is [Waiting for the app](doc:waiting-for-the-app).
+The async story end to end — returning your handler's promise, and threading a `transitionId` on the
+state rail — is [Waiting for the app](doc:waiting-for-the-app).
 
 A fire the app never reports on keeps its promise **open** — there is no timeout arm, because
 `FireSettlement` excludes `'pending'` by construction, so a timed-out answer could only be a
@@ -190,25 +186,30 @@ a settlement; not every fire awaiting a settlement is pending. Asked *"what is s
 
 A step that declares `writes` does not settle synchronously when a state tap is wired —
 `fire()` returns `settlement: 'awaiting-state'` and the transition sits pending until the app
-reports the real delta via `updateState()`. Until then the fired step is excluded from
-`readySteps` (advertising it would tell the model to double-fire), and downstream steps that
-depend on its write are not ready yet.
+reports the real delta via `updateState()`. Until then the steps that depend on its write are not
+ready yet, and an agent that has asked for it has no answer yet.
 
-**Therefore an agent must re-read `whats_here` (or re-open the journey) after any write-step**
-— and **re-`sync()` after any claimed navigation**: a result carrying `toNodeClaimed: true`
-moved the cursor on the graph's declared `goTo` — a claim about your app, not an observation.
-Only `sync()` confirms it; a mismatch is reconciled and recorded instead of silently
-diverging.
+**So report what a write-step has changed**, and **`sync()` after any claimed navigation**: a result
+carrying `toNodeClaimed: true` moved the cursor on the graph's declared `goTo` — a claim about your
+app, not an observation. Only `sync()` confirms it; a mismatch is reconciled and recorded instead of
+silently diverging.
 
 ## The input contract — advertised, then enforced
 
-Every served action row carries **`expects`** — the declared input contract, visible BEFORE
-the fire, for JSON Schema, Zod and non-serializable validators alike. Since 0.6.0
-`available().edges` carries the same field, from the same derivation: the `schema` on an edge
-is the LIVE validator (in-process convenience), `expects` is the wire-shaped contract, and a
-consumer reading the session directly no longer has to re-derive which kinds serialize and
-which decline. A live validator never crosses the wire — that is the firewall, not an
-oversight.
+Every row of `available().edges` carries **`expects`** — the declared input contract as plain data,
+visible BEFORE the fire:
+
+| you declared | `expects` is |
+|---|---|
+| a **Zod** schema | the normalized JSON-Schema form of it |
+| a plain **JSON Schema** | a detached, deep-frozen clone — never a live reference into the spec |
+| any other `.safeParse`/`.parse` **validator** | one authored sentence: *validated at fire time (non-serializable validator)* |
+| `input: 'none'` | the literal `'none'` |
+| *(nothing)* | **absent** — the library does not know the shape, and absence never means "send nothing" |
+
+The `schema` beside it is the LIVE validator, for your own code. An agent on the
+[list](doc:one-list-for-the-page) reads the same contract in what an action `takes`: it stands there
+under `payload`. A live validator never crosses to the model — that is the firewall, not an oversight.
 
 ### `input: 'none'` — the action that takes nothing
 
@@ -220,7 +221,7 @@ app's own authored default, selecting nothing. Declare the truth instead:
 'like': { does: 'Like the open dress', input: 'none' },
 ```
 
-The model is **told** (`expects: 'none'`) before it can guess. A payload sent anyway is refused
+The model is **told** before it can guess: what the action `takes` has no `payload`. One sent anyway is refused
 `PAYLOAD_INVALID` with the shape it sent — *this action takes no input — omit the payload
 (received `{ value: string }`)* — so it never reaches the handler. A **blank** payload
 (`undefined`, `''`, `{}`, an object of undefined-valued keys) is accepted and erased: protocol
@@ -230,75 +231,117 @@ Exactly this door. A schema-bearing action is untouched (`''` is a real value th
 a field), and an action that declares no `input` **at all** is untouched too: absence means the
 library does not know the shape, and it never guesses one.
 
-And a plain JSON Schema
-is now **enforced** at fire time (`checkPayloadShape`, default `true`) — before 0.4.0 only
-`.safeParse`/`.parse` validators ever ran, so a schema described the door while a guessed key
-sailed through it to arrive at the handler as `undefined`.
+### Who is held to a declared input
 
-The refusal **teaches**:
-`missing required 'value' — expected { value: string }, received { name: string }`.
-The rejection and the advertisement render the SAME shape string, so a
-planner correcting from either lands in the same place. Messages are built from key names and
-type names only — a payload **value** never enters a string bound for the model or the gap
-ledger.
+| you declared | an agent on the [list](doc:one-list-for-the-page) | `fire()`, so also a person's press |
+|---|---|---|
+| a plain **JSON Schema** | hears what does not fit, before anybody is asked for a yes and before anything runs | nobody looks at the schema: the press runs as it came |
+| a **validator** (Zod, any `.safeParse`/`.parse`) | your validator judges, and nothing else does | the same |
+| `input: 'none'` | anything but a blank payload is refused | the same |
 
-The checker is teachable, not complete: required keys, declared primitive types, closed
-objects, one level of nesting. What it cannot judge (`$ref`, `allOf`, `anyOf`, `oneOf`,
-`enum`, `format`, `pattern`) it declines to judge and passes — the same stance
-[`guardUnevaluated`](doc:guards) takes on an unevaluable key, because a wrong rejection
-blocks an action the app would have accepted and the caller has no appeal.
-`checkPayloadShape: false` restores the 0.3.0 pass-through byte for byte.
+**A plain JSON Schema never stops a click.** A page often takes more than its description says, and a
+click that works must not be refused because the description is narrower. An agent has nothing but
+the description, so the list holds it to that. It names each part as the agent has sent it, up to five
+of them at once:
+
+```text
+`input.payload.value` is missing, and has to be string.
+```
+
+The list judges types, `enum` and `const`, `required`, `properties`, `additionalProperties` and
+`items`, at every depth. What it does not look at (`$ref`, `allOf`, `anyOf`, `oneOf`, `format`,
+`pattern`, and limits such as `maximum`, `maxLength` or `minItems`) it lets through, because a wrong
+refusal blocks an action that your app would have taken. **So an agent that sends 5,000 gets to your
+function, also where the schema says at most 50.** No **value** that was sent stands in such a sentence.
+
+**To have an input checked for everybody, limits and all, declare a validator,** such as a Zod schema. What it turns
+away is `PAYLOAD_INVALID` with its own words as `issues`, also for a person's press, and also for
+one that is only reported (`invoke: false`).
 
 ## Typed rejections
 
 A refused `fire()` returns `{ ok: false, reason, ... }` — never a success-shaped no-op:
-`UNKNOWN_AFFORDANCE`, `STALE_CURSOR`, `NOT_ON_NODE`, `GUARD_FAILED` (with `evidence`),
+`LIST_REQUIRED` (an agent presses through an [action list](doc:one-list-for-the-page), and none has
+brought this press), `UNKNOWN_AFFORDANCE`, `NOT_ON_NODE`, `GUARD_FAILED` (with `evidence`),
 `PAYLOAD_INVALID` (with `issues`), `BLOCKED_BY_OVERLAY`, `NODE_NOT_VISIBLE`,
 `STILL_MOUNTING` (retriable), `INSTANCE_REQUIRED`, `INSTANCE_UNKNOWN`, `TOOL_DISABLED`
 (retriable), `NOT_MATERIALIZED` (declared but unbound — carries the declared `gesture`; see
-[Actuation](doc:actuation)).
+[Actuation](doc:actuation)), `APPROVAL_REQUIRED` (the app wants a person's yes, and the press brings
+none and does not say that it is a person's own).
 
 `TOOL_DISABLED` has **four** wires reaching it, so an app can report a greyed-out control
 wherever it already knows: `enabled:` at registration, `handle.setEnabled(…)`, a live store's
 `LiveAction.enabled`, and the declarative **`enabledWhen`** on the action itself. A failed
 `when` HIDES a control; a false `enabledWhen` **serves** it carrying `enabled: false` on
 `available().edges` and refuses execution fires — the full table is on
-[Guards](doc:guards#enabledwhen--the-other-question). High-effect steps return
-`judgment: 'needs-confirm'` — and by default `confirm: true` is the agent's own request to
-proceed, tied to no recorded decision. Create the session with
-[`requireHumanApproval`](doc:receipts#requirehumanapproval--make-approve-enforceable) to refuse a
-crossing the library cannot prove a person authorized; that adds five more typed refusals —
-`APPROVAL_REQUIRED`, `APPROVAL_SPENT`, `APPROVAL_MISMATCH`, `APPROVAL_STALE`,
-`APPROVAL_DECLINED` — see [Receipts](doc:receipts).
+[Guards](doc:guards#enabledwhen--the-other-question).
 
-`FireResult`'s refusal set **grows** the same way the gap ledger's kinds do: a new reason is
-always a new fact, never an old one relabelled. Read the reasons you know and let the rest fall
-through as "refused, and here is the word" — an exhaustive `never` check over today's set is the
-one consumer shape a future reason stops compiling.
+`fire()` asks nobody. For an action with `confirm: true` the [list](doc:one-list-for-the-page) asks a
+person, and then it presses: see [the yes of a person](doc:receipts).
+
+There may be more reasons one day, and each keeps its meaning. So read the reasons that you know, and let
+the rest fall through as "refused, and here is the word".
+
+## A row keeps the name it had
+
+A component can [declare its own actions as it mounts](doc:live-bindings). When it goes, its action is
+gone from the map, and the record still has to say what was done. So **when a row is written for an
+action that the map has at that moment, the action's `does` is kept on the row right then:**
+
+```ts twoslash
+import { buildNavigationGraph } from 'hcifootprint';
+const graph = buildNavigationGraph('mail', { pages: { inbox: { areas: { compose: {} } } } });
+const session = graph.createSession({ node: 'inbox' });
+const pane = session.registerActions('inbox.compose', {
+  actions: { send: { does: 'Send the message', handler: () => undefined } },
+});
+session.fire('inbox.compose.send', { source: 'user' });
+// ---cut---
+pane.unregister(); // the compose pane closes
+
+session.transitions()[0].cause.does; // → 'Send the message', still
+```
+
+It stands beside the `affordanceId` on a transition's `Cause`, on `PendingInfo` (a fire still
+awaiting the app's report), on `WorkRow` ([work the app says it is still
+doing](doc:when-the-app-is-still-working)), and on the `fire-rejected` rows below. Three rules make it
+worth trusting:
+
+- **Presence-only.** Absent means *this action was not declared at that moment* — the honest answer
+  for a fire of a name that a model invented — or that only another row has said what it does. A
+  `TOOL_DISABLED` refusal of a real control keeps its name; an `UNKNOWN_AFFORDANCE` refusal keeps nothing.
+- **From the map and nowhere else.** Never from a fire's arguments, never from a payload, never from a
+  caller's string: whoever reads the row takes it for the app's own words.
+- **Never retroactive, and never re-read.** A row is not filled in when the action mounts later, and it
+  keeps the sentence the app was showing **then**, also when the same id comes back with new wording.
 
 ## The gap ledger
 
-Every refused fire (`kind: 'fire-rejected'`), every explicit `reportGap(...)`
-(`kind: 'reported'`), every allowed no-op tour fire (`kind: 'unmaterialized-fire'`), every
-`ENTRY_NOT_MATERIALIZED` journey-commit refusal, and every page the cursor rests on where
-nothing could be performed at all (`kind: 'dead-end'` — see the page gate in
-[Actuation](doc:actuation#the-never-trap-invariant)) becomes a token-lean, name-only row —
-the ask, the position, what WAS available, and (for rejected/unmaterialized fires) the
-`gestureKind` that names WHICH wiring is missing. Cluster the rows and you have a
-demand-driven backlog:
+What somebody wanted here, and the session could not do, becomes a row:
+
+| `kind` | what it is |
+|---|---|
+| `'fire-rejected'` | a press that was refused, also the first step of a journey with nothing behind it (`ENTRY_NOT_MATERIALIZED`) |
+| `'unmaterialized-fire'` | a press in a tour, where nothing is bound and nothing ran |
+| `'reported'` | what your app itself reports with `reportGap(...)`, with its reason (`GapReason`, such as `'needs-backend-data'`) |
+| `'off-graph'` | your app said that it is on a page which the map does not have. One row for each such name |
+
+A row (`GapRecord`) is short: the ask, the position, what WAS available, and (for rejected/unmaterialized
+fires) the `gestureKind` that names WHICH wiring is missing. Cluster the rows and you have a demand-driven
+backlog:
 
 ```ts
 session.gaps();                 // export the whole ledger to your analytics / triage
 session.onGap((row) => { /* stream rows live */ });
 ```
 
-Rows are deliberately name-only — never descriptions, values or transcripts — so a batch
-triage LLM can cluster thousands of them cheaply.
+Rows hold names, and the app's own sentence for an action, and never values or transcripts — so a
+batch triage LLM can cluster thousands of them cheaply.
 
-`kind` **grows**: 0.3.0 added `'unmaterialized-fire'`, this release adds `'dead-end'`, and a
-later release may name another shape of unmet demand — recording what nobody could serve is the
-ledger's whole job. What never happens is a kind changing meaning; a new one is always a new
-fact, never an old one relabelled. So read a row by the kind you know
-(`if (gap.kind === 'fire-rejected') …`) and let the rest fall through as informational. An
-exhaustive `never` check over today's four is the one consumer shape a future kind will stop
-compiling.
+An agent's press has a row here once the session has refused it, such as an input that your own
+validator turns away.
+What the [list](doc:one-list-for-the-page) turns away by itself never comes to `fire()`, so it has none:
+what cannot be done now, what the agent has not seen, and what still wants a person's yes.
+
+There may be more kinds one day, and each keeps its meaning. So read a row by the kind that you know
+(`if (gap.kind === 'fire-rejected') …`) and let the rest fall through as informational.

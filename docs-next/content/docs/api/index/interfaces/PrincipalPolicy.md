@@ -4,9 +4,9 @@ title: PrincipalPolicy
 
 # Interface: PrincipalPolicy
 
-Defined in: [src/atom/types.ts:715](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L715)
+Defined in: [src/atom/types.ts:631](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L631)
 
-WHO MAY PERFORM THIS ACTION, WHOSE CHOICE IT IS, AND WHETHER A RECORDED YES IS
+WHO MAY PERFORM THIS ACTION, WHOSE CHOICE IT IS, AND WHETHER A PERSON'S YES IS
 NEEDED — three separate facts that this library refuses to fold into one word.
 
 `humanDecides` stays what it is: disclosure, never enforcement, the app's
@@ -15,9 +15,10 @@ neighbour, and it exists because disclosure alone has a measured ceiling — in
 20 of 33 residual-harm rows of a preregistered campaign the decisive warning
 was on the exact control at the exact turn and the model fired anyway.
 
-NOTHING HERE ENFORCES BY ITSELF. Declaring it changes not one byte of what a
-session does; [SessionOptions.enforcePrincipalPolicy](/api/index/interfaces/SessionOptions#enforceprincipalpolicy) is the switch, and
-an integrator owns it.
+WHAT COUNTS WHEN. `requiresHumanApproval` counts in every session, exactly as
+`confirm: true` does. `mayInvoke` is disclosure until
+[SessionOptions.enforcePrincipalPolicy](/api/index/interfaces/SessionOptions#enforceprincipalpolicy) is on, and an integrator owns
+that switch. `decisionOwner` is never enforced.
 
 ```ts
 'transfer-funds': {
@@ -26,7 +27,7 @@ an integrator owns it.
   principalPolicy: {
     mayInvoke: ['human'],          // the agent may never perform it
     decisionOwner: 'human',        // …and the choice is theirs too (disclosure)
-    requiresHumanApproval: true,   // …and a recorded yes is required when it is performed
+    requiresHumanApproval: true,   // …and an agent needs a person's yes, whoever `mayInvoke` names
   },
 }
 ```
@@ -37,7 +38,7 @@ an integrator owns it.
 
 > `optional` **decisionOwner?**: `"human"` \| `"agent"` \| `"either"`
 
-Defined in: [src/atom/types.ts:735](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L735)
+Defined in: [src/atom/types.ts:651](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L651)
 
 DECISION OWNERSHIP — whose call the choice is. DISCLOSURE, and enforcement
 never reads it: an owner is not a permission, and making "this is the
@@ -53,7 +54,7 @@ and means it.
 
 > `optional` **mayInvoke?**: readonly [`ActorKind`](/api/index/type-aliases/ActorKind)[]
 
-Defined in: [src/atom/types.ts:725](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L725)
+Defined in: [src/atom/types.ts:641](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L641)
 
 ACTOR IDENTITY — the kinds that may invoke this action. The ONE half
 enforcement gates: a fire from any other principal is refused
@@ -69,9 +70,7 @@ action nobody may ever perform is an action not to declare.
 
 > `optional` **requiresHumanApproval?**: `boolean`
 
-Defined in: [src/atom/types.ts:742](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L742)
+Defined in: [src/atom/types.ts:656](https://github.com/footprintjs/hcifootprint/blob/main/src/atom/types.ts#L656)
 
-CONSENT STATUS — this action needs a recorded human approval, whether or not
-it is marked `confirm`. Under enforcement it is held to the SAME gate
-[SessionOptions.requireHumanApproval](/api/index/interfaces/SessionOptions#requirehumanapproval) applies to high-effect actions,
-and it mints NO new refusal word: the `APPROVAL_*` set is unchanged.
+CONSENT — an agent needs a person's yes for this action, whether or not it is
+marked `confirm`. The same rule, and the same refusal: `APPROVAL_REQUIRED`.

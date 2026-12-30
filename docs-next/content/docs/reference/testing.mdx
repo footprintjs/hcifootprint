@@ -6,15 +6,15 @@ description: hcifootprint/testing catches graph↔app drift in dev and CI — st
 The navigation graph is a **second artifact** you keep alongside the real app, so it
 **drifts** as the app changes: a button's disable rule moves, a page is removed, a handler
 starts writing different state. `hcifootprint/testing` catches that drift in dev and CI,
-before production. It adds zero dependencies, is tree-shakeable, and drives the **real
-session** (never a copy), in four layers.
+before production. It needs nothing that this package does not bring along already, is
+tree-shakeable, and drives the **real session** (never a copy), in four layers.
 
 ## 1. `lintGraph` / `checkGraph` — static, no test code
 
 Read the graph alone and report stale logic: a control gated on state nothing produces, a
-guard that can never be true, a journey that can never finish, a page nothing can reach. This
-is the cheap CI gate. It's **advisory by default** and only escalates to hard errors once you
-tell it the starting state — it never cries "dead" over a key it can't see.
+guard that can never be true, a journey that can never finish, a page nothing can reach. (For the first three
+it looks at `when`, and not at `enabledWhen`.) This is the cheap CI gate. It's **advisory by default** and only
+escalates to hard errors once you tell it the starting state — it never cries "dead" over a key it can't see.
 
 ```ts
 import { lintGraph, checkGraph, expectNoStaleLogic } from 'hcifootprint/testing';
@@ -30,9 +30,12 @@ if (!health.ok) { console.error(health.summary); process.exit(1); }
 `checkGraph` is static and pure — import it from `hcifootprint/testing/lint` for a CI step
 that loads **no engine code at all** (see [Tree-shaking](doc:tree-shaking)).
 
+**`yes-without-reads`** warns of an action that needs [a person's yes](doc:receipts) and does not say what it `reads` or
+`writes`. Then any change of the state takes that yes away, such as a letter in a search field, and the person is
+asked again. Say both in the map, with `[]` where there is nothing.
+
 Some findings are **advisory notes** rather than drift: `waypoint-page` (most of the map only
-routes), `unconsumed-write` (a declared write no guard reads), and — since 1.11.0 —
-`unevidenceable-tab`: a tab **no declared control can put the cursor inside** (nothing lives in
+routes), `unconsumed-write` (a declared write no guard reads), and `unevidenceable-tab`: a tab **no declared control can put the cursor inside** (nothing lives in
 it, and nothing binds to it as a tab switch) on a page that authors controls beside it. Such a
 tab tracks presence and never position. It is a note and never an error on purpose: every cure is
 a runtime call — `session.observeFocus('page.tab')` (the
@@ -42,10 +45,11 @@ declares its controls — and no reading of the compiled graph can see any of th
 ## 2. `testApp` — Playwright for your interaction logic, minus the browser
 
 Write mock handlers (one per action, returning a state change), then drive the graph as a
-**user** (clicking) or as the **agent** (the real Mode B tool path). The library's own
-honesty marker, `effectVerified`, flips false when a handler no longer does what the graph
-declares — that IS the behavioral-drift alarm. Report by default; pass `strict: true` to fail
-the instant drift appears.
+**user** (clicking) or as an **agent**. The agent is FootTrail's own, on a
+[list](doc:one-list-for-the-page) that the session is joined to, so a test reads what a model
+would read. The library's own honesty marker, `effectVerified`, flips false when a handler no
+longer does what the graph declares — that IS the behavioral-drift alarm. Report by default; pass
+`strict: true` to fail as soon as the app has settled with drift.
 
 ```ts
 import { testApp } from 'hcifootprint/testing';
@@ -55,12 +59,17 @@ const app = testApp(graph, {
   resolvers: { 'add-to-cart': (_p, { state }) => ({ patch: { cartCount: state.cartCount + 1 } }) },
 });
 
-await app.user.fire('add-to-cart');                        // drive like a human
+await app.user.fire('add-to-cart');            // drive like a human
 app.expectState({ cartCount: 1 });
-await app.agent.journey('purchase', { step: 'go-to-cart' }); // drive like the LLM
+app.agent.look();                              // drive like the LLM: it looks first…
+await app.agent.ask('catalog.go-to-cart');     // …and asks for an action by its whole name
 app.expectOn('cart');
-app.report();                                              // { ok, effectDrift, unevaluatedGuards, gaps }
+app.report();                                  // { ok, effectDrift, unevaluatedGuards, gaps }
 ```
+
+An action that needs a person's yes comes back to the agent as a question with a `yes()`: call it to
+say yes. `app.list` is the list itself, for what your app adds to it beside what the screen offers.
+In `strict` mode a press of the agent throws as one of the user does, and so does a `yes()`.
 
 ## 3. `conformSource` — a source adapter cannot silently drop a declared field
 
@@ -77,8 +86,8 @@ dropping four declared fields silently, and one of those had already been fixed 
 point and was *still* being dropped at the next.
 
 `conformSource` ends that. It feeds a fully-populated declaration through your source, runs
-it through the real compiler and the real serving port, and names every field that did not
-come out the other side. `expectConformance` is the same thing as a gate — it throws naming
+it through the real compiler and a real [action list](doc:one-list-for-the-page), and names every
+field that did not come out the other side. `expectConformance` is the same thing as a gate — it throws naming
 **every** dropped field, not the first one.
 
 ```ts
@@ -113,30 +122,30 @@ can fall behind is the same silence one level up.
 ### Two seams, and one row per dropped field
 
 A `ConformanceSeam` is either `'compile'` — did the declaration reach the compiled record the
-graph holds for this action? — or `'serve'` — does an agent-visible surface carry it, the row
-`whats_here` answers with and the `available()` edge behind it? A field can survive the first
-and die at the second, which is exactly the bug that had already been "fixed" once. Each
-dropped field is reported **once**, at the seam that lost it: a declaration that never
-compiled cannot reach a row either, and saying so twice would send you to two places for one
+graph holds for this action? — or `'serve'` — can an agent read it, in what the list offers? A field can
+survive the first and die at the second, which is exactly the bug that had already been "fixed"
+once. Each dropped field is reported **once**, at the seam that lost it: a declaration that never
+compiled cannot reach an agent either, and saying so twice would send you to two places for one
 fix.
 
 The `ConformanceReport` has three lists, and the third is the honest one. `dropped` is the
 verdict. `checked` is the pass's denominator. `excluded` names every field/seam pair there was
 **nothing to read at**, each with its reason in words — because a checker whose pass is partly
-vacuous and does not say which part is the failure it was built to end. Five pairs are excluded
-today: an action's `writes` and `verify` never ride a served row, `on` is the root-attach
-extension no first-party source contributes, and a `handler` never crosses the wire (the row
-discloses only that one is mounted).
+vacuous and does not say which part is the failure it was built to end. An agent is told what an
+action does, where it leads, what it takes, whose decision it is, and what stands in the way. The
+rest of a declaration does its work without being told: `verify` is asked after the press, `confirm`
+makes the list ask a person, `binding` says how the app finds the control. Each such field stands
+there with its reason.
 
 All three first-party sources are pinned by this in the suite. `fromJourneys` and
 `fromLiveStore` round-trip their declarable subsets losslessly. `fromRoutes` carries no action
 declaration at all, and that is its conformance: it refuses an action-shaped key **by name**
 rather than reading two keys and discarding the rest — which is the same silence one door down.
 
-What conformance does **not** test is the library's own presence laws. `blockedBecause` is
-served only while a control is off, `enabledWhen` reaches a reader as one `enabled: false`
-stamp; the fixture puts each field in the state the library promises to serve it in, and then
-asks one question — did your adapter's threading survive.
+What conformance does **not** test is the library's own presence laws. `blockedBecause` is told
+only while a control is off, and `when` only while it does not hold; the fixture puts each field in
+the state the library promises to tell it in, and then asks one question — did your adapter's
+threading survive.
 
 ## 4. `checkActionContracts` — declared is not the same as active
 
@@ -155,7 +164,6 @@ const report = checkActionContracts([actionDefinitionOf(save)!], {
   runtime: {
     complete: true,
     principalEnforcement: true,
-    humanApprovalGate: true,
     predicateVerification: true,
   },
   bindings: {
@@ -192,6 +200,8 @@ declarative `settle.verify` is checked against settlement-stage producers. A fun
 `settle.verify` is never executed by this pure projection. Instead,
 `runtime.predicateVerification` states whether the selected environment has an operative predicate
 executor; it is required in a complete runtime snapshot and may be omitted from a partial one.
+`principal.requiresHumanApproval` goes by no switch, so it is always `active`: an agent gets such an
+action from an action list alone, and the list asks [a person](doc:receipts) first.
 
 `unresolved` and `inert` both keep `report.ok` false. More precisely, `report.ok` covers every
 activation check the function emitted, not every field in an action definition. The `complete`
@@ -215,5 +225,5 @@ right-key/wrong-value bug is the harness's job (`effectVerified`), not the linte
 mock is a simulation — if it diverges from the real handler, the test is green while prod is
 broken. For full fidelity, pass `testApp({ session })` with your own wired session.
 
-Both entry points are documented in the [API Reference](/api) — the generator reads all four
-public entries, subpaths included.
+Both entry points are documented in the [API Reference](/api) — the generator reads every
+public entry, subpaths included.

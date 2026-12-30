@@ -1,35 +1,59 @@
 ---
 title: Journeys & journey frames
-description: A journey is a named multi-step flow the planner commits to; the frame narrows the served space to the journey's steps plus a guaranteed escape.
+description: A journey is a named multi-step flow over the actions you already have. The session says how far it has come, and whose turn it is.
 ---
 
 A **journey** is a named multi-step flow: `does` (the planner text), `steps` (action ids by
 qualified path or unambiguous suffix, resolved loudly at build time), and an optional `when`
-precondition. Journeys are what [Mode B serves as fixed tools](doc:modes) — one tool per journey,
-forever.
+precondition.
 
-This is the Session's named-flow surface across model turns: the planner reads the current
-steps, chooses an action, and reads the resulting evidence before continuing. A journey does not
-automatically execute a batch. For an already-known sequence of callable `defineAction` bindings,
-the separate [walk](doc:the-walk) runs sequential plans with fresh offers and a per-step manifest.
-Callable walks do not automatically become Session journeys or MCP/WebMCP tools.
+It is a plan over actions, and never owns one: each step is an ordinary action of a page, and is
+offered, refused and recorded like any other. A journey runs nothing by itself.
 
 It is also **the one relational thing you declare.** A preferred order toward a goal is meaning,
 and meaning is yours. Everything else relational — a step's dependencies, [what would free a
 greyed control](doc:what-would-free-it), [the route to a page](doc:how-to-reach) — is DERIVED from
 declarations you already made for other reasons, so none of it can drift from your graph.
 
-## Frames — on-demand disclosure
+## Frames — one run of a journey
 
-Opening a journey (`commitJourney`, or calling its Mode B tool with no `step`) opens a **frame**:
-the served action space narrows to the frame's steps plus authored cancel/back plus the
-synthetic **leave-journey escape** — guaranteed for every frame that opens, so a committed
-planner is never locked in. The frame's result discloses `readySteps` (fireable now),
-`laterSteps` (with status), and `awaitingState` (steps whose fire has not yet been reported
-back — see [the settlement rule](doc:sessions#the-settlement-rule)).
+`commitJourney(id, { source: 'user' })` opens a **frame**: one run through the journey, and `leaveJourney()` ends it.
+**None opens by itself, and one ends by itself only when its own `when` no longer holds:**
 
-`journeyPlan(id)` returns the derived dependency DAG with live per-step status — and THROWS on
-an unknown id, because every in-library caller passes an id the spec just yielded.
+- **Your app says when a journey begins,** and who has begun it. Until then no press counts as a step of it, and it stands as
+  `'in-progress'` for ever.
+- **Your app says when it is over,** also after the last step, such as where the receipt is shown. Until then it goes on
+  standing as `'done'`, and the next one is refused, whichever it is: `commitJourney()` answers `FRAME_ALREADY_OPEN`.
+  Nothing else says so, so look at that answer.
+- **Where a journey has a `when`, write one that holds to the end.** Once it no longer holds the journey is over, as `'demoted'`
+  and never as completed, also when its own last step has done that: an order empties the cart, and the journey needs
+  something in the cart.
+
+```ts
+session.commitJourney('purchase', { source: 'user' }); // the cart opens
+// … the steps are done, one after the other
+session.leaveJourney(); // the receipt is there, or somebody has given up
+```
+
+In a frame the session notes which of the steps have been done, and with `leaveJourney()` whether the run was completed or
+left before its end. `journeyFrame()` is the open one, and `frames()` are those that are over. The `status` of each
+(`FrameStatus`) is `'open'`, `'completed'`, `'cancelled'`, or `'demoted'` where the precondition of the journey broke on the
+way. A frame closes no door: every action of the page can still be done, so nobody is ever locked in.
+
+An agent does not hear of journeys by itself. When it should, put the plan on the
+[list](doc:one-list-for-the-page) as something to look up:
+
+```ts
+list.add('shop.purchase', {
+  does: 'Says how far the purchase is, step by step',
+  looks: () => session.journeyPlan('purchase').steps.map(({ affordanceId, status }) => ({ affordanceId, status })),
+});
+```
+
+`journeyPlan(id)` returns the derived dependency DAG with a live status for each step (`StepStatus`):
+`'ready'`, `'blocked'`, `'off-node'`, `'done'`, or `'inferred-done'` where the session only concludes it from
+what has changed. It THROWS on an unknown id, because every in-library caller passes an id the spec just
+yielded.
 `tryJourneyPlan(id)` is the same plan for an id you did **not** author (a model's, a URL's):
 `{ ok: true, plan }` or `{ ok: false, reason: 'UNKNOWN_JOURNEY', known }` — the identical
 failure shape `commitJourney()` returns, so a caller holding a model-supplied id handles the
@@ -49,11 +73,11 @@ const where = session.journeyStanding('buy');
 //    ^?
 ```
 
-`JourneyStanding` is a **pure fold** over the plan, the ask book, the
+`JourneyStanding` is a **pure fold** over the plan, the
 [decisions book](doc:whose-decision-it-is), retained settlements and frame history: no state of its
 own, no cache, no timer, and it never fires. It computes fresh on every call, so the word is true
 about *now*. It throws on an unknown id, exactly as `journeyPlan` does and through that method's
-own refusal — serving layers resolve names first.
+own refusal.
 
 An open frame governs; otherwise a latest-closed `'completed'` frame answers `'done'`, and a
 cancelled or demoted one contributes history and never a verdict. Then the steps are walked in
@@ -61,8 +85,6 @@ chain order, and the **first one not done** — the *governing* step — names t
 
 | `standing` | what holds it | `evidence` carries |
 | --- | --- | --- |
-| `'awaiting-human'` | the governing step's card is open | `askId`, `step` |
-| `'declined'` | the human answered no through their own door | `askId`, `step` |
 | `'with-the-human'` | the decision belongs to a person | `step`, `made`, `about?`, `madeBy?` |
 | `'failed'` | its LAST attempt came to rest badly | `transitionId` — a pointer, never the receipt |
 | `'blocked'` | its guard was evaluated and failed | `blockedOn` |
@@ -73,7 +95,7 @@ Every arm also carries `stepsDone` and `stepsTotal`, so a journey nobody has sta
 `'in-progress'` with `stepsDone: 0` — the honest reading of *open, and nothing holds it*.
 
 A dispatched step is not automatically a completed one. Journey completion follows the Session's
-existing settlement truth: mere dispatch or an early committed record does not make a step done,
+settlement truth: mere dispatch or an early committed record does not make a step done,
 and an unresolved settlement does not count as completion.
 That does not introduce a verification requirement for an unobservable contract or turn an
 `inferred-done` step into observed proof. Inspect the action's receipt and honesty markers for
@@ -81,16 +103,10 @@ what was performed, observed or verified; `standing` is the flow's position, not
 of evidence. A browser observation can supply that evidence when the app's adapter defines it
 as authoritative, but a click or visible change alone does not automatically verify business success.
 
-**`'failed'` is never minted from a pause.** Not from `needs-confirm`, not from a relayed decline,
-not from any approval refusal, not from a guard, disabled or materialization refusal. A refusal is
-not an execution: nothing ran, so nothing failed. It requires a fire that actually came to rest
-badly.
-
-The strings live on this type alone — no existing union grew for them. Both Mode B doors serve the
-word from this **same call** (`whats_here`'s journey rows and the journey tool's result), never a
-second derivation, so two doors cannot disagree about one chain. It sits beside `judgment`, which
-answers the other question: `judgment` is *what is my move this turn*, `standing` is *where does
-this chain stand*.
+**`'failed'` is never minted from a refusal.** Not from one that waits for
+[the yes of a person](doc:receipts), and not from a guard, disabled or materialization refusal. A
+refusal is not an execution: nothing ran, so nothing failed. It requires a fire that actually came
+to rest badly. While an agent waits for a person's yes, the flow stands as `'in-progress'`.
 
 ## The per-step carrier
 
@@ -105,32 +121,31 @@ exactly **one** authoring carrier: deciding it once means the next such feature 
 optional field on a shape that already exists, rather than as a second shape competing with this
 one. `humanDecides` is deliberately not one of them — ownership is a fact about the control.
 
-## The commit gates — five typed refusals
+## The commit gates — four typed refusals
 
 `commitJourney()` refuses, in order, with a typed reason:
 
 1. `UNKNOWN_JOURNEY` — with `known`, the list of real ids;
-2. `STALE_CURSOR` — the world moved since the caller looked;
-3. `FRAME_ALREADY_OPEN` — one committed flow at a time;
-4. `PRECONDITION_FAILED` — the journey's `when` fails against projected state;
-5. `ENTRY_NOT_MATERIALIZED` — **the never-trap gate.** An agent commit outside a tour
-   session is refused when the entry step could not act AT ALL right now: no registered
+2. `FRAME_ALREADY_OPEN` — one committed flow at a time, and one whose steps are all done is open until `leaveJourney()`;
+3. `PRECONDITION_FAILED` — the journey's `when` fails against projected state;
+4. `ENTRY_NOT_MATERIALIZED` — **the never-trap gate.** Outside a tour session, a commit by an agent, or one
+   without a `source`, is refused when the entry step could not act AT ALL right now: no registered
    handler under any key (instance-keyed wiring on a repeats container counts — the fire
    that follows carries the instance) and no navigate-derived gesture. The refusal carries
    the entry step's `affordanceId` and, when declared, its `gesture`. The frame that could
    never act is never opened.
 
-The fifth gate asks the **same widened materialisation question** `fire()` asks — one code
+The last gate asks the **same widened materialisation question** `fire()` asks — one code
 path, never a second lookup — so the commit gate and the fire gate can never disagree. See
 [Actuation &amp; materialisation](doc:actuation#the-never-trap-invariant).
 
 If your agent flow commits journeys before the app's handlers mount: register the entry step's
-handler first (the same wiring 0.3.0 asked of fires), pass the `navigate` option when the
-entry is a pure navigation, commit with `source: 'user'` for human-driven flows, or create
-the session with `allowUnmaterializedFires` for touring.
+handler first, pass the `navigate` option when the entry is a pure navigation, commit with
+`source: 'user'` for human-driven flows, or create the session with `allowUnmaterializedFires` for
+touring.
 
 Only the `ENTRY_NOT_MATERIALIZED` refusal lands a [gap-ledger](doc:sessions#the-gap-ledger)
-row — it is a capability gap (a binding to build). The other four are protocol events, not
+row — it is a capability gap (a binding to build). The other three are protocol events, not
 capability gaps, and stay un-ledgered.
 
 ## The journey list you already own
@@ -141,9 +156,6 @@ pass, refused in the same voice.
 
 ## A note on the word
 
-Before 1.0 this was called a *skill*, and the compiled shape was `Skill`. The agent ecosystem has
-since settled "skill" on a packaged capability an agent loads, and a library that keeps a private
-meaning for that word spends every conversation explaining which one it meant. What this describes
-is the path a person takes through an app — a journey. The old spellings are **gone, not
-deprecated**: `skills:` no longer type-checks, and a definition that reaches the runtime with one
-is refused by name.
+A journey is no *skill*. In the world of agents a skill is a packaged capability that an agent loads. A
+journey is the path that a person takes through an app. So a definition with `skills:` does not
+type-check, and one that reaches the runtime is refused by name.

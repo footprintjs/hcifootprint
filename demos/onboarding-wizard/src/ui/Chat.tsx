@@ -1,92 +1,81 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
+import { answerTo, type AskPerson, type Call } from '../agent/assistant.js';
 import { buildProvider, type ProviderKind } from '../agent/providers.js';
-import { createConversation, type Conversation } from '../agent/runAgent.js';
-import { APPROVAL_HINT, STARTER_MESSAGES } from '../agent/systemPrompt.js';
+import { STARTERS } from '../agent/starters.js';
 import type { WizardApp } from '../app/wizard.js';
 import { getKey } from '../keys/keyStore.js';
-import type { ToolCallRecord } from '../agent/tools.js';
+import { Question, type OpenQuestion } from './Question.js';
 
 /**
- * The chat. It operates the app on the left — the same session, the same
- * store, the same router — through Mode B's tool surface.
+ * The chat. A model at work on the one list of the app on the left: the same session, the same store and the same router
+ * as the person's own clicks (agent/assistant.ts).
  *
- * The provider is chosen here and rebuilt only when the choice changes, so the
- * conversation (and its static tool array) survives every turn. Switching
- * provider starts a NEW conversation, deliberately: a mid-conversation swap
- * would change the model behind a history it did not produce.
+ * Before the account is created, the list asks the person HERE. And every call of the model stands under its answer: what
+ * it asked for and what it got to read, side by side.
  */
-export interface ChatMessage {
-  who: 'you' | 'assistant' | 'system';
-  text: string;
-  calls?: ToolCallRecord[];
+interface Line {
+  readonly who: 'you' | 'assistant' | 'system';
+  readonly text: string;
+  readonly calls?: readonly Call[];
 }
 
-export function Chat({ app, provider }: { app: WizardApp; provider: ProviderKind }): ReactElement {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export function Chat({ app, provider: kind }: { app: WizardApp; provider: ProviderKind }): ReactElement {
+  const [lines, setLines] = useState<readonly Line[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ mode: string; model: string; problem: string | null } | null>(null);
-  const conversation = useRef<Conversation | null>(null);
+  const [question, setQuestion] = useState<OpenQuestion | null>(null);
 
-  useEffect(() => {
-    // The key VALUE is read here, once, and handed straight to the factory.
-    const built = buildProvider({
-      kind: provider,
-      key: provider === 'mock' ? '' : getKey(provider),
+  const add = (line: Line): void => setLines((all) => [...all, line]);
+
+  const askPerson: AskPerson = (text) =>
+    new Promise((resolve) => {
+      const answer = (isYes: boolean): void => {
+        setQuestion(null);
+        resolve(isYes);
+      };
+      setQuestion({ text, answer });
     });
-    conversation.current = createConversation({ session: app.session, provider: built });
-    // Which model is answering is a CURRENT FACT, so it is rendered as one —
-    // not appended to the transcript. (StrictMode runs this effect twice on
-    // mount; a fact that is set twice reads the same, an event appended twice
-    // does not.)
-    setStatus({ mode: built.mode, model: built.modelLabel, problem: built.problem });
-  }, [app, provider]);
 
-  const send = async (text: string): Promise<void> => {
-    const chat = conversation.current;
-    if (!chat || busy || text.trim().length === 0) return;
+  const send = async (words: string): Promise<void> => {
+    if (busy || words.trim().length === 0) return;
     setDraft('');
     setBusy(true);
-    setMessages((prior) => [...prior, { who: 'you', text }]);
-    const turn = await chat.ask(text);
-    setMessages((prior) => [
-      ...prior,
-      ...(turn.trouble ? [{ who: 'system' as const, text: turn.trouble }] : []),
-      { who: 'assistant' as const, text: turn.text || '(no reply)', calls: turn.calls },
-    ]);
-    setBusy(false);
+    add({ who: 'you', text: words });
+    // The key VALUE is read here, once, and handed straight to the factory.
+    const { provider, modelLabel, problem } = buildProvider({ kind, key: kind === 'mock' ? '' : getKey(kind) });
+    if (problem) add({ who: 'system', text: `${problem} Running the scripted model instead.` });
+    try {
+      add({ who: 'assistant', ...(await answerTo(words, app, { provider, model: modelLabel, askPerson })) });
+    } catch (error) {
+      add({ who: 'system', text: `The model did not answer: ${String(error)}` });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <section className="chat" aria-label="Assistant">
-      {status && (
-        <p className="foot status">
-          {status.problem
-            ? `${status.problem} Running the scripted model instead.`
-            : `Answering: ${status.model} (${status.mode}).`}
-        </p>
-      )}
       <div className="transcript">
-        {messages.length === 0 && (
+        {lines.length === 0 && (
           <p className="empty">
-            Ask the assistant to sign you up. It will walk the wizard on the left and stop for your
-            approval before it creates the account.
+            Ask the assistant to sign you up. It walks the wizard on the left, and you are asked before the account is
+            created.
           </p>
         )}
-        {messages.map((message, index) => (
-          <article key={index} className={`bubble ${message.who}`}>
-            <div className="who">{message.who}</div>
-            <div className="text">{message.text}</div>
-            {message.calls && message.calls.length > 0 && (
+        {lines.map((line, index) => (
+          <article key={index} className={`bubble ${line.who}`}>
+            <div className="who">{line.who}</div>
+            <div className="text">{line.text}</div>
+            {line.calls && line.calls.length > 0 && (
               <details>
-                <summary>{message.calls.length} tool calls</summary>
+                <summary>{line.calls.length} tool calls</summary>
                 <ol className="calls">
-                  {message.calls.map((call, callIndex) => (
+                  {line.calls.map((call, callIndex) => (
                     <li key={callIndex}>
-                      <code>{call.routedTo}</code>
-                      <pre>{JSON.stringify(call.args)}</pre>
-                      <pre>{JSON.stringify(call.result, null, 1)}</pre>
+                      <code>{call.name}</code>
+                      <pre>{JSON.stringify(call.input)}</pre>
+                      <pre>{JSON.stringify(call.answer, null, 1)}</pre>
                     </li>
                   ))}
                 </ol>
@@ -94,17 +83,15 @@ export function Chat({ app, provider }: { app: WizardApp; provider: ProviderKind
             )}
           </article>
         ))}
+        {question && <Question {...question} />}
       </div>
 
       <div className="starters">
-        {STARTER_MESSAGES.map((starter) => (
+        {STARTERS.map((starter) => (
           <button key={starter} type="button" disabled={busy} onClick={() => void send(starter)}>
             {starter}
           </button>
         ))}
-        <button type="button" disabled={busy} onClick={() => void send(APPROVAL_HINT)}>
-          {APPROVAL_HINT}
-        </button>
       </div>
 
       <form
@@ -116,7 +103,7 @@ export function Chat({ app, provider }: { app: WizardApp; provider: ProviderKind
         <input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={busy ? 'thinking…' : 'Say something'}
+          placeholder={question ? 'the assistant waits for your answer' : busy ? 'working…' : 'Say something'}
           disabled={busy}
           aria-label="Message the assistant"
         />

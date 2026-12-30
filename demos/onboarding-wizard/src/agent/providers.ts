@@ -1,7 +1,7 @@
 import type { LLMProvider } from 'agentfootprint';
 import { browserAnthropic, browserOpenai, mock } from 'agentfootprint/providers';
 
-import { wizardRespond } from './mockScript.js';
+import { wizardRespond } from './script/index.js';
 
 /**
  * Provider construction — the only place a key VALUE is used, and it arrives as
@@ -15,8 +15,8 @@ import { wizardRespond } from './mockScript.js';
  * handling belongs to AgentFootprint, not to this wrapper.
  *
  * MOCK IS THE DEFAULT, and it is not a lesser mode: the scripted model reads
- * real tool results and drives the real session, so `npm run dev` and
- * `npm test` exercise exactly the code path a key would.
+ * the real answers of the app and presses its real buttons, so `npm run dev`
+ * and `npm test` exercise exactly the code path a key would.
  */
 export type ProviderKind = 'mock' | 'anthropic' | 'openai';
 
@@ -40,9 +40,9 @@ export interface BuildProviderOptions {
   model?: string;
 }
 
-/** The deterministic stand-in. Instant by default — a wizard demo is a walk, not a wait. */
+/** The deterministic stand-in. It does not pretend to think: a wizard demo is a walk, not a wait. */
 export function mockProvider(): LLMProvider {
-  return mock({ name: 'mock', respond: wizardRespond });
+  return mock({ name: 'mock', respond: wizardRespond, thinkingMs: 0, chunkDelayMs: 0 });
 }
 
 export function buildProvider(opts: BuildProviderOptions): BuiltProvider {
@@ -61,7 +61,12 @@ export function buildProvider(opts: BuildProviderOptions): BuiltProvider {
     }
     const model = opts.model || DEFAULT_ANTHROPIC_MODEL;
     return {
-      provider: browserAnthropic({ apiKey: key, defaultModel: model, defaultMaxTokens: 8000 }),
+      provider: browserAnthropic({
+        apiKey: key,
+        defaultModel: model,
+        defaultMaxTokens: 8000,
+        parallelToolCalls: false, // it has to read an answer before it goes on
+      }),
       mode: 'live',
       modelLabel: model,
       problem: null,

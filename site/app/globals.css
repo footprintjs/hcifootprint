@@ -14,9 +14,9 @@
    choice and prefers-color-scheme only supplies the first guess.
 
    Every ink here reads at 4.5:1 or better on both --hp-bg and --hp-panel, in
-   both themes. --hp-ink3 is the faintest one allowed: line numbers, receipts'
-   keys, the scenes the map is not showing. Text is made quieter by choosing an
-   ink, never by `opacity`: a fade takes the contrast below what can be read.
+   both themes. --hp-ink3 is the faintest one allowed: line numbers, the scenes
+   the map is not showing. Text is made quieter by choosing an ink, never by
+   `opacity`: a fade takes the contrast below what can be read.
    (Light has no room between ink2 and the 4.5 floor, so there the two agree.)
 
    Fonts are self-hosted from /fonts (latin subsets). No third-party requests.

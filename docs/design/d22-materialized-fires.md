@@ -1,5 +1,7 @@
 # D22 — NOT_MATERIALIZED: unbound fires die loudly, tours tell the truth
 
+> **Version 6 has taken out `whats_here` and `contextBrief()`, which this names.** An agent uses the app through [one list for the page](../../docs-next/content/docs/actions/one-list-for-the-page.mdx) now.
+
 **Status: SHIPPED 2026-07-25.** Closes the last place the driver could hand an
 agent a success it had not earned. Library suite 323/323 green; typecheck clean;
 one deliberate behavior change (pre-1.0 minor).
