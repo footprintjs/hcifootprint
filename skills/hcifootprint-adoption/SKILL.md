@@ -57,8 +57,9 @@ of an action runtime with `joinLiveControls`. Then choose the host boundary the 
 - Own loop: `agentTools(list.agent(), confirm)` from `foottrailjs/tools`. `confirm` asks a person of the app, and gives back
   `'user'` only when they have agreed. Hand over a signal (`turn(calls, until)`) for when the chat is stopped or closed.
 - MCP: `mcpServer` from `foottrailjs/mcp`; the app installs `@modelcontextprotocol/sdk` itself, 1.32 or newer, as older
-  ones have known security holes. Over HTTP that is not enough: set `maxRequestBodySize` on the transport to what the
-  actions need, and check that a token was made for this server.
+  ones have known security holes. Over HTTP that is not enough. Which computer and which page may reach the server, whose
+  token it is, and how much a request may hold are the app's to set:
+  [FootTrail's guide](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp) says how.
 - In the page, for an agent that the browser brings (WebMCP): `putInPage` from `foottrailjs/page`.
 
 Through the last two the calls can come one by one, so a step can run after one that did not work. What must be true before a

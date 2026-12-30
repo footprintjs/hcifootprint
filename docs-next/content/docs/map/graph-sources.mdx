@@ -104,8 +104,8 @@ const graph = buildNavigationGraph('app', {
 // → go-to-home, go-to-projects, go-to-wizard: each a root-level tool with a
 //   `url` binding carrying the route, `goTo` making the claim, role 'next',
 //   offered on every page in the effective graph except its own target.
-graph.spec.affordances['go-to-projects'].binding;
-//                                       ^?
+graph.spec.affordances['go-to-projects']?.binding;
+//                                        ^?
 ```
 
 It is **opt-in** because inventing 28 tools nobody asked for is the other way to be wrong.
@@ -199,7 +199,7 @@ const graph = buildNavigationGraph('app', {
   ],
 });
 
-graph.spec.pages['projects-new'].route; // '/projects/new'
+graph.spec.pages['projects-new']?.route; // '/projects/new'
 ```
 
 Four pages: `home`, `projects`, `projects-new`, `project`. Two of those names the library

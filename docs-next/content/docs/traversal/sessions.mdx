@@ -299,7 +299,7 @@ session.fire('inbox.compose.send', { source: 'user' });
 // ---cut---
 pane.unregister(); // the compose pane closes
 
-session.transitions()[0].cause.does; // → 'Send the message', still
+session.transitions()[0]?.cause.does; // → 'Send the message', still
 ```
 
 It stands beside the `affordanceId` on a transition's `Cause`, on `PendingInfo` (a fire still

@@ -8,6 +8,7 @@ const RULES = {
   enabledWhen: { valid: { eq: true } },
   concurrency: { mode: 'once', scope: 'action' },
   verify: { paid: { eq: true } },
+  input: { type: 'object', required: ['amount'] },
 } as const;
 type Rules = Partial<Pick<RegisteredActionDef, keyof typeof RULES>>;
 
@@ -27,18 +28,28 @@ it.each(Object.entries(RULES))('names a `%s` that the map does not have', (rule,
   expect(told).toEqual(names(rule));
 });
 
+it('names an `input` rightly, as nobody checks it', () => {
+  const session = till();
+  session.registerAction('shop.till', 'pay', beside({ input: RULES.input }));
+  expect(session.fire('shop.till.pay', { source: 'user', payload: {} })).toMatchObject({ ok: true });
+});
+
 it('names all of them in one go, and only once, whoever brings them', () => {
   const session = till();
   for (const _part of [1, 2]) session.registerAction('shop.till', 'pay', beside(RULES)).unregister();
-  expect(told).toEqual(names('when', 'enabledWhen', 'concurrency', 'verify'));
+  expect(told).toEqual(names('when', 'enabledWhen', 'concurrency', 'verify', 'input'));
 });
 
 it.each<[string, Rules, Rules]>([
   ['when', { when: { open: { eq: false } } }, { when: RULES.when }],
   ['when', { when: RULES.when }, { when: { ...RULES.when, valid: { eq: true } } }],
   ['concurrency', { concurrency: { mode: 'once', scope: 'instance' } }, { concurrency: RULES.concurrency }],
+  ['concurrency', { concurrency: { mode: 'once', scope: 'instance' } }, { concurrency: { mode: 'once' } }],
   ['concurrency', { concurrency: { mode: 'single-flight' } }, { concurrency: { mode: 'once' } }],
+  ['when', { when: { opens: { lte: new Date(2) } } }, { when: { opens: { lte: new Date(1) } } }],
   ['enabledWhen', { enabledWhen: { size: { in: ['S', 'M'] } } }, { enabledWhen: { size: { in: ['S'] } } }],
+  ['enabledWhen', { enabledWhen: { size: { gte: 2n } } }, { enabledWhen: { size: { gte: 1n } } }],
+  ['enabledWhen', { enabledWhen: { voucher: { ne: 'V-1' } } }, { enabledWhen: { voucher: { eq: undefined } } }],
   ['verify', { verify: () => true }, { verify: () => true }],
 ])('names a `%s` that the map has in another way', (rule, declared, said) => {
   till(declared).registerAction('shop.till', 'pay', beside(said));
@@ -51,6 +62,9 @@ it.each<[string, Rules, Rules, Pick<Rules, 'when'>?]>([
   ['that the map has too, and more', { enabledWhen: { ...RULES.enabledWhen, stock: { gte: 1 } } }, { enabledWhen: RULES.enabledWhen }],
   ['that stands around the action', { when: { stock: { gte: 1 } } }, { when: { ...RULES.when, stock: { lte: 9 } } }, { when: { ...RULES.when, stock: { lte: 9 } } }],
   ['that goes without saying', { concurrency: { mode: 'once' } }, { concurrency: RULES.concurrency }],
+  ['with the same day in another object', { when: { opens: { lte: new Date(1) } } }, { when: { opens: { lte: new Date(1) } } }],
+  ['where the map checks the input by itself', { input: { type: 'object' } }, { input: RULES.input }],
+  ['where the map lets no input in', { input: 'none' }, { input: RULES.input }],
   ['that holds nobody back', {}, { when: {}, enabledWhen: {}, verify: {}, concurrency: { mode: 'parallel' } }],
 ])('says nothing of a rule %s', (_which, declared, said, around) => {
   till(declared, around).registerAction('shop.till', 'pay', beside(said));

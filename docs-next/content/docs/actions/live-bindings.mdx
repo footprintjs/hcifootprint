@@ -199,7 +199,7 @@ Broker capabilities exist only on a principal port:
 
 ```ts
 const broker = runtime.forPrincipal('agent');
-const [offer] = broker.offers();
+const offer = broker.offers(saveDraft).find(({ ref }) => ref.binding.instance === draftId);
 if (offer?.inputMode === 'open') {
   broker.invoke(offer, await collectInput(offer));
 } else if (offer) {
@@ -474,7 +474,7 @@ the declaration.
 A root-level action's id is one word, and it counts as that action **only on the pages in its `on`**.
 There, a row that brings a `handler` under that word binds it to the root-level action. The row's own
 words are dropped, and its `input` too. Of its rules only `confirm` and `principalPolicy` count, for an agent. A warning names
-the rules that are lost, but not the `input`.
+the rules that are lost, and an `input` where the graph has none.
 (If the row's node has an action of its own by that word, the handler
 binds to that one.) On any other page the row's handler is **not connected**, its `enabled` and `busy`
 do nothing, and a warning says so: nothing tells the library whether the row means the root-level
