@@ -1,5 +1,24 @@
 # Changelog
 
+## [6.0.1] - 2026-12-30
+
+### Fixed
+
+- **A warning names an `input` that does nothing too:** one beside the function of `registerAction()`, or in a row of
+  `fromLiveStore`, while the action is declared without any. Nobody checks by it, so anything came through, and nobody was told.
+  Say it where the action is declared, such as in the map. Of the other rules the warning now also sees a condition with a `Date`
+  or a `10n`, and a `once` that is meant for the whole action, where the map has it for each row or each input.
+
+### The guide
+
+- **Over HTTP more is yours to set than the three things that stood there.** Which computer and which page may reach the server
+  was missing: `app.listen(3000)` opens it to the whole network. And a new version of Zod stops one long list only together with
+  a limit. [FootTrail's guide](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp) says how to set all of it.
+- A check in the function of an action stops a person's click too. The guide says how to stop only agents.
+- **A form in React lets its `input` ask your store,** and not the state of the component, as that is a press behind: an agent
+  that wrote and saved in one turn had the old text saved. [Read more](docs-next/content/docs/actions/live-controls-in-the-list.mdx).
+- Two examples took the first offer, which can be another row. They take the one that is meant now.
+
 ## [6.0.0] - 2026-12-30
 
 HCI says what the screen offers, and keeps the record of what was done there. An agent looks, asks, and is asked for a

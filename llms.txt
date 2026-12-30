@@ -5,7 +5,7 @@
 
 <!-- hcifootprint:metadata:start -->
 <!-- Generated from package.json by npm run docs:agents:sync. -->
-> Package: `hcifootprint` 6.0.0.
+> Package: `hcifootprint` 6.0.1.
 > Node.js: `>=22`.
 > Public imports (6): `hcifootprint`, `hcifootprint/react`, `hcifootprint/sensor`, `hcifootprint/testing`, `hcifootprint/testing/lint`, `hcifootprint/action-list`.
 <!-- hcifootprint:metadata:end -->
@@ -291,7 +291,7 @@ setBusy(actionId, busy), unregister() }`. `registerAction(path, actionId, { hand
 single-action convenience form (its `ActionHandle` carries `actionId`, `setEnabled(enabled)` and
 `setBusy(busy)`). Where the map has the action already, the function joins it, and `confirm` and `principalPolicy` beside it
 count too, for an agent. So say `input`, `when`, `enabledWhen`, `concurrency` and `verify` in the map: beside the function they
-do nothing. A warning names the last four, but not the `input`.
+do nothing. A warning names them, and an `input` where the map has none.
 
 On the flat `Session` (no container tree) the same door is `registerHandlers({ group, handlers })` →
 `RegisteredHandlers` — `{ triggers, setEnabled, unregister }`, where a trigger wraps one
@@ -639,7 +639,7 @@ const connection = connectAction(runtime, archiveOrder, {
 });
 
 const agent = runtime.forPrincipal('agent');
-const offer = agent.offers(archiveOrder)[0];
+const offer = agent.offers(archiveOrder).find(({ ref }) => ref.binding.instance === 'o-57');
 if (offer?.inputMode === 'bound') agent.invoke(offer);
 ```
 
@@ -723,9 +723,9 @@ not turn a performed invocation into a failure or an unverified effect into veri
 **Several actions:** nothing here runs a plan by itself. A plan that an agent has made goes through the list (§3), as only there a
 person is asked for a yes. `turn(calls)` goes on after a step only when the app has said what came of it (`settle.onReturn`, on a
 connection with `coverage: 'verifiable'`), and when nothing is new that it has not read. For a plan of the app itself, take
-`runtime.forPrincipal('system')`, and for each step `offers(action)` and `invoke(offer)`. Of several offers take the one you mean, by
-its `ref.binding.instance`, and never just the first. That door holds `mayInvoke`, and writes down who it was. `connection.invoke()`
-does neither: it counts as whoever `invokedBy` names. `await action()` leaves no record at all.
+`runtime.forPrincipal('system')`, and for each step `offers(action)` and `invoke(offer)`. Take the offer that you mean, by its
+`ref.binding.instance`, and never just the first or the only one. That door holds `mayInvoke`, and writes down who it was.
+`connection.invoke()` does neither: it counts as whoever `invokedBy` names. `await action()` leaves no record at all.
 `whenInvoked` says when a function is through. It does not throw when one has failed, so look at its `status`, and go on only
 after `performed`. `whenEffectSettled` says when its effect is known, and never comes where nobody says it. Handler completion,
 progress closure and effect evidence are separate facts, all driven by actual events rather than elapsed time.
@@ -744,8 +744,9 @@ wins.
 
 In React, `useActionBinding(runtime, definition, props, adapter, options)` returns
 `{ ref, hostProps, getBinding }`. A bound `input` requires `inputKey`; change the key whenever that
-reader's committed semantic value changes. When the adapter reads enabled/busy facts, provide
-`availabilityKey` and change it with those facts; omitting it conservatively retires offers after
+reader's committed semantic value changes. For what a person or an agent types, let `input` ask the
+app's store, or a ref that is written where the state is changed: the state of the component is one
+press behind. When the adapter reads enabled/busy facts, provide `availabilityKey` and change it with those facts; omitting it conservatively retires offers after
 every committed render. Supplying it to an adapter with no availability reader throws. The hook's
 `onInvocation` observes both host events and brokered agent invocations through the same narrow
 `ActionSettlementCapability`. `invocation.behavior` discriminates the independent result rails:
@@ -790,7 +791,8 @@ const answers = await turn(calls, until);     // [{ name, input, id }] in, an an
   `writes: []` that gives back data). Give plain data: of a `Set`, a `Map` or a `10n` an agent reads nothing, and no warning comes.
 - Over MCP: `mcpServer(agentTools(list.agent(), confirm), { name, version })` from `foottrailjs/mcp`, with
   `@modelcontextprotocol/sdk` 1.32 or newer, which you install (older ones have known security holes). Over HTTP that is not
-  enough: set `maxRequestBodySize` on the transport to what your actions need, and check that a token was made for your server.
+  enough. Which computer and which page may reach the server, whose token it is, and how much a request may hold are yours to
+  set. [FootTrail's guide](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp) says how.
   In the page, for an agent that the browser brings (WebMCP):
   `putInPage(agentTools(list.agent(), confirm), document.modelContext)` from `foottrailjs/page`. Through both the calls can come
   one by one, so a step can run after one that did not work. What must be true before a step, its function has to check by itself,

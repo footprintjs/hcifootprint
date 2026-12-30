@@ -168,6 +168,10 @@ This hook watches your own listener. So four things differ from `connectAction`:
 **For a form, change the `inputKey` with all that stands in it,** such as `inputKey: form` where each change makes a new `form`.
 The hook keeps the `input` of one drawing until the key changes. Until then an agent sends what stood there before.
 
+**And let `input` ask your store,** as in `input: () => store.form`, or a ref that you write where you change the form. An agent
+can write and save before anything is drawn again. Then the state of the component still has the old text, which is saved, and
+the agent hears `done`. With the store the list sees that something is new, and the agent has to look again first.
+
 If you want to say who presses, connect with `connectAction` in an effect, with `invokedBy: 'user'`, and give back its
 `disconnect`.
 

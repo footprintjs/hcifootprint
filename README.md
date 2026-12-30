@@ -15,7 +15,7 @@ and each press goes into one record.</p>
 
 <p align="center">
   <img src="https://img.shields.io/npm/v/hcifootprint?style=flat&color=e0a400" alt="npm version">
-  <img src="https://img.shields.io/badge/tests-3749%20passing-f5b301?style=flat" alt="3749 tests passing">
+  <img src="https://img.shields.io/badge/tests-3758%20passing-f5b301?style=flat" alt="3758 tests passing">
   <img src="https://img.shields.io/badge/needs-footprintjs%20and%20foottrailjs-f5b301?style=flat" alt="needs footprintjs and foottrailjs">
   <a href="https://github.com/footprintjs/hcifootprint/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
 </p>

@@ -72,19 +72,12 @@ const server = mcpServer(agentTools(list.agent(), confirm), { name: 'shop', vers
 await server.connect(transport); // yours: stdio, or HTTP
 ```
 
-It needs `@modelcontextprotocol/sdk`, which you install yourself. Take 1.32 or newer: older ones have known security holes, and
-FootTrail does not stop you. Make one server for each client, as an agent remembers what it has read.
+It needs `@modelcontextprotocol/sdk` from 1.32 on, which you install yourself: older ones have known security holes. Make one
+server for each client, as an agent remembers what it has read.
 
-**Over HTTP the new version alone is not enough.** Three things are yours:
-
-- **How large a request may be.** A single one can
-  [use up the memory of your server](https://github.com/advisories/GHSA-46jr-4wx8-v453), and up to 4 MiB are let in. Set
-  `maxRequestBodySize` on the transport to what your actions need. Where your app reads the request itself, that option does
-  nothing, so set the limit there. The option `maxToolInputElements` of that notice does not exist for this server.
-- **Who may connect.** Whoever reaches the server acts as the agent of your user. Where your sign-in service makes tokens for
-  other services too, [check that a token was made for yours](https://github.com/advisories/GHSA-rvq5-wwqv-78pq).
-- **What checks the input.** With Zod, take 4.6.6 or newer:
-  [an older one](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) can run out of memory over one long list.
+**Over HTTP the version alone is not enough,** as whoever reaches the server acts as the agent of your user. Which computer and
+which page may reach it, whose token it is, and how much a request may hold: all of that is yours to set.
+[FootTrail's guide](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#over-mcp) says how.
 
 **A client can send its calls one by one,** and nobody can tell whether the model has read the answer before. So a step can run
 after one that did not work. **What must be true before a step, its function has to check by itself,** as it runs and right
@@ -104,8 +97,12 @@ write it where you change the state. One that each redraw brings up to date is a
 before anything is drawn again. A function that puts a new note in the place of the old one needs this check too. A
 [`when`](doc:guards) is no such check, as it goes by what your app has reported last.
 
+**This check stops a person's click too.** To stop only agents, [put a rule in front of the list](https://github.com/footprintjs/foottrailjs/blob/main/docs/guide.md#recipes)
+that asks your store. A function that waits has to look by itself all the same, right before it changes something.
+
 The function of a live control does `throw new Error('Save it first.')` instead. Where your trail hides a name, an agent hears of
-that only `Error`. Then let [`onReturn`](doc:live-controls-in-the-list#how-a-press-ends) give the `reason`.
+that only `Error`. Then let [`onReturn`](doc:live-controls-in-the-list#how-a-press-ends) give the `reason`, in words of your own: this
+text goes out whole.
 
 **The client says how long it waits for an answer,** often 60 seconds, and your person may need longer for a yes. When the client
 tells the server that it waits no longer, the question goes away, and a yes after that does nothing. One that is simply gone may
